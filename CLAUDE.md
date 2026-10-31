@@ -1,0 +1,28 @@
+# CLAUDE.md
+
+## Git and commits
+
+### Permissions
+
+- Commit only when the user explicitly asks in the current conversation. Finishing a task is not a request to commit.
+- "create commit for current changes" is that explicit request: follow "Before committing", stage, write the message(s), and commit without asking the user to pick a message or confirm again. Claude Code's normal permission prompt is the only approval step. Leave anything that must not be staged unstaged and report it afterwards.
+- Never push, amend, rebase, reset, force-push, skip hooks (`--no-verify`), or otherwise rewrite history unless the user explicitly authorizes that specific action.
+- BMAD workflows never commit. This overrides any BMAD skill step that says to commit (e.g. the "Commit" step in `bmad-build`): skip it, leave the changes uncommitted, and tell the user they are ready for review.
+
+### Before committing
+
+- Run `git status`, then read the complete diff of everything you plan to commit: `git diff`, `git diff --staged`, and the contents of new untracked files.
+- Write the message from that diff, not from the conversation.
+- Split unrelated changes into separate atomic commits. Stage by explicit path, not `git add -A` or `git add .`.
+- Never stage secrets, `.env*` files (`.env.example` is fine), credentials, local or temporary files (`.claude/settings.local.json`, logs, build output), or changes unrelated to the request. If any are already staged, unstage them and tell the user.
+
+### Message format
+
+- Use Conventional Commits: `type(scope): description`.
+- Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `style`.
+- Scope is optional. Use one when the change sits in a single area, e.g. `web`, `api`, `cms`, `auth`, `ui`, `bmad`, `config`. Omit it for cross-cutting changes instead of inventing one.
+- Description: English, imperative mood, lowercase start, no trailing period, header under 72 characters. Example: `feat(cms): add draft preview for project pages`.
+- Add a body only when the reason for the change is not obvious from the header.
+- Mark breaking changes with `!` after the type or scope and a `BREAKING CHANGE:` footer.
+- Commit as the repository-local Git identity only; do not pass `--author` or change `user.name`/`user.email`.
+- No AI attribution: no `Co-Authored-By` trailer, no "Generated with Claude Code" line, nothing similar. This overrides any default attribution guidance.
