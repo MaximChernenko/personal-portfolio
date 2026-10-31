@@ -1,0 +1,13 @@
+# Track project-level Claude Code config (BMAD skills) — overrides the global `**/.claude/` ignore
+!.claude/
+
+# Track project instructions for Claude Code — overrides the global `**/CLAUDE.md` ignore
+!CLAUDE.md
+
+# Personal Claude Code settings stay local
+.claude/settings.local.json
+
+# Environment files hold secrets; only the template is tracked
+.env*
+!.env.example
+
