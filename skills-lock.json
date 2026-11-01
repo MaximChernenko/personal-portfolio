@@ -55,6 +55,12 @@
       "skillPath": "skills/bmad-deep-recon/SKILL.md",
       "computedHash": "975006fc14c711926e378176444910d5e9324cc2c617f178707b44ab3b33964a"
     },
+    "bmad-prd": {
+      "source": "bmad-code-org/BMAD-METHOD",
+      "sourceType": "github",
+      "skillPath": "skills/bmad-prd/SKILL.md",
+      "computedHash": "0f4dd301570a625935938b2cc81542514fa1691b1eac6e165de7ba75e60ee00a"
+    },
     "bmad-prfaq": {
       "source": "bmad-code-org/BMAD-METHOD",
       "sourceType": "github",
