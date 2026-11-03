@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction A · Schematic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght,SHRP@200..700,0..100&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* =====================================================================
+   DIRECTION A · SCHEMATIC · design tokens
+   Cyrillic verified: Geologica (variable wght 200–700, SHRP 0–100) and
+   IBM Plex Mono 400/500 both return cyrillic + cyrillic-ext blocks from
+   the css2 API (desktop Chrome UA).
+
+   DARK  · "blueprint at night"
+     surface            #070D16   deep ink-blueprint
+     surface-raised     #0D1724   panels, cards, title blocks
+     ink                #E3EBF3   primary text
+     ink-muted          #93A6BA   secondary text, annotations
+     accent             #4FD8EB   cyan: linework, focus, active (also passes as text)
+     accent-ink         #7CE0EE   cyan text (labels, ADR part numbers)
+     line               #1B3042   decorative hairlines and construction lines (non-UI)
+     line-strong        #48728C   UI component boundaries (>= 3:1)
+     focus              #4FD8EB   focus ring
+     label-personal     #7CE0EE
+     label-commercial   #FFB65C
+     signal             #FF8A3D   warm signal, one small fill per view
+
+   LIGHT · "drafting paper in daylight"
+     surface            #EEF2F3   cool drafting paper
+     surface-raised     #F8FAFA   sheet, cards, title blocks
+     ink                #121A23   graphite
+     ink-muted          #4D5966   graphite, secondary
+     accent             #2C7DA8   blueprint blue: linework and fills ONLY
+     accent-ink         #0B4F75   blueprint blue as text
+     line               #C5CFD6   decorative hairlines (non-UI)
+     line-strong        #7A8894   UI component boundaries (>= 3:1)
+     focus              #0B5C8C   focus ring
+     label-personal     #0B4F75
+     label-commercial   #8A4700
+     signal             #E0531F   warm signal, small fills only, never text
+   ===================================================================== */
+
+:root{
+  --f-sans:"Geologica","IBM Plex Sans","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  --canvas:#2a2a2a;
+}
+.t-dark{
+  --surface:#070D16; --surface-raised:#0D1724;
+  --ink:#E3EBF3; --ink-muted:#93A6BA;
+  --accent:#4FD8EB; --accent-ink:#7CE0EE;
+  --line:#1B3042; --line-strong:#48728C;
+  --focus:#4FD8EB;
+  --label-personal:#7CE0EE; --label-commercial:#FFB65C;
+  --signal:#FF8A3D;
+  --wire:rgba(79,216,235,.42);          /* dimension + leader linework */
+  --grid:rgba(79,216,235,.045);
+  --grid-major:rgba(79,216,235,.085);
+  --haze:radial-gradient(1100px 520px at 18% -8%, rgba(79,216,235,.10), transparent 62%),
+         radial-gradient(700px 420px at 100% 100%, rgba(40,90,160,.12), transparent 70%);
+  --depth:0 0 0 1px rgba(79,216,235,.05), 0 24px 60px -20px rgba(0,0,0,.75);
+  --hatch:transparent;
+  color-scheme:dark;
+}
+.t-light{
+  --surface:#EEF2F3; --surface-raised:#F8FAFA;
+  --ink:#121A23; --ink-muted:#4D5966;
+  --accent:#2C7DA8; --accent-ink:#0B4F75;
+  --line:#C5CFD6; --line-strong:#7A8894;
+  --focus:#0B5C8C;
+  --label-personal:#0B4F75; --label-commercial:#8A4700;
+  --signal:#E0531F;
+  --wire:rgba(44,125,168,.70);
+  --grid:rgba(44,125,168,.055);
+  --grid-major:rgba(44,125,168,.11);
+  --haze:radial-gradient(1000px 600px at 10% 0%, rgba(255,255,255,.75), transparent 65%),
+         linear-gradient(180deg, rgba(255,255,255,0), rgba(18,26,35,.025));
+  --depth:none;
+  --hatch:rgba(18,26,35,.22);
+  color-scheme:light;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--canvas)}
+body{background:var(--canvas);color:#d6d6d6;font-family:var(--f-sans);-webkit-font-smoothing:antialiased;padding:56px 40px 120px;line-height:1.5}
+a{color:inherit}
+.canvas{width:1480px;margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- presentation chrome ---------- */
+.cap{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;color:#b8b8b8;margin:0 0 10px;display:flex;gap:14px;align-items:baseline}
+.cap b{color:#f0f0f0;font-weight:500}
+.sec{margin-top:72px}
+.sec-h{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#cfcfcf;border-top:1px solid #4a4a4a;padding-top:12px;margin-bottom:24px;display:flex;justify-content:space-between}
+.row{display:flex;gap:24px;align-items:flex-start}
+
+/* ---------- direction header (on canvas) ---------- */
+.dh{display:grid;grid-template-columns:420px 1fr;gap:56px;border-bottom:1px solid #4a4a4a;padding-bottom:44px}
+.dh-kicker{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#bdbdbd}
+.dh h1{font-weight:250;font-size:88px;line-height:.92;letter-spacing:-.04em;color:#f4f4f4;margin:18px 0 22px;font-variation-settings:"SHRP" 100}
+.dh-int{display:flex;gap:6px;align-items:center;font-family:var(--f-mono);font-size:12px;color:#d0d0d0}
+.dh-int i{display:block;width:22px;height:8px;border:1px solid #9a9a9a}
+.dh-int i.on{background:#cfcfcf;border-color:#cfcfcf}
+.dh-int span{margin-left:10px}
+.dh p.lead{font-size:17px;line-height:1.55;color:#e2e2e2;max-width:760px;margin-bottom:22px}
+.dh dl{display:grid;grid-template-columns:200px 1fr;border-top:1px solid #4a4a4a}
+.dh dt,.dh dd{padding:10px 0;border-bottom:1px solid #3c3c3c;font-size:14px;line-height:1.5}
+.dh dt{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#bdbdbd;padding-top:12px}
+.dh dd{color:#e0e0e0}
+
+/* ---------- frame base ---------- */
+.frame{position:relative;isolation:isolate;background-color:var(--surface);color:var(--ink);overflow:hidden;font-family:var(--f-sans);line-height:1.5}
+.frame.ovf{overflow:visible}
+.paper{background-image:var(--haze),
+  linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+  linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:auto,80px 80px,80px 80px,16px 16px,16px 16px;
+  background-position:0 0,-1px -1px,-1px -1px,-1px -1px,-1px -1px}
+.mono{font-family:var(--f-mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;line-height:1.4}
+.muted{color:var(--ink-muted)}
+.acc{color:var(--accent-ink)}
+.sample{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);border:1px dashed var(--line-strong);padding:1px 5px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+
+/* focus indicator: 2px ring + 3px offset, cyan (dark) / blueprint (light) */
+.is-focus{outline:2px solid var(--focus);outline-offset:3px;border-radius:0}
+a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+
+/* ---------- header ---------- */
+.hdr{position:relative;display:flex;align-items:center;height:72px;padding:0 40px;gap:28px}
+.hdr-name{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:500;font-size:15.5px;letter-spacing:-.005em;color:var(--ink);white-space:nowrap}
+.hdr-name svg{width:22px;height:22px;color:var(--accent);flex:none}
+.hdr-nav{display:flex;gap:4px;margin-left:auto;align-items:center}
+.hdr-nav a,.hdr-nav button{font:inherit;font-size:14.5px;font-weight:450;color:var(--ink);text-decoration:none;background:none;border:0;padding:0 12px;height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.hdr-nav .n{font-family:var(--f-mono);font-size:10.5px;color:var(--ink-muted);letter-spacing:.04em}
+.hdr-nav a[aria-current]{box-shadow:inset 0 -2px 0 var(--accent)}
+.hdr-nav .plus{font-family:var(--f-mono);font-size:12px;color:var(--accent-ink)}
+.hdr-sep{width:1px;height:20px;background:var(--line-strong);margin:0 10px}
+.lang{font-family:var(--f-mono)!important;font-size:12.5px!important;letter-spacing:.08em;font-weight:500!important;border:1px solid var(--line-strong)!important;height:32px!important;padding:0 9px!important;min-width:44px;justify-content:center}
+.theme-btn{position:relative;width:44px;height:44px;flex:none;border:1px solid var(--line-strong);background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.theme-btn svg{width:20px;height:20px}
+.theme-btn::before,.theme-btn::after{content:"";position:absolute;width:5px;height:5px;border-color:var(--accent);border-style:solid}
+.theme-btn::before{top:-1px;left:-1px;border-width:1px 0 0 1px}
+.theme-btn::after{bottom:-1px;right:-1px;border-width:0 1px 1px 0}
+/* ruler under header: identity carrier */
+.ruler{height:9px;border-bottom:1px solid var(--line-strong);
+  background:
+   repeating-linear-gradient(90deg,var(--wire) 0 1px,transparent 1px 80px) 40px 100%/calc(100% - 40px) 9px no-repeat,
+   repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 16px) 40px 100%/calc(100% - 40px) 4px no-repeat;
+  opacity:.9}
+
+/* ---------- shared geometry ---------- */
+.dim{position:relative;height:15px;display:flex;align-items:center;justify-content:center;
+  background:
+   linear-gradient(var(--wire),var(--wire)) left center/1px 15px no-repeat,
+   linear-gradient(var(--wire),var(--wire)) right center/1px 15px no-repeat}
+.dim::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--wire)}
+.dim::after{content:"";position:absolute;left:4px;right:4px;top:calc(50% - 3px);height:7px;
+  background:
+   linear-gradient(45deg,transparent 45%,var(--wire) 45% 55%,transparent 55%) left/7px 7px no-repeat,
+   linear-gradient(45deg,transparent 45%,var(--wire) 45% 55%,transparent 55%) right/7px 7px no-repeat}
+.dim span{position:relative;z-index:1;background:var(--surface);padding:0 10px;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted);white-space:nowrap}
+.crop{position:relative}
+.crop>i{position:absolute;width:16px;height:16px;border:0 solid var(--wire)}
+.crop>i.tl{top:-10px;left:-14px;border-width:1px 0 0 1px}
+.crop>i.tr{top:-10px;right:-14px;border-width:1px 1px 0 0}
+.crop>i.bl{bottom:-8px;left:-14px;border-width:0 0 1px 1px}
+.crop>i.br{bottom:-8px;right:-14px;border-width:0 1px 1px 0}
+.reg{width:26px;height:26px;color:var(--wire)}
+.guide-v{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--line)}
+.guide-h{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--line)}
+
+.tag{display:inline-flex;align-items:center;gap:7px;font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:500;border:1px solid currentColor;padding:3px 8px 3px 7px;line-height:1.3;white-space:nowrap}
+.tag::before{content:"";width:6px;height:6px;border:1px solid currentColor}
+.tag.personal{color:var(--label-personal)}
+.tag.commercial{color:var(--label-commercial)}
+.tag.commercial::before{background:currentColor}
+.signal{display:inline-block;width:8px;height:8px;background:var(--signal);flex:none}
+
+.callout{display:flex;align-items:center;gap:8px;margin-right:-26px}
+.callout .k{display:grid;place-items:center;width:20px;height:20px;border:1px solid var(--wire);border-radius:50%;font-family:var(--f-mono);font-size:10.5px;color:var(--accent-ink);flex:none}
+.callout .t{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted)}
+.callout .l{flex:1;height:0;border-top:1px solid var(--wire);position:relative;min-width:16px}
+.callout .l::after{content:"";position:absolute;right:-3px;top:-3.5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+.card{position:relative;background:var(--surface-raised);border:1px solid var(--line-strong);box-shadow:var(--depth)}
+.card::before{content:"";position:absolute;inset:7px -7px -7px 7px;z-index:-1;background:repeating-linear-gradient(135deg,var(--hatch) 0 1px,transparent 1px 5px)}
+.card>.cb{position:absolute;width:10px;height:10px;border:0 solid var(--accent)}
+.card>.cb.tl{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.card>.cb.br{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.iso{isolation:isolate}
+
+.link{color:var(--accent-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--line-strong);font-weight:500}
+
+/* ---------- desktop hero ---------- */
+.f-desk{width:1280px}
+.hero{position:relative;padding:26px 40px 0;display:grid;grid-template-columns:136px 1fr 352px;column-gap:32px;grid-template-rows:auto auto auto 1fr}
+.hero .r1{grid-row:1;display:contents}
+.hero .fig{grid-column:1;grid-row:1;align-self:center}
+.hero .dimrow{grid-column:2/4;grid-row:1;display:flex;align-items:center;gap:24px}
+.hero .dimrow .dim{flex:1}
+.hero .sheet{white-space:nowrap}
+.name-wrap{grid-column:2/4;grid-row:2;position:relative;margin-top:26px}
+.name{font-weight:270;font-size:132px;line-height:.9;letter-spacing:-.045em;font-variation-settings:"SHRP" 100;color:var(--ink);display:inline-block;padding-right:6px}
+.name span{display:block}
+.name-margin{grid-column:1;grid-row:2;margin-top:26px;position:relative}
+.vdim{position:absolute;right:0;top:12px;bottom:-12px;width:15px;
+  background:
+   linear-gradient(var(--wire),var(--wire)) center top/15px 1px no-repeat,
+   linear-gradient(var(--wire),var(--wire)) center bottom/15px 1px no-repeat,
+   linear-gradient(var(--wire),var(--wire)) center/1px 100% no-repeat}
+.vdim-l{position:absolute;right:26px;top:16px;text-align:right}
+.vdim-l div{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;color:var(--ink-muted);line-height:1.7;text-transform:uppercase}
+.intro{position:absolute;right:0;top:20px;width:352px}
+.intro p{font-size:18px;line-height:1.5;color:var(--ink);font-weight:350}
+.intro .mono{margin-bottom:12px}
+.r3-margin{grid-column:1;grid-row:3;margin-top:34px;display:flex;flex-direction:column;gap:0}
+.r3-main{grid-column:2;grid-row:3;margin-top:34px}
+.title{font-size:27px;line-height:1.22;font-weight:380;letter-spacing:-.015em;max-width:600px}
+.title em{font-style:normal;color:var(--accent-ink)}
+.stack{margin-top:16px;font-family:var(--f-mono);font-size:13px;letter-spacing:.02em;color:var(--ink-muted)}
+.r3-aside{grid-column:3;grid-row:3;margin-top:34px}
+.spec{width:100%;border-collapse:collapse}
+.spec th{text-align:left;font-family:var(--f-mono);font-weight:400;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted);padding:0 0 8px;border-bottom:1px solid var(--line-strong)}
+.spec td{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.35;vertical-align:top}
+.spec td.yr{font-family:var(--f-mono);font-size:12px;color:var(--ink-muted);white-space:nowrap;width:92px;padding-top:10px}
+.spec td small{display:block;color:var(--ink-muted);font-size:13px}
+.r4{grid-column:1/4;grid-row:4;display:grid;grid-template-columns:136px 1fr 352px;column-gap:32px;align-items:end;padding-bottom:30px}
+.coords{display:flex;flex-direction:column;gap:10px}
+.feat{display:grid;grid-template-columns:1fr 250px;gap:0}
+.feat-body{padding:18px 24px 20px}
+.feat-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.feat h3{font-weight:330;font-size:32px;letter-spacing:-.03em;line-height:1.05;font-variation-settings:"SHRP" 100}
+.feat p{font-size:14.5px;line-height:1.45;margin-top:8px;max-width:380px;color:var(--ink)}
+.feat-meta{display:flex;align-items:center;gap:18px;margin-top:14px}
+.feat-fig{border-left:1px solid var(--line-strong);padding:14px 14px 10px;position:relative}
+.feat-fig svg{width:100%;height:auto;display:block}
+.tblock{border:1px solid var(--line-strong);background:var(--surface-raised);display:grid;grid-template-columns:1fr 1fr}
+.tblock div{padding:6px 10px 7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tblock div:nth-child(2n){border-right:0}
+.tblock div.w{grid-column:1/3;border-right:0}
+.tblock div:nth-last-child(-n+2){border-bottom:0}
+.tblock small{display:block;font-family:var(--f-mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.tblock span{font-family:var(--f-mono);font-size:12px;color:var(--ink);letter-spacing:.02em}
+.hero-guides{position:absolute;inset:0;pointer-events:none}
+
+/* svg text */
+.svgt{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.08em;fill:var(--ink-muted);text-transform:uppercase}
+.svgt.i{fill:var(--ink)}
+.svgl{stroke:var(--wire);fill:none;stroke-width:1}
+.svgb{stroke:var(--line-strong);fill:var(--surface);stroke-width:1}
+.svga{fill:var(--accent)}
+
+/* ---------- mobile ---------- */
+.f-m{width:360px;height:740px}
+.f-m320{width:320px;height:620px}
+.mh{padding:0 16px}
+.mh-r1{display:flex;align-items:center;justify-content:space-between;height:52px}
+.mh-r1 .hdr-name{font-size:15px;gap:9px}
+.mh-r1 .hdr-name svg{width:18px;height:18px}
+.mh-contact{font:inherit;font-size:14px;font-weight:450;color:var(--ink);background:none;border:1px solid var(--line-strong);height:36px;padding:0 10px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.mh-contact .plus{font-family:var(--f-mono);font-size:12px;color:var(--accent-ink)}
+.mh-r2{display:flex;align-items:center;height:48px;border-top:1px solid var(--line);margin:0 -16px;padding:0 16px 0 4px;gap:0}
+.mh-r2 a{font-size:14.5px;font-weight:450;color:var(--ink);text-decoration:none;height:44px;display:inline-flex;align-items:center;padding:0 12px;white-space:nowrap}
+.mh-r2 a[aria-current]{box-shadow:inset 0 -2px 0 var(--accent)}
+.mh-r2 .sp{flex:1}
+.mh-r2 .lang{height:32px!important;margin-right:8px}
+.f-m .ruler,.f-m320 .ruler{background-position:16px 100%,16px 100%;background-size:calc(100% - 16px) 9px,calc(100% - 16px) 4px}
+.mhero{padding:18px 20px 0;position:relative}
+.mhero .r{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.mname{font-weight:280;font-size:58px;line-height:.9;letter-spacing:-.045em;font-variation-settings:"SHRP" 100;margin-top:22px}
+.mname span{display:block}
+.mtitle{font-size:19px;line-height:1.28;font-weight:400;letter-spacing:-.01em;margin-top:22px}
+.mtitle em{font-style:normal;color:var(--accent-ink)}
+.mintro{font-size:15.5px;line-height:1.5;margin-top:16px;font-weight:350}
+.mstack{font-family:var(--f-mono);font-size:12px;line-height:1.6;color:var(--ink-muted);margin-top:14px}
+.mfeat{margin:26px 20px 0;padding:14px 16px 18px}
+.mfeat h3{font-weight:340;font-size:26px;letter-spacing:-.03em;margin:10px 0 4px}
+.mfeat p{font-size:14px;line-height:1.45}
+.mleft{position:absolute;left:8px;top:96px;bottom:0;width:0;border-left:1px dashed var(--line)}
+.m320 .mname{font-size:50px}
+.m320 .mhero{padding:16px 16px 0}
+
+/* ---------- case study ---------- */
+.f-cs{width:640px}
+.f-cs .hdr{padding:0 28px;gap:16px;height:64px}
+.f-cs .hdr-nav a,.f-cs .hdr-nav button{padding:0 9px;font-size:14px}
+.f-cs .ruler{background-position:28px 100%,28px 100%}
+.cs{padding:22px 32px 40px;position:relative}
+.crumb{font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;color:var(--ink-muted)}
+.crumb a{color:var(--ink-muted);text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.crumb .sepr{margin:0 8px;color:var(--ink-muted)}
+.crumb [aria-current]{color:var(--ink)}
+.doc-strip{display:flex;justify-content:space-between;align-items:center;margin:22px 0 0;padding:8px 0;border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line)}
+.cs-title{font-weight:270;font-size:64px;line-height:.95;letter-spacing:-.045em;font-variation-settings:"SHRP" 100;margin:26px 0 0}
+.cs-label{display:flex;align-items:center;gap:12px;margin-top:22px}
+.cs-lede{font-size:19px;line-height:1.45;font-weight:350;margin-top:18px;max-width:540px}
+.sect{display:grid;grid-template-columns:96px 1fr;column-gap:24px;margin-top:30px;position:relative}
+.sect .sn{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-ink);padding-top:3px;border-top:1px solid var(--wire)}
+.sect .sn span{display:block;color:var(--ink-muted);margin-top:4px}
+.sect .sb{border-top:1px solid var(--line);padding-top:10px}
+.sect .sb p{font-size:15.5px;line-height:1.55}
+.sect .note{margin-top:14px;font-family:var(--f-mono);font-size:10.5px;line-height:1.55;letter-spacing:.03em;color:var(--ink-muted);text-transform:none;border-left:2px solid var(--signal);padding-left:8px}
+.outs{list-style:none;counter-reset:o}
+.outs li{display:grid;grid-template-columns:44px 1fr;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+.outs li:first-child{padding-top:0}
+.outs li::before{counter-increment:o;content:"O-0" counter(o);font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--accent-ink)}
+.reg-tbl{width:100%;border-collapse:collapse}
+.reg-tbl th{text-align:left;font-family:var(--f-mono);font-weight:400;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted);padding:0 0 8px;border-bottom:1px solid var(--line-strong)}
+.reg-tbl td{padding:12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.reg-tbl td.no{font-family:var(--f-mono);font-size:12px;color:var(--ink-muted);width:40px;padding-top:14px}
+.reg-tbl .d{font-size:15px;line-height:1.35;font-weight:500;letter-spacing:-.005em}
+.reg-tbl .r{font-size:14px;line-height:1.45;color:var(--ink-muted);margin-top:3px}
+.reg-tbl td.ref{width:112px;text-align:right;padding-top:12px;padding-left:12px}
+.pn{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:12px;letter-spacing:.05em;color:var(--accent-ink);text-decoration:none;border:1px solid var(--line-strong);padding:4px 7px;white-space:nowrap}
+.pn::after{content:"→";font-size:11px}
+.pn.none{color:var(--ink-muted);border-style:dashed}
+.pn.none::after{content:none}
+.evid{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin-top:2px}
+
+/* ---------- states ---------- */
+.f-state{width:640px}
+.lai{display:flex;align-items:center;gap:12px;margin:26px 0 18px;padding:10px 12px;border:1px solid var(--line-strong);background:var(--surface-raised)}
+.lai .code{font-family:var(--f-mono);font-size:11px;font-weight:500;letter-spacing:.1em;border:1px solid currentColor;padding:2px 6px;color:var(--accent-ink)}
+.lai p{font-size:14.5px;font-weight:500}
+.wl{margin-top:26px;border-top:1px solid var(--line-strong)}
+.wl a.item{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.lt{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.06em;color:var(--ink-muted);border:1px solid var(--line-strong);padding:2px 6px;white-space:nowrap}
+.focus-spec{display:flex;flex-direction:column;gap:14px;padding:22px 28px 26px}
+
+/* ---------- tokens ---------- */
+.tok{width:640px;padding:26px 28px 30px}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.sw div{border:1px solid var(--line-strong);background:var(--surface-raised)}
+.sw i{display:block;height:44px;border-bottom:1px solid var(--line)}
+.sw span{display:block;padding:6px 8px 8px;font-family:var(--f-mono);font-size:10.5px;line-height:1.45;color:var(--ink)}
+.sw span b{display:block;font-weight:500;color:var(--ink-muted);letter-spacing:.06em;text-transform:uppercase;font-size:9.5px}
+.ct{width:100%;border-collapse:collapse;margin-top:20px}
+.ct th,.ct td{text-align:left;padding:6px 0;border-bottom:1px solid var(--line);font-family:var(--f-mono);font-size:11.5px}
+.ct th{font-weight:400;color:var(--ink-muted);letter-spacing:.08em;text-transform:uppercase;font-size:10px;border-bottom-color:var(--line-strong)}
+.ct td.n{text-align:right}
+.ct td.p{text-align:right;color:var(--ink-muted)}
+.ct .chip{display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:8px;border:1px solid var(--line-strong)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="regm" viewBox="0 0 26 26"><circle cx="13" cy="13" r="7" fill="none" stroke="currentColor"/><path d="M13 0v26M0 13h26" stroke="currentColor"/><circle cx="13" cy="13" r="2" fill="currentColor"/></symbol>
+  <symbol id="mark" viewBox="0 0 22 22"><rect x=".5" y=".5" width="21" height="21" fill="none" stroke="currentColor"/><path d="M.5 21.5 21.5 .5" stroke="currentColor"/><circle cx="11" cy="11" r="4" fill="none" stroke="currentColor"/></symbol>
+  <symbol id="theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/><path d="M10 0v2.2M10 17.8V20M0 10h2.2M17.8 10H20" stroke="currentColor" stroke-width="1.2"/></symbol>
+</svg>
+
+<main class="canvas">
+
+<!-- ============ 1. DIRECTION HEADER ============ -->
+<section class="dh">
+  <div>
+    <div class="dh-kicker">Visual direction A of 4 · Portfolio CMS · public site</div>
+    <h1>Schematic</h1>
+    <div class="dh-int" aria-label="Cyberpunk intensity 2 of 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><span>Cyberpunk intensity 2/5</span></div>
+    <p style="font-size:13.5px;color:#cfcfcf;margin-top:12px;max-width:380px;line-height:1.5">2/5 = the futurism lives in precision and annotation, not in glow. One cyan line colour, one warm signal, no bloom.</p>
+  </div>
+  <div>
+    <p class="lead">The page is drawn like an exploded engineering drawing of one person's work: a measured name, callouts that label role and stack, a marginalia column, and a drawing title block. That speaks the Engineering Manager's own language. Rigour is shown, not claimed. The cyberpunk edge comes from blueprint-at-night atmosphere, Geologica's sharp ink-traps at display size and HUD-style annotation used to <em>reveal internals</em> (type specs, document IDs, decision registers) rather than to decorate. Daylight turns the same drawing into a premium printed technical sheet: graphite ink, blueprint-blue linework and section hatching for depth.</p>
+    <dl>
+      <dt>Typefaces</dt><dd>Geologica (variable, wght 200–700, sharpness axis SHRP 100 at display sizes) for display and text · IBM Plex Mono 400/500 for annotations. Cyrillic ✓ verified (css2 API returns cyrillic + cyrillic-ext for both). Fallbacks: IBM Plex Sans → system-ui; ui-monospace → Menlo.</dd>
+      <dt>Static identity carriers</dt><dd>Ruler-ticked header rule · dimension lines and crop marks around the name · lettered callouts with leader lines · marginalia column with FIG./§ numbering · title block (DRAWN / REV / SHEET) · decision register with ADR part numbers · 16/80 px construction grid · section hatching as Light-theme depth.</dd>
+      <dt>Expensive effects</dt><dd>None heavy. Used: 4-layer CSS gradient grid + 1–2 radial gradients (haze), one soft box-shadow on raised cards in Dark. No blur, no backdrop-filter, no glow, no animation. Cut first: radial haze, then the 16 px minor grid. Identity survives both cuts.</dd>
+      <dt>Risks</dt><dd>Main risk: it can read as too quiet, like an architecture firm or a documentation template, and under-deliver the cyberpunk ask. The dark blueprint, cyan linework and sharpened display type carry the edge. If that is not enough, raise intensity with a lit cyan edge on the active section, not with glow. Second risk: annotation overload. Every label must say something true (no fake coordinates in production). Third: tiny mono labels at 10–11 px need real-device legibility checks.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ============ 2. DESKTOP DARK ============ -->
+<section class="sec">
+  <div class="sec-h"><span>02 · Homepage hero · desktop</span><span>1280 × 770</span></div>
+  <div class="cap"><b>Dark</b><span>Home · EN · focus shown on “Full profile →”</span></div>
+  <div class="frame f-desk t-dark paper">
+    <header class="hdr">
+      <a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a>
+      <nav class="hdr-nav" aria-label="Primary">
+        <a href="#"><span class="n">01</span>Work</a>
+        <a href="#"><span class="n">02</span>Profile</a>
+        <button type="button" aria-expanded="false"><span class="n">03</span>Contact<span class="plus" aria-hidden="true">+</span></button>
+        <span class="hdr-sep" aria-hidden="true"></span>
+        <a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+      </nav>
+      <button class="theme-btn" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#theme"/></svg></button>
+    </header>
+    <div class="ruler" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="hero-guides" aria-hidden="true">
+        <i class="guide-v" style="left:208px"></i><i class="guide-v" style="left:888px"></i><i class="guide-v" style="left:1240px"></i>
+      </div>
+      <div class="fig mono acc">FIG. 01 · Identity</div>
+      <div class="dimrow"><div class="dim"><span>Display · Geologica 270 · 132 / 119 · SHRP 100</span></div><span class="sheet mono muted">Sheet 01 / 04</span></div>
+
+      <div class="name-margin" aria-hidden="true">
+        <div class="vdim-l"><div>2 lines</div><div>lh 0.90</div><div>tr −45</div></div>
+        <div class="vdim"></div>
+      </div>
+      <div class="name-wrap">
+        <h1 class="name crop"><i class="tl"></i><i class="br"></i><span>Maksym</span><span>Chernenko</span></h1>
+        <div class="intro">
+          <div class="mono acc">§ 0 · Intent</div>
+          <p>I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+        </div>
+      </div>
+
+      <div class="r3-margin" aria-hidden="true">
+        <div class="callout"><span class="k">A</span><span class="t">Role</span><span class="l"></span></div>
+        <div style="height:48px"></div>
+        <div class="callout"><span class="k">B</span><span class="t">Stack</span><span class="l"></span></div>
+      </div>
+      <div class="r3-main">
+        <p class="title">Senior Frontend Engineer, <em>actively expanding into full-stack</em></p>
+        <p class="stack">TypeScript · React · Design systems · Accessibility · Performance<span class="sample">sample</span></p>
+      </div>
+      <div class="r3-aside">
+        <table class="spec">
+          <thead><tr><th colspan="2">§ 1 · Record <span class="sample">sample</span></th></tr></thead>
+          <tbody>
+            <tr><td class="yr">2021–now</td><td>Senior Frontend Engineer<small>Product company, fintech</small></td></tr>
+            <tr><td class="yr">2018–2021</td><td>Frontend Engineer<small>Digital agency</small></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:12px"><a class="link is-focus" href="#">Full profile →</a></p>
+      </div>
+
+      <div class="r4">
+        <div class="coords" aria-hidden="true">
+          <svg class="reg"><use href="#regm"/></svg>
+          <div class="mono muted">DWG 02<br>Featured</div>
+        </div>
+        <article class="card feat">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div class="feat-body">
+            <div class="feat-top"><span class="signal" aria-hidden="true"></span><span class="mono muted">Featured project</span><span class="tag personal">Personal</span></div>
+            <h3>Portfolio CMS</h3>
+            <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+            <div class="feat-meta"><span class="mono muted">Case study · 3 ADRs</span><a class="link" href="#">Read case study →</a></div>
+          </div>
+          <div class="feat-fig" aria-hidden="true">
+            <svg viewBox="0 0 230 150">
+              <text class="svgt" x="0" y="9">Fig. 02 · system</text>
+              <rect class="svgb" x="0" y="24" width="64" height="26"/><text class="svgt i" x="8" y="41">Editor</text>
+              <rect class="svgb" x="83" y="24" width="64" height="26"/><text class="svgt i" x="91" y="41">API</text>
+              <rect class="svgb" x="166" y="24" width="64" height="26"/><text class="svgt i" x="174" y="41">DB</text>
+              <path class="svgl" d="M64 37h19M147 37h19"/>
+              <path class="svgl" d="M115 50v22M115 72H32v14M115 72h83v14"/>
+              <rect class="svgb" x="0" y="86" width="64" height="26"/><text class="svgt i" x="8" y="103">Preview</text>
+              <rect class="svgb" x="83" y="86" width="64" height="26" style="stroke:var(--accent)"/><text class="svgt i" x="91" y="103">Publish</text>
+              <rect class="svgb" x="166" y="86" width="64" height="26"/><text class="svgt i" x="174" y="103">Site</text>
+              <path class="svgl" d="M64 99h19M147 99h19" stroke-dasharray="2 3"/>
+              <circle class="svga" cx="115" cy="72" r="2.5"/>
+              <text class="svgt" x="0" y="140">Edit → Preview → Publish</text>
+            </svg>
+          </div>
+        </article>
+        <div>
+          <div class="tblock" aria-label="Drawing title block">
+            <div class="w"><small>Drawn by</small><span>M. Chernenko</span></div>
+            <div><small>Discipline</small><span>FE → Full-stack</span></div>
+            <div><small>Locale</small><span>EN · УКР</span></div>
+            <div><small>Rev</small><span>2026.11</span></div>
+            <div><small>Scale</small><span>1 : 1</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. DESKTOP LIGHT ============ -->
+<section class="sec">
+  <div class="cap"><b>Light</b><span>Home · EN · same drawing in daylight · focus shown on “Read case study →”</span></div>
+  <div class="frame f-desk t-light paper">
+    <header class="hdr">
+      <a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a>
+      <nav class="hdr-nav" aria-label="Primary">
+        <a href="#"><span class="n">01</span>Work</a>
+        <a href="#"><span class="n">02</span>Profile</a>
+        <button type="button" aria-expanded="false"><span class="n">03</span>Contact<span class="plus" aria-hidden="true">+</span></button>
+        <span class="hdr-sep" aria-hidden="true"></span>
+        <a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+      </nav>
+      <button class="theme-btn" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#theme"/></svg></button>
+    </header>
+    <div class="ruler" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="hero-guides" aria-hidden="true">
+        <i class="guide-v" style="left:208px"></i><i class="guide-v" style="left:888px"></i><i class="guide-v" style="left:1240px"></i>
+      </div>
+      <div class="fig mono acc">FIG. 01 · Identity</div>
+      <div class="dimrow"><div class="dim"><span>Display · Geologica 270 · 132 / 119 · SHRP 100</span></div><span class="sheet mono muted">Sheet 01 / 04</span></div>
+
+      <div class="name-margin" aria-hidden="true">
+        <div class="vdim-l"><div>2 lines</div><div>lh 0.90</div><div>tr −45</div></div>
+        <div class="vdim"></div>
+      </div>
+      <div class="name-wrap">
+        <h1 class="name crop"><i class="tl"></i><i class="br"></i><span>Maksym</span><span>Chernenko</span></h1>
+        <div class="intro">
+          <div class="mono acc">§ 0 · Intent</div>
+          <p>I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+        </div>
+      </div>
+
+      <div class="r3-margin" aria-hidden="true">
+        <div class="callout"><span class="k">A</span><span class="t">Role</span><span class="l"></span></div>
+        <div style="height:48px"></div>
+        <div class="callout"><span class="k">B</span><span class="t">Stack</span><span class="l"></span></div>
+      </div>
+      <div class="r3-main">
+        <p class="title">Senior Frontend Engineer, <em>actively expanding into full-stack</em></p>
+        <p class="stack">TypeScript · React · Design systems · Accessibility · Performance<span class="sample">sample</span></p>
+      </div>
+      <div class="r3-aside">
+        <table class="spec">
+          <thead><tr><th colspan="2">§ 1 · Record <span class="sample">sample</span></th></tr></thead>
+          <tbody>
+            <tr><td class="yr">2021–now</td><td>Senior Frontend Engineer<small>Product company, fintech</small></td></tr>
+            <tr><td class="yr">2018–2021</td><td>Frontend Engineer<small>Digital agency</small></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:12px"><a class="link" href="#">Full profile →</a></p>
+      </div>
+
+      <div class="r4">
+        <div class="coords" aria-hidden="true">
+          <svg class="reg"><use href="#regm"/></svg>
+          <div class="mono muted">DWG 02<br>Featured</div>
+        </div>
+        <article class="card feat">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div class="feat-body">
+            <div class="feat-top"><span class="signal" aria-hidden="true"></span><span class="mono muted">Featured project</span><span class="tag personal">Personal</span></div>
+            <h3>Portfolio CMS</h3>
+            <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+            <div class="feat-meta"><span class="mono muted">Case study · 3 ADRs</span><a class="link is-focus" href="#">Read case study →</a></div>
+          </div>
+          <div class="feat-fig" aria-hidden="true">
+            <svg viewBox="0 0 230 150">
+              <text class="svgt" x="0" y="9">Fig. 02 · system</text>
+              <rect class="svgb" x="0" y="24" width="64" height="26"/><text class="svgt i" x="8" y="41">Editor</text>
+              <rect class="svgb" x="83" y="24" width="64" height="26"/><text class="svgt i" x="91" y="41">API</text>
+              <rect class="svgb" x="166" y="24" width="64" height="26"/><text class="svgt i" x="174" y="41">DB</text>
+              <path class="svgl" d="M64 37h19M147 37h19"/>
+              <path class="svgl" d="M115 50v22M115 72H32v14M115 72h83v14"/>
+              <rect class="svgb" x="0" y="86" width="64" height="26"/><text class="svgt i" x="8" y="103">Preview</text>
+              <rect class="svgb" x="83" y="86" width="64" height="26" style="stroke:var(--accent)"/><text class="svgt i" x="91" y="103">Publish</text>
+              <rect class="svgb" x="166" y="86" width="64" height="26"/><text class="svgt i" x="174" y="103">Site</text>
+              <path class="svgl" d="M64 99h19M147 99h19" stroke-dasharray="2 3"/>
+              <circle class="svga" cx="115" cy="72" r="2.5"/>
+              <text class="svgt" x="0" y="140">Edit → Preview → Publish</text>
+            </svg>
+          </div>
+        </article>
+        <div>
+          <div class="tblock" aria-label="Drawing title block">
+            <div class="w"><small>Drawn by</small><span>M. Chernenko</span></div>
+            <div><small>Discipline</small><span>FE → Full-stack</span></div>
+            <div><small>Locale</small><span>EN · УКР</span></div>
+            <div><small>Rev</small><span>2026.11</span></div>
+            <div><small>Scale</small><span>1 : 1</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. MOBILE ROW ============ -->
+<section class="sec">
+  <div class="sec-h"><span>04 · Mobile · first viewport</span><span>360 × 740 ×3 · 320 stress case</span></div>
+  <div class="row" style="gap:16px">
+    <!-- 360 EN DARK -->
+    <div>
+      <div class="cap"><b>360 · EN · Dark</b></div>
+      <div class="frame f-m t-dark paper">
+        <header class="mh">
+          <div class="mh-r1"><a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a><button class="mh-contact" type="button" aria-expanded="false">Contact<span class="plus" aria-hidden="true">+</span></button></div>
+          <nav class="mh-r2" aria-label="Primary"><a href="#">Work</a><a href="#">Profile</a><span class="sp"></span><a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a><button class="theme-btn" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#theme"/></svg></button></nav>
+        </header>
+        <div class="ruler" aria-hidden="true"></div>
+        <i class="mleft" aria-hidden="true"></i>
+        <div class="mhero">
+          <div class="r"><span class="mono acc">FIG. 01 · Identity</span><span class="mono muted">01/04</span></div>
+          <div class="dim"><span>Geologica 280 · 58</span></div>
+          <h1 class="mname crop"><i class="tl"></i><i class="br"></i><span>Maksym</span><span>Chernenko</span></h1>
+          <p class="mtitle">Senior Frontend Engineer, <em>actively expanding into full-stack</em></p>
+          <p class="mintro">I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+          <p class="mstack">TypeScript · React · Design systems · Accessibility · Performance<span class="sample">sample</span></p>
+        </div>
+        <article class="card mfeat">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div style="display:flex;align-items:center;gap:10px"><span class="signal" aria-hidden="true"></span><span class="mono muted">DWG 02</span><span class="tag personal">Personal</span></div>
+          <h3>Portfolio CMS</h3>
+          <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+        </article>
+      </div>
+    </div>
+    <!-- 360 EN LIGHT -->
+    <div>
+      <div class="cap"><b>360 · EN · Light</b></div>
+      <div class="frame f-m t-light paper">
+        <header class="mh">
+          <div class="mh-r1"><a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a><button class="mh-contact" type="button" aria-expanded="false">Contact<span class="plus" aria-hidden="true">+</span></button></div>
+          <nav class="mh-r2" aria-label="Primary"><a href="#">Work</a><a href="#">Profile</a><span class="sp"></span><a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a><button class="theme-btn" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#theme"/></svg></button></nav>
+        </header>
+        <div class="ruler" aria-hidden="true"></div>
+        <i class="mleft" aria-hidden="true"></i>
+        <div class="mhero">
+          <div class="r"><span class="mono acc">FIG. 01 · Identity</span><span class="mono muted">01/04</span></div>
+          <div class="dim"><span>Geologica 280 · 58</span></div>
+          <h1 class="mname crop"><i class="tl"></i><i class="br"></i><span>Maksym</span><span>Chernenko</span></h1>
+          <p class="mtitle">Senior Frontend Engineer, <em>actively expanding into full-stack</em></p>
+          <p class="mintro">I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+          <p class="mstack">TypeScript · React · Design systems · Accessibility · Performance<span class="sample">sample</span></p>
+        </div>
+        <article class="card mfeat">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div style="display:flex;align-items:center;gap:10px"><span class="signal" aria-hidden="true"></span><span class="mono muted">DWG 02</span><span class="tag personal">Personal</span></div>
+          <h3>Portfolio CMS</h3>
+          <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+        </article>
+      </div>
+    </div>
+    <!-- 360 UK LIGHT -->
+    <div lang="uk">
+      <div class="cap"><b>360 · УКР · Light</b></div>
+      <div class="frame f-m t-light paper">
+        <header class="mh">
+          <div class="mh-r1"><a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Максим Черненко</a><button class="mh-contact" type="button" aria-expanded="false">Контакти<span class="plus" aria-hidden="true">+</span></button></div>
+          <nav class="mh-r2" aria-label="Основна навігація"><a href="#">Роботи</a><a href="#">Профіль</a><span class="sp"></span><a class="lang" href="#" lang="en" aria-label="Перейти англійською">EN</a><button class="theme-btn" type="button" aria-label="Увімкнути темну тему"><svg aria-hidden="true"><use href="#theme"/></svg></button></nav>
+        </header>
+        <div class="ruler" aria-hidden="true"></div>
+        <i class="mleft" aria-hidden="true"></i>
+        <div class="mhero">
+          <div class="r"><span class="mono acc">РИС. 01 · Автор</span><span class="mono muted">01/04</span></div>
+          <div class="dim"><span>Geologica 280 · 58</span></div>
+          <h1 class="mname crop"><i class="tl"></i><i class="br"></i><span>Максим</span><span>Черненко</span></h1>
+          <p class="mtitle">Senior Frontend Engineer, <em>розвиваюся у full-stack</em></p>
+          <p class="mintro">Створюю інтерфейси, які витримують реальні обмеження, і показую рішення, що стоять за ними.</p>
+          <p class="mstack">TypeScript · React · Дизайн-системи · Доступність · Продуктивність<span class="sample">зразок</span></p>
+        </div>
+        <article class="card mfeat">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div style="display:flex;align-items:center;gap:10px"><span class="signal" aria-hidden="true"></span><span class="mono muted">КРС 02</span><span class="tag personal">Особистий</span></div>
+          <h3>Portfolio CMS</h3>
+          <p>Двомовне портфоліо на власній однокористувацькій CMS, створене й підтримуване від початку до кінця.</p>
+        </article>
+      </div>
+    </div>
+    <!-- 320 UK DARK -->
+    <div lang="uk">
+      <div class="cap"><b>320 · УКР · Dark</b><span>stress · overflow visible</span></div>
+      <div class="frame f-m320 m320 ovf t-dark paper">
+        <header class="mh">
+          <div class="mh-r1"><a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Максим Черненко</a><button class="mh-contact" type="button" aria-expanded="false">Контакти<span class="plus" aria-hidden="true">+</span></button></div>
+          <nav class="mh-r2" aria-label="Основна навігація"><a href="#">Роботи</a><a href="#">Профіль</a><span class="sp"></span><a class="lang" href="#" lang="en" aria-label="Перейти англійською">EN</a><button class="theme-btn" type="button" aria-label="Увімкнути світлу тему"><svg aria-hidden="true"><use href="#theme"/></svg></button></nav>
+        </header>
+        <div class="ruler" aria-hidden="true"></div>
+        <div class="mhero">
+          <div class="r"><span class="mono acc">РИС. 01 · Автор</span><span class="mono muted">01/04</span></div>
+          <div class="dim"><span>Geologica 280 · 50</span></div>
+          <h1 class="mname crop"><i class="tl"></i><i class="br"></i><span>Максим</span><span>Черненко</span></h1>
+          <p class="mtitle">Senior Frontend Engineer, <em>розвиваюся у full-stack</em></p>
+          <p class="mintro">Створюю інтерфейси, які витримують реальні обмеження, і показую рішення, що стоять за ними.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. CASE STUDY ============ -->
+<section class="sec">
+  <div class="sec-h"><span>05 · Case study fragment · desktop</span><span>2 × 640</span></div>
+  <div class="row">
+  <!-- CS DARK -->
+  <div>
+    <div class="cap"><b>Dark</b><span>Case study · EN</span></div>
+    <div class="frame f-cs t-dark paper">
+      <header class="hdr">
+        <a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a>
+        <nav class="hdr-nav" aria-label="Primary">
+          <a href="#" aria-current="page">Work</a><a href="#">Profile</a>
+          <button type="button" aria-expanded="false">Contact<span class="plus" aria-hidden="true">+</span></button>
+          <a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        </nav>
+        <button class="theme-btn" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#theme"/></svg></button>
+      </header>
+      <div class="ruler" aria-hidden="true"></div>
+      <div class="cs">
+        <nav class="crumb" aria-label="Breadcrumb"><a href="#">Work</a><span class="sepr" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sepr" aria-hidden="true">›</span><span aria-current="page">Case study</span></nav>
+        <div class="doc-strip"><span class="mono acc">DOC CS-01 · Case study</span><span class="mono muted">Rev 2026.11 · 3 ADRs</span></div>
+        <div class="cs-label"><span class="tag personal">Personal</span><span class="mono muted">Evidence label</span></div>
+        <h1 class="cs-title">Portfolio CMS</h1>
+        <p class="cs-lede"><span class="mono acc" style="display:block;margin-bottom:6px">§ 1 · Summary</span>A bilingual portfolio and the single-user CMS behind it, designed, built and operated end to end.</p>
+
+        <div class="sect"><div class="sn">§ 2<span>Role</span></div><div class="sb"><p>Sole engineer: product, UX, frontend, backend API, database, CI/CD.</p></div></div>
+        <div class="sect"><div class="sn">§ 3<span>Problem</span></div><div class="sb"><p>Recent commercial work is under NDA. The site must show real engineering judgement without exposing it, and give its author a real backend to own.</p></div></div>
+        <div class="sect"><div class="sn">§ 4<span>Outcomes</span><p class="note">Budgets are targets, not measurements.</p></div><div class="sb">
+          <ul class="outs">
+            <li>Edit → Preview → Publish on real infrastructure</li>
+            <li>WCAG 2.2 AA in both themes and both languages</li>
+            <li>Mobile performance budget: LCP ≤ 2.5 s, CLS ≤ 0.1</li>
+          </ul></div></div>
+        <div class="sect"><div class="sn">§ 5<span>Decisions</span></div><div class="sb" style="border-top:0;padding-top:0">
+          <table class="reg-tbl">
+            <thead><tr><th>No.</th><th>Decision · rationale</th><th style="text-align:right">Ref.</th></tr></thead>
+            <tbody>
+              <tr><td class="no">D-1</td><td><div class="d">Custom single-user CMS instead of a headless SaaS</div><div class="r">Owning the backend is half the point.</div></td><td class="ref"><a class="pn" href="#">ADR-001</a></td></tr>
+              <tr><td class="no">D-2</td><td><div class="d">Managed auth provider instead of custom authentication</div><div class="r">MFA and recovery are too security-critical to reinvent.</div></td><td class="ref"><a class="pn" href="#">ADR-002</a></td></tr>
+              <tr><td class="no">D-3</td><td><div class="d">Light and Dark as two lighting conditions of one system</div><div class="r">Neither theme is a reduced variant of the other.</div></td><td class="ref"><a class="pn" href="#">ADR-003</a></td></tr>
+              <tr><td class="no">D-4</td><td><div class="d">Explicit Save; no autosave in the first release</div><div class="r">Predictable state beats convenience for a burst-use CMS.</div></td><td class="ref"><span class="pn none">No ADR</span></td></tr>
+            </tbody>
+          </table></div></div>
+        <div class="sect"><div class="sn">§ 6<span>Evidence</span></div><div class="sb" style="border-top:0;padding-top:0">
+          <div class="card evid"><span style="font-size:14.5px">Accessibility test results<span class="mono muted" style="display:block;margin-top:2px">Both themes · EN + УКР</span></span><a class="link" href="#">View results →</a></div></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- CS LIGHT -->
+  <div>
+    <div class="cap"><b>Light</b><span>Case study · EN</span></div>
+    <div class="frame f-cs t-light paper">
+      <header class="hdr">
+        <a class="hdr-name" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>Maksym Chernenko</a>
+        <nav class="hdr-nav" aria-label="Primary">
+          <a href="#" aria-current="page">Work</a><a href="#">Profile</a>
+          <button type="button" aria-expanded="false">Contact<span class="plus" aria-hidden="true">+</span></button>
+          <a class="lang" href="#" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        </nav>
+        <button class="theme-btn" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#theme"/></svg></button>
+      </header>
+      <div class="ruler" aria-hidden="true"></div>
+      <div class="cs">
+        <nav class="crumb" aria-label="Breadcrumb"><a href="#">Work</a><span class="sepr" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sepr" aria-hidden="true">›</span><span aria-current="page">Case study</span></nav>
+        <div class="doc-strip"><span class="mono acc">DOC CS-01 · Case study</span><span class="mono muted">Rev 2026.11 · 3 ADRs</span></div>
+        <div class="cs-label"><span class="tag personal">Personal</span><span class="mono muted">Evidence label</span></div>
+        <h1 class="cs-title">Portfolio CMS</h1>
+        <p class="cs-lede"><span class="mono acc" style="display:block;margin-bottom:6px">§ 1 · Summary</span>A bilingual portfolio and the single-user CMS behind it, designed, built and operated end to end.</p>
+
+        <div class="sect"><div class="sn">§ 2<span>Role</span></div><div class="sb"><p>Sole engineer: product, UX, frontend, backend API, database, CI/CD.</p></div></div>
+        <div class="sect"><div class="sn">§ 3<span>Problem</span></div><div class="sb"><p>Recent commercial work is under NDA. The site must show real engineering judgement without exposing it, and give its author a real backend to own.</p></div></div>
+        <div class="sect"><div class="sn">§ 4<span>Outcomes</span><p class="note">Budgets are targets, not measurements.</p></div><div class="sb">
+          <ul class="outs">
+            <li>Edit → Preview → Publish on real infrastructure</li>
+            <li>WCAG 2.2 AA in both themes and both languages</li>
+            <li>Mobile performance budget: LCP ≤ 2.5 s, CLS ≤ 0.1</li>
+          </ul></div></div>
+        <div class="sect"><div class="sn">§ 5<span>Decisions</span></div><div class="sb" style="border-top:0;padding-top:0">
+          <table class="reg-tbl">
+            <thead><tr><th>No.</th><th>Decision · rationale</th><th style="text-align:right">Ref.</th></tr></thead>
+            <tbody>
+              <tr><td class="no">D-1</td><td><div class="d">Custom single-user CMS instead of a headless SaaS</div><div class="r">Owning the backend is half the point.</div></td><td class="ref"><a class="pn" href="#">ADR-001</a></td></tr>
+              <tr><td class="no">D-2</td><td><div class="d">Managed auth provider instead of custom authentication</div><div class="r">MFA and recovery are too security-critical to reinvent.</div></td><td class="ref"><a class="pn" href="#">ADR-002</a></td></tr>
+              <tr><td class="no">D-3</td><td><div class="d">Light and Dark as two lighting conditions of one system</div><div class="r">Neither theme is a reduced variant of the other.</div></td><td class="ref"><a class="pn" href="#">ADR-003</a></td></tr>
+              <tr><td class="no">D-4</td><td><div class="d">Explicit Save; no autosave in the first release</div><div class="r">Predictable state beats convenience for a burst-use CMS.</div></td><td class="ref"><span class="pn none">No ADR</span></td></tr>
+            </tbody>
+          </table></div></div>
+        <div class="sect"><div class="sn">§ 6<span>Evidence</span></div><div class="sb" style="border-top:0;padding-top:0">
+          <div class="card evid"><span style="font-size:14.5px">Accessibility test results<span class="mono muted" style="display:block;margin-top:2px">Both themes · EN + УКР</span></span><a class="link" href="#">View results →</a></div></div></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- ============ 6. STATE VARIANTS ============ -->
+<section class="sec">
+  <div class="sec-h"><span>06 · State variants</span><span>Ukrainian fragment · Commercial label · focus</span></div>
+  <div class="row">
+    <!-- UK fragment LIGHT -->
+    <div lang="uk">
+      <div class="cap"><b>Light</b><span>Case study intro in Ukrainian → English-only body</span></div>
+      <div class="frame f-state t-light paper">
+        <div class="cs">
+          <nav class="crumb" aria-label="Навігаційний ланцюжок"><a href="#">Роботи</a><span class="sepr" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sepr" aria-hidden="true">›</span><span aria-current="page">Кейс</span></nav>
+          <div class="cs-label"><span class="tag personal">Особистий</span><span class="mono muted">Тип доказу</span></div>
+          <h1 class="cs-title" style="font-size:52px;margin-top:18px">Portfolio CMS</h1>
+          <p class="cs-lede"><span class="mono acc" style="display:block;margin-bottom:6px">§ 1 · Підсумок</span>Двомовне портфоліо й однокористувацька CMS, на якій воно працює: спроєктовані, створені та підтримувані від початку до кінця.</p>
+          <div class="sect"><div class="sn">§ 2<span>Роль</span></div><div class="sb"><p>Єдиний інженер: продукт, UX, фронтенд, бекенд API, база даних, CI/CD.</p></div></div>
+          <div class="sect"><div class="sn">§ 3<span>Проблема</span></div><div class="sb"><p>Нещодавня комерційна робота під NDA. Сайт має показати справжнє інженерне мислення, не розкриваючи її, і дати авторові власний бекенд, за який він відповідає.</p></div></div>
+          <div class="lai" role="note"><span class="code" aria-hidden="true">EN</span><p>Далі текст англійською</p></div>
+          <div class="sect" style="margin-top:0" lang="en"><div class="sn">§ 4<span>Context</span></div><div class="sb"><p>The CMS is deliberately single-user. That constraint removes roles and collaboration, and leaves the parts worth owning: the content model, a preview that matches production, and a publish step that cannot half-succeed.<span class="sample" lang="uk">зразок</span></p></div></div>
+          <div class="wl">
+            <div class="mono muted" style="padding:10px 0 2px">Роботи · пов’язані рішення</div>
+            <a class="item" href="#"><span class="pn" style="padding:3px 6px">ADR-001</span><span style="font-size:14.5px;line-height:1.35">Власна однокористувацька CMS замість headless SaaS</span><span class="lt">англійською</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Commercial DARK + focus specimens -->
+    <div>
+      <div class="cap"><b>Dark</b><span>Commercial label · title block card</span></div>
+      <div class="frame f-state t-dark paper" style="padding:28px">
+        <article class="card" style="padding:0">
+          <i class="cb tl"></i><i class="cb br"></i>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line-strong)"><span class="mono acc">DWG 03 · Project</span><span class="mono muted">Rev — · Sheet 02/04</span></div>
+          <div style="padding:18px 18px 20px">
+            <span class="tag commercial">Commercial</span>
+            <h3 style="font-weight:330;font-size:32px;letter-spacing:-.03em;line-height:1.08;margin-top:14px;font-variation-settings:'SHRP' 100">Product company, fintech<span class="sample">sample</span></h3>
+            <p class="muted" style="font-size:14px;margin-top:4px">Senior Frontend Engineer · 2021–present</p>
+            <div style="display:grid;grid-template-columns:96px 1fr;gap:16px;margin-top:18px;padding-top:12px;border-top:1px solid var(--line)">
+              <span class="mono acc" style="padding-top:2px">Evidence<br><span class="muted">nature</span></span>
+              <p style="font-size:14.5px;line-height:1.5">Commercial work under NDA. Client details are anonymized, diagrams are simplified originals, and metrics appear only where approved.</p>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="cap" style="margin-top:22px"><b>Focus states</b><span>2 px ring · 3 px offset · one link per theme</span></div>
+      <div class="row" style="gap:0">
+        <div class="frame t-dark paper focus-spec" style="width:320px">
+          <span class="mono muted">Dark · focus #4FD8EB</span>
+          <p><a class="link is-focus" href="#">Full profile →</a></p>
+          <span class="mono muted" style="text-transform:none;letter-spacing:.02em">Ring vs surface 11.46:1</span>
+        </div>
+        <div class="frame t-light paper focus-spec" style="width:320px">
+          <span class="mono muted">Light · focus #0B5C8C</span>
+          <p><a class="link is-focus" href="#">Read case study →</a></p>
+          <span class="mono muted" style="text-transform:none;letter-spacing:.02em">Ring vs surface 6.37:1</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. TOKENS & CONTRAST ============ -->
+<section class="sec">
+  <div class="sec-h"><span>07 · Tokens &amp; contrast</span><span>WCAG 2.x relative luminance · computed by script</span></div>
+  <div class="row">
+    <div class="frame t-dark tok paper">
+      <div class="mono acc">Dark · blueprint at night</div>
+      <div class="sw">
+        <div><i style="background:#070D16"></i><span><b>surface</b>#070D16</span></div>
+        <div><i style="background:#0D1724"></i><span><b>surface-raised</b>#0D1724</span></div>
+        <div><i style="background:#E3EBF3"></i><span><b>ink</b>#E3EBF3</span></div>
+        <div><i style="background:#93A6BA"></i><span><b>ink-muted</b>#93A6BA</span></div>
+        <div><i style="background:#4FD8EB"></i><span><b>accent · focus</b>#4FD8EB</span></div>
+        <div><i style="background:#7CE0EE"></i><span><b>accent-ink · personal</b>#7CE0EE</span></div>
+        <div><i style="background:#FFB65C"></i><span><b>label-commercial</b>#FFB65C</span></div>
+        <div><i style="background:#FF8A3D"></i><span><b>signal (fill)</b>#FF8A3D</span></div>
+        <div><i style="background:#1B3042"></i><span><b>line (decor.)</b>#1B3042</span></div>
+        <div><i style="background:#48728C"></i><span><b>line-strong (UI)</b>#48728C</span></div>
+      </div>
+      <table class="ct">
+        <thead><tr><th>Pair</th><th style="text-align:right">surface</th><th style="text-align:right">raised</th><th style="text-align:right">Use / req.</th></tr></thead>
+        <tbody id="ct-dark">
+          <tr><td><i class="chip" style="background:#E3EBF3"></i>ink</td><td class="n">16.18</td><td class="n">14.97</td><td class="p">body ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#93A6BA"></i>ink-muted</td><td class="n">7.79</td><td class="n">7.21</td><td class="p">small text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#4FD8EB"></i>accent / focus</td><td class="n">11.46</td><td class="n">10.60</td><td class="p">ring ≥3</td></tr>
+          <tr><td><i class="chip" style="background:#7CE0EE"></i>accent-ink · personal</td><td class="n">12.76</td><td class="n">11.80</td><td class="p">text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#FFB65C"></i>label-commercial</td><td class="n">11.22</td><td class="n">10.38</td><td class="p">text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#48728C"></i>line-strong</td><td class="n">3.77</td><td class="n">3.49</td><td class="p">UI bound. ≥3</td></tr>
+          <tr><td><i class="chip" style="background:#FF8A3D"></i>signal</td><td class="n">8.31</td><td class="n">7.69</td><td class="p">fill only</td></tr>
+          <tr><td><i class="chip" style="background:#1B3042"></i>line</td><td class="n">1.44</td><td class="n">1.33</td><td class="p">decorative only</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="frame t-light tok paper">
+      <div class="mono acc">Light · drafting paper in daylight</div>
+      <div class="sw">
+        <div><i style="background:#EEF2F3"></i><span><b>surface</b>#EEF2F3</span></div>
+        <div><i style="background:#F8FAFA"></i><span><b>surface-raised</b>#F8FAFA</span></div>
+        <div><i style="background:#121A23"></i><span><b>ink</b>#121A23</span></div>
+        <div><i style="background:#4D5966"></i><span><b>ink-muted</b>#4D5966</span></div>
+        <div><i style="background:#2C7DA8"></i><span><b>accent (lines)</b>#2C7DA8</span></div>
+        <div><i style="background:#0B4F75"></i><span><b>accent-ink · personal</b>#0B4F75</span></div>
+        <div><i style="background:#0B5C8C"></i><span><b>focus</b>#0B5C8C</span></div>
+        <div><i style="background:#8A4700"></i><span><b>label-commercial</b>#8A4700</span></div>
+        <div><i style="background:#E0531F"></i><span><b>signal (fill)</b>#E0531F</span></div>
+        <div><i style="background:#C5CFD6"></i><span><b>line (decor.)</b>#C5CFD6</span></div>
+        <div><i style="background:#7A8894"></i><span><b>line-strong (UI)</b>#7A8894</span></div>
+      </div>
+      <table class="ct">
+        <thead><tr><th>Pair</th><th style="text-align:right">surface</th><th style="text-align:right">raised</th><th style="text-align:right">Use / req.</th></tr></thead>
+        <tbody id="ct-light">
+          <tr><td><i class="chip" style="background:#121A23"></i>ink</td><td class="n">15.55</td><td class="n">16.74</td><td class="p">body ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#4D5966"></i>ink-muted</td><td class="n">6.34</td><td class="n">6.83</td><td class="p">small text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#0B4F75"></i>accent-ink · personal</td><td class="n">7.80</td><td class="n">8.39</td><td class="p">text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#8A4700"></i>label-commercial</td><td class="n">6.25</td><td class="n">6.72</td><td class="p">text ≥4.5</td></tr>
+          <tr><td><i class="chip" style="background:#0B5C8C"></i>focus</td><td class="n">6.37</td><td class="n">6.86</td><td class="p">ring ≥3</td></tr>
+          <tr><td><i class="chip" style="background:#2C7DA8"></i>accent</td><td class="n">4.04</td><td class="n">4.35</td><td class="p">lines/fills, never text</td></tr>
+          <tr><td><i class="chip" style="background:#7A8894"></i>line-strong</td><td class="n">3.23</td><td class="n">3.47</td><td class="p">UI bound. ≥3</td></tr>
+          <tr><td><i class="chip" style="background:#E0531F"></i>signal</td><td class="n">3.43</td><td class="n">3.69</td><td class="p">fill only, never text</td></tr>
+          <tr><td><i class="chip" style="background:#C5CFD6"></i>line</td><td class="n">1.40</td><td class="n">1.51</td><td class="p">decorative only</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

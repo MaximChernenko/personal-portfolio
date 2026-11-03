@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineered Megastructure</title>
+<!--
+  C x D CONVERGENCE: "Engineered Megastructure". Static design-exploration mock. No JS, inline CSS only.
+  Fonts verified via the Google Fonts css2 API with a desktop Chrome UA: every family returns
+  /* cyrillic */ and /* cyrillic-ext */ blocks. Ukrainian letterforms (д т в ж к Д Л ґ є ї) checked by eye.
+
+  BILINGUAL SIGNAGE RULE
+    - Dual-script micro-labels: at most one per major section. The secondary-language half is
+      <span lang="…" aria-hidden="true">, so it renders with the right language and is never announced twice.
+    - In Ukrainian UI the order flips (Ukrainian first, English secondary).
+    - The level strip is aria-hidden as a whole: the breadcrumb and <title> carry the same information.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@800&family=Fira+Sans:wght@400;600&family=Martian+Mono:wdth,wght@75..112.5,400..600&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   TOKENS · DARK  "night megastructure"
+     surface            #0b0d10   page ground (faint structural grid #11151a on top)
+     surface-raised     #15191e   plates, readout, platforms
+     plane              #11151a   layered plane / offset slab
+     deep               #07090b   evidence board face
+     band               #171c22   monumental title band
+     ink                #ebece8   primary text
+     ink-muted          #9da5ad   secondary text, mono labels
+     accent (signal)    #ffc21a   amber-yellow: plates and fills only, max 2 per view
+     accent-ink         #120d02   ink on signal fills
+     signal-text        #ffc94a   signal used as text (labels on dark only)
+     data               #86dcec   ice-cyan: links, readout values, connectors
+     line               #252b32   decorative hairline / minor ticks
+     line-strong        #67727d   UI component boundaries, major ticks
+     focus              #86dcec   2px ring, 3px offset
+     marker             #ff5545   tiny level marker only
+     label-personal     #86dcec   outline tag
+     label-commercial   #ffc94a   outline tag
+
+   TOKENS · LIGHT  "daylight megastructure"
+     surface            #e4e6e5   pale concrete / aluminium (sheen #eff1f0 → #d9dcdc, worst case #d9dcdc)
+     surface-raised     #f7f7f5   plates
+     plane              #eceeed   inner plane
+     deep               #f2f3f1   evidence board face
+     band / graphite    #1a1d21   monumental title band, plate frames, index cells
+     ink                #121417   black monumental type
+     ink-muted          #454b52
+     accent (signal)    #f7b81b   FILLS ONLY, always framed in graphite
+     accent-ink         #141005   ink on signal fills
+     signal-text        #7a4a00   deep amber-brown text
+     data               #0b5d66   deep teal: links, readout values, connectors
+     line               #a8adb1   engraved hairline (paired with #ffffff highlight)
+     line-strong        #5c656e   UI component boundaries, major ticks
+     focus              #0b5d66   2px ring, 3px offset
+     marker             #c0281f   tiny level marker only
+     label-personal     #0b5d66   outline tag
+     label-commercial   #7a4a00   outline tag
+     band-ink           #f3f3f0   text on graphite band
+     band-signal        #f7b81b   signal text on graphite band
+   ===================================================================== */
+:root{
+  --f-disp:'Fira Sans Extra Condensed','Arial Narrow','Roboto Condensed',sans-serif;
+  --f-text:'Fira Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+  --f-mono:'Martian Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#2a2a2a;color:#e4e4e2;font-family:var(--f-text);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+h1,h2,h3,h4,p,dl,dd,ol,ul,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nw{white-space:nowrap}
+
+/* ---------- presentation canvas ---------- */
+.canvas{width:1500px;margin:0 auto;padding:56px 0 110px}
+.cap{font:500 11px/1.45 var(--f-mono);font-stretch:87.5%;letter-spacing:.06em;text-transform:uppercase;color:#c4c4c0;margin:0 0 10px}
+.cap b{color:#fff;font-weight:600;margin-right:10px}
+.cap span{color:#9a9a96;margin-left:8px}
+.note{font:400 13.5px/1.55 var(--f-text);color:#cfcfcb;margin-top:12px}
+.note b{color:#fff;font-weight:600}
+.block{margin-top:72px}
+.row{display:flex;gap:20px;align-items:flex-start}
+
+/* ---------- themes ---------- */
+.th-dark{
+  --surface:#0b0d10;--surface-raised:#15191e;--plane:#11151a;--deep:#07090b;--band:#171c22;--band-ink:#ebece8;--band-signal:#ffc94a;
+  --ink:#ebece8;--ink-muted:#9da5ad;--signal:#ffc21a;--on-signal:#120d02;--signal-text:#ffc94a;
+  --data:#86dcec;--data-u:rgba(134,220,236,.5);--line:#252b32;--line-hi:transparent;--line-strong:#67727d;--frame:#3a444e;
+  --focus:#86dcec;--marker:#ff5545;--label-personal:#86dcec;--label-commercial:#ffc94a;--graphite:#ebece8;
+  --grid:#12161b;
+  --bg:linear-gradient(var(--grid) 1px,transparent 1px) -1px -1px/80px 80px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) -1px -1px/80px 80px,
+       radial-gradient(900px 560px at 84% 10%,rgba(134,220,236,.045),transparent 70%),#0b0d10;
+  --mount:drop-shadow(12px 12px 0 #13171c);
+  --mount-sm:drop-shadow(8px 8px 0 #13171c);
+  --hdr-bg:#0f1215;
+  --engrave:none;
+  color-scheme:dark;
+}
+.th-light{
+  --surface:#e4e6e5;--surface-raised:#f7f7f5;--plane:#eceeed;--deep:#f2f3f1;--band:#1a1d21;--band-ink:#f3f3f0;--band-signal:#f7b81b;
+  --ink:#121417;--ink-muted:#454b52;--signal:#f7b81b;--on-signal:#141005;--signal-text:#7a4a00;
+  --data:#0b5d66;--data-u:rgba(11,93,102,.5);--line:#a8adb1;--line-hi:#ffffff;--line-strong:#5c656e;--frame:#1a1d21;
+  --focus:#0b5d66;--marker:#c0281f;--label-personal:#0b5d66;--label-commercial:#7a4a00;--graphite:#1a1d21;
+  --grid:#d8dbdb;
+  --bg:linear-gradient(104deg,transparent 30%,rgba(255,255,255,.34) 46%,transparent 60%),
+       linear-gradient(var(--grid) 1px,transparent 1px) -1px -1px/80px 80px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) -1px -1px/80px 80px,
+       linear-gradient(178deg,#eff1f0 0%,#e4e6e5 45%,#d9dcdc 100%);
+  --mount:drop-shadow(10px 10px 0 rgba(18,20,23,.2));
+  --mount-sm:drop-shadow(6px 6px 0 rgba(18,20,23,.18));
+  --hdr-bg:#f3f4f2;
+  --engrave:0 1px 0 #ffffff;
+  color-scheme:light;
+}
+.frame{position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--f-text);flex:none}
+.f-desk{width:1280px;height:880px}
+.f-cs{width:1280px}
+.f-m{width:360px;height:740px}
+.f-320{width:320px;height:560px;overflow:visible}
+
+/* ---------- geometry vocabulary: one 45° chamfer ---------- */
+.cf{clip-path:polygon(var(--c,10px) 0,100% 0,100% calc(100% - var(--c,10px)),calc(100% - var(--c,10px)) 100%,0 100%,0 var(--c,10px))}
+.cfb{position:relative;isolation:isolate}
+.cfb::before,.cfb::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.cfb::before{inset:0;background:var(--edge,var(--line-strong));
+  clip-path:polygon(var(--c,10px) 0,100% 0,100% calc(100% - var(--c,10px)),calc(100% - var(--c,10px)) 100%,0 100%,0 var(--c,10px))}
+.cfb::after{inset:var(--bw,1px);background:var(--fill,var(--surface));
+  clip-path:polygon(calc(var(--c,10px) - .6px) 0,100% 0,100% calc(100% - var(--c,10px) + .6px),calc(100% - var(--c,10px) + .6px) 100%,0 100%,0 calc(var(--c,10px) - .6px))}
+.mount{filter:var(--mount)}
+.mount-sm{filter:var(--mount-sm)}
+/* corner brackets: instruments only, never prose */
+.brk{--b:var(--line-strong);--bl:12px;background:
+  linear-gradient(var(--b),var(--b)) 0 0/var(--bl) 1px,linear-gradient(var(--b),var(--b)) 0 0/1px var(--bl),
+  linear-gradient(var(--b),var(--b)) 100% 0/var(--bl) 1px,linear-gradient(var(--b),var(--b)) 100% 0/1px var(--bl),
+  linear-gradient(var(--b),var(--b)) 0 100%/var(--bl) 1px,linear-gradient(var(--b),var(--b)) 0 100%/1px var(--bl),
+  linear-gradient(var(--b),var(--b)) 100% 100%/var(--bl) 1px,linear-gradient(var(--b),var(--b)) 100% 100%/1px var(--bl);
+  background-repeat:no-repeat}
+/* the shared motif: measurement scale */
+.scale{height:10px;border-top:1px solid var(--line);box-shadow:var(--engrave);background:
+  repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 80px) 0 0/100% 10px no-repeat,
+  repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) 0 0/100% 5px no-repeat}
+
+/* ---------- small parts ---------- */
+.k{font:500 10.5px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.k .alt{opacity:.9}
+.lnk{color:var(--data);text-decoration:underline;text-decoration-color:var(--data-u);text-underline-offset:4px;text-decoration-thickness:1px}
+.tag{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 9px 0 8px;--c:6px;--edge:currentColor;--fill:var(--surface-raised);
+  font:600 10px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.tag b{width:6px;height:6px;background:currentColor;display:inline-block}
+.tag-p{color:var(--label-personal)}
+.tag-c{color:var(--label-commercial)}
+.sample{display:inline-block;font:600 9px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted);
+  border:1px dashed var(--line-strong);padding:4px 6px 3px;vertical-align:2px;white-space:nowrap}
+.ext{font:500 9.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-muted);border:1px solid var(--line-strong);padding:3px 5px 2px;white-space:nowrap}
+.is-focus,.frame a:focus-visible,.frame button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.mc .is-focus,.mc a:focus-visible,.mc button:focus-visible{outline-offset:1px}
+svg.i{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square}
+
+/* ---------- header (desktop) ---------- */
+.hdr{position:relative;z-index:3;display:flex;align-items:stretch;height:72px;padding-left:48px;background:var(--hdr-bg);border-bottom:1px solid var(--line-strong);box-shadow:var(--engrave)}
+.id{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);min-height:44px}
+.mark{flex:none;width:32px;height:32px;display:grid;place-items:center;background:var(--signal);color:var(--on-signal);--c:8px;
+  font:800 15px/1 var(--f-disp);letter-spacing:.03em}
+.th-light .mark{box-shadow:inset 0 0 0 1.5px var(--graphite)}
+.id-name{font:800 25px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.nav{display:flex;margin-left:auto}
+.nav a{display:flex;align-items:center;padding:0 28px;border-left:1px solid var(--line);text-decoration:none;color:var(--ink);
+  font:800 17px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.07em}
+.nav a[aria-current]{box-shadow:inset 0 -3px 0 var(--signal)}
+.th-light .nav a[aria-current]{box-shadow:inset 0 -3px 0 var(--graphite)}
+.tools{display:flex;align-items:center;gap:8px;padding:0 48px 0 22px;border-left:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 14px 0 16px;text-decoration:none;color:var(--ink);--c:9px;--fill:var(--hdr-bg);
+  font:800 16px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
+.btn svg.i{width:10px;height:10px}
+.lang{display:inline-grid;place-items:center;height:44px;min-width:56px;padding:0 10px;text-decoration:none;color:var(--ink);--c:9px;--fill:var(--hdr-bg);
+  font:600 12.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.08em}
+.theme{width:44px;height:44px;display:grid;place-items:center;--c:9px;--fill:var(--hdr-bg);color:var(--ink)}
+.theme svg{width:18px;height:18px}
+
+/* ---------- level strip: true IA depth, rendered as a scale ---------- */
+.lvl{position:relative;z-index:2;display:flex;align-items:stretch;height:32px;padding:0 48px;border-bottom:1px solid var(--line);box-shadow:var(--engrave);background:var(--surface);
+  font:500 10.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.lvl-k{display:flex;align-items:center;padding-right:16px}
+.lvl-cur{display:flex;align-items:center;gap:10px;padding-right:20px;color:var(--ink)}
+.lvl-cur b{font-weight:600}
+.lvl-cur .alt{color:var(--ink-muted)}
+.lvl-sc{flex:1;display:grid;grid-template-columns:repeat(5,1fr);
+  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) 0 100%/100% 6px no-repeat}
+.lvl-sc>span{position:relative;display:flex;align-items:center;gap:8px;padding-left:9px;border-left:1px solid var(--line-strong);white-space:nowrap}
+.lvl-sc .alt{color:var(--ink-muted);font-weight:500}
+.lvl-sc>span.on{color:var(--ink);font-weight:600}
+.lvl-sc>span.on::before{content:"";position:absolute;left:-2px;top:0;bottom:0;width:3px;background:var(--marker)}
+
+/* ---------- desktop hero ---------- */
+.hero{position:relative;padding:26px 48px 0}
+.kick{display:flex;align-items:center;gap:12px}
+.kick i{width:24px;height:1px;background:var(--line-strong)}
+.name{position:relative;z-index:1;font:800 170px/.8 var(--f-disp);text-transform:uppercase;letter-spacing:-.012em;margin:16px 0 0}
+.name span{display:block}
+.th-light .name{text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.band{position:relative;z-index:1;margin:20px 0 0 -48px;width:900px;min-height:60px;display:flex;align-items:center;padding:0 64px 6px 48px;
+  background:var(--band);color:var(--band-ink);--c:16px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+.th-dark .band{background:#1c2128;box-shadow:inset 0 2px 0 var(--signal)}
+.band::after{content:"";position:absolute;left:48px;right:40px;bottom:0;height:6px;background:
+  repeating-linear-gradient(90deg,rgba(235,236,232,.42) 0 1px,transparent 1px 80px),repeating-linear-gradient(90deg,rgba(235,236,232,.2) 0 1px,transparent 1px 8px) 0 3px/100% 3px no-repeat}
+.band-wrap{filter:var(--mount-sm);position:relative;z-index:1}
+.band p{font:800 28px/1.05 var(--f-disp);text-transform:uppercase;letter-spacing:.022em}
+.band em{font-style:normal;white-space:nowrap;background:linear-gradient(var(--signal),var(--signal)) 0 100%/100% 3px no-repeat;padding-bottom:3px}
+.th-light .band em{color:var(--band-signal);background:none;padding:0}
+.band .idx{display:inline-grid;place-items:center;width:28px;height:22px;margin-right:16px;border:1px solid rgba(255,255,255,.35);vertical-align:4px;
+  font:600 10px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.06em;color:var(--band-ink)}
+.sub{display:grid;grid-template-columns:minmax(0,1fr) 392px;column-gap:64px;margin-top:20px;align-items:start}
+.intro{font:400 20px/1.5 var(--f-text);max-width:600px;color:var(--ink)}
+.xp-line{font:500 11.5px/1.75 var(--f-mono);font-stretch:87.5%;letter-spacing:.02em;color:var(--ink);padding-top:12px;border-top:1px solid var(--line);box-shadow:var(--engrave)}
+.xp-line .k{display:block;margin-bottom:4px}
+
+/* readout instrument, mounted as an illuminated sign plate */
+.ro-mount{position:absolute;z-index:2;right:48px;top:34px;width:392px}
+.ro-glow{position:absolute;left:12px;right:12px;top:0;height:38px;box-shadow:0 0 30px 2px rgba(255,194,26,.26)}
+.th-light .ro-glow{display:none}
+.ro{--c:16px;--edge:var(--frame);--fill:var(--surface-raised)}
+.th-light .ro{--bw:1.5px}
+.ro-h{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 16px 0 26px;background:var(--signal);color:var(--on-signal);
+  font:600 10.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase}
+.ro-h{clip-path:polygon(15px 0,100% 0,100% 100%,0 100%,0 15px)}
+.th-light .ro-h{box-shadow:inset 0 -1.5px 0 var(--graphite)}
+.ro-in{padding:2px 20px 14px}
+.ro-dl>div{display:grid;grid-template-columns:96px 1fr;align-items:baseline;padding:10px 0 9px;background:linear-gradient(90deg,var(--line) 0 55%,transparent 55%) 0 100%/6px 1px repeat-x}
+.ro-dl dt{font:500 10.5px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.ro-dl dd{font:600 17px/1.25 var(--f-text);color:var(--data)}
+.ro-dl dd .ar{color:var(--ink-muted);font-weight:400}
+.ro-sub{display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px}
+.tlx{margin-top:2px}
+.tlx-row{display:grid;grid-template-columns:40% 60%;align-items:end}
+.seg{padding:0 6px 7px 8px;border-left:1px solid var(--line-strong)}
+.seg .r{display:block;font:600 14px/1.22 var(--f-text);color:var(--ink)}
+.seg .o{display:block;font:400 13px/1.3 var(--f-text);color:var(--ink-muted);margin-top:2px}
+.tlx-bar{position:relative;display:grid;grid-template-columns:40% 60%;height:8px}
+.tlx-bar .b1{display:block;height:7px;border:1.2px solid var(--data);border-right:0}
+.tlx-bar .b2{display:block;position:relative;height:8px;background:var(--data);margin-right:12px}
+.tlx-bar .b2::after{content:"";position:absolute;right:-12px;top:-3px;border-left:12px solid var(--signal);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.tlx-sc{position:relative;display:grid;grid-template-columns:40% 60%;height:24px;padding-top:9px;border-top:1px solid var(--line-strong);margin-top:4px;
+  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) 0 0/100% 4px no-repeat;
+  font:500 9.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.04em;color:var(--ink-muted)}
+.tlx-sc span{border-left:1px solid var(--line-strong);margin-top:-9px;padding:9px 0 0 5px}
+.tlx-sc .now{position:absolute;right:0;bottom:2px;border:0;padding:0}
+.more{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font:600 15.5px/1.2 var(--f-text)}
+
+/* featured work: platform row with ADR ports */
+.feat-l{display:flex;align-items:center;gap:14px;margin-top:20px}
+.feat-l .scale{flex:1}
+.feat{display:grid;grid-template-columns:112px minmax(0,1fr) 322px auto;column-gap:30px;align-items:center;margin-top:10px;padding:16px 24px 16px 0;
+  --c:18px;--edge:var(--line-strong);--fill:var(--surface-raised)}
+.th-light .feat{--edge:var(--frame);--bw:1.5px}
+.feat .no{align-self:stretch;display:grid;place-items:center;border-right:1px solid var(--line);font:800 92px/.8 var(--f-disp);color:transparent;-webkit-text-stroke:1.5px var(--line-strong)}
+.feat .meta{display:flex;align-items:center;gap:14px}
+.feat h2{font:800 48px/.92 var(--f-disp);text-transform:uppercase;letter-spacing:.01em;margin:9px 0 6px}
+.feat h2 a{text-decoration:none;color:var(--ink)}
+.feat p{font:400 16px/1.45 var(--f-text);color:var(--ink-muted);max-width:430px}
+.ports{position:relative;display:flex;gap:12px;padding:34px 0 0 18px;background:
+  linear-gradient(var(--line-strong),var(--line-strong)) 0 22px/292px 1px no-repeat,
+  linear-gradient(var(--line-strong),var(--line-strong)) 61px 22px/1px 12px no-repeat,
+  linear-gradient(var(--line-strong),var(--line-strong)) 159px 22px/1px 12px no-repeat,
+  linear-gradient(var(--line-strong),var(--line-strong)) 257px 22px/1px 12px no-repeat}
+.ports .node{position:absolute;left:-4px;top:18px;width:9px;height:9px;background:var(--data);transform:rotate(45deg)}
+.ports .lab{position:absolute;left:18px;top:0}
+.port{display:flex;flex-direction:column;justify-content:center;gap:5px;width:86px;height:50px;padding:0 10px 0 12px;text-decoration:none;
+  --c:9px;--edge:var(--line-strong);--fill:var(--surface)}
+.port .k{font-size:9px}
+.port b{font:600 12.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em;color:var(--data)}
+.cta{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;height:54px;padding:0 18px 0 20px;text-decoration:none;--c:12px;
+  --edge:var(--signal);--fill:var(--signal);color:var(--on-signal);font:800 18px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.th-light .cta{--edge:var(--graphite);--bw:1.5px}
+.cta svg{width:22px;height:14px;stroke-width:2}
+.foot{position:absolute;left:0;right:0;bottom:0;height:58px;display:flex;align-items:center;gap:16px;padding:6px 48px 0;background:var(--hdr-bg);
+  border-top:1px solid var(--line-strong);box-shadow:var(--engrave)}
+.foot::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px)}
+.foot .lnk{font:600 15.5px/1 var(--f-text)}
+.foot .fl{margin-left:auto;display:flex;gap:22px;align-items:center}
+.foot .fl a{display:inline-flex;align-items:center;min-height:44px;font:600 14.5px/1 var(--f-text)}
+
+/* ---------- mobile ---------- */
+.mh{position:relative;z-index:3;background:var(--hdr-bg);border-bottom:1px solid var(--line-strong);box-shadow:var(--engrave)}
+.mh-r1{display:flex;align-items:center;justify-content:space-between;gap:8px;height:56px;padding:0 16px;border-bottom:1px solid var(--line)}
+.mh-r1 .id{gap:9px;min-width:0}
+.mh .mark{width:28px;height:28px;font-size:13.5px;--c:7px}
+.mh .id-name{font-size:20px;letter-spacing:.025em}
+.mh .btn{height:44px;padding:0 10px 0 12px;font-size:15px;letter-spacing:.05em;gap:6px}
+.mh-r2{display:flex;align-items:stretch;height:48px;padding-left:4px}
+.mh-r2 .nav{margin:0}
+.mh-r2 .nav a{padding:0 12px;font-size:15.5px;letter-spacing:.06em;border-left:0}
+.mh-r2 .nav a+a{border-left:1px solid var(--line)}
+.mh-r2 .tools{margin-left:auto;padding:0 16px 0 10px;gap:6px}
+.mh .lang{height:40px;min-width:48px;font-size:12px}
+.lvl.m{height:28px;padding:0 16px;font-size:9.5px;letter-spacing:.1em}
+.lvl.m .lvl-cur{min-width:0;padding-right:12px;gap:7px}
+.lvl.m .lvl-sc>span{padding-left:0}
+.m-hero{position:relative;padding:20px 16px 0}
+.m-hero .name{font-size:72px;line-height:.82;margin:14px 0 0;letter-spacing:-.01em}
+.m-hero .band{width:auto;margin:16px 0 0 -16px;padding:12px 30px 15px 16px;min-height:0}
+.m-hero .band::after{left:16px;right:24px}
+.m-hero .band p{font-size:20px;line-height:1.08}
+.m-hero .intro{font-size:17px;line-height:1.5;margin-top:16px}
+.m-hero .xp-line{font-size:10.5px;margin-top:14px;padding-top:10px}
+.m-ro{margin-top:18px;margin-right:8px}
+.m-ro .ro-h{height:32px;padding:0 12px 0 20px;font-size:9.5px}
+.m-ro .ro-in{padding:2px 14px 10px}
+.m-ro .ro-dl>div{grid-template-columns:84px 1fr;padding:9px 0 8px}
+.m-ro .ro-dl dd{font-size:15.5px}
+.m-ro .ro-dl>div:last-child{background:none}
+.m-feat{margin:22px 16px 0}
+.f-320 .m-hero .name{font-size:62px}
+.f-320 .mh .id-name{font-size:17.5px;letter-spacing:.01em}
+.f-320 .mh-r1 .id{gap:8px}
+.f-320 .mh .mark{width:26px;height:26px;font-size:12.5px}
+.f-320 .mh .btn{font-size:14px;letter-spacing:.03em;padding:0 8px 0 10px;gap:5px}
+.f-320 .mh-r2 .nav a{padding:0 10px;font-size:15px}
+.f-320 .m-hero .band p{font-size:19px}
+
+/* compact sticky + menus */
+.mc{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 12px 0 16px;background:var(--hdr-bg);border-bottom:1px solid var(--line-strong);position:relative;z-index:4}
+.mc::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:6px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px);opacity:.9}
+.mc .id{gap:9px}
+.mc .mark{width:28px;height:28px;font-size:13.5px;--c:7px}
+.mc .id-name{font-size:19px}
+.mc .lv{font:600 9.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em;color:var(--ink-muted);padding-left:10px;margin-left:2px;border-left:1px solid var(--line)}
+.mc-r{display:flex;gap:6px}
+.mc .btn{height:44px;padding:0 10px;font-size:15px;letter-spacing:.05em;gap:6px}
+.mc .btn svg.i{width:14px;height:14px}
+.sheet{position:relative;z-index:3;margin:0;background:var(--surface-raised);border-bottom:1px solid var(--line-strong)}
+.th-light .sheet{box-shadow:0 8px 0 rgba(18,20,23,.14)}
+.th-dark .sheet{box-shadow:0 10px 0 #13171c}
+.sheet .sh-h{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 12px 0 16px;border-bottom:1px solid var(--line)}
+.menu a.mi{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 16px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);
+  font:800 28px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.03em}
+.menu a.mi .k{font-size:9.5px}
+.menu .set{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;min-height:64px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.menu .set p{font:400 15px/1.35 var(--f-text);color:var(--ink)}
+.menu .set p .k{display:block;margin-bottom:5px}
+.menu .set .lang,.menu .set .theme{--fill:var(--surface-raised)}
+.cpanel li{border-bottom:1px solid var(--line)}
+.cpanel a{display:grid;grid-template-columns:86px 1fr auto;align-items:center;column-gap:10px;min-height:56px;padding:0 16px;text-decoration:none}
+.cpanel a .t{font:600 16.5px/1.25 var(--f-text);color:var(--data);text-decoration:underline;text-decoration-color:var(--data-u);text-underline-offset:4px}
+.btn[aria-expanded="true"]{--fill:var(--ink);--edge:var(--ink);color:var(--surface)}
+.cpanel .x{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 12px;--c:8px;--fill:var(--surface-raised);font:600 11px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em;text-transform:uppercase}
+.under{padding:18px 16px;opacity:.45}
+.ann{margin-top:10px;font:400 12.5px/1.5 var(--f-text);color:#cfcfcb;width:360px}
+.ann b{color:#fff;font-weight:600}
+.ann code{font:500 11px var(--f-mono);font-stretch:87.5%;color:#e8e8e4}
+
+/* ---------- case study ---------- */
+.cs-wrap{display:grid;grid-template-columns:212px minmax(0,1fr);column-gap:56px;padding:34px 48px 56px}
+.crumb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:500 11px/1.4 var(--f-mono);font-stretch:87.5%;letter-spacing:.06em;color:var(--ink-muted)}
+.crumb a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+.crumb .sep{color:var(--line-strong)}
+.cs-meta{display:flex;align-items:center;gap:14px;margin-top:26px}
+.cs-h1{font:800 120px/.82 var(--f-disp);text-transform:uppercase;letter-spacing:-.006em;margin:18px 0 0}
+.th-light .cs-h1{text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.stand{font:400 23px/1.42 var(--f-text);margin-top:22px;max-width:720px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;margin-top:30px;border-top:2px solid var(--line-strong)}
+.th-light .pairs{border-top-color:var(--graphite)}
+.pairs>div{padding:16px 24px 18px 0}
+.pairs>div+div{padding-left:24px;border-left:1px solid var(--line)}
+.pairs dt{margin-bottom:8px}
+.pairs dd{font:400 17px/1.55 var(--f-text)}
+.sec-h{display:flex;align-items:flex-end;gap:14px;margin:60px 0 22px}
+.sec-h .k{padding-bottom:3px}
+.sec-h h2{font:800 34px/.9 var(--f-disp);text-transform:uppercase;letter-spacing:.02em}
+.sec-h .scale{flex:1;margin-bottom:2px}
+.body{max-width:680px}
+.body p{font:400 18px/1.68 var(--f-text);color:var(--ink)}
+.body p+p{margin-top:16px}
+.outs{max-width:760px;display:grid;gap:8px}
+.outs li{display:grid;grid-template-columns:48px 1fr auto;align-items:center;min-height:56px;--c:12px;--edge:var(--line-strong);--fill:var(--surface-raised)}
+.th-light .outs li{--edge:var(--frame)}
+.outs .oi{align-self:stretch;display:grid;place-items:center;border-right:1px solid var(--line);font:600 12px/1 var(--f-mono);font-stretch:87.5%;color:var(--ink-muted)}
+.th-light .outs .oi{clip-path:polygon(11px 0,100% 0,100% 100%,0 100%,0 11px);background:var(--graphite);color:var(--band-signal);border-right:0}
+.outs .ot{padding:12px 16px;font:600 18px/1.35 var(--f-text)}
+.outs .ob{margin-right:16px;font:600 9.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase;padding:5px 7px 4px;border:1px solid currentColor;color:var(--signal-text)}
+
+.decs{position:relative;max-width:900px}
+.dec{display:grid;grid-template-columns:92px minmax(0,1fr) 54px 150px;align-items:center;padding:20px 0;border-top:1px solid var(--line);box-shadow:inset 0 1px 0 var(--line-hi)}
+.dec:first-child{border-top:2px solid var(--line-strong);box-shadow:none}
+.th-light .dec:first-child{border-top-color:var(--graphite)}
+.dec .num{align-self:start;font:800 72px/.78 var(--f-disp);color:var(--ink)}
+.dec .num small{display:block;margin-bottom:9px;font:500 9px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;color:var(--ink-muted)}
+.dec h3{font:600 19.5px/1.3 var(--f-text);max-width:520px}
+.dec p{font:400 16.5px/1.5 var(--f-text);color:var(--ink-muted);margin-top:5px}
+.wire{position:relative;height:9px;margin-left:14px;background:linear-gradient(var(--line-strong),var(--line-strong)) 0 50%/100% 1px no-repeat}
+.wire::before{content:"";position:absolute;left:-5px;top:0;width:8px;height:8px;background:var(--data);transform:rotate(45deg)}
+.sock{display:flex;flex-direction:column;justify-content:center;gap:6px;height:60px;padding:0 12px 0 14px;text-decoration:none;--c:10px;--edge:var(--line-strong);--fill:var(--surface)}
+.th-light .sock{--fill:var(--surface-raised)}
+.sock .k{font-size:9px}
+.sock b{font:600 13px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em;color:var(--data)}
+.sock-none{display:flex;flex-direction:column;justify-content:center;gap:6px;height:60px;padding:0 12px 0 14px;border:1px dashed var(--line-strong)}
+.sock-none b{font:500 12px/1.2 var(--f-mono);font-stretch:87.5%;color:var(--ink-muted)}
+.dec-none .wire{background:linear-gradient(90deg,var(--line-strong) 0 50%,transparent 50%) 0 50%/6px 1px repeat-x}
+.dec-none .wire::before{background:transparent;border:1px solid var(--line-strong)}
+.chain{position:relative;max-width:900px}
+.chain::before{content:"";position:absolute;right:-24px;top:var(--bus-top,58px);bottom:var(--bus-bottom,34px);width:1px;background:var(--data)}
+.dec{position:relative}
+.chain .dec:not(.dec-none)::after{content:"";position:absolute;right:-24px;top:50%;width:24px;height:1px;background:var(--data)}
+.trace{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:8px 0 0;padding-right:0;text-align:right}
+
+.board-wrap{max-width:900px}
+.board{--c:16px;--edge:var(--line-strong);--fill:var(--deep);padding:0 0 6px}
+.th-light .board{--edge:var(--frame);--bw:1.5px}
+.board-h{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 20px 0 24px;background:var(--band);color:var(--band-ink)}
+.board-h .ttl{font:800 18px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.08em}
+.board-h .ttl .alt{font:500 10px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;margin-left:10px;color:var(--band-signal)}
+.board-h{clip-path:polygon(15px 0,100% 0,100% 100%,0 100%,0 15px)}
+.th-dark .board-h{background:#11151a;box-shadow:inset 0 -1px 0 var(--line-strong)}
+.board-h .k{color:inherit;opacity:.8}
+.brow{display:grid;grid-template-columns:172px minmax(0,1fr) 230px;align-items:center;column-gap:20px;min-height:56px;padding:0 20px 0 24px;border-top:1px solid var(--line)}
+.brow.hd{min-height:34px;border-top:0}
+.brow .ty{justify-self:start;display:inline-flex;align-items:center;height:26px;padding:0 10px;--c:6px;--edge:var(--line-strong);--fill:var(--deep);
+  font:600 10.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.brow .ev{justify-self:start;font:600 17px/1.3 var(--f-text)}
+.brow .ds{display:flex;align-items:center;gap:10px;font:500 12px/1.2 var(--f-mono);font-stretch:87.5%;color:var(--ink-muted);letter-spacing:.02em}
+.brow{position:relative}
+.brow.adr-row{box-shadow:inset 3px 0 0 var(--data)}
+.brow.adr-row::after{content:"";position:absolute;right:-25px;top:50%;width:25px;height:1px;background:var(--data)}
+.brow.adr-row::before{content:"";position:absolute;right:-4px;top:calc(50% - 4px);width:8px;height:8px;background:var(--data);transform:rotate(45deg);z-index:1}
+
+.rail{position:relative}
+.rail-in{position:sticky;top:20px}
+.rail .k.rh{display:block;margin-bottom:14px}
+.rail ol{position:relative;margin-left:14px;padding:4px 0;background:
+  linear-gradient(var(--line-strong),var(--line-strong)) 0 0/2px 100% no-repeat,
+  repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 8px) 2px 0/6px 100% no-repeat}
+.th-light .rail ol{background:linear-gradient(var(--graphite),var(--graphite)) 0 0/2px 100% no-repeat,repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 8px) 2px 0/6px 100% no-repeat}
+.rail li a{display:flex;align-items:center;gap:14px;min-height:46px;margin-left:-14px;text-decoration:none;color:var(--ink-muted)}
+.rail .sq{flex:none;width:30px;height:30px;display:grid;place-items:center;--c:7px;--edge:var(--line-strong);--fill:var(--surface);
+  font:600 10.5px/1 var(--f-mono);font-stretch:87.5%;color:var(--ink)}
+.rail .t{font:400 16px/1.2 var(--f-text)}
+.rail a[aria-current] .sq{--edge:var(--signal);--fill:var(--signal);color:var(--on-signal)}
+.th-light .rail a[aria-current] .sq{--edge:var(--graphite);--bw:1.5px}
+.rail a[aria-current] .t{color:var(--ink);font-weight:600}
+.th-dark .rail a[aria-current] .sq{filter:drop-shadow(0 0 9px rgba(255,194,26,.42))}
+.rail a[aria-current]::after{content:"";width:18px;height:1px;background:var(--signal);margin-left:-4px}
+.th-light .rail a[aria-current]::after{background:var(--graphite)}
+.rail .facts{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font:500 10.5px/1.7 var(--f-mono);font-stretch:87.5%;color:var(--ink-muted);letter-spacing:.03em}
+
+/* mobile case study */
+.m-cs{padding:18px 16px 0}
+.m-cs .cs-meta{margin-top:18px;gap:10px}
+.m-cs .cs-h1{font-size:62px;line-height:.84;margin-top:14px}
+.m-cs .stand{font-size:18px;line-height:1.45;margin-top:14px}
+.route{display:flex;align-items:center;margin-top:20px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.route ol,.th-light .route ol{display:flex;align-items:center;gap:0;flex:none;margin:0;padding:0;background:none}
+.route li{display:flex;align-items:center}
+.route li+li::before{content:"";width:6px;height:2px;background:var(--line-strong)}
+.route li a{min-height:44px;margin:0;padding:0 4px;gap:0}
+.route li a[aria-current]::after{content:none}
+.route .sq{width:26px;height:26px;font-size:9.5px}
+.route .cur-l{margin-left:12px;font:600 14.5px/1.2 var(--f-text)}
+.route .cur-l .k{display:block;font-size:9px;margin-bottom:3px}
+.m-cs .pairs{grid-template-columns:1fr;margin-top:18px}
+.m-cs .pairs>div{padding:12px 0 14px}
+.m-cs .pairs>div+div{padding-left:0;border-left:0;border-top:1px solid var(--line)}
+.m-cs .pairs dd{font-size:16px;line-height:1.5}
+
+/* ---------- state variants ---------- */
+.st{padding:26px 28px 30px}
+.lai{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin:22px 0 16px;padding:12px 16px;--c:10px;--edge:var(--line-strong);--fill:var(--surface-raised)}
+.lai .gl{display:grid;place-items:center;height:26px;padding:0 8px;border:1px solid var(--ink);font:600 10.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em}
+.lai p{font:600 17px/1.3 var(--f-text)}
+.en-body{font:400 17px/1.65 var(--f-text);border-left:2px solid var(--line-strong);padding-left:16px}
+.wl{margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
+.wl a{font:600 17px/1.45 var(--f-text)}
+.wl .ltag{display:inline-block;margin-left:8px;font:600 10px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.08em;color:var(--ink-muted);border:1px solid var(--line-strong);padding:4px 6px 3px;vertical-align:2px;text-decoration:none}
+.com{--c:16px;--edge:var(--frame);--bw:1.5px;--fill:var(--surface-raised);padding:22px 24px 24px}
+.com h3{font:800 38px/.95 var(--f-disp);text-transform:uppercase;margin:16px 0 12px;letter-spacing:.01em}
+.com p{font:400 16.5px/1.55 var(--f-text);color:var(--ink-muted)}
+.com .nda{display:grid;grid-template-columns:auto 1fr;gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.com .nda p{color:var(--ink)}
+.fd{padding:22px 24px;display:flex;flex-direction:column;gap:18px}
+.fd .rowf{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+
+/* ---------- direction header + validation (canvas, neutral) ---------- */
+.dh{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;color:#e4e4e2}
+.dh .eyebrow{font:500 11px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase;color:#c4c4c0}
+.dh h1{font:800 104px/.84 var(--f-disp);text-transform:uppercase;letter-spacing:-.005em;margin:16px 0 18px;color:#fff}
+.dh h1 em{font-style:normal;color:#ffc21a}
+.meter{display:flex;flex-direction:column;gap:8px;font:500 12px/1.4 var(--f-mono);font-stretch:87.5%;color:#e4e4e2}
+.meter div{display:flex;align-items:center;gap:12px}
+.meter .bars{display:flex;gap:3px;flex:none}
+.meter .bars i{width:24px;height:10px;background:#555}
+.meter .bars i.on{background:#ffc21a}
+.dh p.rat{font:400 17px/1.6 var(--f-text);color:#dcdcd8;margin-top:20px}
+.dh h3{font:600 10.5px/1 var(--f-mono);font-stretch:87.5%;letter-spacing:.14em;text-transform:uppercase;color:#b8b8b4;margin:26px 0 10px}
+.inf{width:100%;border-collapse:collapse;font:400 14px/1.45 var(--f-text);color:#e4e4e2}
+.inf th{text-align:left;font:600 10px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:#b8b8b4;padding:0 12px 8px 0;border-bottom:1px solid #666}
+.inf td{padding:8px 12px 8px 0;border-bottom:1px solid #444;vertical-align:top}
+.inf td:first-child{font-weight:600;color:#fff;white-space:nowrap}
+.dh dl>div{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:12px 0;border-top:1px solid #444}
+.dh dt{font:500 10.5px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:#b8b8b4;padding-top:2px}
+.dh dd{font:400 14.5px/1.55 var(--f-text);color:#e4e4e2}
+.dh dd b{color:#fff;font-weight:600}
+.dh .ok{color:#86dcec;font:500 11.5px var(--f-mono);font-stretch:87.5%}
+.val{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.vp{padding:24px 28px 28px}
+.ct{width:100%;border-collapse:collapse;font:500 11px/1.3 var(--f-mono);font-stretch:87.5%;color:var(--ink)}
+.ct th{text-align:left;font-weight:500;color:var(--ink-muted);letter-spacing:.08em;text-transform:uppercase;font-size:9.5px;padding:0 6px 8px 0;border-bottom:1px solid var(--line-strong)}
+.ct td{padding:6px 6px 5px 0;border-bottom:1px solid var(--line)}
+.ct td.r{text-align:right;font-weight:600}
+.ct .chip{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:6px;border:1px solid var(--line)}
+.vt{width:100%;border-collapse:collapse;font:400 13.5px/1.45 var(--f-text);color:#e4e4e2}
+.vt th{text-align:left;font:600 10px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:#b8b8b4;padding:0 12px 8px 0;border-bottom:1px solid #666}
+.vt td{padding:7px 12px 7px 0;border-bottom:1px solid #444;vertical-align:top}
+.vt td.m{font:500 11.5px/1.45 var(--f-mono);font-stretch:87.5%}
+.vt .pass{color:#86dcec;font:600 11px var(--f-mono);font-stretch:87.5%}
+.glyphs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.gz{background:#1d1f22;padding:18px 20px;border:1px solid #444}
+.gz .gk{font:500 10px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:#b8b8b4;margin-bottom:10px}
+.gz .gg{font-size:78px;line-height:1;color:#fff;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="chev" viewBox="0 0 10 10"><path d="M1.5 3.5 5 7l3.5-3.5"/></symbol>
+  <symbol id="arr" viewBox="0 0 22 14"><path d="M1 7h19M14 1.5 20 7l-6 5.5"/></symbol>
+  <symbol id="ext" viewBox="0 0 12 12"><path d="M3 9l6-6M4.5 3H9v4.5"/></symbol>
+  <symbol id="menu" viewBox="0 0 14 14"><path d="M1 3.5h12M1 7h12M1 10.5h12"/></symbol>
+  <symbol id="close" viewBox="0 0 14 14"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></symbol>
+  <symbol id="half-d" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="half-l" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<div class="canvas">
+
+<!-- ================= 1. DIRECTION HEADER ================= -->
+<section class="dh" aria-label="Direction summary">
+  <div>
+    <div class="eyebrow">Convergence C × D · Portfolio CMS · public site · experiment, not final approval</div>
+    <h1>Engineered<br>Megastructure<em>.</em></h1>
+    <div class="meter">
+      <div><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span>Homepage hero 4 / 5: monumental name, a title band that bleeds off the structure, one mounted readout, two signal plates.</span></div>
+      <div><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span>Case study and long-form 3 / 5: same type, geometry and scale; reading measure, sentence case and evidence come first.</span></div>
+    </div>
+    <p class="rat">The site is drawn as one engineered structure: D supplies the architecture (monumental type, horizontal bands, offset slabs, platforms, signage) and C supplies the instrumentation mounted on it (scales, readouts, ports, wires, receipts). The measurement scale is the connective tissue: the same tick rule is the header edge, the true L0–L4 level strip, every section boundary, the case-study rail and the readout timeline. Every label states something true about the page, the person or the evidence.</p>
+    <h3>How C and D each shaped the grammar</h3>
+    <table class="inf">
+      <thead><tr><th>Element</th><th>C · Instrument</th><th>D · Megastructure</th></tr></thead>
+      <tbody>
+        <tr><td>Scale motif</td><td>Tick rulers, major/minor graduation</td><td>Level strip as signage; here it shows true IA depth L0–L4</td></tr>
+        <tr><td>Type</td><td>One superfamily, mono readouts, sentence-case body</td><td>Monumental extra-condensed caps for name and short titles</td></tr>
+        <tr><td>Geometry</td><td>45° chamfer on every plate, button, socket; brackets on instruments</td><td>Bands bleeding off the frame, offset slabs, platform edges</td></tr>
+        <tr><td>Hero readout</td><td>Role, vector, languages, sample timeline</td><td>Mounted as a lit sign plate over the title band</td></tr>
+        <tr><td>Decisions</td><td>ADR ports and wires; honest no-ADR state</td><td>Numbered platforms with large numerals</td></tr>
+        <tr><td>Evidence</td><td>Receipts: typed, honest columns</td><td>Departure-board face and header</td></tr>
+        <tr><td>Rail</td><td>§ index with tick graduation</td><td>Station route; current station lit</td></tr>
+        <tr><td>Light theme</td><td>Anodized sheen, engraved hairlines</td><td>Concrete daylight, black type, hard offset shadows, graphite-framed plates</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <dl>
+    <div><dt>Typefaces</dt><dd><b>Fira Sans Extra Condensed 800</b>: name, short titles, nav, numerals (one weight). <b>Fira Sans 400 / 600</b>: all reading text, sentence case. <b>Martian Mono</b> (variable, width 87.5%, 400–600): labels, readouts, codes. One superfamily plus one mono, 3 families. <span class="ok">Cyrillic ✓ verified</span>: css2 API returns <code>cyrillic</code> + <code>cyrillic-ext</code> for all three; д т в ж к Д Л ґ є ї inspected at 78 px (see validation). Standard Ukrainian forms, no Bulgarian-style д/т/в. Sofia Sans not used.</dd></div>
+    <div><dt>Static identity</dt><dd>Stacked monumental name · title band bleeding off the left edge · level strip L0–L4 with a red station marker · tick-scale section boundaries · chamfered plates with offset slabs · one mounted readout · numbered platforms wired to ADR sockets · evidence board · station rail. All survive with motion, glow and gradients off.</dd></div>
+    <div><dt>Effects</dt><dd>Dark: one soft glow per view (readout header or current station), faint 80 px structural grid, one radial wash. Light: sheen gradient, engraved 1 px highlights, hard offset shadows via <code>drop-shadow(… 0 blur)</code>. No blur, no backdrop-filter, no images. <b>Cut first:</b> the Dark glow → the sheen → drop-shadow filters (replace with an offset pseudo-slab) → the grid.</dd></div>
+    <div><dt>Tensions</dt><dd><b>Two scales of ambition.</b> 4/5 hero vs 3/5 case study risks reading as two sites; the shared rule, chamfer and display face carry identity across, and the case-study title stays monumental. <b>Header density.</b> FSEC caps are wider than D's Alumni Sans; the 320 UK header fits with 15 px (row 1) and 36 px (row 2) slack only because the identity drops to 17.5 px and Contact to 14 px at that width (see validation). <b>Signal discipline.</b> Two plates per view is a rule the CMS must enforce in components, not leave to taste. <b>Level strip</b> earns its place only if the IA stays shallow (L0–L4); a deeper IA breaks the metaphor.</dd></div>
+  </dl>
+</section>
+
+<!-- ================= 2. DESKTOP HERO DARK ================= -->
+<div class="block">
+  <p class="cap"><b>02 · Homepage hero</b> desktop 1280 · Dark <span>night megastructure · focus shown on “Full profile”</span></p>
+  <div class="frame f-desk th-dark" lang="en" data-frame="02 hero dark 1280">
+    <header class="hdr">
+      <a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a>
+      <nav class="nav" aria-label="Primary"><a href="#">Work</a><a href="#">Profile</a></nav>
+      <div class="tools">
+        <button class="btn cfb" type="button" aria-expanded="false" aria-controls="cp-d">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button>
+        <a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        <button class="theme cfb" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#half-d"/></svg></button>
+      </div>
+    </header>
+    <div class="lvl" aria-hidden="true">
+      <span class="lvl-k">Level</span>
+      <span class="lvl-sc"><span class="on">L0 Home <span class="alt" lang="uk">/ Головна</span></span><span>L1 Work</span><span>L2 Project</span><span>L3 Case study</span><span>L4 ADR</span></span>
+    </div>
+    <main class="hero">
+      <h1 class="name"><span>Maksym</span><span>Chernenko</span></h1>
+      <div class="band-wrap"><div class="band"><p>Senior Frontend Engineer, actively expanding into <em>full-stack</em></p></div></div>
+      <div class="sub">
+        <p class="intro">I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+        <p class="xp-line"><span class="k">Primary expertise <span class="sample">sample</span></span>TypeScript · React · Design systems · Accessibility · Performance</p>
+      </div>
+      <div class="feat-l"><span class="k">Featured work <span class="alt" lang="uk" aria-hidden="true">/ Обрана робота</span></span><span class="scale"></span></div>
+      <div class="mount-sm"><section class="feat cfb" aria-label="Featured project">
+        <span class="no" aria-hidden="true">01</span>
+        <div>
+          <div class="meta"><span class="tag tag-p cfb"><b></b>Personal</span><span class="k">Case study · 3 ADRs</span></div>
+          <h2><a href="#">Portfolio CMS</a></h2>
+          <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+        </div>
+        <div class="ports"><span class="node" aria-hidden="true"></span><span class="k lab" aria-hidden="true">Decision records</span>
+          <a class="port cfb" href="#"><span class="k">ADR</span><b>001 →</b></a><a class="port cfb" href="#"><span class="k">ADR</span><b>002 →</b></a><a class="port cfb" href="#"><span class="k">ADR</span><b>003 →</b></a>
+        </div>
+        <a class="cta cfb" href="#">Read case study <svg class="i" aria-hidden="true"><use href="#arr"/></svg></a>
+      </section></div>
+      <aside class="ro-mount" aria-label="Profile readout"><span class="ro-glow" aria-hidden="true"></span>
+        <div class="mount"><div class="ro cfb">
+          <div class="ro-h"><span>Profile readout</span><span lang="uk" aria-hidden="true">Профіль</span></div>
+          <div class="ro-in">
+            <dl class="ro-dl">
+              <div><dt>Role</dt><dd>Senior Frontend Engineer</dd></div>
+              <div><dt>Vector</dt><dd>Frontend <span class="ar">→</span> full-stack</dd></div>
+              <div><dt>Languages</dt><dd>English · <span lang="uk">Українська</span></dd></div>
+            </dl>
+            <div class="ro-sub"><span class="k">Experience · 2018 → present</span><span class="sample">sample</span></div>
+            <div class="tlx">
+              <div class="tlx-row"><p class="seg"><span class="r">Frontend Engineer</span><span class="o">Digital agency</span><span class="vh">2018–2021</span></p><p class="seg"><span class="r">Senior Frontend Engineer</span><span class="o">Product company, fintech</span><span class="vh">2021–present</span></p></div>
+              <div class="tlx-bar" aria-hidden="true"><i class="b1"></i><i class="b2"></i></div>
+              <div class="tlx-sc" aria-hidden="true"><span>2018</span><span>2021</span><span class="now">present</span></div>
+            </div>
+            <a class="more lnk is-focus" href="#">Full profile →</a>
+          </div>
+        </div></div>
+      </aside>
+    </main>
+    <footer class="foot"><a class="lnk" href="#">How this site is built →</a><span class="k">Portfolio CMS · case study</span>
+      <span class="fl"><span class="k">Contact</span><a class="lnk" href="#">Email</a><a class="lnk" href="#">GitHub ↗</a><a class="lnk" href="#">LinkedIn ↗</a></span></footer>
+  </div>
+</div>
+
+<!-- ================= 3. DESKTOP HERO LIGHT ================= -->
+<div class="block">
+  <p class="cap"><b>03 · Homepage hero</b> desktop 1280 · Light <span>daylight megastructure · focus shown on ADR 002 port</span></p>
+  <div class="frame f-desk th-light" lang="en" data-frame="03 hero light 1280">
+    <header class="hdr">
+      <a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a>
+      <nav class="nav" aria-label="Primary"><a href="#">Work</a><a href="#">Profile</a></nav>
+      <div class="tools">
+        <button class="btn cfb" type="button" aria-expanded="false" aria-controls="cp-l">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button>
+        <a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        <button class="theme cfb" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#half-l"/></svg></button>
+      </div>
+    </header>
+    <div class="lvl" aria-hidden="true">
+      <span class="lvl-k">Level</span>
+      <span class="lvl-sc"><span class="on">L0 Home <span class="alt" lang="uk">/ Головна</span></span><span>L1 Work</span><span>L2 Project</span><span>L3 Case study</span><span>L4 ADR</span></span>
+    </div>
+    <main class="hero">
+      <h1 class="name"><span>Maksym</span><span>Chernenko</span></h1>
+      <div class="band-wrap"><div class="band"><p>Senior Frontend Engineer, actively expanding into <em>full-stack</em></p></div></div>
+      <div class="sub">
+        <p class="intro">I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+        <p class="xp-line"><span class="k">Primary expertise <span class="sample">sample</span></span>TypeScript · React · Design systems · Accessibility · Performance</p>
+      </div>
+      <div class="feat-l"><span class="k">Featured work <span class="alt" lang="uk" aria-hidden="true">/ Обрана робота</span></span><span class="scale"></span></div>
+      <div class="mount-sm"><section class="feat cfb" aria-label="Featured project">
+        <span class="no" aria-hidden="true">01</span>
+        <div>
+          <div class="meta"><span class="tag tag-p cfb"><b></b>Personal</span><span class="k">Case study · 3 ADRs</span></div>
+          <h2><a href="#">Portfolio CMS</a></h2>
+          <p>A bilingual portfolio on a custom single-user CMS, built and operated end to end.</p>
+        </div>
+        <div class="ports"><span class="node" aria-hidden="true"></span><span class="k lab" aria-hidden="true">Decision records</span>
+          <a class="port cfb" href="#"><span class="k">ADR</span><b>001 →</b></a><a class="port cfb is-focus" href="#"><span class="k">ADR</span><b>002 →</b></a><a class="port cfb" href="#"><span class="k">ADR</span><b>003 →</b></a>
+        </div>
+        <a class="cta cfb" href="#">Read case study <svg class="i" aria-hidden="true"><use href="#arr"/></svg></a>
+      </section></div>
+      <aside class="ro-mount" aria-label="Profile readout"><span class="ro-glow" aria-hidden="true"></span>
+        <div class="mount"><div class="ro cfb">
+          <div class="ro-h"><span>Profile readout</span><span lang="uk" aria-hidden="true">Профіль</span></div>
+          <div class="ro-in">
+            <dl class="ro-dl">
+              <div><dt>Role</dt><dd>Senior Frontend Engineer</dd></div>
+              <div><dt>Vector</dt><dd>Frontend <span class="ar">→</span> full-stack</dd></div>
+              <div><dt>Languages</dt><dd>English · <span lang="uk">Українська</span></dd></div>
+            </dl>
+            <div class="ro-sub"><span class="k">Experience · 2018 → present</span><span class="sample">sample</span></div>
+            <div class="tlx">
+              <div class="tlx-row"><p class="seg"><span class="r">Frontend Engineer</span><span class="o">Digital agency</span><span class="vh">2018–2021</span></p><p class="seg"><span class="r">Senior Frontend Engineer</span><span class="o">Product company, fintech</span><span class="vh">2021–present</span></p></div>
+              <div class="tlx-bar" aria-hidden="true"><i class="b1"></i><i class="b2"></i></div>
+              <div class="tlx-sc" aria-hidden="true"><span>2018</span><span>2021</span><span class="now">present</span></div>
+            </div>
+            <a class="more lnk" href="#">Full profile →</a>
+          </div>
+        </div></div>
+      </aside>
+    </main>
+    <footer class="foot"><a class="lnk" href="#">How this site is built →</a><span class="k">Portfolio CMS · case study</span>
+      <span class="fl"><span class="k">Contact</span><a class="lnk" href="#">Email</a><a class="lnk" href="#">GitHub ↗</a><a class="lnk" href="#">LinkedIn ↗</a></span></footer>
+  </div>
+</div>
+
+<!-- ================= 4. CASE STUDY DESKTOP (stacked, 1280) ================= -->
+<div class="block">
+  <p class="cap"><b>04a · Case study</b> desktop 1280 · Dark <span>long-form 3/5 · current station: Key decisions · focus on ADR-001</span></p>
+  <div class="frame f-cs th-dark" lang="en" data-frame="04a case study dark 1280">
+    <header class="hdr">
+      <a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a>
+      <nav class="nav" aria-label="Primary"><a href="#" aria-current="true">Work</a><a href="#">Profile</a></nav>
+      <div class="tools">
+        <button class="btn cfb" type="button" aria-expanded="false">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button>
+        <a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        <button class="theme cfb" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#half-d"/></svg></button>
+      </div>
+    </header>
+    <div class="lvl" aria-hidden="true">
+      <span class="lvl-k">Level</span>
+      <span class="lvl-sc"><span>L0 Home</span><span>L1 Work</span><span>L2 Project</span><span class="on">L3 Case study <span class="alt" lang="uk">/ Кейс</span></span><span>L4 ADR</span></span>
+    </div>
+    <div class="cs-wrap">
+      <nav class="rail" aria-label="Case study sections"><div class="rail-in">
+        <span class="k rh">On this page</span>
+        <ol>
+          <li><a href="#"><span class="sq cfb">01</span><span class="t">Summary</span></a></li>
+          <li><a href="#"><span class="sq cfb">02</span><span class="t">Context</span></a></li>
+          <li><a href="#"><span class="sq cfb">03</span><span class="t">Key outcomes</span></a></li>
+          <li><a href="#" aria-current="location"><span class="sq cfb">04</span><span class="t">Key decisions</span></a></li>
+          <li><a href="#"><span class="sq cfb">05</span><span class="t">Evidence</span></a></li>
+        </ol>
+        <p class="facts">4 decisions<br>3 ADRs linked<br>5 evidence links</p>
+      </div></nav>
+      <article>
+        <nav class="crumb" aria-label="Breadcrumb"><a href="#">Work</a><span class="sep" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Case study</span></nav>
+        <div class="cs-meta"><span class="tag tag-p cfb"><b></b>Personal</span><span class="k">Case study · 3 ADRs</span></div>
+        <h1 class="cs-h1">Portfolio CMS</h1>
+        <p class="stand">A bilingual portfolio and the single-user CMS behind it, designed, built and operated end to end.</p>
+        <dl class="pairs">
+          <div><dt class="k">Role</dt><dd>Sole engineer: product, UX, frontend, backend API, database, CI/CD.</dd></div>
+          <div><dt class="k">Problem</dt><dd>Recent commercial work is under NDA. The site must show real engineering judgement without exposing it, and give its author a real backend to own.</dd></div>
+        </dl>
+
+        <div class="sec-h"><span class="k">§02</span><h2>Context</h2><span class="sample" style="margin-bottom:2px">sample copy</span><span class="scale"></span></div>
+        <div class="body">
+          <p>Most of my recent commercial work sits under NDA, so it cannot carry a portfolio on its own. Rather than describe that work in vague terms, this project makes the portfolio itself the evidence: a public site in English and Ukrainian, and the single-user CMS that publishes it, both designed, built and operated by one engineer.</p>
+          <p>The first release is deliberately small. There is one author, one content model, and an explicit Edit → Preview → Publish flow that runs on real infrastructure rather than a local mock. Where a choice had real alternatives, it is written down as an Architecture Decision Record, and the key ones are wired to the decisions below so the reasoning can be checked, not just the result.</p>
+        </div>
+
+        <div class="sec-h"><span class="k">§03</span><h2>Key outcomes</h2><span class="scale"></span></div>
+        <ul class="outs">
+          <li class="cfb"><span class="oi">A</span><span class="ot">Edit → Preview → Publish on real infrastructure</span><span></span></li>
+          <li class="cfb"><span class="oi">B</span><span class="ot">WCAG 2.2 AA in both themes and both languages</span><span></span></li>
+          <li class="cfb"><span class="oi">C</span><span class="ot">Mobile performance budget: <span class="nw">LCP ≤ 2.5 s,</span> <span class="nw">CLS ≤ 0.1</span></span><span class="ob">Budget</span></li>
+        </ul>
+
+        <div class="sec-h"><span class="k">§04</span><h2>Key decisions</h2><span class="scale"></span></div>
+        <div class="chain">
+        <ol class="decs">
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>01</span><div><h3>Custom single-user CMS instead of a headless SaaS</h3><p>Owning the backend is half the point.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb is-focus" href="#"><span class="k">Record</span><b>ADR-001 →</b></a></li>
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>02</span><div><h3>Managed auth provider instead of custom authentication</h3><p>MFA and recovery are too security-critical to reinvent.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb" href="#"><span class="k">Record</span><b>ADR-002 →</b></a></li>
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>03</span><div><h3>Light and Dark as two lighting conditions of one system</h3><p>Neither theme is a reduced variant of the other.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb" href="#"><span class="k">Record</span><b>ADR-003 →</b></a></li>
+          <li class="dec dec-none"><span class="num" aria-hidden="true"><small>DECISION</small>04</span><div><h3>Explicit Save; no autosave in the first release</h3><p>Predictable state beats convenience for a burst-use CMS.</p></div><span class="wire" aria-hidden="true"></span><div class="sock-none"><span class="k">Record</span><b>No ADR</b></div></li>
+        </ol>
+        <p class="trace k" aria-hidden="true">ADR-001–003 → Evidence · Process</p>
+
+        <div class="sec-h" style="margin-top:34px"><span class="k">§05</span><h2>Evidence</h2><span class="scale"></span></div>
+        <div class="board-wrap mount-sm"><div class="board cfb">
+          <div class="board-h"><span class="ttl">Evidence <span class="alt" lang="uk" aria-hidden="true">/ Докази</span></span><span class="k">5 links · <span class="nw">sample destinations</span></span></div>
+          <div class="brow hd k" aria-hidden="true"><span>Type</span><span>Evidence</span><span>Destination</span></div>
+          <div class="brow"><span class="ty cfb">Repository</span><a class="ev lnk" href="#">Source code: portfolio site and CMS</a><span class="ds">github.com <span class="ext">External ↗</span></span></div>
+          <div class="brow"><span class="ty cfb">CI</span><a class="ev lnk" href="#">Pipeline runs on the main branch</a><span class="ds">github.com <span class="ext">External ↗</span></span></div>
+          <div class="brow"><span class="ty cfb">Accessibility</span><a class="ev lnk" href="#">Accessibility statement</a><span class="ds">This site</span></div>
+          <div class="brow"><span class="ty cfb">Performance</span><a class="ev lnk" href="#">Performance budget and how it is checked</a><span class="ds">This site</span></div>
+          <div class="brow adr-row"><span class="ty cfb">Process</span><a class="ev lnk" href="#">Architecture Decision Records 001–003</a><span class="ds">This site · L4</span></div>
+        </div></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</div>
+
+<div class="block" style="margin-top:40px">
+  <p class="cap"><b>04b · Case study</b> desktop 1280 · Light <span>daylight · same structure · focus on the evidence link</span></p>
+  <div class="frame f-cs th-light" lang="en" data-frame="04b case study light 1280">
+    <header class="hdr">
+      <a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a>
+      <nav class="nav" aria-label="Primary"><a href="#" aria-current="true">Work</a><a href="#">Profile</a></nav>
+      <div class="tools">
+        <button class="btn cfb" type="button" aria-expanded="false">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button>
+        <a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a>
+        <button class="theme cfb" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#half-l"/></svg></button>
+      </div>
+    </header>
+    <div class="lvl" aria-hidden="true">
+      <span class="lvl-k">Level</span>
+      <span class="lvl-sc"><span>L0 Home</span><span>L1 Work</span><span>L2 Project</span><span class="on">L3 Case study <span class="alt" lang="uk">/ Кейс</span></span><span>L4 ADR</span></span>
+    </div>
+    <div class="cs-wrap">
+      <nav class="rail" aria-label="Case study sections"><div class="rail-in">
+        <span class="k rh">On this page</span>
+        <ol>
+          <li><a href="#"><span class="sq cfb">01</span><span class="t">Summary</span></a></li>
+          <li><a href="#"><span class="sq cfb">02</span><span class="t">Context</span></a></li>
+          <li><a href="#"><span class="sq cfb">03</span><span class="t">Key outcomes</span></a></li>
+          <li><a href="#" aria-current="location"><span class="sq cfb">04</span><span class="t">Key decisions</span></a></li>
+          <li><a href="#"><span class="sq cfb">05</span><span class="t">Evidence</span></a></li>
+        </ol>
+        <p class="facts">4 decisions<br>3 ADRs linked<br>5 evidence links</p>
+      </div></nav>
+      <article>
+        <nav class="crumb" aria-label="Breadcrumb"><a href="#">Work</a><span class="sep" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Case study</span></nav>
+        <div class="cs-meta"><span class="tag tag-p cfb"><b></b>Personal</span><span class="k">Case study · 3 ADRs</span></div>
+        <h1 class="cs-h1">Portfolio CMS</h1>
+        <p class="stand">A bilingual portfolio and the single-user CMS behind it, designed, built and operated end to end.</p>
+        <dl class="pairs">
+          <div><dt class="k">Role</dt><dd>Sole engineer: product, UX, frontend, backend API, database, CI/CD.</dd></div>
+          <div><dt class="k">Problem</dt><dd>Recent commercial work is under NDA. The site must show real engineering judgement without exposing it, and give its author a real backend to own.</dd></div>
+        </dl>
+
+        <div class="sec-h"><span class="k">§02</span><h2>Context</h2><span class="sample" style="margin-bottom:2px">sample copy</span><span class="scale"></span></div>
+        <div class="body">
+          <p>Most of my recent commercial work sits under NDA, so it cannot carry a portfolio on its own. Rather than describe that work in vague terms, this project makes the portfolio itself the evidence: a public site in English and Ukrainian, and the single-user CMS that publishes it, both designed, built and operated by one engineer.</p>
+          <p>The first release is deliberately small. There is one author, one content model, and an explicit Edit → Preview → Publish flow that runs on real infrastructure rather than a local mock. Where a choice had real alternatives, it is written down as an Architecture Decision Record, and the key ones are wired to the decisions below so the reasoning can be checked, not just the result.</p>
+        </div>
+
+        <div class="sec-h"><span class="k">§03</span><h2>Key outcomes</h2><span class="scale"></span></div>
+        <ul class="outs">
+          <li class="cfb"><span class="oi">A</span><span class="ot">Edit → Preview → Publish on real infrastructure</span><span></span></li>
+          <li class="cfb"><span class="oi">B</span><span class="ot">WCAG 2.2 AA in both themes and both languages</span><span></span></li>
+          <li class="cfb"><span class="oi">C</span><span class="ot">Mobile performance budget: <span class="nw">LCP ≤ 2.5 s,</span> <span class="nw">CLS ≤ 0.1</span></span><span class="ob">Budget</span></li>
+        </ul>
+
+        <div class="sec-h"><span class="k">§04</span><h2>Key decisions</h2><span class="scale"></span></div>
+        <div class="chain">
+        <ol class="decs">
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>01</span><div><h3>Custom single-user CMS instead of a headless SaaS</h3><p>Owning the backend is half the point.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb" href="#"><span class="k">Record</span><b>ADR-001 →</b></a></li>
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>02</span><div><h3>Managed auth provider instead of custom authentication</h3><p>MFA and recovery are too security-critical to reinvent.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb" href="#"><span class="k">Record</span><b>ADR-002 →</b></a></li>
+          <li class="dec"><span class="num" aria-hidden="true"><small>DECISION</small>03</span><div><h3>Light and Dark as two lighting conditions of one system</h3><p>Neither theme is a reduced variant of the other.</p></div><span class="wire" aria-hidden="true"></span><a class="sock cfb" href="#"><span class="k">Record</span><b>ADR-003 →</b></a></li>
+          <li class="dec dec-none"><span class="num" aria-hidden="true"><small>DECISION</small>04</span><div><h3>Explicit Save; no autosave in the first release</h3><p>Predictable state beats convenience for a burst-use CMS.</p></div><span class="wire" aria-hidden="true"></span><div class="sock-none"><span class="k">Record</span><b>No ADR</b></div></li>
+        </ol>
+        <p class="trace k" aria-hidden="true">ADR-001–003 → Evidence · Process</p>
+
+        <div class="sec-h" style="margin-top:34px"><span class="k">§05</span><h2>Evidence</h2><span class="scale"></span></div>
+        <div class="board-wrap mount-sm"><div class="board cfb">
+          <div class="board-h"><span class="ttl">Evidence <span class="alt" lang="uk" aria-hidden="true">/ Докази</span></span><span class="k">5 links · <span class="nw">sample destinations</span></span></div>
+          <div class="brow hd k" aria-hidden="true"><span>Type</span><span>Evidence</span><span>Destination</span></div>
+          <div class="brow"><span class="ty cfb">Repository</span><a class="ev lnk" href="#">Source code: portfolio site and CMS</a><span class="ds">github.com <span class="ext">External ↗</span></span></div>
+          <div class="brow"><span class="ty cfb">CI</span><a class="ev lnk" href="#">Pipeline runs on the main branch</a><span class="ds">github.com <span class="ext">External ↗</span></span></div>
+          <div class="brow"><span class="ty cfb">Accessibility</span><a class="ev lnk is-focus" href="#">Accessibility statement</a><span class="ds">This site</span></div>
+          <div class="brow"><span class="ty cfb">Performance</span><a class="ev lnk" href="#">Performance budget and how it is checked</a><span class="ds">This site</span></div>
+          <div class="brow adr-row"><span class="ty cfb">Process</span><a class="ev lnk" href="#">Architecture Decision Records 001–003</a><span class="ds">This site · L4</span></div>
+        </div></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 5. MOBILE ROW ================= -->
+<div class="block">
+  <div class="row">
+    <!-- 360 EN DARK HOME -->
+    <div>
+      <p class="cap"><b>05a · 360</b> EN · Dark · Home <span>FR-1</span></p>
+      <div class="frame f-m th-dark" lang="en" data-frame="05a 360 EN dark home">
+        <header class="mh">
+          <div class="mh-r1"><a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a><button class="btn cfb" type="button" aria-expanded="false">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button></div>
+          <div class="mh-r2"><nav class="nav" aria-label="Primary"><a href="#">Work</a><a href="#">Profile</a></nav><div class="tools"><a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a><button class="theme cfb" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#half-d"/></svg></button></div></div>
+        </header>
+        <div class="lvl m" aria-hidden="true"><span class="lvl-cur"><b>L0</b><span>Home</span><span class="alt" lang="uk">/ Головна</span></span><span class="lvl-sc"><span class="on"></span><span></span><span></span><span></span><span></span></span></div>
+        <main class="m-hero">
+          <p class="kick k"><i></i>Engineering portfolio</p>
+          <h1 class="name"><span>Maksym</span><span>Chernenko</span></h1>
+          <div class="band-wrap"><div class="band"><p>Senior Frontend Engineer, actively expanding into <em>full-stack</em></p></div></div>
+          <p class="intro">I build interfaces that hold up under real constraints, and I show the decisions behind them.</p>
+          <div class="m-ro mount-sm"><div class="ro cfb" style="--c:12px">
+            <div class="ro-h"><span>Profile readout</span><span lang="uk" aria-hidden="true">Профіль</span></div>
+            <div class="ro-in"><dl class="ro-dl">
+              <div><dt>Role</dt><dd>Senior Frontend Engineer</dd></div>
+              <div><dt>Vector</dt><dd>Frontend <span class="ar">→</span> full-stack</dd></div>
+              <div><dt>Languages</dt><dd>English · <span lang="uk">Українська</span></dd></div>
+            </dl></div>
+          </div></div>
+        </main>
+      </div>
+    </div>
+    <!-- 360 EN LIGHT CASE STUDY TOP -->
+    <div>
+      <p class="cap"><b>05b · 360</b> EN · Light · Case study top</p>
+      <div class="frame f-m th-light" lang="en" data-frame="05b 360 EN light case study">
+        <header class="mh">
+          <div class="mh-r1"><a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a><button class="btn cfb" type="button" aria-expanded="false">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button></div>
+          <div class="mh-r2"><nav class="nav" aria-label="Primary"><a href="#" aria-current="true">Work</a><a href="#">Profile</a></nav><div class="tools"><a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a><button class="theme cfb" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#half-l"/></svg></button></div></div>
+        </header>
+        <div class="lvl m" aria-hidden="true"><span class="lvl-cur"><b>L3</b><span>Case study</span></span><span class="lvl-sc"><span></span><span></span><span></span><span class="on"></span><span></span></span></div>
+        <article class="m-cs">
+          <nav class="crumb" aria-label="Breadcrumb"><a href="#">Work</a><span class="sep" aria-hidden="true">›</span><a href="#">Portfolio CMS</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Case study</span></nav>
+          <div class="cs-meta"><span class="tag tag-p cfb"><b></b>Personal</span><span class="k">Case study · 3 ADRs</span></div>
+          <h1 class="cs-h1">Portfolio CMS</h1>
+          <p class="stand">A bilingual portfolio and the single-user CMS behind it, designed, built and operated end to end.</p>
+          <nav class="route rail" aria-label="Case study sections"><ol>
+            <li><a href="#" aria-current="location" aria-label="01 Summary"><span class="sq cfb">01</span></a></li><li><a href="#" aria-label="02 Context"><span class="sq cfb">02</span></a></li><li><a href="#" aria-label="03 Key outcomes"><span class="sq cfb">03</span></a></li><li><a href="#" aria-label="04 Key decisions"><span class="sq cfb">04</span></a></li><li><a href="#" aria-label="05 Evidence"><span class="sq cfb">05</span></a></li>
+          </ol><p class="cur-l" aria-hidden="true"><span class="k">1 / 5</span>Summary</p></nav>
+          <dl class="pairs">
+            <div><dt class="k">Role</dt><dd>Sole engineer: product, UX, frontend, backend API, database, CI/CD.</dd></div>
+            <div><dt class="k">Problem</dt><dd>Recent commercial work is under NDA. The site must show real engineering judgement without exposing it, and give its author a real backend to own.</dd></div>
+          </dl>
+        </article>
+      </div>
+    </div>
+    <!-- 360 UK LIGHT HOME -->
+    <div>
+      <p class="cap"><b>05c · 360</b> UK · Light · Home</p>
+      <div class="frame f-m th-light" lang="uk" data-frame="05c 360 UK light home">
+        <header class="mh">
+          <div class="mh-r1"><a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Максим Черненко</span></a><button class="btn cfb" type="button" aria-expanded="false">Контакти <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button></div>
+          <div class="mh-r2"><nav class="nav" aria-label="Основна навігація"><a href="#">Роботи</a><a href="#">Профіль</a></nav><div class="tools"><a class="lang cfb" href="#" hreflang="en" lang="en" aria-label="Перейти на англійську">EN</a><button class="theme cfb" type="button" aria-label="Увімкнути темну тему"><svg aria-hidden="true"><use href="#half-l"/></svg></button></div></div>
+        </header>
+        <div class="lvl m" aria-hidden="true"><span class="lvl-cur"><b>L0</b><span>Головна</span><span class="alt" lang="en">/ Home</span></span><span class="lvl-sc"><span class="on"></span><span></span><span></span><span></span><span></span></span></div>
+        <main class="m-hero">
+          <p class="kick k"><i></i>Інженерне портфоліо</p>
+          <h1 class="name"><span>Максим</span><span>Черненко</span></h1>
+          <div class="band-wrap"><div class="band"><p><span lang="en">Senior Frontend Engineer</span>, розвиваюся у <em lang="en">full-stack</em></p></div></div>
+          <p class="intro">Створюю інтерфейси, які витримують реальні обмеження, і показую рішення, що стоять за ними.</p>
+          <div class="m-ro mount-sm"><div class="ro cfb" style="--c:12px">
+            <div class="ro-h"><span>Показники профілю</span><span lang="en" aria-hidden="true">Profile</span></div>
+            <div class="ro-in"><dl class="ro-dl">
+              <div><dt>Роль</dt><dd lang="en">Senior Frontend Engineer</dd></div>
+              <div><dt>Вектор</dt><dd><span lang="en">Frontend</span> <span class="ar">→</span> <span lang="en">full-stack</span></dd></div>
+              <div><dt>Мови</dt><dd>Англійська · українська</dd></div>
+            </dl></div>
+          </div></div>
+        </main>
+      </div>
+    </div>
+    <!-- 320 UK DARK STRESS -->
+    <div>
+      <p class="cap"><b>05d · 320</b> UK · Dark <span>stress · overflow visible</span></p>
+      <div class="frame f-320 th-dark" lang="uk" data-frame="05d 320 UK dark stress">
+        <header class="mh">
+          <div class="mh-r1"><a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Максим Черненко</span></a><button class="btn cfb" type="button" aria-expanded="false">Контакти <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button></div>
+          <div class="mh-r2"><nav class="nav" aria-label="Основна навігація"><a href="#">Роботи</a><a href="#">Профіль</a></nav><div class="tools"><a class="lang cfb" href="#" hreflang="en" lang="en" aria-label="Перейти на англійську">EN</a><button class="theme cfb" type="button" aria-label="Увімкнути світлу тему"><svg aria-hidden="true"><use href="#half-d"/></svg></button></div></div>
+        </header>
+        <div class="lvl m" aria-hidden="true"><span class="lvl-cur"><b>L0</b><span>Головна</span></span><span class="lvl-sc"><span class="on"></span><span></span><span></span><span></span><span></span></span></div>
+        <main class="m-hero">
+          <p class="kick k"><i></i>Інженерне портфоліо</p>
+          <h1 class="name"><span>Максим</span><span>Черненко</span></h1>
+          <div class="band-wrap"><div class="band"><p><span lang="en">Senior Frontend Engineer</span>, розвиваюся у <em lang="en">full-stack</em></p></div></div>
+          <p class="intro">Створюю інтерфейси, які витримують реальні обмеження, і показую рішення, що стоять за ними.</p>
+        </main>
+      </div>
+      <p class="note" id="fit320" style="width:320px"><!--FIT--><b>Measured fit, 320 UK, webfonts loaded:</b> row 1 (identity + Контакти) 15 px slack; row 2 (Роботи, Профіль, EN, theme) 36.3 px slack; frame scrollWidth 320 / 320. 16 px gutters kept; all targets 40–44 px tall. Name 62 px: “ЧЕРНЕНКО” fits the 288 px measure.<!--/FIT--></p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 6. HEADER + NAV STATES AT 360 ================= -->
+<div class="block">
+  <p class="cap"><b>06 · Header and navigation states</b> 360 · both themes <span>a full two-row · b compact sticky · c menu open · d contact open</span></p>
+  <div class="row">
+    <div>
+      <p class="cap"><b>06a</b> full two-row header · Dark</p>
+      <div class="frame th-dark" style="width:360px;height:300px" lang="en" data-frame="06a full header dark">
+        <header class="mh">
+          <div class="mh-r1"><a class="id" href="#"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name">Maksym Chernenko</span></a><button class="btn cfb" type="button" aria-expanded="false">Contact <svg class="i" aria-hidden="true"><use href="#chev"/></svg></button></div>
+          <div class="mh-r2"><nav class="nav" aria-label="Primary"><a href="#" aria-current="true">Work</a><a href="#">Profile</a></nav><div class="tools"><a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a><button class="theme cfb" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#half-d"/></svg></button></div></div>
+        </header>
+        <div class="lvl m" aria-hidden="true"><span class="lvl-cur"><b>L1</b><span>Work</span><span class="alt" lang="uk">/ Роботи</span></span><span class="lvl-sc"><span></span><span class="on"></span><span></span><span></span><span></span></span></div>
+        <div class="m-cs"><h1 class="cs-h1" style="font-size:56px">Work</h1><p class="stand" style="font-size:16px">Projects, newest first.</p></div>
+      </div>
+      <p class="ann"><b>Top of every page.</b> Primary nav directly reachable (D4). 104 px tall plus the 28 px level strip; it scrolls away and is replaced by (b).</p>
+    </div>
+    <div>
+      <p class="cap"><b>06b</b> compact sticky · Light</p>
+      <div class="frame th-light" style="width:360px;height:300px" lang="en" data-frame="06b compact sticky light">
+        <div class="mc"><a class="id" href="#" aria-label="Maksym Chernenko, home"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name" aria-hidden="true">Chernenko</span><span class="lv" aria-hidden="true">L3</span></a>
+          <div class="mc-r"><button class="btn cfb" type="button" aria-expanded="false">Contact</button><button class="btn cfb" type="button" aria-expanded="false" aria-controls="menu-l" style="padding:0 12px" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#menu"/></svg></button></div></div>
+        <div class="m-cs" style="padding-top:26px">
+          <div class="sec-h" style="margin:0 0 14px"><span class="k">§04</span><h2 style="font-size:28px">Key decisions</h2><span class="scale"></span></div>
+          <ol class="decs"><li class="dec" style="grid-template-columns:52px 1fr;padding:14px 0"><span class="num" style="font-size:48px" aria-hidden="true"><small>DEC.</small>01</span><div><h3 style="font-size:17px">Custom single-user CMS instead of a headless SaaS</h3><p style="font-size:15px">Owning the backend is half the point.</p><p style="margin-top:12px"><a class="sock cfb is-focus" href="#" style="display:inline-flex;height:48px;width:140px"><span class="k">Record</span><b>ADR-001 →</b></a></p></div></li></ol>
+        </div>
+      </div>
+      <p class="ann"><b>Scrolled.</b> 52 px bar: identity → Home, Contact, Menu (H2). <code>scroll-padding-top: 72px</code> keeps the focused ADR-001 socket clear of the bar (WCAG 2.4.11). Swap is instant under reduced motion.</p>
+    </div>
+    <div>
+      <p class="cap"><b>06c</b> menu open · Dark</p>
+      <div class="frame th-dark" style="width:360px;height:420px" lang="en" data-frame="06c menu open dark">
+        <div class="mc"><a class="id" href="#" aria-label="Maksym Chernenko, home"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name" aria-hidden="true">Chernenko</span><span class="lv" aria-hidden="true">L3</span></a>
+          <div class="mc-r"><button class="btn cfb" type="button" aria-expanded="false">Contact</button><button class="btn cfb is-focus" type="button" aria-expanded="true" aria-controls="menu-d" style="padding:0 12px" aria-label="Close menu"><svg class="i" aria-hidden="true"><use href="#close"/></svg></button></div></div>
+        <div class="sheet menu" id="menu-d">
+          <a class="mi" href="#" aria-current="true">Work <span class="k" aria-hidden="true">L1</span></a>
+          <a class="mi" href="#">Profile <span class="k" aria-hidden="true">L1</span></a>
+          <div class="set"><p><span class="k">Language · English</span>Switch to Ukrainian</p><a class="lang cfb" href="#" hreflang="uk" lang="uk" aria-label="Switch to Ukrainian">УКР</a></div>
+          <div class="set"><p><span class="k">Theme · Dark</span>Switch to light</p><button class="theme cfb" type="button" aria-label="Switch to light theme"><svg aria-hidden="true"><use href="#half-d"/></svg></button></div>
+        </div>
+      </div>
+      <p class="ann"><b>Menu.</b> Button <code>aria-expanded="true"</code>, label becomes “Close menu”. Focus stays on the button; Tab enters the sheet. Escape closes and returns focus to Menu. No hover behaviour. Rows ≥ 60 px.</p>
+    </div>
+    <div>
+      <p class="cap"><b>06d</b> contact panel open · Light</p>
+      <div class="frame th-light" style="width:360px;height:420px" lang="en" data-frame="06d contact open light">
+        <div class="mc"><a class="id" href="#" aria-label="Maksym Chernenko, home"><span class="mark cf" aria-hidden="true">MC</span><span class="id-name" aria-hidden="true">Chernenko</span><span class="lv" aria-hidden="true">L0</span></a>
+          <div class="mc-r"><button class="btn cfb" type="button" aria-expanded="true" aria-controls="cp-m">Contact</button><button class="btn cfb" type="button" aria-expanded="false" style="padding:0 12px" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#menu"/></svg></button></div></div>
+        <section class="sheet cpanel" id="cp-m" aria-label="Contact">
+          <div class="sh-h"><span class="k">Contact <span class="alt" lang="uk" aria-hidden="true">/ Контакти</span></span><button class="x cfb is-focus" type="button">Close <svg class="i" aria-hidden="true"><use href="#close"/></svg></button></div>
+          <ul>
+            <li><a href="#"><span class="k">Email</span><span class="t">Send an email</span><span class="sample">sample</span></a></li>
+            <li><a href="#"><span class="k">GitHub</span><span class="t">GitHub profile</span><span class="ext">↗</span></a></li>
+            <li><a href="#"><span class="k">LinkedIn</span><span class="t">LinkedIn profile</span><span class="ext">↗</span></a></li>
+          </ul>
+        </section>
+        <div class="under"><p class="k">Page content, inert behind the panel</p></div>
+      </div>
+      <p class="ann"><b>Contact.</b> Disclosure, not a modal: <code>aria-expanded="true"</code> on Contact (filled state); focus moves into the panel (shown on Close); rows 56 px; Close and Escape return focus to Contact. Footer repeats the three links.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 7. STATE VARIANTS ================= -->
+<div class="block">
+  <p class="cap"><b>07 · State variants</b> <span>Ukrainian fragment (Dark) · Commercial label (Light) · focus states (both)</span></p>
+  <div class="row">
+    <div class="frame th-dark st" style="width:620px" lang="uk" data-frame="07a UK fragment dark">
+      <nav class="crumb" aria-label="Навігаційний ланцюжок"><a href="#">Роботи</a><span class="sep" aria-hidden="true">›</span><a href="#" lang="en">Portfolio CMS</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Кейс</span></nav>
+      <div class="cs-meta" style="margin-top:18px"><span class="tag tag-p cfb"><b></b>Особистий</span><span class="k">Кейс · 3 ADR</span></div>
+      <h2 class="cs-h1" style="font-size:76px" lang="en">Portfolio CMS</h2>
+      <p class="stand" style="font-size:19px">Двомовне портфоліо та однокористувацька CMS за ним: спроєктовані, створені й підтримувані від початку до кінця.</p>
+      <dl class="pairs" style="grid-template-columns:1fr">
+        <div style="padding-right:0"><dt class="k">Роль</dt><dd>Єдиний інженер: продукт, UX, фронтенд, бекенд API, база даних, CI/CD.</dd></div>
+        <div style="padding-left:0;border-left:0;border-top:1px solid var(--line)"><dt class="k">Проблема</dt><dd>Нещодавня комерційна робота під NDA. Сайт має показувати справжнє інженерне мислення, не розкриваючи її, і дати автору власний бекенд.</dd></div>
+      </dl>
+      <div class="lai cfb" role="note"><span class="gl" aria-hidden="true">EN</span><p>Далі текст англійською</p></div>
+      <p class="en-body" lang="en">The first release is deliberately small: one author, one content model, and an explicit Edit → Preview → Publish flow on real infrastructure. <span class="sample">sample</span></p>
+      <div class="wl"><span class="k" style="display:block;margin-bottom:8px">Роботи · пов’язаний запис</span><a class="lnk" href="#" hreflang="en">ADR-001 · Власна однокористувацька CMS замість headless SaaS</a><span class="ltag">англійською</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="frame th-light st" style="width:440px" lang="en" data-frame="07b commercial light">
+        <div class="mount-sm"><article class="com cfb">
+          <div class="cs-meta" style="margin:0"><span class="tag tag-c cfb"><b></b>Commercial</span><span class="k">Project · 2021–present</span></div>
+          <h3>Fintech frontend platform <span class="sample" style="vertical-align:10px">sample</span></h3>
+          <p>Anonymized engagement at a product company in fintech.</p>
+          <div class="nda"><span class="k" style="padding-top:3px">Evidence</span><p>Commercial work under NDA. Client details are anonymized, diagrams are simplified originals, and metrics appear only where approved.</p></div>
+        </article></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="frame th-dark fd" style="width:380px" lang="en" data-frame="07c focus dark">
+        <span class="k">Focus · Dark · 2 px #86dcec, 3 px offset</span>
+        <div class="rowf"><a class="lnk is-focus" href="#" style="font:600 17px/1.3 var(--f-text)">Full profile →</a><a class="sock cfb is-focus" href="#" style="width:130px"><span class="k">Record</span><b>ADR-002 →</b></a></div>
+        <div class="rowf"><a class="cta cfb is-focus" href="#">Read case study <svg class="i" aria-hidden="true"><use href="#arr"/></svg></a></div>
+      </div>
+      <div class="frame th-light fd" style="width:380px" lang="en" data-frame="07d focus light">
+        <span class="k">Focus · Light · 2 px #0b5d66, 3 px offset</span>
+        <div class="rowf"><a class="lnk is-focus" href="#" style="font:600 17px/1.3 var(--f-text)">Accessibility statement</a><button class="theme cfb is-focus" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#half-l"/></svg></button></div>
+        <div class="rowf"><a class="cta cfb is-focus" href="#">Read case study <svg class="i" aria-hidden="true"><use href="#arr"/></svg></a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 8. VALIDATION ================= -->
+<div class="block" id="validation">
+  <p class="cap"><b>08 · Validation</b> <span>contrast computed by script (WCAG 2.x relative luminance) · text against worst-case gradient stop</span></p>
+  <div class="val">
+    <div class="frame th-dark vp" lang="en" id="ct-dark"><span class="k">Dark · contrast</span><!--CT_DARK--><table class="ct" style="margin-top:12px"><thead><tr><th>Pair</th><th>On</th><th>Use</th><th style="text-align:right">Ratio</th><th style="text-align:right">Need</th></tr></thead><tbody><tr><td><span class="chip" style="background:#ebece8"></span>ink #ebece8</td><td><span class="chip" style="background:#11161a"></span>surface (lit wash peak) #11161a</td><td>body, name</td><td class="r">15.34</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#ebece8"></span>ink #ebece8</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>plates</td><td class="r">14.87</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#ebece8"></span>band-ink #ebece8</td><td><span class="chip" style="background:#1c2128"></span>band #1c2128</td><td>title band</td><td class="r">13.64</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#ebece8"></span>ink #ebece8</td><td><span class="chip" style="background:#07090b"></span>deep (board) #07090b</td><td>evidence</td><td class="r">16.81</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#9da5ad"></span>ink-muted #9da5ad</td><td><span class="chip" style="background:#11161a"></span>surface (lit wash peak) #11161a</td><td>labels</td><td class="r">7.30</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#9da5ad"></span>ink-muted #9da5ad</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>rationale</td><td class="r">7.08</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#9da5ad"></span>ink-muted #9da5ad</td><td><span class="chip" style="background:#0f1215"></span>header / footer #0f1215</td><td>footer label</td><td class="r">7.53</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#86dcec"></span>data #86dcec</td><td><span class="chip" style="background:#11161a"></span>surface (lit wash peak) #11161a</td><td>links</td><td class="r">11.67</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#86dcec"></span>data #86dcec</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>readout values</td><td class="r">11.32</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#86dcec"></span>data #86dcec</td><td><span class="chip" style="background:#07090b"></span>deep (board) #07090b</td><td>evidence links</td><td class="r">12.79</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#ffc94a"></span>signal-text #ffc94a</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>Budget, Commercial</td><td class="r">11.52</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#ffc94a"></span>band-signal #ffc94a</td><td><span class="chip" style="background:#11151a"></span>board header #11151a</td><td>dual-script label</td><td class="r">11.96</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#120d02"></span>accent-ink #120d02</td><td><span class="chip" style="background:#ffc21a"></span>accent (signal) #ffc21a</td><td>plates, CTA</td><td class="r">11.98</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#67727d"></span>line-strong (UI) #67727d</td><td><span class="chip" style="background:#0b0d10"></span>surface #0b0d10</td><td>boundaries</td><td class="r">3.97</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#67727d"></span>line-strong (UI) #67727d</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>sockets, tags</td><td class="r">3.60</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#86dcec"></span>focus #86dcec</td><td><span class="chip" style="background:#0b0d10"></span>surface #0b0d10</td><td>focus ring</td><td class="r">12.47</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#86dcec"></span>focus #86dcec</td><td><span class="chip" style="background:#15191e"></span>surface-raised #15191e</td><td>focus ring</td><td class="r">11.32</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#ff5545"></span>marker #ff5545</td><td><span class="chip" style="background:#0b0d10"></span>surface #0b0d10</td><td>level marker</td><td class="r">6.15</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#ffc21a"></span>accent (signal) #ffc21a</td><td><span class="chip" style="background:#0b0d10"></span>surface #0b0d10</td><td>plate edge</td><td class="r">12.03</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#252b32"></span>line (decorative) #252b32</td><td><span class="chip" style="background:#0b0d10"></span>surface #0b0d10</td><td>hairline, ticks</td><td class="r">1.36</td><td class="r">deco</td></tr></tbody></table><p class="k" style="margin-top:12px;text-transform:none;letter-spacing:.03em">Weakest text pair: ink-muted on surface-raised · 7.08:1</p><!--/CT_DARK--></div>
+    <div class="frame th-light vp" lang="en" id="ct-light"><span class="k">Light · contrast</span><!--CT_LIGHT--><table class="ct" style="margin-top:12px"><thead><tr><th>Pair</th><th>On</th><th>Use</th><th style="text-align:right">Ratio</th><th style="text-align:right">Need</th></tr></thead><tbody><tr><td><span class="chip" style="background:#121417"></span>ink #121417</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>body, name</td><td class="r">13.37</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#121417"></span>ink #121417</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>plates</td><td class="r">17.20</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#f3f3f0"></span>band-ink #f3f3f0</td><td><span class="chip" style="background:#1a1d21"></span>band / graphite #1a1d21</td><td>title band</td><td class="r">15.21</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#f7b81b"></span>band-signal #f7b81b</td><td><span class="chip" style="background:#1a1d21"></span>band / graphite #1a1d21</td><td>“full-stack”, index</td><td class="r">9.53</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#454b52"></span>ink-muted #454b52</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>labels</td><td class="r">6.39</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#454b52"></span>ink-muted #454b52</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>rationale</td><td class="r">8.22</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#454b52"></span>ink-muted #454b52</td><td><span class="chip" style="background:#f2f3f1"></span>deep (board) #f2f3f1</td><td>destinations</td><td class="r">7.92</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#0b5d66"></span>data #0b5d66</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>links</td><td class="r">5.49</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#0b5d66"></span>data #0b5d66</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>readout values</td><td class="r">7.06</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#7a4a00"></span>signal-text #7a4a00</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>Budget, Commercial</td><td class="r">6.97</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#7a4a00"></span>signal-text #7a4a00</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>labels</td><td class="r">5.42</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#141005"></span>accent-ink #141005</td><td><span class="chip" style="background:#f7b81b"></span>accent (signal) #f7b81b</td><td>plates, CTA</td><td class="r">10.69</td><td class="r">4.5</td></tr><tr><td><span class="chip" style="background:#5c656e"></span>line-strong (UI) #5c656e</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>boundaries</td><td class="r">4.30</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#5c656e"></span>line-strong (UI) #5c656e</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>sockets, tags</td><td class="r">5.53</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#1a1d21"></span>graphite frame #1a1d21</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>plate frames</td><td class="r">12.26</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#0b5d66"></span>focus #0b5d66</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>focus ring</td><td class="r">5.49</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#0b5d66"></span>focus #0b5d66</td><td><span class="chip" style="background:#f7f7f5"></span>surface-raised #f7f7f5</td><td>focus ring</td><td class="r">7.06</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#c0281f"></span>marker #c0281f</td><td><span class="chip" style="background:#e4e6e5"></span>surface #e4e6e5</td><td>level marker</td><td class="r">4.70</td><td class="r">3.0</td></tr><tr><td><span class="chip" style="background:#f7b81b"></span>accent (signal) #f7b81b</td><td><span class="chip" style="background:#d9dcdc"></span>surface (sheen low) #d9dcdc</td><td>graphite-framed</td><td class="r">1.29</td><td class="r">fill only</td></tr><tr><td><span class="chip" style="background:#a8adb1"></span>line (decorative) #a8adb1</td><td><span class="chip" style="background:#e4e6e5"></span>surface #e4e6e5</td><td>engraved hairline</td><td class="r">1.81</td><td class="r">deco</td></tr></tbody></table><p class="k" style="margin-top:12px;text-transform:none;letter-spacing:.03em">Weakest text pair: signal-text on surface (sheen low) · 5.42:1</p><!--/CT_LIGHT--></div>
+  </div>
+  <div class="dh" style="margin-top:28px;grid-template-columns:1fr 1fr">
+    <div>
+      <h3>Font files</h3>
+      <table class="vt"><thead><tr><th>Family</th><th>Weights</th><th>Files on a typical page</th></tr></thead><tbody>
+        <tr><td>Fira Sans Extra Condensed</td><td class="m">800</td><td class="m">latin 17.3 KB + cyrillic 7.0 KB</td></tr>
+        <tr><td>Fira Sans</td><td class="m">400, 600</td><td class="m">2 × (latin ≈17.2 KB + cyrillic ≈7.0 KB)</td></tr>
+        <tr><td>Martian Mono</td><td class="m">variable 400–600, wdth 87.5%</td><td class="m">latin 37.5 KB + cyrillic 16.8 KB</td></tr>
+        <tr><td><b>Total</b></td><td class="m">4 styles · 3 families</td><td class="m">8 woff2 files ≈ 127 KB (latin-ext / cyrillic-ext only on demand via unicode-range)</td></tr>
+      </tbody></table>
+      <p class="note">Arrows (→ ↗) and ≤ sit outside the served subsets and fall back to the system face; acceptable, or draw them as inline SVG in the build. Martian Mono is the heaviest file: if the budget tightens, subset it to labels or swap for JetBrains Mono (D's mono).</p>
+      <h3>Effects and cost</h3>
+      <table class="vt"><thead><tr><th>Effect</th><th>Where</th><th>Cost · cut order</th></tr></thead><tbody>
+        <tr><td>Soft glow (box-shadow)</td><td>Dark: readout header or current station, 1 per view</td><td class="m">negligible paint · cut 1st</td></tr>
+        <tr><td>Sheen gradient</td><td>Light page ground</td><td class="m">large-area paint · cut 2nd</td></tr>
+        <tr><td>drop-shadow(…, 0 blur)</td><td>Offset slabs on chamfered plates</td><td class="m">compositing layer per plate · cut 3rd (pseudo-element slab instead)</td></tr>
+        <tr><td>80 px structural grid</td><td>Both, 2 gradients</td><td class="m">cheap · cut last</td></tr>
+        <tr><td>clip-path chamfers</td><td>All plates, buttons, sockets</td><td class="m">cheap · identity, keep</td></tr>
+      </tbody></table>
+      <h3>Motion (mock is static)</h3>
+      <p class="note">Intended: header (a) → compact sticky (b) slides in 160 ms once the full header leaves the viewport; menu and contact sheets drop 120 ms with a 1 px tick-rule wipe; rail station fill moves with the section in view. <b>Reduced motion:</b> every one becomes an instant swap; nothing animates on load; the identity is complete with all motion off.</p>
+    </div>
+    <div>
+      <h3>No horizontal overflow · measured in headless Chrome, webfonts loaded</h3>
+      <table class="vt" id="ovf"><thead><tr><th>Frame</th><th>scrollW / clientW</th><th>Result</th></tr></thead><tbody><!--OVF--><tr><td>02 hero dark 1280</td><td class="m">1280 / 1280</td><td class="pass">pass</td></tr><tr><td>03 hero light 1280</td><td class="m">1280 / 1280</td><td class="pass">pass</td></tr><tr><td>04a case study dark 1280</td><td class="m">1280 / 1280</td><td class="pass">pass</td></tr><tr><td>04b case study light 1280</td><td class="m">1280 / 1280</td><td class="pass">pass</td></tr><tr><td>05a 360 EN dark home</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>05b 360 EN light case study</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>05c 360 UK light home</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>05d 320 UK dark stress</td><td class="m">320 / 320</td><td class="pass">pass</td></tr><tr><td>06a full header dark</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>06b compact sticky light</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>06c menu open dark</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>06d contact open light</td><td class="m">360 / 360</td><td class="pass">pass</td></tr><tr><td>07a UK fragment dark</td><td class="m">620 / 620</td><td class="pass">pass</td></tr><tr><td>07b commercial light</td><td class="m">440 / 440</td><td class="pass">pass</td></tr><tr><td>07c focus dark</td><td class="m">380 / 380</td><td class="pass">pass</td></tr><tr><td>07d focus light</td><td class="m">380 / 380</td><td class="pass">pass</td></tr><!--/OVF--></tbody></table>
+      <h3>Header row slack (content width vs row width)</h3>
+      <table class="vt" id="slack"><thead><tr><th>Frame · row</th><th>Content / row</th><th>Slack</th></tr></thead><tbody><!--SLACK--><tr><td>05a 360 EN dark home · mh-r1</td><td class="m">311 / 328 px</td><td class="pass">17.1 px</td></tr><tr><td>05a 360 EN dark home · mh-r2</td><td class="m">269 / 356 px</td><td class="pass">86.6 px</td></tr><tr><td>05c 360 UK light home · mh-r1</td><td class="m">312 / 328 px</td><td class="pass">16.1 px</td></tr><tr><td>05c 360 UK light home · mh-r2</td><td class="m">292 / 356 px</td><td class="pass">64.5 px</td></tr><tr><td>05d 320 UK dark stress · mh-r1</td><td class="m">273 / 288 px</td><td class="pass">15 px</td></tr><tr><td>05d 320 UK dark stress · mh-r2</td><td class="m">280 / 316 px</td><td class="pass">36.3 px</td></tr><tr><td>06b compact sticky light · mc</td><td class="m">287 / 332 px</td><td class="pass">44.8 px</td></tr><!--/SLACK--></tbody></table>
+    </div>
+  </div>
+  <h3 class="cap" style="margin-top:30px"><b>Ukrainian glyphs, zoomed</b> <span>standard Ukrainian forms: д with descenders, upright т, closed в, Д and Л not Bulgarian-style</span></h3>
+  <div class="glyphs">
+    <div class="gz"><p class="gk">Fira Sans Extra Condensed 800</p><p class="gg" lang="uk" style="font-family:var(--f-disp);font-weight:800">дтвжк ДЛ ґєї</p></div>
+    <div class="gz"><p class="gk">Fira Sans 400 / 600</p><p class="gg" lang="uk" style="font-family:var(--f-text);font-weight:400;font-size:62px">дтвжк <b style="font-weight:600">ДЛ ґєї</b></p></div>
+    <div class="gz"><p class="gk">Martian Mono 87.5%</p><p class="gg" lang="uk" style="font-family:var(--f-mono);font-stretch:87.5%;font-size:50px;font-weight:500">дтвжк ДЛ</p></div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
