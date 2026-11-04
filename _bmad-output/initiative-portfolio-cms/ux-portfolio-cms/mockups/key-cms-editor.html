@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMS Project Editor</title>
+<!-- Key-screen mock - sample content. Static, no JS. Fonts: Google Fonts with Cyrillic subset
+     (approved override of the system-font default, see .memlog.md). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@800&family=Fira+Sans:wght@400;600&family=Martian+Mono:wdth,wght@75..112.5,400..600&subset=cyrillic&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   KEY-SCREEN MOCK - SAMPLE CONTENT. Illustrates approved decisions; the spine is the contract.
+   GOVERNING SPINE SECTIONS
+     DESIGN.md      Components: CMS navigation, Item header / state block, Sticky action bar,
+                    Field (label, Required/Optional, translation tag, hint, input, error text),
+                    EN/УКР field pair, Error summary, Buttons (primary signal / secondary / unavailable),
+                    State chip and field tag (label-mono, chamfer sm), Focus ring. Colour role `error` (C2).
+     EXPERIENCE.md  Component Patterns: CMS IA and nav (C3), Editor (C5), Save and validation (C5),
+                    NDA-sensitive flag (C5), Publish feedback and actions (C7), Translation status (C10).
+                    State Patterns: Content States + one-line explanations (C4), Published - pending
+                    changes, unsaved vs saved, publish validation error, Ukrainian missing, NDA last
+                    confirmed (C9), unavailable action explained (C7/C11).
+                    Key Flows: UJ-4 (edit -> Save -> Preview -> Publish), UJ-5 (Commercial project, NDA).
+     Milestone: Professional Launch shown (full nav, NDA flag, translation status); MVP subset per C13.
+   ===================================================================== */
+/* ---------------------------------------------------------------------
+   TOKENS: DARK values only (C1: the CMS ships Dark only; T6).
+   Source: .working/tokens-draft.md section 2 (APPROVED) + C2 token
+   extension `error` (dark-error #ff5545).
+   C2 calm register: no display-hero/title, bands, lit edge, ticks, wires,
+   slabs, numerals, glows or effects. M0 only: no transitions.
+   --------------------------------------------------------------------- */
+:root{
+  --surface:#0b0d10;--surface-raised:#15191e;--surface-sunken:#07090b;--surface-chrome:#0f1215;
+  --ink:#ebece8;--ink-muted:#9da5ad;--line:#252b32;--line-strong:#67727d;--frame:#67727d;
+  --signal:#ffc21a;--signal-ink:#120d02;--signal-edge:#ffc21a;--signal-text:#ffc21a;
+  --data:#86dcec;--data-u:rgba(134,220,236,.5);--focus:#86dcec;--error:#ff5545;
+  --label-commercial:#ffc21a;
+  /* presentation canvas only (outside the device frames) */
+  --canvas:#1d1f22;--canvas-ink:#dcddd9;--canvas-strong:#ffffff;--canvas-edge:#55595e;
+  --f-disp:'Fira Sans Extra Condensed','Arial Narrow',sans-serif;
+  --f-text:'Fira Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'Martian Mono',ui-monospace,Menlo,monospace;
+  --c-sm:6px;--c-md:10px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--canvas-ink);font:400 16px/1.5 var(--f-text);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd,fieldset,legend,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+fieldset{border:0;min-width:0}
+a{color:var(--data);text-decoration:underline;text-decoration-color:var(--data-u);text-underline-offset:3px;text-decoration-thickness:1px}
+button,input,select,textarea{font:inherit;color:inherit;margin:0}
+button{background:none;border:0;padding:0;cursor:pointer}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nw{white-space:nowrap}
+
+/* ---------- presentation canvas ---------- */
+.canvas{width:1330px;margin:0 auto;padding:40px 0 96px}
+.doc-mark{display:inline-block;padding:6px 9px 5px;border:1px solid var(--canvas-edge);font:600 12px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.1em;text-transform:uppercase;color:var(--canvas-strong)}
+.doc-h{margin:16px 0 8px;font:600 28px/1.25 var(--f-text);color:var(--canvas-strong)}
+.doc-p{max-width:980px;color:var(--canvas-ink)}
+.block{margin-top:56px}
+.cap{margin:0 0 12px;font:500 12px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.04em;color:var(--canvas-ink)}
+.cap b{font-weight:600;color:var(--canvas-strong);margin-right:8px}
+.note{max-width:1280px;margin-top:12px;font:400 14px/1.5 var(--f-text);color:var(--canvas-ink)}
+.note b{color:var(--canvas-strong);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.col{display:grid;gap:12px;align-content:start}
+
+/* ---------- device frames (presentation, not product) ---------- */
+.browser{flex:none;width:1282px;border:1px solid var(--canvas-edge);background:#2b2e32}
+.b-top{display:flex;align-items:center;gap:14px;height:42px;padding:0 14px;border-bottom:1px solid var(--canvas-edge);font:400 13px/1 var(--f-text);color:var(--canvas-ink)}
+.b-dots{display:flex;gap:7px}
+.b-dots i{width:11px;height:11px;border-radius:50%;background:#55595e}
+.b-tab{max-width:340px;padding:7px 12px;background:#3a3e43;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-url{flex:1;padding:7px 12px;background:#1b1d20;color:var(--canvas-ink)}
+.phone{flex:none;padding:12px;border:1px solid var(--canvas-edge);border-radius:30px;background:#2b2e32}
+.phone .vp{border-radius:14px}
+.vp{position:relative;overflow:hidden;background:var(--surface);color:var(--ink);font:400 16px/1.5 var(--f-text)}
+.vp-desk{width:1280px}
+.vp-360{width:360px;height:740px}
+.vp-320{width:320px;height:640px}
+.vp.unrolled{height:auto}
+.scroll-sim{position:relative}
+
+/* ---------- geometry: one 45deg chamfer (top-left + bottom-right) ---------- */
+.cfb{position:relative;isolation:isolate;--c:var(--c-md);--bw:1px}
+.cfb::before,.cfb::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.cfb::before{inset:0;background:var(--edge,var(--line-strong));
+  clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c))}
+.cfb::after{inset:var(--bw);background:var(--fill,var(--surface));
+  clip-path:polygon(calc(var(--c) - .6*var(--bw)) 0,100% 0,100% calc(100% - var(--c) + .6*var(--bw)),calc(100% - var(--c) + .6*var(--bw)) 100%,0 100%,0 calc(var(--c) - .6*var(--bw)))}
+
+/* ---------- type roles (C2: Fira Sans reading, FSEC only for page H1, mono >=11px metadata) ---------- */
+.lbl{font:500 11px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.code{font:500 12px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em}
+.h1{font:800 34px/.9 var(--f-disp);letter-spacing:.02em;text-transform:uppercase;color:var(--ink)}
+.is-mob .h1{font-size:28px}
+.h-item{font:600 18px/1.3 var(--f-text);color:var(--ink)}
+.is-mob .h-item{font-size:17px}
+.body-sm{font:400 14px/1.3 var(--f-text)}
+.muted{color:var(--ink-muted)}
+
+/* chips: state labels and field tags (label-mono 600, chamfer sm) */
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:4px 9px 3px;--c:var(--c-sm);--edge:var(--line-strong);--fill:var(--surface-raised);
+  font:600 11px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+.chip-ink{--edge:var(--ink)}
+.tag{color:var(--ink-muted);--fill:var(--surface)}
+
+/* ---------- buttons (control text = Fira Sans 600; chamfer md; target 44) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;--c:var(--c-md);--edge:var(--line-strong);--fill:var(--surface-chrome);
+  font:600 16px/1.2 var(--f-text);color:var(--ink);text-decoration:none;white-space:nowrap}
+.btn-primary{color:var(--signal-ink);--edge:var(--signal-edge);--fill:var(--signal)}
+.btn-danger{color:var(--error);--edge:var(--error)}
+.btn[aria-disabled="true"]{color:var(--ink-muted);--edge:var(--line);cursor:not-allowed}
+.btn[aria-pressed="true"],.btn[aria-expanded="true"]{color:var(--surface);--edge:var(--ink);--fill:var(--ink)}
+.on-raised{--fill:var(--surface-raised)}
+
+/* focus: data role, 2px, offset 3px (borderWidth.focus / focus-offset) */
+.is-focus,a:focus-visible,button:focus-visible,.input:focus-within,.ck:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:3px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
+
+/* ---------- form controls ---------- */
+.input{display:block;width:100%;--c:var(--c-md);--edge:var(--line-strong);--fill:var(--surface-sunken)}
+.input input,.input textarea,.input select{display:block;width:100%;min-height:44px;padding:10px 12px;border:0;background:transparent;color:var(--ink);font:400 16px/1.5 var(--f-text);resize:vertical;appearance:none}
+.input textarea{min-height:96px}
+.input.is-error{--edge:var(--error);--bw:2px}
+.input .chev{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink-muted);pointer-events:none;font-size:12px}
+.box{appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:2px solid var(--line-strong);background:var(--surface-sunken);display:grid;place-content:center}
+.box:checked{background:var(--ink);border-color:var(--ink)}
+.box:checked::before{content:"";width:11px;height:6px;border-left:2.5px solid var(--surface);border-bottom:2.5px solid var(--surface);transform:translateY(-2px) rotate(-45deg)}
+.box:disabled{cursor:not-allowed}
+.err{color:var(--error);font:600 14px/1.4 var(--f-text)}
+.warn{color:var(--signal-text)}
+
+
+/* ---------- CMS shell (C3): desktop left nav column; mobile top bar + Menu ---------- */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100%}
+.nav{background:var(--surface-chrome);border-right:1px solid var(--line);padding:22px 0 24px}
+.nav-k{padding:0 24px 14px}
+.nav ul{padding:6px 0;border-top:1px solid var(--line)}
+.nav a{display:flex;align-items:center;min-height:44px;padding:0 24px;color:var(--ink);text-decoration:none;font:400 16px/1.3 var(--f-text)}
+.nav a[aria-current]{font-weight:600;background:var(--surface-raised);box-shadow:inset 3px 0 0 var(--ink)}
+.main{min-width:0}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:12px;height:57px;padding:0 16px;background:var(--surface-chrome);border-bottom:1px solid var(--line-strong)}
+
+/* ---------- item header + state block (C5, C4, C7, C9 last confirmed) ---------- */
+.ihead{padding:32px 48px 28px}
+.is-mob .ihead{padding:22px 16px 24px}
+.ihead .h1{margin:10px 0 22px}
+.is-mob .ihead .h1{margin:8px 0 18px}
+.state{display:grid;gap:10px;padding:18px 20px 20px;--c:var(--c-md);--fill:var(--surface-raised)}
+.is-mob .state{padding:16px}
+.state-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.state .live{font:500 12px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em;color:var(--ink-muted)}
+.state .live a{font-family:var(--f-text);font-size:16px;font-weight:600;letter-spacing:0}
+.state .nda{display:grid;gap:2px;padding-top:10px;border-top:1px solid var(--line)}
+.state .acts{padding-top:6px}
+
+/* ---------- sticky action bar (C5): top under header on desktop, bottom on mobile ---------- */
+.abar{position:sticky;top:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:10px 48px;background:var(--surface-chrome);border-top:1px solid var(--line);border-bottom:1px solid var(--line-strong)}
+.abar .status{margin-right:4px;font:600 12px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em;color:var(--ink)}
+.abar .status.saved{font-weight:500;color:var(--ink-muted)}
+.abar-m{position:absolute;z-index:5;left:0;right:0;bottom:0;display:grid;gap:6px;padding:8px 16px 12px;background:var(--surface-chrome);border-top:1px solid var(--line-strong)}
+.abar-m .status{font:600 12px/1.5 var(--f-mono);font-stretch:87.5%;letter-spacing:.03em;color:var(--ink)}
+.abar-m .btns{display:flex;flex-wrap:wrap;gap:8px}
+.abar-m .btn{padding:0 12px;flex:1 1 auto}
+
+
+/* ---------- editor form (C5) ---------- */
+.form{padding:0 48px 64px;max-width:1032px}
+.is-mob .form{padding:0 16px 150px}
+.sec{padding:36px 0 4px}
+.is-mob .sec{padding-top:28px}
+.sec-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding-bottom:14px}
+.field{display:grid;gap:10px;padding:20px 0 22px;border-top:1px solid var(--line)}
+.f-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.f-label{font:600 16px/1.5 var(--f-text);color:var(--ink)}
+.f-req{font:400 14px/1.3 var(--f-text);color:var(--ink-muted)}
+.hint{font:400 14px/1.3 var(--f-text);color:var(--ink-muted);max-width:68ch}
+.pair{display:grid;gap:14px}
+.vp-desk .pair{grid-template-columns:1fr 1fr;gap:24px}
+.vp-desk .single{max-width:444px}
+.loc{display:grid;gap:6px;min-width:0;align-content:start}
+.loc-k{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;min-height:18px}
+.miss{font:600 11px/1.3 var(--f-mono);font-stretch:87.5%;letter-spacing:.12em;text-transform:uppercase;color:var(--signal-text)}
+.ck-inline{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:10px 0 0}
+.ck-inline .t{font:600 16px/1.5 var(--f-text)}
+.linked{border-top:1px solid var(--line)}
+.linked li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:56px;padding:10px 0;border-bottom:1px solid var(--line)}
+.linked a{font-weight:600}
+.linked-new{display:flex;align-items:center;min-height:44px;margin-top:8px;font-weight:600}
+.iact{display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px 20px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.iact .btn{justify-self:start}
+.is-mob .iact{grid-template-columns:1fr;align-items:start}
+.esum{display:grid;gap:10px;margin:28px 0 8px;padding:18px 20px 20px;--c:var(--c-md);--edge:var(--error);--bw:2px;--fill:var(--surface-raised)}
+.esum ul{display:grid;gap:4px}
+.esum a{display:inline-flex;align-items:center;min-height:32px;font-weight:600}
+.vp-desk .state{max-width:760px}
+.crop{position:relative}
+.crop::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;border-bottom:1px dashed var(--line-strong)}
+
+</style>
+</head>
+<body>
+<div class="canvas">
+<p class="doc-mark">Key-screen mock — sample content</p>
+<h1 class="doc-h">CMS · Project editor</h1>
+<p class="doc-p">A Published Project with Pending Changes, being edited. New edits are not saved yet, so “Unsaved changes” sits beside Save and Save is the screen’s one signal action. Professional Launch scope shown: full navigation, NDA-sensitive flag, Ukrainian translation status. All content values are placeholders.</p>
+
+<section class="block" aria-label="Desktop 1280">
+  <p class="cap"><b>01 · Desktop 1280</b>Dark · page shown unrolled: the action bar is sticky under the item header · EN/УКР pairs side by side (≥1100px)</p>
+  <div class="browser">
+  <div class="b-top" aria-hidden="true"><span class="b-dots"><i></i><i></i><i></i></span><span class="b-tab">• Sample commercial project</span><span class="b-url">cms.example</span></div>
+  <div class="vp vp-desk unrolled" lang="en">
+<div class="app">
+<nav class="nav" aria-label="CMS">
+  <p class="nav-k lbl">Portfolio CMS</p>
+  <ul><li><a href="#">Overview</a></li></ul>
+  <ul><li><a href="#">Homepage</a></li><li><a href="#">Profile</a></li></ul>
+  <ul><li><a href="#">Experience entries</a></li><li><a href="#" aria-current="true">Projects</a></li><li><a href="#">Case studies</a></li><li><a href="#">Public ADRs</a></li></ul>
+  <ul><li><a href="#">Media</a></li></ul>
+  <ul><li><a href="#">View public site</a></li><li><a href="#">Sign out</a></li></ul>
+</nav>
+<main class="main">
+<header class="ihead">
+  <p class="lbl">Project</p>
+  <h1 class="h1">Sample commercial project</h1>
+  <section class="state cfb" aria-labelledby="d-st">
+    <h2 class="vh" id="d-st">Content State</h2>
+    <div class="state-row"><span class="chip chip-ink cfb">Published · pending changes</span></div>
+    <p>Live, but your saved edits are not public yet.</p>
+    <p class="live">Live · published 28 Oct 2026, 16:10 · <a href="#">View live page</a></p>
+    <div class="nda">
+      <p class="live">NDA checklist confirmed 28 Oct 2026, 16:10 for the live version</p>
+      <p class="live">Not confirmed yet for your pending changes</p>
+    </div>
+    <div class="acts"><button class="btn on-raised cfb">Discard changes</button></div>
+  </section>
+</header>
+<div class="abar" role="region" aria-label="Editor actions">
+  <p class="status" role="status">Unsaved changes</p>
+  <button class="btn btn-primary cfb">Save</button>
+  <a class="btn cfb" href="#">Preview</a>
+  <button class="btn cfb">Publish changes</button>
+</div>
+<div class="form">
+<section class="sec" aria-labelledby="d-s1">
+  <div class="sec-h"><h2 class="h-item" id="d-s1">Title and Evidence Label</h2></div>
+  <div class="field" role="group" aria-labelledby="d-title-l">
+    <div class="f-head"><span class="f-label" id="d-title-l">Title</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="d-title-en"><span class="lbl">EN</span><span class="vh">Title, English</span></label></div>
+        <div class="input cfb"><input id="d-title-en" value="Sample commercial project"></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="d-title-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Title, Ukrainian</span></label></div>
+        <div class="input cfb"><input id="d-title-uk" lang="uk" value="Зразок комерційного проєкту"></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="d-ev">Evidence Label</label><span class="f-req">Required</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><select id="d-ev"><option>Commercial</option><option>Personal</option></select><span class="chev" aria-hidden="true">▼</span></div>
+  </div>
+  <div class="field">
+    <div class="f-head"><span class="f-label" id="d-nda-l">NDA-sensitive</span><span class="chip tag cfb">Not translated</span></div>
+    <label class="ck-inline"><input type="checkbox" class="box" checked disabled aria-describedby="d-nda-h"><span class="t">NDA-sensitive</span></label>
+    <p class="hint" id="d-nda-h">Always NDA-sensitive. Set by the Commercial Evidence Label.</p>
+  </div>
+</section>
+<section class="sec" aria-labelledby="d-s2">
+  <div class="sec-h"><h2 class="h-item" id="d-s2">Introduction</h2><p class="lbl warn">Ukrainian · 1 missing</p></div>
+  <div class="field" role="group" aria-labelledby="d-sum-l">
+    <div class="f-head"><span class="f-label" id="d-sum-l">Summary</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <p class="hint" id="d-sum-h">Shown first on the Project page, before technologies and images.</p>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="d-sum-en"><span class="lbl">EN</span><span class="vh">Summary, English</span></label></div>
+        <div class="input cfb"><textarea id="d-sum-en" aria-describedby="d-sum-h" rows="3">Sample summary text. In this mock every content value is a placeholder.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="d-sum-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Summary, Ukrainian</span></label><span class="miss" id="d-sum-uk-m">Ukrainian missing</span></div>
+        <div class="input cfb"><textarea id="d-sum-uk" lang="uk" aria-describedby="d-sum-uk-m d-sum-h" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="d-role-l">
+    <div class="f-head"><span class="f-label" id="d-role-l">Your role</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="d-role-en"><span class="lbl">EN</span><span class="vh">Your role, English</span></label></div>
+        <div class="input cfb"><textarea id="d-role-en" rows="3">Sample role description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="d-role-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Your role, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="d-role-uk" lang="uk" rows="3">Зразок опису ролі.</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="d-out-l">
+    <div class="f-head"><span class="f-label" id="d-out-l">Key outcomes</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="d-out-en"><span class="lbl">EN</span><span class="vh">Key outcomes, English</span></label></div>
+        <div class="input cfb"><textarea id="d-out-en" rows="3">Sample outcome, described without metrics.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="d-out-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Key outcomes, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="d-out-uk" lang="uk" rows="3">Зразок результату без метрик.</textarea></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="d-s3">
+  <div class="sec-h"><h2 class="h-item" id="d-s3">Details</h2></div>
+  <div class="field" role="group" aria-labelledby="d-det-l">
+    <div class="f-head"><span class="f-label" id="d-det-l">Details</span><span class="f-req">Optional</span><span class="chip tag cfb">English is enough (Tier 2)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="d-det-en"><span class="lbl">EN</span><span class="vh">Details, English</span></label></div>
+        <div class="input cfb"><textarea id="d-det-en" rows="3">Sample detailed description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="d-det-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Details, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="d-det-uk" lang="uk" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="d-tech">Technologies</label><span class="f-req">Optional</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><input id="d-tech" value="Sample technology, Sample technology"></div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="d-s4">
+  <div class="sec-h"><h2 class="h-item" id="d-s4">Linked content</h2></div>
+  <ul class="linked"><li><a href="#">Sample case study</a><span class="lbl">Case study</span><span class="chip cfb">Draft</span></li></ul>
+  <a class="linked-new" href="#">New case study for this project</a>
+</section>
+<section class="sec" aria-labelledby="d-s5">
+  <div class="sec-h"><h2 class="h-item" id="d-s5">Item actions</h2></div>
+  <div class="iact"><button class="btn cfb">Unpublish</button><p>Takes the project off the public site; its pages show not-found. It stays here so you can publish again.</p></div>
+  <div class="iact"><button class="btn cfb" aria-disabled="true" aria-describedby="d-del">Delete</button><p id="d-del">To delete, unpublish first.</p></div>
+</section>
+</div>
+</main>
+</div>
+  </div>
+</div>
+</section>
+
+<section class="block" aria-label="Mobile 360 and 320">
+  <p class="cap"><b>02 · Phone 360 and 320</b>top bar + Menu · action bar sticky at the bottom · form padded so focus is never hidden behind it · EN/УКР stacked</p>
+  <div class="row">
+    <div class="col"><p class="cap">360 · top of the page</p><div class="phone">
+  <div class="vp vp-360 is-mob " lang="en">
+<div class="scroll-sim" style="transform:translateY(-0px)" data-off="m360">
+<div class="mtop"><p class="lbl">Portfolio CMS</p><button class="btn cfb" aria-expanded="false">Menu</button></div>
+<main>
+<header class="ihead">
+  <p class="lbl">Project</p>
+  <h1 class="h1">Sample commercial project</h1>
+  <section class="state cfb" aria-labelledby="m360-st">
+    <h2 class="vh" id="m360-st">Content State</h2>
+    <div class="state-row"><span class="chip chip-ink cfb">Published · pending changes</span></div>
+    <p>Live, but your saved edits are not public yet.</p>
+    <p class="live">Live · published 28 Oct 2026, 16:10 · <a href="#">View live page</a></p>
+    <div class="nda">
+      <p class="live">NDA checklist confirmed 28 Oct 2026, 16:10 for the live version</p>
+      <p class="live">Not confirmed yet for your pending changes</p>
+    </div>
+    <div class="acts"><button class="btn on-raised cfb">Discard changes</button></div>
+  </section>
+</header>
+<div class="form">
+<section class="sec" aria-labelledby="m360-s1">
+  <div class="sec-h"><h2 class="h-item" id="m360-s1">Title and Evidence Label</h2></div>
+  <div class="field" role="group" aria-labelledby="m360-title-l">
+    <div class="f-head"><span class="f-label" id="m360-title-l">Title</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="m360-title-en"><span class="lbl">EN</span><span class="vh">Title, English</span></label></div>
+        <div class="input cfb"><input id="m360-title-en" value="Sample commercial project"></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="m360-title-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Title, Ukrainian</span></label></div>
+        <div class="input cfb"><input id="m360-title-uk" lang="uk" value="Зразок комерційного проєкту"></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="m360-ev">Evidence Label</label><span class="f-req">Required</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><select id="m360-ev"><option>Commercial</option><option>Personal</option></select><span class="chev" aria-hidden="true">▼</span></div>
+  </div>
+  <div class="field">
+    <div class="f-head"><span class="f-label" id="m360-nda-l">NDA-sensitive</span><span class="chip tag cfb">Not translated</span></div>
+    <label class="ck-inline"><input type="checkbox" class="box" checked disabled aria-describedby="m360-nda-h"><span class="t">NDA-sensitive</span></label>
+    <p class="hint" id="m360-nda-h">Always NDA-sensitive. Set by the Commercial Evidence Label.</p>
+  </div>
+</section>
+<section class="sec" aria-labelledby="m360-s2">
+  <div class="sec-h"><h2 class="h-item" id="m360-s2">Introduction</h2><p class="lbl warn">Ukrainian · 1 missing</p></div>
+  <div class="field" role="group" aria-labelledby="m360-sum-l">
+    <div class="f-head"><span class="f-label" id="m360-sum-l">Summary</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <p class="hint" id="m360-sum-h">Shown first on the Project page, before technologies and images.</p>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="m360-sum-en"><span class="lbl">EN</span><span class="vh">Summary, English</span></label></div>
+        <div class="input cfb"><textarea id="m360-sum-en" aria-describedby="m360-sum-h" rows="3">Sample summary text. In this mock every content value is a placeholder.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="m360-sum-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Summary, Ukrainian</span></label><span class="miss" id="m360-sum-uk-m">Ukrainian missing</span></div>
+        <div class="input cfb"><textarea id="m360-sum-uk" lang="uk" aria-describedby="m360-sum-uk-m m360-sum-h" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="m360-role-l">
+    <div class="f-head"><span class="f-label" id="m360-role-l">Your role</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="m360-role-en"><span class="lbl">EN</span><span class="vh">Your role, English</span></label></div>
+        <div class="input cfb"><textarea id="m360-role-en" rows="3">Sample role description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="m360-role-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Your role, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="m360-role-uk" lang="uk" rows="3">Зразок опису ролі.</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="m360-out-l">
+    <div class="f-head"><span class="f-label" id="m360-out-l">Key outcomes</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="m360-out-en"><span class="lbl">EN</span><span class="vh">Key outcomes, English</span></label></div>
+        <div class="input cfb"><textarea id="m360-out-en" rows="3">Sample outcome, described without metrics.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="m360-out-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Key outcomes, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="m360-out-uk" lang="uk" rows="3">Зразок результату без метрик.</textarea></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="m360-s3">
+  <div class="sec-h"><h2 class="h-item" id="m360-s3">Details</h2></div>
+  <div class="field" role="group" aria-labelledby="m360-det-l">
+    <div class="f-head"><span class="f-label" id="m360-det-l">Details</span><span class="f-req">Optional</span><span class="chip tag cfb">English is enough (Tier 2)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="m360-det-en"><span class="lbl">EN</span><span class="vh">Details, English</span></label></div>
+        <div class="input cfb"><textarea id="m360-det-en" rows="3">Sample detailed description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="m360-det-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Details, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="m360-det-uk" lang="uk" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="m360-tech">Technologies</label><span class="f-req">Optional</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><input id="m360-tech" value="Sample technology, Sample technology"></div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="m360-s4">
+  <div class="sec-h"><h2 class="h-item" id="m360-s4">Linked content</h2></div>
+  <ul class="linked"><li><a href="#">Sample case study</a><span class="lbl">Case study</span><span class="chip cfb">Draft</span></li></ul>
+  <a class="linked-new" href="#">New case study for this project</a>
+</section>
+<section class="sec" aria-labelledby="m360-s5">
+  <div class="sec-h"><h2 class="h-item" id="m360-s5">Item actions</h2></div>
+  <div class="iact"><button class="btn cfb">Unpublish</button><p>Takes the project off the public site; its pages show not-found. It stays here so you can publish again.</p></div>
+  <div class="iact"><button class="btn cfb" aria-disabled="true" aria-describedby="m360-del">Delete</button><p id="m360-del">To delete, unpublish first.</p></div>
+</section>
+</div>
+</main>
+</div>
+<div class="abar-m" role="region" aria-label="Editor actions">
+  <p class="status" role="status">Unsaved changes</p>
+  <div class="btns"><button class="btn btn-primary cfb">Save</button><a class="btn cfb" href="#">Preview</a><button class="btn cfb">Publish changes</button></div>
+</div>
+  </div>
+</div></div>
+    <div class="col"><p class="cap">360 · scrolled to Summary</p><div class="phone">
+  <div class="vp vp-360 is-mob " lang="en">
+<div class="scroll-sim" style="transform:translateY(-1100px)" data-off="s360">
+<div class="mtop"><p class="lbl">Portfolio CMS</p><button class="btn cfb" aria-expanded="false">Menu</button></div>
+<main>
+<header class="ihead">
+  <p class="lbl">Project</p>
+  <h1 class="h1">Sample commercial project</h1>
+  <section class="state cfb" aria-labelledby="s360-st">
+    <h2 class="vh" id="s360-st">Content State</h2>
+    <div class="state-row"><span class="chip chip-ink cfb">Published · pending changes</span></div>
+    <p>Live, but your saved edits are not public yet.</p>
+    <p class="live">Live · published 28 Oct 2026, 16:10 · <a href="#">View live page</a></p>
+    <div class="nda">
+      <p class="live">NDA checklist confirmed 28 Oct 2026, 16:10 for the live version</p>
+      <p class="live">Not confirmed yet for your pending changes</p>
+    </div>
+    <div class="acts"><button class="btn on-raised cfb">Discard changes</button></div>
+  </section>
+</header>
+<div class="form">
+<section class="sec" aria-labelledby="s360-s1">
+  <div class="sec-h"><h2 class="h-item" id="s360-s1">Title and Evidence Label</h2></div>
+  <div class="field" role="group" aria-labelledby="s360-title-l">
+    <div class="f-head"><span class="f-label" id="s360-title-l">Title</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s360-title-en"><span class="lbl">EN</span><span class="vh">Title, English</span></label></div>
+        <div class="input cfb"><input id="s360-title-en" value="Sample commercial project"></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s360-title-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Title, Ukrainian</span></label></div>
+        <div class="input cfb"><input id="s360-title-uk" lang="uk" value="Зразок комерційного проєкту"></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="s360-ev">Evidence Label</label><span class="f-req">Required</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><select id="s360-ev"><option>Commercial</option><option>Personal</option></select><span class="chev" aria-hidden="true">▼</span></div>
+  </div>
+  <div class="field">
+    <div class="f-head"><span class="f-label" id="s360-nda-l">NDA-sensitive</span><span class="chip tag cfb">Not translated</span></div>
+    <label class="ck-inline"><input type="checkbox" class="box" checked disabled aria-describedby="s360-nda-h"><span class="t">NDA-sensitive</span></label>
+    <p class="hint" id="s360-nda-h">Always NDA-sensitive. Set by the Commercial Evidence Label.</p>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s360-s2">
+  <div class="sec-h"><h2 class="h-item" id="s360-s2">Introduction</h2><p class="lbl warn">Ukrainian · 1 missing</p></div>
+  <div class="field" role="group" aria-labelledby="s360-sum-l">
+    <div class="f-head"><span class="f-label" id="s360-sum-l">Summary</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <p class="hint" id="s360-sum-h">Shown first on the Project page, before technologies and images.</p>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s360-sum-en"><span class="lbl">EN</span><span class="vh">Summary, English</span></label></div>
+        <div class="input cfb"><textarea id="s360-sum-en" aria-describedby="s360-sum-h" rows="3">Sample summary text. In this mock every content value is a placeholder.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s360-sum-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Summary, Ukrainian</span></label><span class="miss" id="s360-sum-uk-m">Ukrainian missing</span></div>
+        <div class="input cfb"><textarea id="s360-sum-uk" lang="uk" aria-describedby="s360-sum-uk-m s360-sum-h" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="s360-role-l">
+    <div class="f-head"><span class="f-label" id="s360-role-l">Your role</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s360-role-en"><span class="lbl">EN</span><span class="vh">Your role, English</span></label></div>
+        <div class="input cfb"><textarea id="s360-role-en" rows="3">Sample role description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s360-role-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Your role, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s360-role-uk" lang="uk" rows="3">Зразок опису ролі.</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="s360-out-l">
+    <div class="f-head"><span class="f-label" id="s360-out-l">Key outcomes</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s360-out-en"><span class="lbl">EN</span><span class="vh">Key outcomes, English</span></label></div>
+        <div class="input cfb"><textarea id="s360-out-en" rows="3">Sample outcome, described without metrics.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s360-out-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Key outcomes, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s360-out-uk" lang="uk" rows="3">Зразок результату без метрик.</textarea></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s360-s3">
+  <div class="sec-h"><h2 class="h-item" id="s360-s3">Details</h2></div>
+  <div class="field" role="group" aria-labelledby="s360-det-l">
+    <div class="f-head"><span class="f-label" id="s360-det-l">Details</span><span class="f-req">Optional</span><span class="chip tag cfb">English is enough (Tier 2)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s360-det-en"><span class="lbl">EN</span><span class="vh">Details, English</span></label></div>
+        <div class="input cfb"><textarea id="s360-det-en" rows="3">Sample detailed description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s360-det-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Details, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s360-det-uk" lang="uk" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="s360-tech">Technologies</label><span class="f-req">Optional</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><input id="s360-tech" value="Sample technology, Sample technology"></div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s360-s4">
+  <div class="sec-h"><h2 class="h-item" id="s360-s4">Linked content</h2></div>
+  <ul class="linked"><li><a href="#">Sample case study</a><span class="lbl">Case study</span><span class="chip cfb">Draft</span></li></ul>
+  <a class="linked-new" href="#">New case study for this project</a>
+</section>
+<section class="sec" aria-labelledby="s360-s5">
+  <div class="sec-h"><h2 class="h-item" id="s360-s5">Item actions</h2></div>
+  <div class="iact"><button class="btn cfb">Unpublish</button><p>Takes the project off the public site; its pages show not-found. It stays here so you can publish again.</p></div>
+  <div class="iact"><button class="btn cfb" aria-disabled="true" aria-describedby="s360-del">Delete</button><p id="s360-del">To delete, unpublish first.</p></div>
+</section>
+</div>
+</main>
+</div>
+<div class="abar-m" role="region" aria-label="Editor actions">
+  <p class="status" role="status">Unsaved changes</p>
+  <div class="btns"><button class="btn btn-primary cfb">Save</button><a class="btn cfb" href="#">Preview</a><button class="btn cfb">Publish changes</button></div>
+</div>
+  </div>
+</div></div>
+    <div class="col"><p class="cap">320 · scrolled to Summary</p><div class="phone">
+  <div class="vp vp-320 is-mob " lang="en">
+<div class="scroll-sim" style="transform:translateY(-1148px)" data-off="s320">
+<div class="mtop"><p class="lbl">Portfolio CMS</p><button class="btn cfb" aria-expanded="false">Menu</button></div>
+<main>
+<header class="ihead">
+  <p class="lbl">Project</p>
+  <h1 class="h1">Sample commercial project</h1>
+  <section class="state cfb" aria-labelledby="s320-st">
+    <h2 class="vh" id="s320-st">Content State</h2>
+    <div class="state-row"><span class="chip chip-ink cfb">Published · pending changes</span></div>
+    <p>Live, but your saved edits are not public yet.</p>
+    <p class="live">Live · published 28 Oct 2026, 16:10 · <a href="#">View live page</a></p>
+    <div class="nda">
+      <p class="live">NDA checklist confirmed 28 Oct 2026, 16:10 for the live version</p>
+      <p class="live">Not confirmed yet for your pending changes</p>
+    </div>
+    <div class="acts"><button class="btn on-raised cfb">Discard changes</button></div>
+  </section>
+</header>
+<div class="form">
+<section class="sec" aria-labelledby="s320-s1">
+  <div class="sec-h"><h2 class="h-item" id="s320-s1">Title and Evidence Label</h2></div>
+  <div class="field" role="group" aria-labelledby="s320-title-l">
+    <div class="f-head"><span class="f-label" id="s320-title-l">Title</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s320-title-en"><span class="lbl">EN</span><span class="vh">Title, English</span></label></div>
+        <div class="input cfb"><input id="s320-title-en" value="Sample commercial project"></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s320-title-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Title, Ukrainian</span></label></div>
+        <div class="input cfb"><input id="s320-title-uk" lang="uk" value="Зразок комерційного проєкту"></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="s320-ev">Evidence Label</label><span class="f-req">Required</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><select id="s320-ev"><option>Commercial</option><option>Personal</option></select><span class="chev" aria-hidden="true">▼</span></div>
+  </div>
+  <div class="field">
+    <div class="f-head"><span class="f-label" id="s320-nda-l">NDA-sensitive</span><span class="chip tag cfb">Not translated</span></div>
+    <label class="ck-inline"><input type="checkbox" class="box" checked disabled aria-describedby="s320-nda-h"><span class="t">NDA-sensitive</span></label>
+    <p class="hint" id="s320-nda-h">Always NDA-sensitive. Set by the Commercial Evidence Label.</p>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s320-s2">
+  <div class="sec-h"><h2 class="h-item" id="s320-s2">Introduction</h2><p class="lbl warn">Ukrainian · 1 missing</p></div>
+  <div class="field" role="group" aria-labelledby="s320-sum-l">
+    <div class="f-head"><span class="f-label" id="s320-sum-l">Summary</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <p class="hint" id="s320-sum-h">Shown first on the Project page, before technologies and images.</p>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s320-sum-en"><span class="lbl">EN</span><span class="vh">Summary, English</span></label></div>
+        <div class="input cfb"><textarea id="s320-sum-en" aria-describedby="s320-sum-h" rows="3">Sample summary text. In this mock every content value is a placeholder.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s320-sum-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Summary, Ukrainian</span></label><span class="miss" id="s320-sum-uk-m">Ukrainian missing</span></div>
+        <div class="input cfb"><textarea id="s320-sum-uk" lang="uk" aria-describedby="s320-sum-uk-m s320-sum-h" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="s320-role-l">
+    <div class="f-head"><span class="f-label" id="s320-role-l">Your role</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s320-role-en"><span class="lbl">EN</span><span class="vh">Your role, English</span></label></div>
+        <div class="input cfb"><textarea id="s320-role-en" rows="3">Sample role description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s320-role-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Your role, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s320-role-uk" lang="uk" rows="3">Зразок опису ролі.</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="s320-out-l">
+    <div class="f-head"><span class="f-label" id="s320-out-l">Key outcomes</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s320-out-en"><span class="lbl">EN</span><span class="vh">Key outcomes, English</span></label></div>
+        <div class="input cfb"><textarea id="s320-out-en" rows="3">Sample outcome, described without metrics.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s320-out-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Key outcomes, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s320-out-uk" lang="uk" rows="3">Зразок результату без метрик.</textarea></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s320-s3">
+  <div class="sec-h"><h2 class="h-item" id="s320-s3">Details</h2></div>
+  <div class="field" role="group" aria-labelledby="s320-det-l">
+    <div class="f-head"><span class="f-label" id="s320-det-l">Details</span><span class="f-req">Optional</span><span class="chip tag cfb">English is enough (Tier 2)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="s320-det-en"><span class="lbl">EN</span><span class="vh">Details, English</span></label></div>
+        <div class="input cfb"><textarea id="s320-det-en" rows="3">Sample detailed description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="s320-det-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Details, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="s320-det-uk" lang="uk" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <div class="f-head"><label class="f-label" for="s320-tech">Technologies</label><span class="f-req">Optional</span><span class="chip tag cfb">Not translated</span></div>
+    <div class="input cfb single"><input id="s320-tech" value="Sample technology, Sample technology"></div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="s320-s4">
+  <div class="sec-h"><h2 class="h-item" id="s320-s4">Linked content</h2></div>
+  <ul class="linked"><li><a href="#">Sample case study</a><span class="lbl">Case study</span><span class="chip cfb">Draft</span></li></ul>
+  <a class="linked-new" href="#">New case study for this project</a>
+</section>
+<section class="sec" aria-labelledby="s320-s5">
+  <div class="sec-h"><h2 class="h-item" id="s320-s5">Item actions</h2></div>
+  <div class="iact"><button class="btn cfb">Unpublish</button><p>Takes the project off the public site; its pages show not-found. It stays here so you can publish again.</p></div>
+  <div class="iact"><button class="btn cfb" aria-disabled="true" aria-describedby="s320-del">Delete</button><p id="s320-del">To delete, unpublish first.</p></div>
+</section>
+</div>
+</main>
+</div>
+<div class="abar-m" role="region" aria-label="Editor actions">
+  <p class="status" role="status">Unsaved changes</p>
+  <div class="btns"><button class="btn btn-primary cfb">Save</button><a class="btn cfb" href="#">Preview</a><button class="btn cfb">Publish changes</button></div>
+</div>
+  </div>
+</div></div>
+  </div>
+</section>
+
+<section class="block" aria-label="Alternate state: publish validation">
+  <p class="cap"><b>03 · Alternate state · Desktop 1280 (cropped)</b>Publish changes pressed with two required English fields empty: the error summary takes focus; nothing is sent</p>
+  <div class="browser">
+  <div class="b-top" aria-hidden="true"><span class="b-dots"><i></i><i></i><i></i></span><span class="b-tab">Sample commercial project</span><span class="b-url">cms.example</span></div>
+  <div class="vp vp-desk unrolled crop" lang="en">
+<div class="app">
+<nav class="nav" aria-label="CMS">
+  <p class="nav-k lbl">Portfolio CMS</p>
+  <ul><li><a href="#">Overview</a></li></ul>
+  <ul><li><a href="#">Homepage</a></li><li><a href="#">Profile</a></li></ul>
+  <ul><li><a href="#">Experience entries</a></li><li><a href="#" aria-current="true">Projects</a></li><li><a href="#">Case studies</a></li><li><a href="#">Public ADRs</a></li></ul>
+  <ul><li><a href="#">Media</a></li></ul>
+  <ul><li><a href="#">View public site</a></li><li><a href="#">Sign out</a></li></ul>
+</nav>
+<main class="main">
+<header class="ihead">
+  <p class="lbl">Project</p>
+  <h1 class="h1">Sample commercial project</h1>
+  <section class="state cfb" aria-labelledby="a-st">
+    <h2 class="vh" id="a-st">Content State</h2>
+    <div class="state-row"><span class="chip chip-ink cfb">Published · pending changes</span></div>
+    <p>Live, but your saved edits are not public yet.</p>
+    <p class="live">Live · published 28 Oct 2026, 16:10 · <a href="#">View live page</a></p>
+    <div class="nda">
+      <p class="live">NDA checklist confirmed 28 Oct 2026, 16:10 for the live version</p>
+      <p class="live">Not confirmed yet for your pending changes</p>
+    </div>
+    <div class="acts"><button class="btn on-raised cfb">Discard changes</button></div>
+  </section>
+</header>
+<div class="abar" role="region" aria-label="Editor actions">
+  <p class="status saved" role="status">Saved 14:32</p>
+  <button class="btn cfb">Save</button>
+  <a class="btn cfb" href="#">Preview</a>
+  <button class="btn btn-primary cfb">Publish changes</button>
+</div>
+<div class="form">
+<div class="esum cfb is-focus" tabindex="-1" role="group" aria-labelledby="a-es">
+  <h2 class="h-item" id="a-es">Fix 2 fields before publishing</h2>
+  <ul><li><a href="#a-sum-en">Summary (English)</a></li><li><a href="#a-out-en">Key outcomes (English)</a></li></ul>
+</div>
+<section class="sec" aria-labelledby="a-s2">
+  <div class="sec-h"><h2 class="h-item" id="a-s2">Introduction</h2><p class="lbl warn">Ukrainian · 1 missing</p></div>
+  <div class="field" role="group" aria-labelledby="a-sum-l">
+    <div class="f-head"><span class="f-label" id="a-sum-l">Summary</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <p class="hint" id="a-sum-h">Shown first on the Project page, before technologies and images.</p>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="a-sum-en"><span class="lbl">EN</span><span class="vh">Summary, English</span></label></div>
+        <div class="input cfb is-error"><textarea id="a-sum-en" aria-invalid="true" aria-describedby="a-sum-en-e a-sum-h" rows="3"></textarea></div>
+        <p class="err" id="a-sum-en-e"><span class="vh">Error: </span>Enter the English summary.</p>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="a-sum-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Summary, Ukrainian</span></label><span class="miss" id="a-sum-uk-m">Ukrainian missing</span></div>
+        <div class="input cfb"><textarea id="a-sum-uk" lang="uk" aria-describedby="a-sum-uk-m a-sum-h" rows="3"></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="a-role-l">
+    <div class="f-head"><span class="f-label" id="a-role-l">Your role</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="a-role-en"><span class="lbl">EN</span><span class="vh">Your role, English</span></label></div>
+        <div class="input cfb"><textarea id="a-role-en" rows="3">Sample role description.</textarea></div>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="a-role-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Your role, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="a-role-uk" lang="uk" rows="3">Зразок опису ролі.</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="field" role="group" aria-labelledby="a-out-l">
+    <div class="f-head"><span class="f-label" id="a-out-l">Key outcomes</span><span class="f-req">Required</span><span class="chip tag cfb">Translate (Tier 1)</span></div>
+    <div class="pair">
+      <div class="loc"><div class="loc-k"><label for="a-out-en"><span class="lbl">EN</span><span class="vh">Key outcomes, English</span></label></div>
+        <div class="input cfb is-error"><textarea id="a-out-en" aria-invalid="true" aria-describedby="a-out-en-e" rows="3"></textarea></div>
+        <p class="err" id="a-out-en-e"><span class="vh">Error: </span>Enter the English key outcomes.</p>
+      </div>
+      <div class="loc" lang="uk"><div class="loc-k"><label for="a-out-uk"><span class="lbl">УКР</span><span class="vh" lang="en">Key outcomes, Ukrainian</span></label></div>
+        <div class="input cfb"><textarea id="a-out-uk" lang="uk" rows="3">Зразок результату без метрик.</textarea></div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+</main>
+</div>
+  </div>
+</div>
+  <p class="note">After a successful Save the status reads <b>Saved 14:32</b>; with nothing left to save, the one signal action becomes <b>Publish changes</b>. Each error is shown as text in the <b>error</b> colour role, linked from the summary and tied to its field.</p>
+</section>
+</div>
+</body>
+</html>
