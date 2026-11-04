@@ -1,7 +1,7 @@
 # Validation Report — Portfolio CMS
 
-- **DESIGN.md:** `/Users/maxim/Desktop/personal-portfolio/_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/DESIGN.md`
-- **EXPERIENCE.md:** `/Users/maxim/Desktop/personal-portfolio/_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/EXPERIENCE.md`
+- **DESIGN.md:** `_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/DESIGN.md`
+- **EXPERIENCE.md:** `_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/EXPERIENCE.md`
 - **Run at:** 2026-11-04
 
 ## Overall verdict
