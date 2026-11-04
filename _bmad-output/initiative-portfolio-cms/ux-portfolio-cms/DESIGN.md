@@ -1,7 +1,1052 @@
 ---
 name: Portfolio CMS
-status: draft
+status: final
 created: 2026-11-03
-updated: 2026-11-03
+updated: 2026-11-04
 initiative: portfolio-cms
+description: 'Engineered Megastructure: the portfolio of a senior frontend engineer drawn as one engineered structure (monumental signage type, chamfered industrial plates, measurement scales and readouts) in two equal lighting conditions, Dark (night) and Light (daylight); the single-user CMS shares the foundations in a calm, function-first register.'
+colors:
+  # Spec extension (theme-agnostic references): every role exists twice, with
+  # symmetric dark-/light- prefixes. Components and EXPERIENCE.md reference the
+  # UNPREFIXED role ({colors.surface}); the active theme supplies dark-* or light-*.
+  # An explicitly prefixed reference ({colors.dark-band}) never follows the theme.
+  # The Technical MVP ships the dark-* values only. Light is Professional Launch.
+  # --- Dark: night megastructure ---
+  dark-surface: '#0b0d10'            # page ground
+  dark-surface-raised: '#15191e'     # plates, readout bay, platforms, menu/contact sheets, dialogs
+  dark-surface-sunken: '#07090b'     # evidence board face, CMS inputs
+  dark-surface-chrome: '#0f1215'     # header, compact sticky, footer, CMS nav, action bar
+  dark-band: '#1c2128'               # title band, board header, Preview bar
+  dark-band-ink: '#ebece8'           # text on band
+  dark-ink: '#ebece8'
+  dark-ink-muted: '#9da5ad'
+  dark-line: '#252b32'               # decorative hairlines, minor ticks (no contrast duty)
+  dark-line-strong: '#67727d'        # UI boundaries, major ticks, link underline on chrome
+  dark-frame: '#67727d'              # plate / bay / board frames, rail spine, heavy rules
+  dark-signal: '#ffc21a'             # amber fill: signal plates only; as text only on band
+  dark-signal-ink: '#120d02'         # text on signal
+  dark-signal-edge: '#ffc21a'        # edge of signal plates, nav-current bar, current-station tick
+  dark-signal-text: '#ffc21a'        # signal as text off-band (Commercial, CMS warnings)
+  dark-data: '#86dcec'               # links, readout values, ADR ids, connectors
+  dark-focus: '#86dcec'
+  dark-level-marker: '#ff5545'       # current-level marker only
+  dark-label-personal: '#86dcec'
+  dark-label-commercial: '#ffc21a'
+  dark-error: '#ff5545'              # validation and failure text/outlines; always with words
+  # --- Light: daylight megastructure (Professional Launch) ---
+  light-surface: '#e4e6e5'           # concrete; worst-case sheen stop #d9dcdc used for contrast
+  light-surface-raised: '#f7f7f5'
+  light-surface-sunken: '#f2f3f1'
+  light-surface-chrome: '#f2f3f1'
+  light-band: '#1a1d21'              # graphite
+  light-band-ink: '#f2f3f1'
+  light-ink: '#121417'
+  light-ink-muted: '#454b52'         # never on band (1.92:1); use band-ink there
+  light-line: '#a8adb1'
+  light-line-strong: '#5c656e'
+  light-frame: '#1a1d21'             # graphite frames, 1.5px
+  light-signal: '#f7b81b'            # fills only, always framed by signal-edge (1.29:1 vs ground)
+  light-signal-ink: '#120d02'
+  light-signal-edge: '#1a1d21'       # graphite frame around every signal fill; nav-current bar
+  light-signal-text: '#7a4a00'
+  light-data: '#0b5d66'
+  light-focus: '#0b5d66'
+  light-level-marker: '#c0281f'
+  light-label-personal: '#0b5d66'
+  light-label-commercial: '#7a4a00'
+  light-error: '#c0281f'             # never on the sheen stop (4.27:1)
+  # --- Effect colours: Professional Launch only, cuttable, asymmetric by design ---
+  # Referenced with their prefix. 8-digit hex = alpha. Not part of the MVP token set.
+  dark-lit-edge: '#ffc21a'
+  dark-lit-glow: '#ffc21a6b'         # 42%
+  dark-grid: '#13171c'
+  dark-slab: '#13171c'
+  dark-wash: '#86dcec0b'             # 4.5% radial wash
+  light-engrave: '#ffffff'           # 1px highlight under hairlines and monumental type
+  light-grid: '#d8dbdb'
+  light-slab: '#1214172e'            # ink @ 18%
+  light-sheen-top: '#eff1f0'
+  light-sheen-bottom: '#d9dcdc'
+  # Derived, not tokens: link underline = data @ 50%; band ticks = band-ink @ 40% (major) / 20% (minor).
+typography:
+  # Families: display = 'Fira Sans Extra Condensed' 800 (static); text = 'Fira Sans'
+  # 400/600; mono = 'Martian Mono' variable, wdth 87.5 (font-stretch: 87.5%), weights 500/600.
+  # Spec extensions: `fluid` holds the clamp() for fluid roles (rem-based so text follows
+  # the user's font size; px equivalents at a 16px root are the `fontSize` floor and the
+  # clamp cap). `fontSizeDesktop` is a stepped size at the desktop/header breakpoint.
+  # Font delivery (self-hosted or otherwise) is Architecture, under NFR-PRIV-1.
+  display-hero:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 62px
+    lineHeight: '0.82'
+    letterSpacing: -0.01em
+    fluid:
+      oneLineEn: 'min(12.38vw - 0.744rem, 9.25rem)'
+      oneLineUk: 'min(13.15vw - 0.7875rem, 9.25rem)'
+      stackedEn: 'max(3.875rem, 21.8vw - 0.4375rem)'
+      stackedUk: 'max(3.875rem, 24.64vw - 0.495rem)'
+    note: 'Homepage name only; uppercase. Fitted per locale string to 99% of the measure, cap 148px, floor 62px. Two stacked lines on narrow screens, one line once it fits. Never nowrap: under zoom or text spacing it may break onto more lines instead of overflowing.'
+  display-title:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 56px
+    fluid: 'clamp(3.5rem, 2.456rem + 6.3vw, 7.5rem)'
+    lineHeight: '0.82'
+    letterSpacing: -0.01em
+    note: 'uppercase; Case Study / page H1; 56–120px'
+  display-plate:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 32px
+    fluid: 'clamp(2rem, 1.606rem + 1.74vw, 3rem)'
+    lineHeight: '0.92'
+    letterSpacing: 0.01em
+    note: 'featured-project and Work row titles; 32–48px'
+  display-numeral:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 48px
+    fluid: 'clamp(3rem, 2.413rem + 2.61vw, 4.5rem)'
+    lineHeight: '0.8'
+    letterSpacing: 0em
+    note: 'decision numbers (decorative order); 48–72px'
+  heading-section:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 28px
+    fluid: 'clamp(1.75rem, 1.606rem + 0.65vw, 2.125rem)'
+    lineHeight: '0.9'
+    letterSpacing: 0.02em
+    note: 'uppercase; section headings, mobile menu items, CMS page H1; 28–34px'
+  heading-band:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 19px
+    fluid: 'clamp(1.1875rem, 1.056rem + 0.87vw, 1.75rem)'
+    lineHeight: '1.05'
+    letterSpacing: 0.02em
+    note: 'uppercase; title-band statement; 19–28px'
+  heading-item:
+    fontFamily: Fira Sans
+    fontWeight: '600'
+    fontSize: 17px
+    fontSizeDesktop: 18px
+    lineHeight: '1.3'
+    letterSpacing: 0em
+    note: 'decision titles, outcomes, evidence items, notices, dialog titles'
+  body-lede:
+    fontFamily: Fira Sans
+    fontWeight: '400'
+    fontSize: 17px
+    fluid: 'clamp(1.0625rem, 0.9375rem + 0.54vw, 1.375rem)'
+    lineHeight: '1.45'
+    letterSpacing: 0em
+    note: 'hero intro, Case Study standfirst; 17–22px'
+  body-long:
+    fontFamily: Fira Sans
+    fontWeight: '400'
+    fontSize: 17px
+    fluid: 'clamp(1.0625rem, 1.038rem + 0.109vw, 1.125rem)'
+    lineHeight: '1.65'
+    letterSpacing: 0em
+    note: 'long-form reading text; measure 68ch; 17–18px fitted 360 → 1280'
+  body:
+    fontFamily: Fira Sans
+    fontWeight: '400'
+    fontSize: 16px
+    lineHeight: '1.5'
+    letterSpacing: 0em
+    note: 'UI body, secondary prose, rationale, menus, all CMS reading/editing text; 600 for control text and inline links (which are also underlined)'
+  body-sm:
+    fontFamily: Fira Sans
+    fontWeight: '400'
+    fontSize: 14px
+    lineHeight: '1.3'
+    letterSpacing: 0em
+    note: 'timeline segments, footer links, captions, hints; 600 for emphasis'
+  readout-value:
+    fontFamily: Fira Sans
+    fontWeight: '600'
+    fontSize: 15px
+    fluid: 'clamp(0.9375rem, 0.8625rem + 0.33vw, 1.125rem)'
+    lineHeight: '1.25'
+    letterSpacing: 0em
+    note: 'always {colors.data}; 15–18px'
+  nav:
+    fontFamily: Fira Sans Extra Condensed
+    fontWeight: '800'
+    fontSize: 15px
+    fontSizeDesktop: 17px
+    lineHeight: '1'
+    letterSpacing: 0.06em
+    note: 'uppercase; nav links, header buttons, CTA, board title. 320px fit exception: Contact 14px / 0.03em'
+  label-mono:
+    fontFamily: Martian Mono
+    fontWeight: '500'
+    fontSize: 11px
+    lineHeight: '1.3'
+    letterSpacing: 0.12em
+    note: 'wdth 87.5; uppercase; the floor for every meaning-bearing label (Evidence Labels, ADR ids, readout keys, level-nav codes incl. mobile, language availability markers, external marker, CMS state chips, tier tags, timestamps); 600 for tags, chips; may grow for Ukrainian, zoom or layout needs'
+  label-mono-sm:
+    fontFamily: Martian Mono
+    fontWeight: '500'
+    fontSize: 10px
+    lineHeight: '1'
+    letterSpacing: 0.1em
+    note: 'wdth 87.5; uppercase; ONLY redundant/decorative micro-labels whose meaning exists elsewhere (dual-script echoes, tick/timeline scale numerals, RECORD key above an ADR id). Never for anything that carries meaning'
+  code-mono:
+    fontFamily: Martian Mono
+    fontWeight: '500'
+    fontSize: 12px
+    lineHeight: '1.5'
+    letterSpacing: 0.03em
+    note: 'wdth 87.5; sentence case; ADR ids (600, data), Language Switch (600, 0.08em), evidence destinations, slugs and URLs in the CMS'
+rounded:
+  # border-radius is 0 everywhere. Corner geometry is the `chamfer` extension below.
+  none: 0px
+chamfer:
+  # Spec extension. 45° corner cuts, NOT radii: plates cut top-left and bottom-right;
+  # bands and bays cut bottom-right only. Inner fill offset = chamfer − border width (derived).
+  sm: 6px    # tags, chips, rail squares, monogram, state chips
+  md: 10px   # controls, buttons incl. CTA, ADR ports, outcome rows, notices, CMS fields and dialogs
+  lg: 16px   # plates: featured platform, readout bay, title band, evidence board, commercial card
+borderWidth:
+  # Spec extension. `frame` resolves per theme like colours: {borderWidth.frame}.
+  hairline: 1px
+  dark-frame: 1px
+  light-frame: 1.5px     # Light frames every plate and signal fill in graphite at 1.5
+  rule: 2px              # heavy section rules, rail spine, Tier-2 body rule, checkbox edge
+  indicator: 3px         # nav current bar, level marker, ADR evidence row, CMS banner edge
+  focus: 2px
+  focus-offset: 3px
+  focus-offset-compact: 1px   # inside the compact header
+spacing:
+  # 4px base with 2px half-steps below 16. Every component height is a MINIMUM height.
+  '0.5': 2px
+  '1': 4px
+  '1.5': 6px
+  '2': 8px
+  '2.5': 10px
+  '3': 12px
+  '3.5': 14px
+  '4': 16px
+  '5': 20px
+  '6': 24px
+  '8': 32px
+  '12': 48px
+  '14': 56px
+  '16': 64px
+  gutter-mobile: 16px
+  gutter-desktop: 48px
+  page-max: 1280px          # content cap; bands and rules run full-bleed
+  measure: 68ch             # body-long reading measure (≈ 680px at 18px)
+  module-max: 900px         # decisions, evidence board
+  rail: 212px               # Case Study station rail; column gap {spacing.14}
+  header-desktop: 72px
+  header-mobile: 104px      # row 1 56 + row 2 48 (+1px border)
+  header-compact-mobile: 52px
+  header-compact-desktop: 56px   # validated in real fonts, EN and UK (see mockups/key-validation-public.md, case 3)
+  level-strip: 34px         # grows (≈ 43px) when the current label wraps
+  footer: 56px
+  target: 44px              # every interactive control
+  tick-minor: 8px           # interval
+  tick-major: 80px          # interval (= structural grid)
+  tick-h-major: 9px
+  tick-h-minor: 5px
+  tick-h-compact: 6px       # band joint (major 6 / minor 3), edge rules
+  bp-narrow: 320px          # breakpoints: test floor (reflow, UK header)
+  bp-small: 360px           # FR-1 identity criterion
+  bp-medium: 720px          # evidence board and CMS list stack, wires removed, readout key above value
+  bp-wide: 1100px           # readout bay one row, EN/УКР pairs side by side
+  bp-max: 1280px            # content cap
+effects:
+  # Spec extension. PROFESSIONAL LAUNCH ONLY, every entry cuttable without harming
+  # layout or hierarchy. Not in the Technical MVP. Not used in the CMS.
+  # Cut-first order: dark-glow → light-sheen → drop-shadow filters → structural grid.
+  dark-slab-lg: '12px 12px 0 {colors.dark-slab}'
+  dark-slab-sm: '8px 8px 0 {colors.dark-slab}'
+  dark-glow: '0 0 12px {colors.dark-lit-glow}'
+  light-slab-lg: '10px 10px 0 {colors.light-slab}'
+  light-slab-sm: '6px 6px 0 {colors.light-slab}'
+  light-engrave: '0 1px 0 {colors.light-engrave}'
+  dark-lit-edge:
+    border: '2px solid {colors.dark-lit-edge}'
+    shadow: '{effects.dark-glow}'
+  dark-wash:
+    type: radial
+    color: '{colors.dark-wash}'
+    size: 900px 560px
+    position: 84% 10%
+  dark-grid:
+    interval: '{spacing.tick-major}'
+    color: '{colors.dark-grid}'
+  light-grid:
+    interval: '{spacing.tick-major}'
+    color: '{colors.light-grid}'
+  light-sheen:
+    angle: 178deg
+    stops: '{colors.light-sheen-top}, {colors.light-surface}, {colors.light-sheen-bottom}'
+    note: 'plus one 104° white streak at 34%'
+components:
+  # Colour, borderWidth.frame and slab references are unprefixed and resolve per theme,
+  # except where a component names dark-* explicitly (Preview bar).
+  # `milestone: launch` marks a component or field that is Professional Launch only.
+  # ---------- Public site ----------
+  skip-link:
+    button: '{components.button-secondary}'
+    backgroundColor: '{colors.surface-raised}'
+    focus: '{components.focus-ring}'
+  header:
+    backgroundColor: '{colors.surface-chrome}'
+    textColor: '{colors.ink}'
+    borderColor: '{colors.line-strong}'
+    dividerColor: '{colors.line}'
+    typography: '{typography.nav}'
+    minHeight: '{spacing.header-desktop}'
+    minHeightMobile: '{spacing.header-mobile}'
+    minHeightCompact: '{spacing.header-compact-desktop}'
+    minHeightCompactMobile: '{spacing.header-compact-mobile}'
+    compactMilestone: launch
+    paddingInline: '{spacing.gutter-desktop}'
+    currentIndicatorWidth: '{borderWidth.indicator}'
+    currentIndicatorColor: '{colors.signal-edge}'
+    identitySize: 25px
+    identitySizeMobile: 20px
+    identitySizeNarrow: 17.5px
+    monogram: '{components.signal-plate}'
+    monogramSize: '{spacing.8}'
+    monogramSizeMobile: 28px
+    monogramChamfer: '{chamfer.sm}'
+  header-menu:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.line-strong}'
+    rowDivider: '{colors.line}'
+    itemTypography: '{typography.heading-section}'
+    itemMinHeight: 60px
+    settingRowMinHeight: '{spacing.16}'
+    shadow: '{effects.slab-sm}'
+    shadowMilestone: launch
+  level-nav:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.ink-muted}'
+    linkColor: '{colors.ink}'
+    linkUnderline: '{colors.line-strong}'
+    separatorColor: '{colors.line-strong}'
+    deeperSeparatorStyle: dashed
+    deeperSeparatorColor: '{colors.line-strong}'
+    deeperTextColor: '{colors.ink-muted}'
+    markerColor: '{colors.level-marker}'
+    markerWidth: '{borderWidth.indicator}'
+    tickColor: '{colors.line}'
+    typography: '{typography.label-mono}'
+    minHeight: '{spacing.level-strip}'
+  contact-disclosure:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.line-strong}'
+    rowDivider: '{colors.line}'
+    rowMinHeight: '{spacing.14}'
+    identityTypography: '{typography.heading-item}'
+    titleTypography: '{typography.body}'
+    titleColor: '{colors.ink-muted}'
+    keyTypography: '{typography.label-mono}'
+    linkTypography: '{typography.body}'
+    linkColor: '{colors.data}'
+    closeTypography: '{typography.label-mono}'
+    triggerExpanded: '{components.button-secondary.expandedBackground}'
+    shadow: '{effects.slab-sm}'
+    shadowMilestone: launch
+  language-switch:
+    backgroundColor: '{colors.surface-chrome}'
+    textColor: '{colors.ink}'
+    borderColor: '{colors.line-strong}'
+    typography: '{typography.code-mono}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.target}'
+    minWidth: '{spacing.14}'
+    minWidthMobile: '{spacing.12}'
+  theme-switch:
+    backgroundColor: '{colors.surface-chrome}'
+    iconColor: '{colors.ink}'
+    borderColor: '{colors.line-strong}'
+    pressedBackground: '{components.button-secondary.pressedBackground}'
+    chamfer: '{chamfer.md}'
+    size: '{spacing.target}'
+    iconSize: 18px
+    milestone: launch
+  signal-plate:
+    backgroundColor: '{colors.signal}'
+    textColor: '{colors.signal-ink}'
+    borderColor: '{colors.signal-edge}'
+    borderWidth: '{borderWidth.frame}'
+    note: 'max 2 per viewport; the one exception is the Homepage featured CTA (see Components → Signal plate)'
+  title-band:
+    backgroundColor: '{colors.band}'
+    textColor: '{colors.band-ink}'
+    highlight: '{colors.signal}'
+    typography: '{typography.heading-band}'
+    minHeight: 66px
+    chamfer: '{chamfer.lg}'
+    tickHeight: '{spacing.tick-h-compact}'
+    litEdge: '{effects.dark-lit-edge}'
+    litEdgeMilestone: launch
+    note: 'ticks in band-ink @ 40% / 20% (derived). Slim variant (Project pages): same band without readout bay, lit edge or hero name; page H1 in {typography.display-title}'
+  readout-bay:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.lg}'
+    headerMinHeight: '{spacing.level-strip}'
+    tab: '{components.signal-plate}'
+    labelTypography: '{typography.label-mono}'
+    valueTypography: '{typography.readout-value}'
+    valueColor: '{colors.data}'
+    dividerColor: '{colors.line}'
+    timelineSegment: '{typography.body-sm}'
+    milestone: launch
+    note: '≥ 1100: key cells fit-content(300px), timeline minmax(0,1fr). < 720: key above value'
+  evidence-label:
+    backgroundColor: '{colors.surface-raised}'
+    personalColor: '{colors.label-personal}'
+    commercialColor: '{colors.label-commercial}'
+    illustrativeColor: '{colors.ink-muted}'
+    illustrativeBorderStyle: dashed
+    illustrativeBorderColor: '{colors.ink-muted}'
+    typography: '{typography.label-mono}'
+    fontWeight: '600'
+    chamfer: '{chamfer.sm}'
+    minHeight: '{spacing.6}'
+    milestone: launch
+  role-problem-pairs:
+    ruleWidth: '{borderWidth.rule}'
+    ruleColor: '{colors.frame}'
+    dividerColor: '{colors.line}'
+    keyTypography: '{typography.label-mono}'
+    keyColor: '{colors.ink-muted}'
+    valueTypography: '{typography.body-long}'
+    valueColor: '{colors.ink}'
+    milestone: launch
+  decision-item:
+    numeral: '{typography.display-numeral}'
+    numeralColor: '{colors.ink}'
+    titleTypography: '{typography.heading-item}'
+    rationaleTypography: '{typography.body}'
+    rationaleColor: '{colors.ink-muted}'
+    ruleFirstWidth: '{borderWidth.rule}'
+    ruleFirstColor: '{colors.frame}'
+    ruleWidth: '{borderWidth.hairline}'
+    ruleColor: '{colors.line}'
+    wireColor: '{colors.line-strong}'
+    nodeColor: '{colors.data}'
+    highlightColor: '{colors.data}'
+    milestone: launch
+  adr-port:
+    backgroundOnRaised: '{colors.surface}'
+    backgroundOnGround: '{colors.surface-raised}'
+    borderColor: '{colors.line-strong}'
+    keyTypography: '{typography.label-mono-sm}'
+    idTypography: '{typography.code-mono}'
+    idColor: '{colors.data}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.14}'
+    emptyBorderStyle: dashed
+    emptyBorderColor: '{colors.line-strong}'
+    emptyTextColor: '{colors.ink-muted}'
+    emptyChamfer: '{rounded.none}'
+    milestone: launch
+  outcome-row:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.14}'
+    indexTypography: '{typography.code-mono}'
+    textTypography: '{typography.heading-item}'
+    milestone: launch
+  evidence-board:
+    backgroundColor: '{colors.surface-sunken}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.lg}'
+    headerBackground: '{colors.band}'
+    headerText: '{colors.band-ink}'
+    headerTypography: '{typography.nav}'
+    rowMinHeight: '{spacing.14}'
+    rowDivider: '{colors.line}'
+    itemTypography: '{typography.heading-item}'
+    destinationTypography: '{typography.code-mono}'
+    destinationColor: '{colors.ink-muted}'
+    typeChipChamfer: '{chamfer.sm}'
+    typeChipBorder: '{colors.line-strong}'
+    typeChipTypography: '{typography.label-mono}'
+    adrRowIndicator: '{borderWidth.indicator}'
+    adrRowColor: '{colors.data}'
+    milestone: launch
+  related-records:
+    ruleWidth: '{borderWidth.rule}'
+    ruleColor: '{colors.frame}'
+    headingTypography: '{typography.heading-section}'
+    rowDivider: '{colors.line}'
+    rowMinHeight: '{spacing.target}'
+    idTypography: '{typography.code-mono}'
+    titleTypography: '{typography.heading-item}'
+    linkColor: '{colors.data}'
+  language-availability-indicator:
+    boundaryBackground: '{colors.surface-raised}'
+    boundaryBorder: '{colors.line-strong}'
+    boundaryChamfer: '{chamfer.md}'
+    plateBorderWidth: '{borderWidth.hairline}'
+    plateBorderColor: '{colors.ink}'
+    plateTypography: '{typography.label-mono}'
+    textTypography: '{typography.heading-item}'
+    englishBodyRuleWidth: '{borderWidth.rule}'
+    englishBodyRuleColor: '{colors.line-strong}'
+    linkTagBorderColor: '{colors.line-strong}'
+    linkTagTypography: '{typography.label-mono}'
+    linkTagColor: '{colors.ink-muted}'
+  case-study-rail:
+    stationSize: 30px
+    stationBackground: '{colors.surface}'
+    stationBorder: '{colors.line-strong}'
+    stationText: '{colors.ink}'
+    stationTypography: '{typography.label-mono}'
+    stationChamfer: '{chamfer.sm}'
+    current: '{components.signal-plate}'
+    currentGlow: '{effects.dark-glow}'
+    currentGlowMilestone: launch
+    spineWidth: '{borderWidth.rule}'
+    spineColor: '{colors.frame}'
+    tickColor: '{colors.line}'
+    titleColor: '{colors.ink-muted}'
+    titleTypography: '{typography.body}'
+    width: '{spacing.rail}'
+    milestone: launch
+  mobile-toc:
+    stationSize: 26px
+    stationTypography: '{typography.label-mono}'
+    ruleWidth: '{borderWidth.hairline}'
+    ruleColor: '{colors.line}'
+    entryMinHeight: '{spacing.target}'
+    currentLabelTypography: '{typography.body-sm}'
+    milestone: launch
+  commercial-statement:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.md}'
+    typography: '{typography.body}'
+    textColor: '{colors.ink}'
+    milestone: launch
+  work-row:
+    ruleWidth: '{borderWidth.hairline}'
+    ruleColor: '{colors.line}'
+    periodTypography: '{typography.code-mono}'
+    periodColor: '{colors.ink-muted}'
+    titleTypography: '{typography.display-plate}'
+    summaryTypography: '{typography.body}'
+    summaryColor: '{colors.ink-muted}'
+    availabilityTypography: '{typography.label-mono}'
+  featured-platform:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.lg}'
+    indexTypography: '{typography.display-numeral}'
+    indexSize: 92px
+    indexStrokeWidth: 1.5px
+    indexStrokeColor: '{colors.line-strong}'
+    titleTypography: '{typography.display-plate}'
+    summaryTypography: '{typography.body}'
+    summaryColor: '{colors.ink-muted}'
+    cta: '{components.button-primary}'
+    shadow: '{effects.slab-lg}'
+    shadowMilestone: launch
+    milestone: launch
+  adr-decision-plate:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.lg}'
+    typography: '{typography.body-long}'
+    milestone: launch
+  adr-sibling-nav:
+    ruleWidth: '{borderWidth.rule}'
+    ruleColor: '{colors.frame}'
+    positionTypography: '{typography.label-mono}'
+    linkTypography: '{typography.heading-item}'
+    linkColor: '{colors.data}'
+    milestone: launch
+  external-marker:
+    textColor: '{colors.ink-muted}'
+    borderColor: '{colors.line-strong}'
+    typography: '{typography.label-mono}'
+    milestone: launch
+  footer:
+    backgroundColor: '{colors.surface-chrome}'
+    borderColor: '{colors.line-strong}'
+    tickHeight: '{spacing.tick-h-compact}'
+    tickColor: '{colors.line}'
+    linkTypography: '{typography.body-sm}'
+    linkColor: '{colors.data}'
+    minHeight: '{spacing.footer}'
+    targetHeight: '{spacing.target}'
+  focus-ring:
+    color: '{colors.focus}'
+    width: '{borderWidth.focus}'
+    offset: '{borderWidth.focus-offset}'
+    offsetCompact: '{borderWidth.focus-offset-compact}'
+  tick-scale:
+    minorColor: '{colors.line}'
+    majorColor: '{colors.line-strong}'
+    minorInterval: '{spacing.tick-minor}'
+    majorInterval: '{spacing.tick-major}'
+    majorHeight: '{spacing.tick-h-major}'
+    minorHeight: '{spacing.tick-h-minor}'
+  button-primary:
+    backgroundColor: '{colors.signal}'
+    textColor: '{colors.signal-ink}'
+    borderColor: '{colors.signal-edge}'
+    borderWidth: '{borderWidth.frame}'
+    typography: '{typography.nav}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.14}'
+    minHeightCms: '{spacing.target}'
+    paddingInline: '{spacing.5}'
+    unavailableText: '{colors.ink-muted}'
+    unavailableBorder: '{colors.line}'
+  button-secondary:
+    backgroundColor: transparent
+    textColor: '{colors.ink}'
+    borderColor: '{colors.line-strong}'
+    borderWidth: '{borderWidth.hairline}'
+    typography: '{typography.nav}'
+    typographyCms: '{typography.body}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.target}'
+    expandedBackground: '{colors.ink}'
+    expandedText: '{colors.surface}'
+    pressedBackground: '{colors.ink}'
+    pressedText: '{colors.surface}'
+    unavailableText: '{colors.ink-muted}'
+    unavailableBorder: '{colors.line}'
+    note: 'transparent = shows the surface it sits on; CMS text weight 600'
+  button-destructive:
+    backgroundColor: transparent
+    textColor: '{colors.error}'
+    borderColor: '{colors.error}'
+    borderWidth: '{borderWidth.hairline}'
+    typography: '{typography.body}'
+    chamfer: '{chamfer.md}'
+    minHeight: '{spacing.target}'
+    note: 'CMS dialog confirm buttons only; text weight 600'
+  # ---------- CMS (calm register: no bands, ticks, wires, numerals, effects) ----------
+  cms-nav:
+    backgroundColor: '{colors.surface-chrome}'
+    borderColor: '{colors.line-strong}'
+    linkTypography: '{typography.body}'
+    linkColor: '{colors.ink}'
+    currentIndicatorWidth: '{borderWidth.indicator}'
+    currentIndicatorColor: '{colors.ink}'
+    currentBackground: '{colors.surface-raised}'
+    itemMinHeight: '{spacing.target}'
+  cms-list-table:
+    headerTypography: '{typography.label-mono}'
+    headerColor: '{colors.ink-muted}'
+    rowDivider: '{colors.line}'
+    rowMinHeight: '{spacing.14}'
+    titleTypography: '{typography.body}'
+    titleColor: '{colors.data}'
+    metaTypography: '{typography.code-mono}'
+  state-chip:
+    typography: '{typography.label-mono}'
+    fontWeight: '600'
+    chamfer: '{chamfer.sm}'
+    minHeight: '{spacing.6}'
+    borderWidth: '{borderWidth.hairline}'
+    borderColor: currentColor
+    draft: '{colors.ink-muted}'
+    published: '{colors.data}'
+    pending: '{colors.signal-text}'
+    unpublished: '{colors.ink-muted}'
+    unpublishedBorderStyle: dashed
+    publishing: '{colors.ink}'
+    failed: '{colors.error}'
+  state-explainer:
+    summaryTypography: '{typography.body}'
+    textTypography: '{typography.body}'
+    borderWidth: '{borderWidth.hairline}'
+    borderColor: '{colors.line}'
+  state-block:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    chamfer: '{chamfer.md}'
+    stateTypography: '{typography.heading-item}'
+    explanationTypography: '{typography.body}'
+    metaTypography: '{typography.code-mono}'
+  action-bar:
+    backgroundColor: '{colors.surface-chrome}'
+    borderColor: '{colors.line-strong}'
+    minHeight: '{spacing.16}'
+    primary: '{components.button-primary}'
+    secondary: '{components.button-secondary}'
+    statusTypography: '{typography.body}'
+  cms-field:
+    labelTypography: '{typography.body}'
+    requirementTypography: '{typography.body-sm}'
+    tierTagTypography: '{typography.label-mono}'
+    tierTagColor: '{colors.ink-muted}'
+    tierTagBorder: '{colors.line-strong}'
+    tierTagChamfer: '{chamfer.sm}'
+    hintTypography: '{typography.body-sm}'
+    hintColor: '{colors.ink-muted}'
+    inputBackground: '{colors.surface-sunken}'
+    inputBorder: '{colors.line-strong}'
+    inputText: '{typography.body}'
+    inputChamfer: '{chamfer.md}'
+    inputMinHeight: '{spacing.target}'
+    errorColor: '{colors.error}'
+    errorBorderWidth: '{borderWidth.hairline}'
+    errorBorderColor: '{colors.error}'
+    errorTypography: '{typography.body}'
+  field-pair:
+    gap: '{spacing.6}'
+    localeTypography: '{typography.label-mono}'
+    missingNoteTypography: '{typography.body-sm}'
+    missingNoteColor: '{colors.signal-text}'
+  checkbox:
+    boxSize: 22px
+    boxBorderWidth: '{borderWidth.rule}'
+    boxBorderColor: '{colors.line-strong}'
+    boxBackground: '{colors.surface-sunken}'
+    checkedBackground: '{colors.ink}'
+    checkedMark: '{colors.surface}'
+    rowMinHeight: '{spacing.target}'
+    labelTypography: '{typography.body}'
+    statusTypography: '{typography.body-sm}'
+    statusColor: '{colors.ink-muted}'
+  slug-field:
+    field: '{components.cms-field}'
+    urlTypography: '{typography.code-mono}'
+    urlColor: '{colors.ink-muted}'
+    milestone: launch
+  employer-disclosure-field:
+    field: '{components.cms-field}'
+    choice: '{components.checkbox}'
+    consequenceTypography: '{typography.body-sm}'
+    consequenceColor: '{colors.ink-muted}'
+    milestone: launch
+  media-field:
+    previewBorder: '{colors.line-strong}'
+    choiceTypography: '{typography.body}'
+    usageTypography: '{typography.body-sm}'
+    milestone: launch
+  linked-content:
+    ruleWidth: '{borderWidth.hairline}'
+    ruleColor: '{colors.line}'
+    titleTypography: '{typography.heading-item}'
+    stateChip: '{components.state-chip}'
+    milestone: launch
+  item-actions:
+    ruleWidth: '{borderWidth.rule}'
+    ruleColor: '{colors.frame}'
+    consequenceTypography: '{typography.body}'
+    consequenceColor: '{colors.ink-muted}'
+    button: '{components.button-secondary}'
+  error-summary:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.error}'
+    edgeWidth: '{borderWidth.indicator}'
+    edgeColor: '{colors.error}'
+    chamfer: '{chamfer.md}'
+    titleTypography: '{typography.heading-item}'
+    linkColor: '{colors.data}'
+  cms-banner:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.line-strong}'
+    edgeWidth: '{borderWidth.indicator}'
+    edgeError: '{colors.error}'
+    edgeWarning: '{colors.signal-text}'
+    edgeInfo: '{colors.data}'
+    chamfer: '{chamfer.md}'
+    textTypography: '{typography.body}'
+  dialog:
+    backgroundColor: '{colors.surface-raised}'
+    borderColor: '{colors.frame}'
+    borderWidth: '{borderWidth.frame}'
+    chamfer: '{chamfer.md}'
+    titleTypography: '{typography.heading-item}'
+    bodyTypography: '{typography.body}'
+    backdropColor: '{colors.surface}'
+    backdropOpacity: 0.8
+    confirmDestructive: '{components.button-destructive}'
+    confirmPublish: '{components.button-primary}'
+  publish-review:
+    container: '{components.dialog}'
+    sheetBelow: '{spacing.bp-medium}'
+    sectionRuleWidth: '{borderWidth.hairline}'
+    sectionRuleColor: '{colors.line}'
+    warningText: '{colors.signal-text}'
+  nda-checklist:
+    item: '{components.checkbox}'
+    rowMinHeight: '{spacing.target}'
+    rowDivider: '{colors.line}'
+    itemTypography: '{typography.body}'
+    progressTypography: '{typography.label-mono}'
+    remainingColor: '{colors.signal-text}'
+    milestone: launch
+  preview-bar:
+    # Always CMS Dark values, whatever theme is previewed.
+    backgroundColor: '{colors.dark-band}'
+    textColor: '{colors.dark-band-ink}'
+    borderColor: '{colors.dark-line-strong}'
+    focusColor: '{colors.dark-focus}'
+    labelTypography: '{typography.label-mono}'
+    minHeight: '{spacing.12}'
+    button: '{components.button-secondary}'
+    buttonText: '{colors.dark-ink}'
+    buttonBorder: '{colors.dark-line-strong}'
+    pressedBackground: '{colors.dark-ink}'
+    pressedText: '{colors.dark-surface}'
 ---
+
+# Portfolio CMS: Design
+
+The visual contract for the public portfolio and its single-user CMS. Behaviour, states, flows and copy live in [EXPERIENCE.md](EXPERIENCE.md). The approved visual reference is the Engineered Megastructure V2 prototype, [`mockups/engineered-megastructure-v2.html`](mockups/engineered-megastructure-v2.html) (V2 frames are cited by name below). The CMS key screens and the real-font validation are listed under [Components](#components). These are visual references, not production code, and **this spine wins on any conflict with a mock or wireframe.** Their sample values (hero copy, Profile data, primary-expertise wording, timeline, outcomes, decision titles, ADR ids and titles, evidence rows and destinations) are placeholders: they are content, not UX, and must be replaced by true published data. Decision history lives in [`.memlog.md`](.memlog.md).
+
+## Brand & Style
+
+An experienced engineer making deliberate technical and design decisions, shown as one engineered digital megastructure. The site should feel like a structure you can read rather than a landing page you scroll past: monumental signage type set into industrial plates, measurement scales running along every edge, readouts that report real professional facts, and a visible chain from claim to decision to ADR to evidence.
+
+The direction is a deliberate C × D hybrid with equal weight. From *Instrument* it takes functional HUD readouts with meaningful information, disciplined hierarchy and precise linework. From *Megastructure* it takes bold display type, unconventional editorial composition, architectural geometry and signage. The cyberpunk lineage stays clearly recognisable, and it is carried by composition, typography, geometry, hierarchy and precision rather than by glow, haze or noise. Professional, never gamer or junior: an Engineering Manager should read *precision, depth, confidence, originality, premium craftsmanship*, and never *a flashy cyberpunk landing page compensating for a lack of serious engineering experience*.
+
+Intensity is tiered:
+
+| Surface | Intensity | Register |
+|---|---|---|
+| Homepage hero | about 4/5 | Monumental name, full-bleed title band, readout docked in a bay, one lit edge (Dark) |
+| Project, Case Study, Public ADR, Profile | about 3/5 | Same identity; reading, hierarchy and evidence come first |
+| CMS | calm | Function-first, far less expressive (see *CMS visual register*) |
+
+Dark and Light are two equally developed lighting conditions of one design world, never an inverted pair. **Dark** is night: layered tonal planes, controlled amber and cyan, one lit edge. **Light** is daylight: concrete and anodised-aluminium surfaces, graphite type and framing, hard offset shadows, engraved hairlines, controlled amber. The identity is complete with every animation and every effect off.
+
+## Colors
+
+Twenty semantic roles per theme plus `error`. Components name roles, never hex values, so the Technical MVP can ship one theme (Dark) and Launch can add Light without renaming anything. V2 frames: *02 hero dark 1280*, *03 hero light 1280*, *07c focus dark*, *07d focus light*.
+
+| Role | Dark | Light | Job | Not for |
+|---|---|---|---|---|
+| `surface` | `#0b0d10` | `#e4e6e5` | Page ground | — |
+| `surface-raised` | `#15191e` | `#f7f7f5` | Plates, readout bay, sheets, dialogs | — |
+| `surface-sunken` | `#07090b` | `#f2f3f1` | Evidence board face, CMS inputs, checkbox box | In Light it is lighter than the ground (an inset face) |
+| `surface-chrome` | `#0f1215` | `#f2f3f1` | Header, compact sticky, footer, CMS nav, action bar | — |
+| `band` / `band-ink` | `#1c2128` / `#ebece8` | `#1a1d21` / `#f2f3f1` | Title band, board header; Preview bar (Dark values only) | Light `ink-muted` on band (1.92:1) |
+| `ink` / `ink-muted` | `#ebece8` / `#9da5ad` | `#121417` / `#454b52` | Text; muted for labels, rationale, destinations | — |
+| `line` | `#252b32` | `#a8adb1` | Decorative hairlines, minor ticks, unavailable-control edge | Anything that must be seen (no contrast duty) |
+| `line-strong` | `#67727d` | `#5c656e` | UI boundaries, major ticks, control edges | Edges of signal plates (use `signal-edge`) |
+| `frame` | `#67727d` | `#1a1d21` | Plate, bay and board frames, rail spine, heavy rules | — |
+| `signal` | `#ffc21a` | `#f7b81b` | Amber fill on signal plates; as text only on `band` | Text off-band, decoration, state badges |
+| `signal-ink` | `#120d02` | `#120d02` | Text on signal | — |
+| `signal-edge` | `#ffc21a` | `#1a1d21` | Edge of every signal fill, public nav-current bar, current-station tick | — |
+| `signal-text` | `#ffc21a` | `#7a4a00` | Signal as text off-band: Commercial, CMS warnings | Fills |
+| `data` | `#86dcec` | `#0b5d66` | Links, readout values, ADR ids, connectors | Body text |
+| `focus` | `#86dcec` | `#0b5d66` | Focus ring | — |
+| `level-marker` | `#ff5545` | `#c0281f` | Current-level marker in the level nav only | Errors (use `error`) |
+| `label-personal` / `label-commercial` | `#86dcec` / `#ffc21a` | `#0b5d66` / `#7a4a00` | Evidence Label chip text and outline | — |
+| `error` | `#ff5545` | `#c0281f` | Validation and failure text, error outlines, destructive dialog buttons | Decoration; never colour-only |
+
+Rules:
+
+- **Signal** is the one chromatic accent. In Light, every signal fill is framed by graphite `signal-edge` (the fill is 1.29:1 against the ground). The nav-current bar and current-station tick are graphite in Light.
+- **Edges** always use `signal-edge` and `frame`, never `signal` or `line-strong`, so Light's graphite framing needs no component edits at Launch.
+- **Error** shares hex values with `level-marker` but is a distinct role. It always travels with descriptive text. There is no success or warning role: *Live* uses text and `data`; warnings use `signal-text`.
+- **Links in text** are always underlined (`data` at 50%), never hover-only: `data` against `ink` is 1.31:1 (Dark) and 2.44:1 (Light), so colour alone cannot identify a link. Only standalone navigation (nav cells, buttons, ADR ports, table title cells, footer links) may drop the underline.
+- **Nothing focusable on `band`** unless its text and focus ring use `band-ink`-level contrast. In practice the only focusable content on a band is the Preview bar, which always uses the Dark values (`dark-band`, `dark-band-ink`, `dark-line-strong`, `dark-focus`) whatever theme is previewed. Light `ink` on Light `band` is 1.09:1, `line-strong` 2.85:1, `focus` 2.23:1: all fail.
+- **Effect colours** (`dark-lit-edge`, `dark-lit-glow`, `dark-grid`, `dark-slab`, `dark-wash`, `light-engrave`, `light-grid`, `light-slab`, `light-sheen-*`) are Launch-only and cuttable.
+
+### Contrast targets (load-bearing pairs)
+
+Scripted WCAG 2.x ratios from the hex values above. Text needs 4.5:1; UI boundaries, graphics and focus need 3:1. Text grounds use the worst case: Dark radial-wash peak `#11161a`, Light sheen-bottom `#d9dcdc`.
+
+| Pair | Dark | Light |
+|---|---|---|
+| `ink` on ground / raised / sunken / chrome | 15.34 / 14.87 / 16.81 / 15.83 | 13.37 / 17.20 / 16.58 / 16.58 |
+| `ink-muted` on ground / raised | 7.30 / 7.08 | 6.39 / 8.22 |
+| `band-ink` on `band` | 13.64 | 15.19 |
+| `line-strong` / `focus` on `band` (Preview bar) | 3.30 / 10.38 | 2.85 / 2.23, **fail**: nothing focusable on Light band |
+| `signal` as text on `band` | 10.01 | 9.53 |
+| `data` on ground / raised | 11.67 / 11.32 | 5.49 / 7.06 |
+| `data` / `focus` on chrome / sunken | 12.04 / 12.79 | 6.81 / 6.81 |
+| `signal-text` on raised / ground | 10.91 / 11.26 | 6.97 / 5.42 (weakest text pair) |
+| `signal-ink` on `signal` | 11.98 | 10.91 |
+| `line-strong` on ground / raised | 3.71 / 3.60 | 4.30 / 5.53 |
+| `line-strong` on chrome / sunken | 3.83 / 4.06 | 5.33 / 5.33 |
+| `frame` on ground | 3.71 | 12.26 |
+| `focus` on ground / raised | 11.67 / 11.32 | 5.49 / 7.06 |
+| `level-marker` on `surface` | 6.15 | 4.70 (4.27 on the sheen stop; passes 3:1) |
+| `error` on surfaces | 5.58–6.15 on every Dark surface | 4.70–5.49 on non-sheen surfaces; **fails at 4.27 on the sheen stop**, so never place error text on the Light sheen ground (the CMS never uses it) |
+
+No AA failure remains on any text, UI or focus pair in use. **Token contrast is not WCAG conformance:** components, states, keyboard use, zoom and responsive behaviour still need testing (NFR-A11Y-3).
+
+## Typography
+
+Three families, eight files, all with standard Ukrainian Cyrillic. Font delivery is an Architecture decision under NFR-PRIV-1 (the prototypes load Google Fonts only for review).
+
+- **Fira Sans Extra Condensed 800** for display, headings, nav and buttons: the signage voice.
+- **Fira Sans 400/600** for reading, UI and the whole CMS editing surface.
+- **Martian Mono** (variable, width 87.5%, weights 500/600) for labels, ids, metadata and codes: the instrument voice.
+
+| Role | Size | Use |
+|---|---|---|
+| `display-hero` | 62–148px, fit-to-width per locale | Homepage name only |
+| `display-title` | 56–120px | Case Study and page H1 |
+| `display-plate` | 32–48px | Featured-project and Work row titles |
+| `display-numeral` | 48–72px | Decision numbers (decorative order) |
+| `heading-section` | 28–34px | Section headings, mobile menu items, CMS page H1 |
+| `heading-band` | 19–28px | Title-band statement |
+| `heading-item` | 17 / 18px (stepped) | Decision titles, outcomes, evidence items, notices, dialog titles |
+| `body-lede` | 17–22px | Hero intro, Case Study standfirst |
+| `body-long` | 17–18px / 1.65 | Long-form reading, measure 68ch |
+| `body` | 16px / 1.5 | UI body, rationale, menus, all CMS text |
+| `body-sm` | 14px | Timeline segments, footer links, captions, hints |
+| `readout-value` | 15–18px | Readout values, always `data` |
+| `nav` | 15 / 17px (stepped) | Nav links, header buttons, CTA, board title |
+| `label-mono` | 11px | Every label that carries meaning |
+| `label-mono-sm` | 10px | Decorative or redundant micro-labels only |
+| `code-mono` | 12px | ADR ids, Language Switch, destinations, slugs |
+
+Rules:
+
+- **Hierarchy:** reading > supporting > metadata > display. Comfort beats density.
+- **Uppercase** belongs to display, nav and mono labels. Long-form text is never set in all caps.
+- **Mono floor:** anything meaningful in mono is at least 11px. Ten pixels only when the same meaning exists elsewhere. Sizes may grow, or layouts change, for Ukrainian, zoom or narrow widths; no new roles are added for that.
+- **Cyrillic is not enough:** letterforms must be standard Ukrainian forms. Verify д, т, в, ж, к, Д, Л. Fonts that default to Bulgarian-style Cyrillic (Sofia Sans) are banned.
+- **Fluid sizes are rem-based** (`fluid` fields), so text follows the user's font-size setting; vw-only sizing is not allowed.
+- **Hero fit:** fitted per locale to 99% of the measure (1184px at 1280), cap 148px. Measured in real fonts ([`mockups/key-validation-public.md`](mockups/key-validation-public.md), case 2): Ukrainian "МАКСИМ ЧЕРНЕНКО" reaches the cap with 69.4px spare at 1280; English "MAKSYM CHERNENKO" at 100% fit left only 0.9px, so 99% gives 146.6px at 1280. Stacked at 320/360: English 3.0/3.5px slack, Ukrainian 35.7/40.8px at the English-derived size, hence the per-locale stacked rule. The hero is never `nowrap`.
+- **The CMS** uses `body` for everything, `heading-section` for the page H1 only, and mono at 11px or more for metadata only.
+
+## Layout & Spacing
+
+A 4px base scale from `{spacing.1}` (4px) to `{spacing.16}` (64px), with 2px half-steps below 16px. Optical one-pixel nudges are allowed inside components only. Every component height in this spine is a **minimum**: text containers never use `overflow: hidden` and grow under zoom and text spacing (1.4.12). Literal sizes with no scale step (60px menu rows, 66px band, 30/26px stations, 18px icon, 22px checkbox box, 92px numeral) are component-intrinsic.
+
+| Breakpoint | Layout change |
+|---|---|
+| 320 (`bp-narrow`) | Test floor: reflow without loss, Ukrainian header fit, readout stacked |
+| 360 (`bp-small`) | Name and role visible in the first viewport (FR-1) |
+| < 720 (`bp-medium`) | Evidence board and CMS list table stack into rows; decision wires removed, ADR port sits under the rationale; readout key above value; Publish Review becomes a full-screen sheet |
+| 720–1100 | Readout bay in two rows (cells, then a full-width timeline) |
+| ≥ 1100 (`bp-wide`) | Readout bay in one row (key cells `fit-content(300px)`, timeline `minmax(0,1fr)`); EN/УКР field pairs side by side |
+| 1280 (`bp-max`) | Content caps at `page-max`; bands, rules and grid keep running full-bleed; hero name stops at 148px |
+
+- **Gutters:** `{spacing.gutter-mobile}` and `{spacing.gutter-desktop}`.
+- **Measures:** long-form `{spacing.measure}`; decision and evidence modules `{spacing.module-max}`; Case Study rail `{spacing.rail}` with a `{spacing.14}` column gap.
+- **Structure:** the shared motif is a measurement scale with an 8px minor and 80px major interval, the same 80px as the structural grid. The hero composition is not a two-column layout: the name runs full width, and the readout is docked into the title band.
+- [ASSUMPTION] The header switch point (two-row mobile ↔ single-row desktop), the hero stacked ↔ one-line switch and the rail ↔ mobile TOC switch point are not yet numbers. They are set by real-font fit tests in EN and UK, not by a fixed breakpoint.
+
+## Elevation & Depth
+
+Depth comes from tone and geometry, never from blur.
+
+- **Dark:** tonal steps `surface-sunken` < `surface` < `surface-chrome` < `surface-raised` < `band`. Plates sit on solid offset slabs (`{effects.dark-slab-lg}`, `{effects.dark-slab-sm}`). **One glow per viewport:** the 2px lit edge on the Homepage title band *or* the current rail station on a Case Study, never both in one viewport and never on text or controls.
+- **Light:** hard offset slabs at ink 18% (`{effects.light-slab-lg}`, `{effects.light-slab-sm}`), engraved 1px highlights (`{effects.light-engrave}`) under the header, footer, level nav, rules, scales and monumental type, 1.5px graphite frames on every plate. No lit edge: the graphite band and its slab carry the title band.
+- **Atmosphere (Launch):** the 80px structural grid, the Dark radial wash, the Light sheen.
+
+**Milestones and cutting.** Every effect is Professional Launch only and independently removable without harming layout or hierarchy. The Technical MVP ships Dark values with no effects at all. When a performance or complexity budget bites, cut in this order: (1) the Dark glow (the band keeps its unblurred 2px edge), (2) the Light sheen (flat `light-surface`; contrast improves), (3) drop-shadow filters (replace with solid slabs of the same geometry; pseudo-element slabs are one non-binding way), (4) the structural grid. Chamfers, tick scales and slab geometry are identity and are never cut.
+
+## Shapes
+
+One 45° chamfer and nothing round: `{rounded.none}` (border-radius 0) everywhere. The `chamfer` tokens are corner-cut sizes: `{chamfer.sm}` 6px for tags and chips, `{chamfer.md}` 10px for controls, buttons, ports, notices and CMS fields, `{chamfer.lg}` 16px for plates. Plates cut the top-left and bottom-right corners. Bands and bays cut the bottom-right only, so they join the structure above them. How the cut is drawn (for example `clip-path`) is a non-binding implementation detail. The "No ADR" state is the one exception: a dashed rectangle with no chamfer, so it cannot read as a port. The CMS uses `sm` and `md` only.
+
+## Components
+
+Visual specs. Behaviour is in [EXPERIENCE.md → Component Patterns](EXPERIENCE.md#component-patterns) under the same names.
+
+**Visual references:**
+
+- [`mockups/engineered-megastructure-v2.html`](mockups/engineered-megastructure-v2.html): approved V2 public direction, 17 named frames. Its Case Study section order (Summary, Context, Key outcomes…) is **superseded** by the composition in EXPERIENCE → Page compositions.
+- [`mockups/key-cms-editor.html`](mockups/key-cms-editor.html): CMS editor, desktop 1280 and phone 360/320, plus the failed-Publish-validation state.
+- [`mockups/key-cms-publish-review.html`](mockups/key-cms-publish-review.html): Publish Review dialog (desktop) and full-screen sheet (360), incomplete-checklist state.
+- [`mockups/key-cms-preview.html`](mockups/key-cms-preview.html): Preview bar at Launch (desktop, 360 with View options) and MVP.
+- [`mockups/key-validation-public.html`](mockups/key-validation-public.html) with results in [`mockups/key-validation-public.md`](mockups/key-validation-public.md): real-font fit checks (320/360 UK header, level nav, hero, 56px compact sticky, readout bay).
+- [`wireframes/ia-2026-11-03.excalidraw`](wireframes/ia-2026-11-03.excalidraw): authoritative for the **site map only**; its header frames are superseded by this spine.
+
+**Known mock deviations that the spines override:** the 320 action bar in `key-cms-editor` wraps to about 150px (predates the sticky-chrome budget); the mobile Publish Review sheet lacks the top Cancel and the desktop dialog body has a fixed 704px max-height (predate the dialog rules); the Preview bar mock sits on `surface-chrome` at 64px rather than on `dark-band` (it is correctly in normal flow); the editor mock puts `lang="uk"` on the field-pair wrapper, uses a native `disabled` locked NDA checkbox, marks the CMS nav with `aria-current="true"`, shortens the state to "Published · pending changes" and shows only the pending-changes NDA line; V2's sample shows a "Budget" item under Key outcomes and the Vector/Languages readout cells, both superseded.
+
+### Public site
+
+| Component | Token | Visual spec |
+|---|---|---|
+| **Skip link** | `skip-link` | First focusable element; visually hidden until focused, then shown at the top of the page as a secondary button on `surface-raised` with the Focus ring. |
+| **Header** (full) | `header` | `surface-chrome` bar, `line-strong` bottom edge. Identity = signal-plate monogram + full name in `nav` display weight (25px desktop, 20px mobile, 17.5px at 320). Nav cells separated by `line`; current page = 3px inset `signal-edge` bar. Desktop: one 72px row. Mobile: two rows, row 1 identity + Contact (56px), row 2 Work, Profile, language, theme (48px). The Homepage has an unlabelled tick rule under the header instead of a level nav. V2 frames: *06a full header dark*, *05d 320 UK dark stress*. Real-font check at 320 UK: row 1 slack 15px, row 2 36px. |
+| **Header** (compact sticky) | `header` | Launch. Mobile 52px: surname-only identity (CHERNENKO), Contact, Menu, with a 6px minor-tick edge. Desktop 56px: surname, Work, Profile, Contact, language, theme in one row (measured: 595px free EN, 570px UK at 1280; fits down to ≈ 710px). V2 frame: *06b compact sticky light*. |
+| **Header menu** (Launch) | `header-menu` | Mobile compact only. Sheet under the compact bar on `surface-raised`, `line-strong` bottom edge. Nav items in `heading-section` uppercase, 60px rows divided by `line`. Setting rows (language, theme) show a `label-mono` key and a short description beside the control. V2 frame: *06c menu open dark*. |
+| **Level nav** | `level-nav` | The breadcrumb, drawn as a 34px (minimum) scale strip on `surface` with an 8px tick row; Home (L0) is the first ancestor. Cells separated by `line-strong`; ancestors are `ink` links with a `line-strong` underline; the current level is `ink` 600 with a 3px `level-marker` bar; deeper levels sit behind dashed separators in `ink-muted` and must not look clickable. L-codes in `label-mono` (11px, also on mobile). Mobile form: "‹ parent \| current"; the parent stays on one line, the current label may wrap to a second line (strip ≈ 43px, ruler texture shrinks first); never truncated. V2 frame: *05e 320 UK level nav*. |
+| **Contact disclosure** | `contact-disclosure` | Panel on `surface-raised` under the header, `line-strong` edge. First row: name (`heading-item`) and professional title (`body` `ink-muted`) as text. Then three 56px rows (email, GitHub, LinkedIn): `label-mono` key, `data` link with 50% underline. Close control in `label-mono`. Expanded trigger inverts to `ink` fill with `surface` text. V2 frame: *06d contact open light*. |
+| **Language Switch** | `language-switch` | 44px chamfered link on `surface-chrome`, `line-strong` edge, `code-mono` 600 showing the target language: **EN** or **УКР** (never "UK"). 56px wide desktop, 48px mobile. |
+| **Theme switch** (Launch) | `theme-switch` | 44px square chamfered icon control, 18px icon in `ink`; pressed state as `button-secondary` pressed. |
+| **Signal plate** | `signal-plate` | Amber fill, `signal-ink` text, `signal-edge` frame. Used by the monogram, the readout bay tab, the primary button and the current rail station. **Budget: at most 2 per viewport.** One stated exception, as rendered in approved V2 (*02 hero dark 1280*, *03 hero light 1280*): on the Homepage the monogram, the bay tab and the featured-platform CTA may share a viewport. The CTA is the Homepage's single primary action; nothing else on the Homepage may use a signal plate. |
+| **Title band** (hero) | `title-band` | Launch. Full-bleed `band` with `band-ink` statement in `heading-band` uppercase; one highlighted phrase (Dark: 3px signal underline bar; Light: signal text). Band ticks along the bottom. The hero name sits above it full width in `display-hero`. Dark adds the 2px lit edge with glow (Launch, the viewport's one glow). The readout bay docks below and shares the band's edge, chamfer and tick joint. |
+| **Title band** (slim, Project) | `title-band` | Same band language at lower intensity: no hero name, no readout bay, no lit edge; page H1 in `display-title`. Used by the MVP Project page too. |
+| **Readout bay** (Launch) | `readout-bay` | `surface-raised` plate, `frame` outline, bottom-right `lg` chamfer, 34px bay header with a signal-plate tab and a tick scale. Cells: `label-mono` keys (Role, Primary expertise, Experience), `readout-value` values in `data`. Experience is a truthful timeline of published Experience Entries: `body-sm` segments over a decorative `data` bar. ≥ 1100: one row, key cells `fit-content(300px)`, timeline `minmax(0,1fr)`. 720–1100: cells, then a full-width timeline. < 720: stacked definition list, each key on its own line above its value, with a text experience list. Long Ukrainian values wrap; keys never wrap; no truncation. Measured: 0 wraps/overflows 320–1280; key-above-value cuts the 320 experience list from 11 to 5 lines. |
+| **Evidence Label chip** (Launch) | `evidence-label` | 24px (minimum) chip, `sm` chamfer, `label-mono` 600 uppercase, text + 1px outline + 6px square in the label colour. Personal = `label-personal`; Commercial = `label-commercial`; Illustrative = `ink-muted` with a dashed outline. Sits above the title on Project and Case Study, at the top of Work rows, inside the figcaption of an illustrative diagram or snippet. |
+| **Role/Problem readout pairs** (Launch) | `role-problem-pairs` | Case Study intro: a `dl` of two pairs (Role, Problem) under a 2px `frame` rule; desktop two columns divided by a `line` hairline, mobile one column divided by `line`. Keys in `label-mono` `ink-muted`, values in `body-long` `ink`. V2 frame: *04a case study dark 1280*. |
+| **Decision item** (Launch) | `decision-item` | Numbered `ol` row: `display-numeral`, `heading-item` title, `body` rationale in `ink-muted`, then a wire and ADR port. First row has a 2px `frame` rule, later rows a `line` hairline. Wire = `line-strong` with an 8px `data` diamond node; a `data` bus joins linked rows to the evidence board. On hover/focus of the decision or its port, wire and port edge highlight in `data` (colour/opacity only). Below 720px wires are removed and the port sits under the rationale. |
+| **ADR port** (Launch) | `adr-port` | One 56px component (`md` chamfer, `line-strong` edge, one tone off its container): decorative `label-mono-sm` "RECORD" key above the ADR id in `code-mono` 600 `data` with "→". Empty state: "No ADR" in `ink-muted` inside a dashed `line-strong` rectangle, no chamfer, no button shape, no hover. |
+| **Key outcome row** (Launch) | `outcome-row` | `surface-raised` row, `frame` edge, `md` chamfer, 56px: index cell in `code-mono` (Light: graphite cell with signal text), achieved result in `heading-item`. No target or budget badges: targets belong in Context. |
+| **Evidence board** (Launch) | `evidence-board` | `surface-sunken` plate, `frame` outline, `lg` chamfer; header strip on `band` with the board title in `nav`. Desktop: a real table (Type / Evidence / Destination), 56px rows divided by `line`: type chip (`sm` chamfer, `line-strong` edge, `label-mono` 600), evidence in `heading-item`, destination in `code-mono` `ink-muted` with the External marker. ADR rows carry a 3px `data` inset and a connector stub. < 720: stacked rows (type chip, link, destination). Type vocabulary: Repository, CI, Accessibility, Performance, Process. |
+| **Related records** | `related-records` | [ASSUMPTION] Not rendered in V2; composed from existing tokens. End-of-page block under a 2px `frame` rule with a `heading-section` heading: on a Case Study the parent Project link and the Public ADR list; on a Project its Case Study links and ADR list. Rows divided by `line`, 44px minimum; ADR id in `code-mono` 600 `data`, title in `heading-item`, links in `data`. |
+| **Language Availability Indicator** | `language-availability-indicator` | Three forms, always text. *Tier-2 boundary* (Launch): `surface-raised` plate, `md` chamfer, a boxed **EN** plate in `label-mono` 600 and the notice in `heading-item`; the English body below carries a 2px `line-strong` left rule. *Whole-item English Fallback notice* (MVP): the same plate at the top of content. *Link tag* (Launch): "англійською" in a `line-strong` box, `label-mono` 600 `ink-muted`; on rail and TOC stations a compact **EN** marker in the same style. V2 frame: *07a UK fragment dark*. |
+| **Case Study rail** (Launch) | `case-study-rail` | 212px sticky column: 30px stations (`sm` chamfer, `label-mono` 600 numbers) on a 2px `frame` spine with minor ticks; section titles in `body` `ink-muted`. Stations, in page order, only for sections that exist: Summary, Key outcomes, Context, Key decisions, Evidence. Current station = signal plate with an 18px signal (Light: graphite) tick and its title in `ink` 600; Dark adds the glow (Launch). V2 frames: *04a/04b case study 1280* (station order superseded). |
+| **Mobile Case Study TOC** (Launch) | `mobile-toc` | Non-sticky row near the start, between `line` hairlines: 26px stations joined by short `line-strong` links, each a 44px target, with the current section label in `body-sm` 600. Same station set as the rail. V2 frame: *05b 360 EN light case study*. |
+| **Commercial statement note** (Launch) | `commercial-statement` | Calm framed note directly under the title beside the Evidence Label chip (Commercial): `surface-raised`, `frame` edge, `md` chamfer, `body` text in `ink`. No redaction clichés: no black bars, "CLASSIFIED", locks or warning colours. V2 frame: *07b commercial light*. |
+| **Work index row** | `work-row` | [ASSUMPTION] Not rendered in V2; composed from existing tokens: Project period (only when the Owner supplied one) in `code-mono` `ink-muted`, Evidence Label chip (Launch), title in `display-plate`, summary in `body` `ink-muted`, Case Study / ADR availability in `label-mono` (Launch), rows divided by `line`. No ranking numbers. |
+| **Featured platform** (Launch) | `featured-platform` | Homepage plate on `surface-raised`, `frame` edge, `lg` chamfer, Launch slab. Columns: outline index numeral (92px, stroke only, decorative), Evidence Label + meta, title in `display-plate`, summary in `body` `ink-muted`, a row of ADR ports on a wire, and the primary CTA: "Read case study" only when a Case Study exists, otherwise "View project". |
+| **ADR decision plate** (Launch) | `adr-decision-plate` | On a Public ADR, the Decision section is the one framed plate: `surface-raised`, `frame`, `lg` chamfer, `body-long` text. Context, Alternatives considered and Consequences are plain long-form sections. The record header shows the ADR id in mono (11px or more), the title and the date; there is no status field. |
+| **ADR sibling nav** (Launch) | `adr-sibling-nav` | End-of-record block under a 2px `frame` rule: back to the parent (title), then previous/next sibling ADRs by title in `data`, with "ADR n of m" in `label-mono`. |
+| **External marker** (Launch) | `external-marker` | "External ↗" in `label-mono` (11px, raised from the prototype's 9.5px), `ink-muted`, `line-strong` box, beside the link. |
+| **Footer** | `footer` | 56px (minimum) `surface-chrome` bar, `line-strong` top edge with a minor-tick row; contact links and footer links in `body-sm` 600 `data`, each a 44px target. |
+| **Focus ring** | `focus-ring` | 2px `focus` outline at 3px offset (1px inside the compact header), on every interactive element in both themes and in the CMS. V2 frames: *07c focus dark*, *07d focus light*. |
+| **Tick scale** | `tick-scale` | Decorative measurement scale: minor `line` ticks every 8px, major `line-strong` ticks every 80px. Identity, never cut, never information. |
+| **Button** (primary / secondary / destructive) | `button-primary`, `button-secondary`, `button-destructive` | Primary: signal plate, `nav` uppercase, `md` chamfer, 56px public CTA / 44px in the CMS. Secondary: transparent on the surface it sits on, `line-strong` hairline, `ink` text. Destructive: `error` outline and text, never filled, CMS dialog confirm buttons only. **States:** pressed/selected (`aria-pressed`) and expanded invert to `ink` fill with `surface` text; unavailable (`aria-disabled`, still focusable) uses `ink-muted` text and a `line` edge; focus = Focus ring. Hover has no separate visual in V2 or the key screens; any hover change is M0 and never the only cue. |
+
+### CMS visual register
+
+The CMS is a reliable publishing tool, not a second showcase. It shares the semantic roles, Fira Sans for reading and editing (`body` 16/1.5), `heading-section` for the page H1 only, Martian Mono at 11px or more for metadata (state chips, timestamps, slugs, ADR ids, field tags), `sm`/`md` chamfers and the line/frame vocabulary. It drops `display-hero`, `display-title`, title bands, the lit edge, ticks, wires, slabs, numerals and every effect. Dark only, at both milestones. **Signal marks the current primary action only:** Save while there are unsaved changes, Publish once saved; never two competing primaries. In-page destructive actions are neutral secondary buttons; the `error` style appears only on the confirm button of their dialog. `data` marks links and focus. Colour and role assignments map each CMS component to the public role with the same job (chrome, raised plate, frame, sunken input), as rendered in the CMS key screens (minimum text contrast 6.15:1).
+
+| Component | Token | Visual spec |
+|---|---|---|
+| **CMS nav** | `cms-nav` | Desktop left column, mobile top bar + Menu, on `surface-chrome`; `body` 600 links, 44px rows; current item marked by a 3px `ink` bar, `surface-raised` fill and text weight (signal stays reserved for the primary action). |
+| **List table** | `cms-list-table` | Real table: `label-mono` headers in `ink-muted`; 56px rows divided by `line`; title as a `data` link; Parent, Ukrainian ("Complete" / "N missing") and Last saved in `body` / `code-mono`. Below 720px each row stacks: title link first, then labelled State, Parent, Ukrainian, Last saved. |
+| **State chip** | `state-chip` | 24px (minimum) `sm` chip, `label-mono` 600, 1px outline in the text colour; the chip may wrap rather than abbreviate. Draft and Unpublished `ink-muted` (Unpublished dashed); Published `data`; Published with Pending Changes `signal-text`; Publishing… `ink`; Publish failed `error`. An operation-status chip sits next to the Content State chip, never in place of it. [ASSUMPTION] The per-state colours (the editor mock renders Published with Pending Changes in `ink`). The words always carry the state. |
+| **State explainer** | `state-explainer` | "What the states mean" disclosure above lists: `body` 600 summary, `line` hairline, a definition list of states and one-line explanations. |
+| **State block** | `state-block` | In the item header: `surface-raised`, `frame`, `md` chamfer; state in `heading-item`, explanation in `body`, timestamps and live link in `code-mono` / `data`; holds Discard changes, the operation status and publish failure reason, and the NDA-safe Publishing Checklist lines. |
+| **Action bar** | `action-bar` | Bar on `surface-chrome` with a `line-strong` edge (top under the header on desktop, bottom on mobile): one primary button, secondary buttons, the "Unsaved changes" / "Saved HH:MM" status in `body`. One row of buttons at 320 (labels may wrap inside their button), 64px minimum; sticky only within the sticky-chrome budget. |
+| **Field** | `cms-field` | Label in `body` 600; "Required" / "Optional" in words (`body-sm`); tier tag in `label-mono` 600 `ink-muted` inside a `line-strong` `sm` box; hint in `body-sm` `ink-muted`; input on `surface-sunken`, `line-strong` edge, `md` chamfer, 44px minimum; error text in `error` `body` 600 under the input and an `error` edge. No asterisk-only markers. Unavailable inputs are not used; locked values render as status text. |
+| **EN/УКР field pair** | `field-pair` | Two Fields with `label-mono` locale heads EN and УКР, side by side from 1100px, stacked below; an empty Tier-1 Ukrainian field shows "Ukrainian missing" in `signal-text`. |
+| **Checkbox** | `checkbox` | 22px box with a 2px `line-strong` edge on `surface-sunken`; checked = `ink` fill with a `surface` check mark; full-row target ≥ 44px with `body` label; Focus ring on the box row. Locked and inherited values (NDA-Sensitive Content flag) are shown as `body-sm` `ink-muted` status text, not as a disabled box. As rendered in `key-cms-publish-review`. |
+| **Slug field** (Launch) | `slug-field` | A Field whose input holds the Slug; below it the full public URL in `code-mono` `ink-muted` and, on published items, a one-line note that the old URL will redirect. |
+| **Employer Disclosure field** (Launch) | `employer-disclosure-field` | Experience Entry Field with a two-option radio group (Named / Anonymized) drawn with the Checkbox tokens (box, edge, focus); when Anonymized, a required neutral-descriptor input; one-line consequence in `body-sm` `ink-muted`. Separate from the NDA-Sensitive Content checkbox. |
+| **Media field** (Launch) | `media-field` | Preview in a `line-strong` frame; meaningful/decorative choice; alt text per locale as an EN/УКР pair; Illustrative label option; "Used in" list in `body-sm`. |
+| **Linked content** (Launch) | `linked-content` | Section in a parent editor: child rows with title, State chip and link, divided by `line`; "New case study for this project" as a secondary button. |
+| **Item actions** | `item-actions` | Last section of the editor under a 2px `frame` rule; each action as a neutral secondary button with its one-line consequence in `ink-muted` beside it. |
+| **Error summary** | `error-summary` | `surface-raised` box with an `error` outline and 3px `error` edge, `md` chamfer; title in `heading-item`; links to fields in `data`. |
+| **Banner** | `cms-banner` | In-page notice on `surface-raised`, `line-strong` edge, `md` chamfer and a 3px edge in the role colour: `error` (failures, conflict), `signal-text` (warnings, session expiry), `data` (information). Always text-first. |
+| **Dialog** | `dialog` | Modal on `surface-raised`, `frame` edge, `md` chamfer, backdrop `surface` at 80%; title in `heading-item`, consequence in `body`; height capped to the viewport with a scrolling body. No close icon. Destructive confirms use `button-destructive`; Publish uses `button-primary`. |
+| **Publish Review** | `publish-review` | A Dialog, scrollable; full-screen sheet below 720px with Cancel at the top and at the bottom. Sections separated by `line` hairlines in order: what will happen, Ukrainian warning (`signal-text` heading), NDA-safe Publishing Checklist. |
+| **NDA checklist** (Launch) | `nda-checklist` | Fieldset of 8 Checkbox rows (44px minimum), `body` text, `line` dividers; "N of 8 confirmed" in `label-mono` 600; remaining-items message in `signal-text`. |
+| **Preview bar** | `preview-bar` | Full-width bar in normal page flow above the public header, always in CMS Dark values whatever theme is previewed: `dark-band` with `dark-band-ink`, `label-mono` 600 "PREVIEW · Not live · Saved HH:MM", secondary buttons with `dark-ink` text and `dark-line-strong` edges, `dark-focus` ring; pressed toggles invert to `dark-ink` fill. 48px minimum; at 360 a status line, then a control row. [ASSUMPTION] The `dark-band` background (the mock uses `dark-surface-chrome`; both pass). |
+
+## Do's and Don'ts
+
+| Do | Don't |
+|---|---|
+| Let composition, type, geometry and precision carry the cyberpunk identity | Excessive glow, blur, haze, glitch, particles, video backgrounds, decorative HUD panels |
+| One glow per viewport (Dark lit edge *or* current station) | Two glows in one viewport, glow on text or controls |
+| Readouts and labels that state true, published facts | Invented technical labels, decorative metrics, fake telemetry, false continuity |
+| Signal on at most 2 plates per viewport (Homepage CTA the one exception); framed in graphite in Light | Dominant yellow blocks (D's oversized Contact CTA), signal as body text off-band |
+| Chamfers from the three tokens; no radii | Ad hoc chamfer sizes, rounded corners, pills |
+| Mono labels at 11px or more when they carry meaning | 9–10px labels for anything a reader needs |
+| Standard Ukrainian letterforms, tested at 320px in real fonts | Fonts with Bulgarian-style Cyrillic defaults |
+| Text for every state, label and warning; underlined links in text | Colour-only or icon-only state; colour-only links |
+| Effects removable without touching layout; heights as minimums | Effects that hold up hierarchy or legibility; fixed heights that clip text |
+| Light as ambitious as Dark, with its own contrast concept | Inverting Dark into Light, "neon on light" |
+| CMS: calm, one current primary action, explicit words | CMS bands, ticks, wires, numerals, effects; redaction clichés anywhere |
+| All-caps in display, nav and labels only | All-caps long-form; creative-agency styling (B) |

@@ -1,20 +1,20 @@
 ---
 title: "UX run checkpoint: Portfolio CMS"
-updated: 2026-11-03
+updated: 2026-11-04
 workflow: bmad-ux (Create mode, Coaching path)
-status: paused-after-step-7
-next_step: "Step 8: CMS UX (not started)"
+status: complete
+next_step: "UX complete. Next: bmad-architecture"
 ---
 
 # UX run checkpoint: Portfolio CMS
 
-This is the handoff for a fresh session. **`.memlog.md` is the canonical decision log** (87 entries, append-only); this file indexes it. Do not re-extract sources, re-render visuals, or reopen locked decisions unless you find a material contradiction.
+This is the handoff for a fresh session. **`.memlog.md` is the canonical decision log** (144 entries, append-only); this file indexes it. Do not re-extract sources, re-render visuals, or reopen locked decisions unless you find a material contradiction.
 
 ## Resume
 
-1. Run `/bmad-ux`. Create mode detects this run because `DESIGN.md` has `status: draft`. **Resume it; do not start over.**
-2. Read this file, then `.memlog.md` from the entry "Step 6 Page Patterns approved" onward. Read earlier entries only for a specific need.
-3. Start **Step 8: CMS UX** (scope below). The working mode is the Coaching path: text decisions labelled C1–Cn, logged with `memlog.py append` after the user approves them.
+1. Run `/bmad-ux`. Both spines are final, so Create mode will not offer to resume this run; use Update mode for changes.
+2. Read this file, then `.memlog.md` from the entry "Step 8 CMS UX started" onward. Read earlier entries only for a specific need.
+3. **The UX run is complete.** `DESIGN.md` and `EXPERIENCE.md` have `status: final`. Reopen only through bmad-ux Update mode. The next phase is Architecture: see the handoff in `ux-portfolio-cms.md`.
 
 ## Workflow state
 
@@ -27,8 +27,8 @@ This is the handoff for a fresh session. **`.memlog.md` is the canonical decisio
 | 5 | Design tokens (T1–T6) | ✅ Locked |
 | 6 | Page patterns (Case Study, ADR, Decision→ADR, Evidence, P1–P7) | ✅ Locked |
 | 7 | Motion (M1–M5) | ✅ Locked |
-| 8 | **CMS UX** | ⏳ **Next, not started** |
-| 9 | **Finalize** | Pending, after Step 8 |
+| 8 | CMS UX (C1–C13, error token role, guardrails) | ✅ Locked |
+| 9 | Finalize (spines, review, triage F1–F12, promotion) | ✅ Complete 2026-11-04 |
 
 ## Authoritative artifacts
 
@@ -38,7 +38,9 @@ Paths are relative to `_bmad-output/initiative-portfolio-cms/`.
 |---|---|
 | UX decision log (canonical) | `ux-portfolio-cms/.memlog.md` |
 | UX run file | `ux-portfolio-cms/ux-portfolio-cms.md` |
-| Spines (frontmatter only; distilled at Finalize) | `ux-portfolio-cms/DESIGN.md`, `ux-portfolio-cms/EXPERIENCE.md` |
+| **Spines (final, the contract)** | `ux-portfolio-cms/DESIGN.md`, `ux-portfolio-cms/EXPERIENCE.md` |
+| Promoted visual references | `ux-portfolio-cms/mockups/` (V2, CMS key screens, real-font validation), `ux-portfolio-cms/wireframes/` |
+| Review trail | `ux-portfolio-cms/validation-report.{html,md}`, `review-{rubric,accessibility,prd-consistency}.md`, `review-resolution.md` |
 | **Approved visual reference (V2)** | `ux-portfolio-cms/.working/direction-cxd-engineered-megastructure.html` |
 | V1 snapshot (history only) | `ux-portfolio-cms/.working/direction-cxd-engineered-megastructure-v1.html` |
 | **Approved tokens** (marked APPROVED, T4 applied) | `ux-portfolio-cms/.working/tokens-draft.md` |
@@ -54,6 +56,7 @@ Where to find each group of decisions in the memlog:
 - IA, header and journey decisions: the D1–D7, H1–H3 and J1–J4 entries.
 - Page patterns: the "Case Study pattern" entry through P7.
 - Motion: M1–M5.
+- CMS: C1–C13 and the "CMS guardrails" entry.
 
 ## Locked decisions (summary; the memlog wins on detail)
 
@@ -114,29 +117,23 @@ Where to find each group of decisions in the memlog:
   - System view is deferred post-Launch and not designed.
   - The MVP is M0 only.
 
-## Step 8: CMS UX scope (unresolved; decide in the next session)
+## Step 8: CMS UX (locked 2026-11-04; the memlog wins on detail)
 
-The sources are PRD FR-17 to FR-37 and NFR-A11Y-1; see `ux-portfolio-cms/.working/extract-prd.md` §6, which covers content states, the transitions table, the NDA checklist items and failure scenarios. Questions to decide:
-1. Which themes and interface languages the CMS offers (OQ-9, NFR-A11Y-1). The CMS must be WCAG 2.2 AA in whatever it offers.
-2. How the CMS's visual register relates to the public identity. It must be calm and function-first while staying recognisable.
-3. CMS IA: sign-in with MFA, the content-type lists showing Content State in plain language, the item editor, Preview and publish feedback.
-4. The editor: the required/optional and Tier-1/Tier-2 field model, EN and UK fields, the explicit Save and unsaved indicator, validation errors, the stale-save conflict, session expiry mid-edit.
-5. Preview: real components and visibly marked as a Preview. MVP covers Projects only; Launch adds the theme × locale switch.
-6. Publish feedback: Publish requested vs Live (with a link), failure on the item, Pending Changes and Discard.
-7. Distinct, labelled confirmations for Publish, Unpublish, Delete and Discard. Blocked Unpublish/Delete names the dependants and links to them.
-8. The NDA checklist: 8 items, "quick but not clickable through as a single control", and the last-confirmed timestamp (FR-37).
-9. The Translation Status Indicator (FR-17) and the warning about incomplete Ukrainian Tier-1 content (FR-18).
-10. Long-gap self-explanation: plain-language state explanations (FR-34).
-11. Mobile scope: which essential workflows must work on a phone.
-12. The MVP vs Launch split for every item above.
+- **C1:** English-only CMS interface, Dark only, at MVP and Launch. Bilingual content with `lang="uk"` on Ukrainian fields. A Light CMS theme is a post-Launch Could.
+- **C2:** calm, function-first register. M0 motion only, no effects, and signal reserved for one primary action per screen. **Token extension:** a new `error` role (Dark `#ff5545`, Light `#c0281f`). It is semantically distinct from `level-marker` and always comes with text.
+- **C3:** sign-in → MFA. The MVP lands on Projects; Launch adds the Overview ("What needs you", with no metrics). Flat per-type lists with a Parent column and a "Linked content" section in the parent editor. Singletons open straight into the editor.
+- **C4:** list columns and plain-language state explanations. Publishing… and Publish failed are operation statuses, not new Content States.
+- **C5:** field anatomy (Required/Optional, Tier tag); EN/УКР pairs (side by side from 1100px); explicit Save; unsaved indicator; leave warning; error summary; stale-save conflict with no diff; minimal rich text. A Commercial Project is automatically NDA-sensitive, but classification is not the same as confidentiality (handed off to Architecture and the PO). Session-expiry goal only, with no mechanism or guarantee (handed off to Architecture and security; WCAG 2.2.1 evaluation required).
+- **C6:** same-tab Preview of the last saved version, with a fixed "PREVIEW · Not live" bar. Launch adds the Theme × Language controls.
+- **C7:** persistent status in the item header, no toasts. "Publishing…" and "Live" stay distinct. Destructive actions sit in "Item actions".
+- **C8:** labelled confirmations (verb + object). Blocked actions list their dependants. No cascades. Focus moves to a surviving destination after removal.
+- **C9:** one Publish Review flow (FR-18 warning plus 8 separate checklist items, no "check all"). An incomplete Publish is a validation attempt, not a request. Scrolling is allowed. The confirmation is recorded only when the page goes Live.
+- **C10–C12:** translation status in the Overview, lists and editor. Persistent explanations, no tours. Every essential workflow works from 320px.
+- **C13:** the MVP/Launch split (see memlog).
 
-## Deferred validation tasks (Finalize: key-screen mocks with real fonts)
+## Validation tasks (resolved at Finalize)
 
-- 320px Ukrainian header and readout fit with 11px meaning-bearing labels (assumed to fit; the compact level nav had 79px to spare at 10.5px).
-- Ukrainian desktop hero: the fluid, fit-to-width display size for "МАКСИМ ЧЕРНЕНКО" at ≤ 148px.
-- 56px desktop compact sticky header (never rendered).
-- Readout bay layout at 720–1100px with long Ukrainian values.
-- Mock coverage walk: classify every IA surface, including the CMS screens from Step 8, as mocked or spine-only.
+The real-font checks all pass; see `mockups/key-validation-public.md`. The fixes came out as F10: the level-nav label wraps, the hero uses a per-language fit at 99% of the measure, the desktop compact sticky header has direct navigation, and the readout stacks each key above its value below 720px. The mock coverage walk is done. Mocked surfaces: V2 public frames plus the CMS editor, Publish Review and Preview bar. Every other surface is built from the spines alone.
 
 ## Deferred to other phases
 
@@ -149,18 +146,14 @@ The sources are PRD FR-17 to FR-37 and NFR-A11Y-1; see `ux-portfolio-cms/.workin
 - **Implementation and testing:** token contrast is not proof of WCAG 2.2 AA. Components, states, keyboard use, zoom and responsive behaviour still need testing (NFR-A11Y-3).
 - **Content:** hero copy, Profile data and the real primary-expertise wording. Every "sample" value in the prototype is a placeholder.
 
-## Finalize (Step 9) outline
+## Finalize (Step 9) outcome
 
-1. A subagent distils `DESIGN.md` and `EXPERIENCE.md` from the memlog and the `.working/` artifacts.
-2. Reconcile the sources.
-3. Offer the optional review lenses; accessibility is recommended.
-4. Triage open items.
-5. Render the key-screen mocks, covering the validation tasks above.
-6. Promote V2 and the IA wireframe to `mockups/` and `wireframes/`.
-7. Polish.
-8. Set `status: final` on both spines.
+1. A subagent distilled the spines. `imports/` was empty, so there was nothing to reconcile.
+2. Reviewer Gate: rubric, accessibility and PRD-consistency lenses found 70 findings (0 critical, 9 high).
+3. Triage F1–F12 was approved by the user with clarifications, and Section A corrections were applied. All highs are fixed; the rest are fixed or handed off (`review-resolution.md`).
+4. Promotion to `mockups/` and `wireframes/`; a targeted consistency check; both spines set to `status: final`.
 
-Common next steps after the UX run: `bmad-architecture`, then the PO updates requirements, then `bmad-build`.
+Common next steps: `bmad-architecture`, then the PO updates requirements from the spines, then `bmad-build`.
 
 ## Rules for the run
 
