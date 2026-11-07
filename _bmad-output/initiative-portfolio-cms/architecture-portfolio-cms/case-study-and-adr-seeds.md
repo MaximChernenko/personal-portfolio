@@ -7,6 +7,8 @@ grounding: architecture-portfolio-cms.md (spine) and .memlog.md decisions only
 
 # Deep Case Study and Public ADR seeds
 
+> **Superseded in part (2026-11-07):** sections on the publication lane, promotion fencing, the reconciler/repair, the Working Copy generation and the code rollback window were superseded by the Owner-approved Simplification of 2026-11-07. See the spine's Owner Decisions (Simplification) and AD-10/AD-11; kept here as history.
+
 **How to use this file.** These are seeds for LR-2 (the Deep Case Study of this system, with 2–3 Public ADRs), to be authored in the CMS at Launch.
 
 **Honesty rule.** Every statement below is a **decision or a plan**, not a result. Nothing has been built, measured or verified yet. Results are added only from real evidence: the spike reports, test runs, measurements and the restore drill. Each claim is tagged:

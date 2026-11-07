@@ -1,7 +1,7 @@
 ---
 title: "Architecture run checkpoint: Portfolio CMS"
 updated: 2026-11-07
-workflow: bmad-architecture (Create mode, Coaching path; Update 2026-11-07 for E1-E3)
+workflow: bmad-architecture (Create mode, Coaching path; Updates 2026-11-07 for E1-E3 and the Simplification)
 status: complete (spine final, conditional; Architecture closed 2026-11-07)
 next_step: "Implementation Planning per implementation-readiness.md §4 (add PO agent via /bmad, or route to PM)"
 ---
@@ -47,6 +47,7 @@ This is the handoff for a fresh session. **`.memlog.md` is the canonical decisio
 | 3 | Finalize: spine distilled (AD-1..AD-24) → 7 reviews → triage (A1–A28 applied) → Owner decisions D1–D9 recorded (D5, D9 amended; D4 conflict awaiting PRD-H7; D3 OQ-2 open) → all 7 new handoffs approved → seeds (`case-study-and-adr-seeds.md`), handoffs + readiness (`implementation-readiness.md`) | ✅ **Finalized** (conditional): status final, lint clean |
 | 4 | Update (2026-11-07): E1 Working Copy lifecycle generation (AD-5), E2 provisional two-release rollback window (AD-24), E3 promotion fencing + H-FENCE-1 (AD-10, AD-11, AD-12) approved and applied in place; SP-8/SP-H1 extended; UX-H9 proposed; seam review in `reviews/review-e1-e3.md` | ✅ **E1–E3 closed**; hosting-dependent parts conditional |
 | 5 | Close (2026-11-07): E2 interpretation confirmed (code releases only; rebuild against current authorized Live content); UX-H9 approved (MVP); UX-H7 extended (queue, repair, code rollback, uncertain outcomes); `edit_conflict` renamed `version_mismatch`; final mechanical checks run | ✅ **Architecture closed**; ready for Implementation Planning |
+| 6 | Update (2026-11-07, Simplification, Owner-approved; decision record `.working/simplification-2026-11-07.md`): AD-10/AD-11 replaced (transactional publish + idempotent `site-sync`, derived visibility, removal + manual emergency takedown); AD-4, AD-5, AD-7, AD-8, AD-9, AD-12, AD-13, AD-15, AD-16, AD-20..AD-24 amended; E1–E3 superseded, D5 amended, D7 simplified, floors restated; gates rewritten (V1–V3, reduced SP-A3); handoffs updated; readiness rewritten; lint clean | ✅ **Spine final (conditional)**; reviewer subagents not run (rate limit) |
 
 **Standing constraint:** the repository may become public later. Design for it; commit nothing sensitive; a history security review is required before any visibility change.
 
@@ -63,7 +64,7 @@ Tracked only; Architecture does not run other workflows or edit finalized PRD/UX
 
 | File | State |
 |---|---|
-| `architecture-portfolio-cms.md` (spine) | **Final (conditional)**: AD-1..AD-24, Validation Gates, Deferred, Owner Decisions D1–D9 + E1–E3 (closed 2026-11-07), Open Handoffs (incl. UX-H9 approved, UX-H7 extended) |
+| `architecture-portfolio-cms.md` (spine) | **Final (conditional)**: AD-1..AD-24 (Simplification applied 2026-11-07), Validation Gates V1–V3 + reduced SP-A3, Deferred, Owner Decisions (E1–E3 superseded by the Simplification), Open Handoffs |
 | `learning-explainer.md` | Growing: AD-1, Stack, Data model foundations, Worked examples 1–8 (approved), Publishing primer, Publishing in practice P1–P7 (approved principles), Auth foundations (principles approved), Auth with a framework (AU-1 conditional; AM proposals), Media primer (approved principles), Frontend primer (approved principles), Hosting primer (approved principles; examples 6–9: release identity, two-store backups, freeze timing, BK-INV), Finalize review lessons, Closing E1–E3 (generation vs version, rollback window, fencing tokens) |
 | `.working/data-model-round-2.md` | Data model rounds 2/2b (closed; memlog authoritative) |
 | `.working/publishing-round-1.md` | Publishing round 1 (approved with conditions; memlog authoritative) |

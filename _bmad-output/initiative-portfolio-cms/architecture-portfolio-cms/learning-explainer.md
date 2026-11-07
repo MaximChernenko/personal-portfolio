@@ -8,6 +8,8 @@ companion_of: architecture-portfolio-cms.md
 
 # Learning Explainer: Portfolio CMS architecture
 
+> **Superseded in part (2026-11-07):** sections on the publication lane, promotion fencing, the reconciler/repair, the Working Copy generation and the code rollback window were superseded by the Owner-approved Simplification of 2026-11-07. See the spine's Owner Decisions (Simplification) and AD-10/AD-11; kept here as history.
+
 This document explains the reasoning behind the architecture spine. The spine says *what* is decided; this says *why*, what else was possible, how each choice fails, and what it costs to run. It grows one section per approved decision. Minor decisions are not explained here.
 
 Each section ends with **Interview angles**: concepts and questions this decision prepares you to discuss.
