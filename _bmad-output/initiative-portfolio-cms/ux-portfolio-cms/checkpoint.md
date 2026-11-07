@@ -1,9 +1,9 @@
 ---
 title: "UX run checkpoint: Portfolio CMS"
-updated: 2026-11-04
+updated: 2026-11-07
 workflow: bmad-ux (Create mode, Coaching path)
 status: complete
-next_step: "UX complete. Next: bmad-architecture"
+next_step: "UX final; 2026-11-07 Owner-approved Update applied. Next: PO updates tickets from the spines"
 ---
 
 # UX run checkpoint: Portfolio CMS
@@ -15,6 +15,10 @@ This is the handoff for a fresh session. **`.memlog.md` is the canonical decisio
 1. Run `/bmad-ux`. Both spines are final, so Create mode will not offer to resume this run; use Update mode for changes.
 2. Read this file, then `.memlog.md` from the entry "Step 8 CMS UX started" onward. Read earlier entries only for a specific need.
 3. **The UX run is complete.** `DESIGN.md` and `EXPERIENCE.md` have `status: final`. Reopen only through bmad-ux Update mode. The next phase is Architecture: see the handoff in `ux-portfolio-cms.md`.
+
+## Update 2026-11-07 (Owner-approved, headless)
+
+Applied section I of `architecture-portfolio-cms/.working/simplification-2026-11-07.md` (memlog entries 145–152). EXPERIENCE.md: visibility statuses (Live / Published, updating public site / Not confirmed / Public site update failed + Retry now; no success before Live) replace Publishing… and Publish failed; removal statuses for Unpublish with emergency takedown pointer; one stale-write conflict with a reason; NDA authorized vs publicly visible; landed UX-H1, UX-H2, UX-H6, UX-H8, D5; no queue, repair or rollback screens. DESIGN.md: UX-H3 only (authored-only evidence rows). Mockups untouched (the evidence ADR row in V2 is listed as a superseded mock deviation). Reviewer Gate not run. Open items: EXPERIENCE.md → Open Questions & Handoffs, "Open after the 2026-11-07 Update". Statuses stay final.
 
 ## Workflow state
 

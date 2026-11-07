@@ -2,7 +2,7 @@
 name: Portfolio CMS
 status: final
 created: 2026-11-03
-updated: 2026-11-04
+updated: 2026-11-07
 initiative: portfolio-cms
 description: 'Engineered Megastructure: the portfolio of a senior frontend engineer drawn as one engineered structure (monumental signage type, chamfered industrial plates, measurement scales and readouts) in two equal lighting conditions, Dark (night) and Light (daylight); the single-user CMS shares the foundations in a calm, function-first register.'
 colors:
@@ -217,7 +217,7 @@ borderWidth:
   dark-frame: 1px
   light-frame: 1.5px     # Light frames every plate and signal fill in graphite at 1.5
   rule: 2px              # heavy section rules, rail spine, Tier-2 body rule, checkbox edge
-  indicator: 3px         # nav current bar, level marker, ADR evidence row, CMS banner edge
+  indicator: 3px         # nav current bar, level marker, CMS banner edge
   focus: 2px
   focus-offset: 3px
   focus-offset-compact: 1px   # inside the compact header
@@ -478,8 +478,6 @@ components:
     typeChipChamfer: '{chamfer.sm}'
     typeChipBorder: '{colors.line-strong}'
     typeChipTypography: '{typography.label-mono}'
-    adrRowIndicator: '{borderWidth.indicator}'
-    adrRowColor: '{colors.data}'
     milestone: launch
   related-records:
     ruleWidth: '{borderWidth.rule}'
@@ -668,8 +666,8 @@ components:
     pending: '{colors.signal-text}'
     unpublished: '{colors.ink-muted}'
     unpublishedBorderStyle: dashed
-    publishing: '{colors.ink}'
-    failed: '{colors.error}'
+    updating: '{colors.ink}'          # Published, updating public site; Removal requested
+    failed: '{colors.error}'          # Public site update failed; Removal failed
   state-explainer:
     summaryTypography: '{typography.body}'
     textTypography: '{typography.body}'
@@ -811,6 +809,8 @@ components:
 # Portfolio CMS: Design
 
 The visual contract for the public portfolio and its single-user CMS. Behaviour, states, flows and copy live in [EXPERIENCE.md](EXPERIENCE.md). The approved visual reference is the Engineered Megastructure V2 prototype, [`mockups/engineered-megastructure-v2.html`](mockups/engineered-megastructure-v2.html) (V2 frames are cited by name below). The CMS key screens and the real-font validation are listed under [Components](#components). These are visual references, not production code, and **this spine wins on any conflict with a mock or wireframe.** Their sample values (hero copy, Profile data, primary-expertise wording, timeline, outcomes, decision titles, ADR ids and titles, evidence rows and destinations) are placeholders: they are content, not UX, and must be replaced by true published data. Decision history lives in [`.memlog.md`](.memlog.md).
+
+**Change note (2026-11-07, approved by the Owner):** UX-H3 only. The evidence board has Owner-authored rows only: the ADR evidence row treatment (`evidence-board.adrRowIndicator`, `adrRowColor`, the 3px `data` inset and connector stub) and the decision-to-evidence `data` bus are removed. A later consistency fix the same day aligned the State chip with the visibility and removal statuses that replace Publishing… and Publish failed (token `state-chip.updating` replaces `publishing`). Nothing else in the visual contract changed; behaviour changes of the same Update are in EXPERIENCE.md.
 
 ## Brand & Style
 
@@ -968,7 +968,7 @@ Visual specs. Behaviour is in [EXPERIENCE.md → Component Patterns](EXPERIENCE.
 - [`mockups/key-validation-public.html`](mockups/key-validation-public.html) with results in [`mockups/key-validation-public.md`](mockups/key-validation-public.md): real-font fit checks (320/360 UK header, level nav, hero, 56px compact sticky, readout bay).
 - [`wireframes/ia-2026-11-03.excalidraw`](wireframes/ia-2026-11-03.excalidraw): authoritative for the **site map only**; its header frames are superseded by this spine.
 
-**Known mock deviations that the spines override:** the 320 action bar in `key-cms-editor` wraps to about 150px (predates the sticky-chrome budget); the mobile Publish Review sheet lacks the top Cancel and the desktop dialog body has a fixed 704px max-height (predate the dialog rules); the Preview bar mock sits on `surface-chrome` at 64px rather than on `dark-band` (it is correctly in normal flow); the editor mock puts `lang="uk"` on the field-pair wrapper, uses a native `disabled` locked NDA checkbox, marks the CMS nav with `aria-current="true"`, shortens the state to "Published · pending changes" and shows only the pending-changes NDA line; V2's sample shows a "Budget" item under Key outcomes and the Vector/Languages readout cells, both superseded.
+**Known mock deviations that the spines override:** the 320 action bar in `key-cms-editor` wraps to about 150px (predates the sticky-chrome budget); the mobile Publish Review sheet lacks the top Cancel and the desktop dialog body has a fixed 704px max-height (predate the dialog rules); the Preview bar mock sits on `surface-chrome` at 64px rather than on `dark-band` (it is correctly in normal flow); the editor mock puts `lang="uk"` on the field-pair wrapper, uses a native `disabled` locked NDA checkbox, marks the CMS nav with `aria-current="true"`, shortens the state to "Published · pending changes" and shows only the pending-changes NDA line; V2's sample shows a "Budget" item under Key outcomes and the Vector/Languages readout cells, both superseded; V2's Case Study frames also show an ADR evidence row ("Architecture Decision Records 001–003" with a `data` inset, connector stub and the decision bus/trace), superseded on 2026-11-07 by authored-only evidence rows.
 
 ### Public site
 
@@ -988,10 +988,10 @@ Visual specs. Behaviour is in [EXPERIENCE.md → Component Patterns](EXPERIENCE.
 | **Readout bay** (Launch) | `readout-bay` | `surface-raised` plate, `frame` outline, bottom-right `lg` chamfer, 34px bay header with a signal-plate tab and a tick scale. Cells: `label-mono` keys (Role, Primary expertise, Experience), `readout-value` values in `data`. Experience is a truthful timeline of published Experience Entries: `body-sm` segments over a decorative `data` bar. ≥ 1100: one row, key cells `fit-content(300px)`, timeline `minmax(0,1fr)`. 720–1100: cells, then a full-width timeline. < 720: stacked definition list, each key on its own line above its value, with a text experience list. Long Ukrainian values wrap; keys never wrap; no truncation. Measured: 0 wraps/overflows 320–1280; key-above-value cuts the 320 experience list from 11 to 5 lines. |
 | **Evidence Label chip** (Launch) | `evidence-label` | 24px (minimum) chip, `sm` chamfer, `label-mono` 600 uppercase, text + 1px outline + 6px square in the label colour. Personal = `label-personal`; Commercial = `label-commercial`; Illustrative = `ink-muted` with a dashed outline. Sits above the title on Project and Case Study, at the top of Work rows, inside the figcaption of an illustrative diagram or snippet. |
 | **Role/Problem readout pairs** (Launch) | `role-problem-pairs` | Case Study intro: a `dl` of two pairs (Role, Problem) under a 2px `frame` rule; desktop two columns divided by a `line` hairline, mobile one column divided by `line`. Keys in `label-mono` `ink-muted`, values in `body-long` `ink`. V2 frame: *04a case study dark 1280*. |
-| **Decision item** (Launch) | `decision-item` | Numbered `ol` row: `display-numeral`, `heading-item` title, `body` rationale in `ink-muted`, then a wire and ADR port. First row has a 2px `frame` rule, later rows a `line` hairline. Wire = `line-strong` with an 8px `data` diamond node; a `data` bus joins linked rows to the evidence board. On hover/focus of the decision or its port, wire and port edge highlight in `data` (colour/opacity only). Below 720px wires are removed and the port sits under the rationale. |
+| **Decision item** (Launch) | `decision-item` | Numbered `ol` row: `display-numeral`, `heading-item` title, `body` rationale in `ink-muted`, then a wire and ADR port. First row has a 2px `frame` rule, later rows a `line` hairline. Wire = `line-strong` with an 8px `data` diamond node, running from the decision to its own ADR port only (no bus to the evidence board). On hover/focus of the decision or its port, wire and port edge highlight in `data` (colour/opacity only). Below 720px wires are removed and the port sits under the rationale. |
 | **ADR port** (Launch) | `adr-port` | One 56px component (`md` chamfer, `line-strong` edge, one tone off its container): decorative `label-mono-sm` "RECORD" key above the ADR id in `code-mono` 600 `data` with "→". Empty state: "No ADR" in `ink-muted` inside a dashed `line-strong` rectangle, no chamfer, no button shape, no hover. |
 | **Key outcome row** (Launch) | `outcome-row` | `surface-raised` row, `frame` edge, `md` chamfer, 56px: index cell in `code-mono` (Light: graphite cell with signal text), achieved result in `heading-item`. No target or budget badges: targets belong in Context. |
-| **Evidence board** (Launch) | `evidence-board` | `surface-sunken` plate, `frame` outline, `lg` chamfer; header strip on `band` with the board title in `nav`. Desktop: a real table (Type / Evidence / Destination), 56px rows divided by `line`: type chip (`sm` chamfer, `line-strong` edge, `label-mono` 600), evidence in `heading-item`, destination in `code-mono` `ink-muted` with the External marker. ADR rows carry a 3px `data` inset and a connector stub. < 720: stacked rows (type chip, link, destination). Type vocabulary: Repository, CI, Accessibility, Performance, Process. |
+| **Evidence board** (Launch) | `evidence-board` | `surface-sunken` plate, `frame` outline, `lg` chamfer; header strip on `band` with the board title in `nav`. Desktop: a real table (Type / Evidence / Destination), 56px rows divided by `line`: type chip (`sm` chamfer, `line-strong` edge, `label-mono` 600), evidence in `heading-item`, destination in `code-mono` `ink-muted` with the External marker. Every row has the same treatment: rows are Owner-authored only, there are no ADR rows, no `data` inset and no connector to the decision items (Public ADRs are reached through ADR ports and Related records). < 720: stacked rows (type chip, link, destination). Type vocabulary: Repository, CI, Accessibility, Performance, Process. |
 | **Related records** | `related-records` | [ASSUMPTION] Not rendered in V2; composed from existing tokens. End-of-page block under a 2px `frame` rule with a `heading-section` heading: on a Case Study the parent Project link and the Public ADR list; on a Project its Case Study links and ADR list. Rows divided by `line`, 44px minimum; ADR id in `code-mono` 600 `data`, title in `heading-item`, links in `data`. |
 | **Language Availability Indicator** | `language-availability-indicator` | Three forms, always text. *Tier-2 boundary* (Launch): `surface-raised` plate, `md` chamfer, a boxed **EN** plate in `label-mono` 600 and the notice in `heading-item`; the English body below carries a 2px `line-strong` left rule. *Whole-item English Fallback notice* (MVP): the same plate at the top of content. *Link tag* (Launch): "англійською" in a `line-strong` box, `label-mono` 600 `ink-muted`; on rail and TOC stations a compact **EN** marker in the same style. V2 frame: *07a UK fragment dark*. |
 | **Case Study rail** (Launch) | `case-study-rail` | 212px sticky column: 30px stations (`sm` chamfer, `label-mono` 600 numbers) on a 2px `frame` spine with minor ticks; section titles in `body` `ink-muted`. Stations, in page order, only for sections that exist: Summary, Key outcomes, Context, Key decisions, Evidence. Current station = signal plate with an 18px signal (Light: graphite) tick and its title in `ink` 600; Dark adds the glow (Launch). V2 frames: *04a/04b case study 1280* (station order superseded). |
@@ -1015,9 +1015,9 @@ The CMS is a reliable publishing tool, not a second showcase. It shares the sema
 |---|---|---|
 | **CMS nav** | `cms-nav` | Desktop left column, mobile top bar + Menu, on `surface-chrome`; `body` 600 links, 44px rows; current item marked by a 3px `ink` bar, `surface-raised` fill and text weight (signal stays reserved for the primary action). |
 | **List table** | `cms-list-table` | Real table: `label-mono` headers in `ink-muted`; 56px rows divided by `line`; title as a `data` link; Parent, Ukrainian ("Complete" / "N missing") and Last saved in `body` / `code-mono`. Below 720px each row stacks: title link first, then labelled State, Parent, Ukrainian, Last saved. |
-| **State chip** | `state-chip` | 24px (minimum) `sm` chip, `label-mono` 600, 1px outline in the text colour; the chip may wrap rather than abbreviate. Draft and Unpublished `ink-muted` (Unpublished dashed); Published `data`; Published with Pending Changes `signal-text`; Publishing… `ink`; Publish failed `error`. An operation-status chip sits next to the Content State chip, never in place of it. [ASSUMPTION] The per-state colours (the editor mock renders Published with Pending Changes in `ink`). The words always carry the state. |
+| **State chip** | `state-chip` | 24px (minimum) `sm` chip, `label-mono` 600, 1px outline in the text colour; the chip may wrap rather than abbreviate. Draft and Unpublished `ink-muted` (Unpublished dashed); Published `data`; Published with Pending Changes `signal-text`. A visibility or removal status chip sits next to the Content State chip, never in place of it: Live `data`; Published, updating public site and Removal requested `ink`; Not confirmed `ink-muted`; Public site update failed and Removal failed `error`; Removed `ink-muted`. (2026-11-07: replaces the Publishing… and Publish failed chips, per EXPERIENCE.md visibility statuses.) [ASSUMPTION] The per-state colours (the editor mock renders Published with Pending Changes in `ink`). The words always carry the state. |
 | **State explainer** | `state-explainer` | "What the states mean" disclosure above lists: `body` 600 summary, `line` hairline, a definition list of states and one-line explanations. |
-| **State block** | `state-block` | In the item header: `surface-raised`, `frame`, `md` chamfer; state in `heading-item`, explanation in `body`, timestamps and live link in `code-mono` / `data`; holds Discard changes, the operation status and publish failure reason, and the NDA-safe Publishing Checklist lines. |
+| **State block** | `state-block` | In the item header: `surface-raised`, `frame`, `md` chamfer; state in `heading-item`, explanation in `body`, timestamps and live link in `code-mono` / `data`; holds Discard changes, the visibility or removal status with its failure reason and Retry now, and the NDA-safe Publishing Checklist lines. |
 | **Action bar** | `action-bar` | Bar on `surface-chrome` with a `line-strong` edge (top under the header on desktop, bottom on mobile): one primary button, secondary buttons, the "Unsaved changes" / "Saved HH:MM" status in `body`. One row of buttons at 320 (labels may wrap inside their button), 64px minimum; sticky only within the sticky-chrome budget. |
 | **Field** | `cms-field` | Label in `body` 600; "Required" / "Optional" in words (`body-sm`); tier tag in `label-mono` 600 `ink-muted` inside a `line-strong` `sm` box; hint in `body-sm` `ink-muted`; input on `surface-sunken`, `line-strong` edge, `md` chamfer, 44px minimum; error text in `error` `body` 600 under the input and an `error` edge. No asterisk-only markers. Unavailable inputs are not used; locked values render as status text. |
 | **EN/УКР field pair** | `field-pair` | Two Fields with `label-mono` locale heads EN and УКР, side by side from 1100px, stacked below; an empty Tier-1 Ukrainian field shows "Ukrainian missing" in `signal-text`. |

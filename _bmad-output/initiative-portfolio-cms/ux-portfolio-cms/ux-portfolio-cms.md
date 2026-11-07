@@ -2,7 +2,7 @@
 title: "UX: Portfolio CMS"
 status: final
 created: 2026-11-03
-updated: 2026-11-04
+updated: 2026-11-07
 initiative: portfolio-cms
 ---
 
@@ -12,6 +12,10 @@ The two spines are the contract. They win on any conflict with a mock or wirefra
 
 - [DESIGN.md](DESIGN.md): visual identity contract (how it looks).
 - [EXPERIENCE.md](EXPERIENCE.md): experience contract (how it works).
+
+## Changelog
+
+- 2026-11-07, approved by the Owner: Update applying the publication simplification (section I of [simplification-2026-11-07.md](../architecture-portfolio-cms/.working/simplification-2026-11-07.md)). EXPERIENCE.md: visibility and removal statuses replace Publishing…/Publish failed (UX-H5, UX-H7, UX-H4 reduced), one stale-write conflict (UX-H9), D5 Preview notice, auth surfaces (UX-H6), Preview failure, Save-time validation and upload states (UX-H8), parent selector (UX-H2), newly sensitive live items block (UX-H1). DESIGN.md: authored-only evidence rows (UX-H3) only. Both spines stay final. The "Handoff to Architecture" list below is historical; current open items are in [EXPERIENCE.md → Open Questions & Handoffs](EXPERIENCE.md#open-questions--handoffs).
 
 ## Visual references
 
