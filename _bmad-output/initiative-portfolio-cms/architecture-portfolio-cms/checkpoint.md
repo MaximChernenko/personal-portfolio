@@ -1,9 +1,9 @@
 ---
 title: "Architecture run checkpoint: Portfolio CMS"
-updated: 2026-11-06
-workflow: bmad-architecture (Create mode, Coaching path)
-status: complete (spine final, conditional)
-next_step: "Owner answers E1-E3 (spine Owner Decisions); then Implementation Planning per implementation-readiness.md §4 (add PO agent via /bmad, or route to PM)"
+updated: 2026-11-07
+workflow: bmad-architecture (Create mode, Coaching path; Update 2026-11-07 for E1-E3)
+status: complete (spine final, conditional; Architecture closed 2026-11-07)
+next_step: "Implementation Planning per implementation-readiness.md §4 (add PO agent via /bmad, or route to PM)"
 ---
 
 # Architecture run checkpoint: Portfolio CMS
@@ -44,7 +44,9 @@ This is the handoff for a fresh session. **`.memlog.md` is the canonical decisio
 | 2i | Frontend round 1 + 1b (`.working/frontend-round-1.md`): FE-1 **SCSS Modules** + CSS custom properties; FE-2 tokens.json = implementation source of truth, DESIGN.md = reference, drift warn/Launch-gate; FE-3; FE-4; FE-5 (corrected: next-intl supports static export; skipped for simplicity); FE-6 flat URLs; FE-7 hash CSP investigation (no automatic unsafe-inline); FE-8 measured budget; FE-9 constrained JSON + hardened renderer, Tiptap via SP-F4 PoC; FE-10 boundaries incl. RSC/client and no cycles | ✅ **Frontend step closed** (gates SP-F1..SP-F4) |
 | 2j | Hosting round 1 + 1b (`.working/hosting-round-1.md`): HO-1..HO-10 approved as principles; mechanisms recorded: version gates (Node >= 24 LTS, PG >= 17; targets 26/18 unchanged), cost-control rule, HO-5 release identity (content manifest + site_code_ref + contract version + materialized bundle; FIFO lane; site_live_code_ref), HO-7 dump-then-sync + deferred master deletion + protected backup bucket + offline key escrow + external heartbeat; VPS = full bake-off candidate | ✅ **Hosting step closed** (providers, costs, fallbacks conditional on SP-H1) |
 | 2k | MVP vs Launch mapping (`.working/mvp-launch-mapping-round-1.md`): MV-1 approved with WORKSTREAM-SPECIFIC gates (no blanket Gate 0); MV-2 approved + MVP backend block on NDA-sensitive/Commercial Publish; MV-3 + early SP-F4a schema/editor check; MV-4 cuttable, no 'cheap' claim; MV-5 DB restore rehearsal in MVP; MV-6 both repo options open; handoff timing approved. Hosting mechanisms approved: version gates, cost control, release identity frozen at DEQUEUE with bundle digest, BK-INV retention (37-day backup expiry, backup-verified primary deletion, deletion gate) | ✅ **Step closed** |
-| 3 | Finalize: spine distilled (AD-1..AD-24) → 7 reviews → triage (A1–A28 applied) → Owner decisions D1–D9 recorded (D5, D9 amended; D4 conflict awaiting PRD-H7; D3 OQ-2 open) → all 7 new handoffs approved → seeds (`case-study-and-adr-seeds.md`), handoffs + readiness (`implementation-readiness.md`) | ✅ **Finalized** (conditional): status final, lint clean; E1–E3 open, non-blocking |
+| 3 | Finalize: spine distilled (AD-1..AD-24) → 7 reviews → triage (A1–A28 applied) → Owner decisions D1–D9 recorded (D5, D9 amended; D4 conflict awaiting PRD-H7; D3 OQ-2 open) → all 7 new handoffs approved → seeds (`case-study-and-adr-seeds.md`), handoffs + readiness (`implementation-readiness.md`) | ✅ **Finalized** (conditional): status final, lint clean |
+| 4 | Update (2026-11-07): E1 Working Copy lifecycle generation (AD-5), E2 provisional two-release rollback window (AD-24), E3 promotion fencing + H-FENCE-1 (AD-10, AD-11, AD-12) approved and applied in place; SP-8/SP-H1 extended; UX-H9 proposed; seam review in `reviews/review-e1-e3.md` | ✅ **E1–E3 closed**; hosting-dependent parts conditional |
+| 5 | Close (2026-11-07): E2 interpretation confirmed (code releases only; rebuild against current authorized Live content); UX-H9 approved (MVP); UX-H7 extended (queue, repair, code rollback, uncertain outcomes); `edit_conflict` renamed `version_mismatch`; final mechanical checks run | ✅ **Architecture closed**; ready for Implementation Planning |
 
 **Standing constraint:** the repository may become public later. Design for it; commit nothing sensitive; a history security review is required before any visibility change.
 
@@ -61,8 +63,8 @@ Tracked only; Architecture does not run other workflows or edit finalized PRD/UX
 
 | File | State |
 |---|---|
-| `architecture-portfolio-cms.md` (spine) | **Final (conditional)**: AD-1..AD-24, Validation Gates, Deferred, Owner Decisions D1–D9 + E1–E3, Open Handoffs |
-| `learning-explainer.md` | Growing: AD-1, Stack, Data model foundations, Worked examples 1–8 (approved), Publishing primer, Publishing in practice P1–P7 (approved principles), Auth foundations (principles approved), Auth with a framework (AU-1 conditional; AM proposals), Media primer (approved principles), Frontend primer (approved principles), Hosting primer (approved principles; examples 6–9: release identity, two-store backups, freeze timing, BK-INV) |
+| `architecture-portfolio-cms.md` (spine) | **Final (conditional)**: AD-1..AD-24, Validation Gates, Deferred, Owner Decisions D1–D9 + E1–E3 (closed 2026-11-07), Open Handoffs (incl. UX-H9 approved, UX-H7 extended) |
+| `learning-explainer.md` | Growing: AD-1, Stack, Data model foundations, Worked examples 1–8 (approved), Publishing primer, Publishing in practice P1–P7 (approved principles), Auth foundations (principles approved), Auth with a framework (AU-1 conditional; AM proposals), Media primer (approved principles), Frontend primer (approved principles), Hosting primer (approved principles; examples 6–9: release identity, two-store backups, freeze timing, BK-INV), Finalize review lessons, Closing E1–E3 (generation vs version, rollback window, fencing tokens) |
 | `.working/data-model-round-2.md` | Data model rounds 2/2b (closed; memlog authoritative) |
 | `.working/publishing-round-1.md` | Publishing round 1 (approved with conditions; memlog authoritative) |
 | `.working/publishing-round-2.md` | Publishing round 2 (approved with qualifications; memlog authoritative) |

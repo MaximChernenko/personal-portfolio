@@ -2,7 +2,7 @@
 title: "Learning Explainer: Portfolio CMS architecture"
 audience: "The Owner: an experienced React/TypeScript engineer with a client-side SPA background, expanding into full-stack. Backend and database are the main learning track; Next.js is a second one (no production Next.js experience assumed)"
 status: in-progress
-updated: 2026-11-06
+updated: 2026-11-07
 companion_of: architecture-portfolio-cms.md
 ---
 
@@ -1008,3 +1008,85 @@ Seven reviewers, each with a fresh context, read the finished spine. Every unit 
 **Two lessons for interviews:**
 - **Review for integration, not just correctness.** Ask: "can two compliant builds still disagree?" That question found every critical issue here.
 - **Verify against the version you'll run.** One of my source readings came from the library's `main` branch, and the pinned release behaved differently (backup codes were already encrypted by default). Pin, then verify against the pin.
+
+---
+
+## Closing E1–E3 — two version numbers, a rollback window, and fencing tokens *(approved 2026-11-07; hosting-dependent parts conditional on SP-8 and SP-H1)*
+
+Three interpretation points were left after Finalize. Each one is a classic distributed-systems question in a small setting, so each is worth understanding on its own.
+
+### E1. Why one version number was not enough
+
+`edit_version` answers *"has the content I'm editing changed?"*. It cannot answer *"is the working copy I'm editing still the same working copy?"*. Those are different questions, and the Live step showed it:
+
+```text
+t0  Tab A opens Project 42         W present  edit_version 12  working_generation g7
+t1  Publish (captures v12, g7)     status: publishing             tokens unchanged → no conflict
+t2  Live: v12 == captured, g7 == captured
+    → W equals the new live revision, so W is cleared            edit_version 12  working_generation g8
+t3  Tab A types more and saves with If-Match "g7.12"
+```
+
+With only `edit_version`, the Save at t3 would match (`12 == 12`) and quietly recreate a working copy the Live step had just retired. With the generation, the server sees `g7 ≠ g8` and answers **412 `working_copy_replaced`**, with `base_preserved: true` (Tab A's edits are based on exactly what went live). The CMS keeps the text, explains that the working copy was cleared, and lets you inspect or copy your changes. It never retries the Save on its own; you choose how to continue (UX-H9).
+
+What stays quiet, on purpose:
+- **Save during Publishing.** You save at v13 while v12 is in flight. At Live, `13 ≠ 12`, so W is kept, the generation stays g7, and your editor never sees a conflict.
+- **Publication-only transitions** (queued, building, promoting, a Live that keeps W): neither token moves.
+
+What changes the generation: Live clearing W, Unpublish materializing W from the live revision, Discard, Delete. Each of these replaces the *thing* you were editing, not just its content.
+
+**The pattern:** separate a *content version* from an *incarnation* (sometimes called an epoch or generation). Databases, caches and distributed locks use the same split. A version tells you about edits; an incarnation tells you whether the object you hold a reference to was recreated.
+
+### E2. A rollback window, not a museum
+
+"Support every release ever published" sounds safe, but it means the API can never delete old render-model contract code. The window turns that into a bounded promise:
+
+```text
+code_release history (reached Live):  c1  c2  c3  c4  [c5 = current]
+rollback candidates:                              c3  c4
+contract versions the API must keep:  those of c3, c4, c5, any unfinished code_release, and its own head
+c1, c2's versions:                    retirable once the deploy-time check proves nothing needs them
+```
+
+Content publications don't count: they reuse the current code ref, so counting them would often leave no older code to roll back to.
+
+A rollback **rebuilds**: older code + *today's* authorized live content (never a historical content snapshot), built and verified like any release. It never resurrects an old deployment, so old deployment URLs can stay deleted (H-ISO-2). Because old code meets new content, eligibility is checked three times (enqueue, dequeue, promote-intent): is the commit still in the window, can today's content be projected into that code's contract version without silently dropping something safety-relevant, and is the commit still buildable from its pinned lockfile?
+
+The window size (two) is a guess to revisit after real deployment and recovery tests.
+
+### E3. Fencing tokens, and their limit
+
+A *lease* says "you may work on this until time T". Leases alone are unsafe: a paused process can wake after T and still act. A **fencing token** fixes that. Each new owner gets a strictly larger number, and the resource rejects anything carrying a smaller one. This design uses two:
+- **`lease_epoch`**, per operation: which *attempt* of this operation is current.
+- **`promotion_fence`**, one per lane: who may *promote* right now. A repair taking over bumps it, and bumps the `lease_epoch` of everything it supersedes.
+
+Stale callbacks are rejected (409) and never change state. They are not ignored: a late "I promoted" from a superseded attempt is a hint that the public site may have changed, so it triggers a fresh observation.
+
+**The limit.** The database can refuse a stale executor's *messages*, but it cannot reach out and stop a deployment that is already running on the host:
+
+```text
+t0  op 41's deploy job checks fence 9 → ok, starts host switch (slow)
+t1  repair takes over: fence → 10, op 41 superseded
+t2  repair promotes its release
+t3  op 41's slow switch completes → stale release is live again
+```
+
+So the fence has to reach the host side too (H-FENCE-1): a host that only accepts a switch carrying the current fence or the expected predecessor, a deploy path proven to be serialized so the fenced owner's switch always lands last, or an equivalent. Until the bake-off proves which mechanism a host offers, a repair is not marked repaired just because the marker looks right. It also needs evidence that no superseded deployment is still pending. Without that evidence it stays `needs_attention`.
+
+**What the seam review added.** A fresh reviewer found the race the fence alone missed:
+
+```text
+t0  op 41 (an Unpublish) stuck in needs_attention; Owner starts a repair
+t1  repair dequeues: base frozen = live set WITH the item (Unpublish never reached Live)
+t2  op 41's late switch lands; reconciler rolls it forward → item is now unpublished in the DB
+t3  repair promotes its t1 base → withdrawn item is public again
+```
+
+Two rules close it. First, the repair fixes and fences its superseded set *at dequeue*, not later. Second, its promote-intent re-checks that the frozen base still equals the DB live set; if not, it fails before exposure. A second rule keeps the lane alive: a repair held in `needs_attention` can itself be superseded by a new Owner-initiated repair, so the lane always has an exit. **Lesson:** a snapshot taken at time T plus a guard checked at time T+n leaves a window; re-validate the snapshot at the point of no return.
+
+### Interview angles
+
+- *What's the difference between a version and a generation?* A version counts changes to an object; a generation identifies which incarnation of the object you're talking to.
+- *Why isn't a lease enough for mutual exclusion?* Process pauses and network delays let an expired holder act late; fencing tokens make the resource reject it.
+- *Can a database lock protect an external system?* Only if the external system checks the token too. Otherwise you need serialization on that side, or you must treat the outcome as unknown.
+- *Why bound your rollback window?* Unbounded backward compatibility is a cost that grows forever; a bounded, tested window is a promise you can keep.
