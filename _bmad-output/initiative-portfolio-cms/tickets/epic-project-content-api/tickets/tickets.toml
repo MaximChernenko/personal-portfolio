@@ -1,0 +1,113 @@
+# Epic 5 — Project content persists with a correct lifecycle. DRAFT 2026-11-07 for Owner review.
+# Every entry has refine = true. Implementation-complete = real-PostgreSQL suites pass in CI (PostgreSQL 18; the PostgreSQL 17 job is conditional, DoD);
+# Amended 2026-11-07 (REPLAN, Owner-approved Simplification D): ETag = (db_epoch, edit_version), one 412 with a reason; working and live reference slots;
+# staging verification happens through epic 4's pipeline (Owner Decision 2026-11-07).
+# Order 1 -> 2 -> 3 -> 5 -> 6 -> 7 is a lane: they share content_item, the save path and migrations.
+
+[[entry]]
+id = 1
+type = "story"
+title = "API skeleton with fail-closed route policies and problem+json"
+description = "Stands up the Fastify app and composition root where every route declares exactly one policy (public, owner, export) and an undeclared route fails closed, authentication is checked before any lookup, every error is problem+json with a ProblemCode, health returns status only, and logs are structured and redacted. The owner policy denies everything until epic 7; the export policy denies everything until 9.6."
+verify = "Tests show a route without a policy cannot be registered, an owner route returns 401 problem+json before any lookup through production wiring, unknown paths and thrown errors return problem+json, and logs redact authorization headers and cookies."
+covers = ["R7", "R10"]
+after = ["1.4", "1.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Tracer: create and read a Draft Project"
+description = "The thinnest path through route, application, domain and DB: the first Project migration (site_state singleton holding db_epoch; content_item with Working Copy columns, edit_version, generated Content State, first_published_at; project subtype), create with save-tier validation, and read with the ETag composed of db_epoch and edit_version."
+verify = "An integration test on real PostgreSQL creates a Draft through HTTP via the test composition root and reads it back with its (db_epoch, edit_version) ETag and Content State Draft; the same requests through production wiring return 401."
+covers = ["R1", "R3", "R9", "R10"]
+after = [1, "1.6"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Save with If-Match and conflict detection"
+description = "Save requires If-Match with the (db_epoch, edit_version) ETag: missing gives 428, a stale ETag gives 412 with its reason (saved_elsewhere here, restored on a db_epoch mismatch) and saved-at and saved-from, save-tier failures give 422 field errors without writing, and lock timeouts give a retryable 503, with locks taken in ascending item id order."
+verify = "Real-PostgreSQL tests cover competing Saves from two clients (one wins, the other gets 412 saved_elsewhere with saved-at/from and nothing is overwritten), an ETag from another db_epoch (412 restored), missing If-Match (428), malformed and dangerous input (422, no write), and a forced lock timeout (503 with a stable code)."
+covers = ["R2", "R3", "R6", "R8"]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Project list with Content State"
+description = "Lists Projects with their generated Content State, sorted by the PRD-H1 rule (Owner-authored period, first-publish date as fallback)."
+verify = "An integration test lists seeded Projects in Draft, Published, Published with Pending Changes and Unpublished states with the correct state and order."
+covers = ["R1", "R5"]
+after = [5, 6]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Published-revision storage and lifecycle invariants"
+description = "Adds published_revision (immutable by trigger and grants), the live pointer, slug_registry tombstones, the content_reference table with its working and live slots (no candidate slot; the live slot is written only by Publish in 9.5 and Unpublish in 12.1) and RESTRICT foreign keys, and the LC-1..LC-4 and uniqueness constraints, plus a test-only seeding helper that creates Published and Unpublished items without Publish or Unpublish."
+verify = "Real-PostgreSQL tests show an UPDATE on a published revision fails for every role including the API role, LC-1..LC-4 violations are rejected by the DB, duplicate (type, slug) and (item_id, revision_no) are refused, and the seeding helper is unreachable from production wiring."
+covers = ["R9"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Pending Changes on Published and Unpublished Projects"
+description = "Saving a Published Project creates a Working Copy and yields Published with Pending Changes while the live revision stays unchanged; saving an Unpublished Project updates it directly; working-slot references, if the body has any, are rebuilt on Save."
+verify = "Integration tests show the live revision byte-identical after a Save on a Published item, the generated state transitions for both cases, and edit_version incremented by every Save."
+covers = ["R4", "R5"]
+after = [3, 5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Discard Pending Changes with one If-Match token"
+description = "Discard (If-Match) removes the Working Copy and its working references, increments edit_version and returns Published with the live revision byte-identical; it is refused with 409 when there are no Pending Changes; any other editor's next mutation with the pre-Discard ETag gets 412 with reason discarded."
+verify = "Real-PostgreSQL tests cover Discard in one tab while another edits (the second gets 412 discarded, nothing written), several tabs on one item, and Discard on a Draft or clean Published item (409)."
+covers = ["R4", "R5", "R8"]
+after = [6]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Publish-readiness check for the publish tier"
+description = "A domain function applies the publish tier to a Project's Working Copy (required English fields and other publish-schema rules) and returns field-level problems, for epic 9's Publish request to call; missing Ukrainian fields never fail it."
+verify = "Unit and integration tests show a Draft missing a required English field fails with that field named, the same Draft with only Ukrainian fields missing passes, and the result matches the contracts publish schema."
+covers = ["R3"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Refactor sweep"
+description = "Cleanup only, scoped at its start from plans and review findings the epic deferred; scope pushed out of another story is a new story."
+verify = "All epic suites still pass on PostgreSQL 17 and 18, and every deferred finding is either fixed or recorded with a reason."
+covers = []
+after = [1, 2, 3, 4, 5, 6, 7, 8]
+hitl = false
+risk = "low"
+refine = true

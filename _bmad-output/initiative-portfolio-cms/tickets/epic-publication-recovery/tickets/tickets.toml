@@ -1,0 +1,106 @@
+# Epic 10 dropped 2026-11-07 (Owner-approved removal with the Simplification); every entry below is dropped, kept for history.
+# epic-publication-recovery. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 1
+type = "story"
+title = "Repair operation: superseded set and frozen base at dequeue"
+description = "Repair dequeues past the closed lane, fixes the superseded set, increments their lease_epoch and freezes the base in one transaction. Also accepts a lane closed after a DB restore (AD-21)"
+verify = "Real-PostgreSQL tests show superseded executors refused after repair dequeue and queued operations keeping FIFO position."
+covers = ["R2"]
+after = ["9.10"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 2
+type = "story"
+title = "Repair promote-intent and resolution with H-FENCE-1 evidence"
+description = "Promote-intent re-checks the frozen base; resolution needs the marker plus no-late-promotion evidence; the Live transaction fails the superseded set with superseded_by_repair and keeps exposure records."
+verify = "Tests show a roll-forward failing the repair before exposure, late_promotion_not_excluded held without evidence, and a new repair superseding a stuck one."
+covers = ["R2"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 3
+type = "story"
+title = "Purge job that never deletes the served release"
+description = "The outbox-dispatched purge carries and re-verifies the fence, checks O2/O3, and records failed purges."
+verify = "Tests show the served release never deleted, a stale fence refused, and a failed purge surfaced."
+covers = ["R3"]
+after = [2, "9.11"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 4
+type = "story"
+title = "Code rollback within the window"
+description = "Owner-initiated rollback under step-up to one of two previous Live code refs, rebuilt against current Live content with eligibility checks at every stage."
+verify = "Tests show both window candidates accepted, out-of-window and no-projection commits refused with rollback_not_eligible before exposure."
+covers = ["R4"]
+after = ["9.3", "7.9", "9.9", 2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 5
+type = "story"
+title = "Contract-retirement check covers rollback candidates"
+description = "Extends the deploy pipeline check to the rollback candidates' contract versions."
+verify = "A pipeline run dropping a version a rollback candidate needs stops before deploying; a version used only outside the window can be retired."
+covers = ["R5"]
+after = [4, "9.4"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 6
+type = "story"
+title = "Queue, repair, uncertain-outcome and rollback screens"
+description = "Builds the UX-H7 surfaces with explicit confirmations, what a repair keeps public, and the renderer-not-content rollback statement."
+verify = "Playwright shows each surface with its confirmation, no misleading success under uncertain evidence, and keyboard and axe passing."
+covers = ["R1", "R4"]
+after = [2, 4, "9.12"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 7
+type = "story"
+title = "Permanent adversarial recovery suite"
+description = "Makes the SP-8 adversarial set a permanent CI and staging suite."
+verify = "The suite runs in CI and on staging and fails on any fencing or purge regression."
+covers = ["R2", "R3"]
+after = [2, 3, 4]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 with epic 10 (see the epic's Notes for the successor, if any).
+id = 8
+type = "story"
+title = "Recovery runbooks"
+description = "Short runbooks: publish stuck or needs_attention (gathering late_promotion evidence) and rollback by rebuild."
+verify = "The Owner follows each runbook on staging and records the result."
+covers = ["R1"]
+after = [7]
+hitl = true
+risk = "low"
+refine = true

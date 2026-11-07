@@ -1,0 +1,22 @@
+# Effort log: Portfolio CMS
+
+One row per completed story or spike, added when the Owner marks it done (definition-of-done.md item 10). Hours are honest estimates to the nearest 0.5 h, tracked while working; exact timekeeping is not required. This log feeds the reforecasts in `implementation-plan-estimate.md` §8.
+
+## Columns
+
+| Column | Meaning |
+|---|---|
+| Ticket | `<epic>.<entry>` (e.g. `5.3`, `2.1`) |
+| Planned | The planning range from the estimate (for spikes, the timebox cap) |
+| Owner active | Hours of Owner work without the AI driving: design, reading code, manual setup, provider consoles, decisions |
+| AI-assisted | Owner hours spent steering Claude Code: prompting, iterating, reviewing and correcting generated changes |
+| Learning and review | Teach-back notes, walkthroughs, reading docs to understand a concept, independent review passes |
+| Unexpected | Debugging or infrastructure work no criterion anticipated (record what it was in Notes) |
+| Total | Owner active + AI-assisted + Learning and review + Unexpected |
+| External wait | Calendar days blocked on something outside the Owner's control (provider verification, a decision, a long CI run); **not** added to Total |
+| Notes | What drove a large variance; for spikes, the verdict (pass, fail or inconclusive) |
+
+## Log
+
+| Date | Ticket | Planned | Owner active | AI-assisted | Learning and review | Unexpected | Total | External wait | Notes |
+|---|---|---|---|---|---|---|---|---|---|

@@ -1,0 +1,167 @@
+# Epic 2 — Publishing and hosting assumptions proven or reopened.
+# Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification C): V1 (2.1, adapted from SP-2) -> V2 (2.2, adapted from SP-1)
+# with V3 (2.9) in parallel -> host decision record (2.11). SP-3, SP-8a, SP-8b, SP-9, SP-4, SP-F1 and the SP-H1 bake-off are dropped
+# (entries kept, status dropped; reasons in their Notes). New and adapted spikes are refined: false until the Owner re-approves them.
+# timebox_hours is the Owner's effort cap per spike (Claude Code assisted); hitting it is a result, not an extension.
+
+[[entry]]
+id = 1
+type = "spike"
+title = "V1: which candidate host stack has every required host capability?"
+description = "Judges two candidate stacks by progressive elimination against the V1 host requirements: atomic production deploy, authenticated staging incl. per-deployment URLs, protected or removable historical URLs, active version from deployment metadata, standard rollback, manual emergency restriction or takedown, HSTS/CSP/noindex headers incl. the CSP delivery options (absorbs SP-F1), per-locale 404, the managed PostgreSQL backup window, inactivity policies and cost; a candidate that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around."
+verify = "The V1 evidence record gives pass/fail per requirement per candidate with the requests made and responses observed, the CSP option recommended (or the limitation presented), the managed backup window, expected and worst-case cost, and which candidates continue."
+covers = ["R1"]
+after = ["1.1"]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 12
+
+[[entry]]
+id = 2
+type = "spike"
+title = "V2: how long does Publish→visible take, and do ordering, failure and removal behave as designed?"
+description = "On the V1-passing candidate, a throwaway site-sync prototype (dispatch, build with Verify gates, upload, version and ancestry check, atomic promotion, observation) is timed over at least 20 runs and driven through lost dispatch, duplicate and delayed runs, a forced build failure, an old run re-run, an unreadable production version, Unpublish purge to 404 on public and historical URLs, and emergency takedown timing."
+verify = "The V2 evidence record shows at least 20 runs with per-step timings, p50 and p95 against the provisional 1-minute target (never claimed met unless it is), pass/fail per ordering, failure and removal scenario, takedown timing, and the scenario scripts epic 9 reuses as its regression suite."
+covers = ["R2"]
+after = [1, "1.1"]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 10
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-3 absorbed into V1/V2 (no reconciler bound needed).
+id = 3
+type = "spike"
+title = "SP-3: how fast do promotions and purges become observable at the public hostname?"
+description = "Measures promote-to-marker visibility, mixed-release observations and purge-to-404 time per host, giving the reconciler's propagation bound."
+verify = "The SP-3 evidence record gives the measured distributions and the proposed propagation bound per host."
+covers = ["R3"]
+after = [1]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 5
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-8a removed: no executor or lane; V2 covers failure, the NFR-REL-1 drill moves to 9.13.
+id = 4
+type = "spike"
+title = "SP-8a: do executor and database failures at every step reach their stated outcome?"
+description = "Kills the prototype executor at each step, stops the DB after promotion, runs a repair, and runs the NFR-REL-1 drill on the candidate stack."
+verify = "The SP-8a evidence record shows each drill's injected failure, observed states and outcome against the stated result."
+covers = ["R4"]
+after = [2, 3]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 10
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-8b removed: no fencing or rollback window.
+id = 5
+type = "spike"
+title = "SP-8b: does fencing hold against adversarial timing on the real host, and does rollback by rebuild work?"
+description = "Runs the E3 adversarial fencing set against each remaining host to identify its H-FENCE-1 mechanism, and the E2 rollback-by-rebuild checks."
+verify = "The SP-8b evidence record gives pass/fail per adversarial case and per host, the identified H-FENCE-1 mechanism, and the rollback results."
+covers = ["R5", "R6"]
+after = [4]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 12
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-9 removed: its checklist is enforced in the site-sync workflow story 9.15.
+id = 6
+type = "spike"
+title = "SP-9: is the CI publication workflow secure as designed?"
+description = "Verifies the OIDC exchange with immutable claims, credential separation between build and deploy jobs, content-free logs and caches, SHA pinning, the release ancestry check and credential-free smoke tests."
+verify = "The SP-9 evidence record gives pass/fail per check, including the negative cases attempted."
+covers = ["R7"]
+after = [2]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 6
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-4 removed: version skew is a story mitigation in 9.11.
+id = 7
+type = "spike"
+title = "SP-4: what happens to client navigation across a release switch under static export?"
+description = "Characterizes version skew when a visitor navigates while a new release is promoted, and picks a mitigation."
+verify = "The SP-4 evidence record describes the observed failure modes and the chosen mitigation with its test."
+covers = ["R8"]
+after = [1, "1.1"]
+hitl = true
+risk = "medium"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 4
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): SP-F1 absorbed into V1 (2.1).
+id = 8
+type = "spike"
+title = "SP-F1: which CSP delivery works with real Next.js inline scripts on the candidate hosts?"
+description = "Compares per-page hash CSP in headers, early meta CSP and externalized bootstrap scripts on each candidate static host."
+verify = "The SP-F1 evidence record shows each option's resulting CSP, violations observed, and the recommended option or the limitation presented for approval."
+covers = ["R9"]
+after = [1, "1.1"]
+hitl = true
+risk = "medium"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 6
+
+[[entry]]
+id = 9
+type = "spike"
+title = "V3 (SP-A1 + SP-A2): does CMS-origin forwarding keep auth headers and true client IPs, and what does Argon2id cost on each API host?"
+description = "Measures proxy header preservation, cache behaviour and client-IP spoofing resistance through the CMS origin, and Argon2id memory and latency on each candidate API host."
+verify = "The SP-A1/A2 evidence record gives pass/fail per header and spoofing case and the Argon2id parameters measured per host."
+covers = ["R10"]
+after = [1, "1.1"]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 4
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): separate SP-H1 bake-off removed: the host decision record is 2.11.
+id = 10
+type = "spike"
+title = "SP-H1 staging: which hosts pass every hard gate, and which do we choose?"
+description = "Consolidates the epic's evidence plus bursty-use, terms, runtime and cost checks into the staging decision record; the Owner approves it."
+verify = "The decision record exists with hard-gate results per host, weighted scores, expected and worst-case monthly cost, fallbacks, and the Owner's dated approval."
+covers = ["R11"]
+after = [2, 3, 4, 5, 6, 7, 8, 9]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 6
+
+[[entry]]
+id = 11
+type = "spike"
+title = "Host decision record: which staging host stack do we adopt?"
+description = "Consolidates V1, V2 and V3 into the staging host decision record (hard requirements per candidate, mechanisms for promotion, purge, historical-URL protection and takedown, whether the host enforces conditional promotion, expected and worst-case monthly cost, fallbacks, runtime version gates) and presents it for the Owner's explicit approval."
+verify = "The decision record exists with the per-candidate requirement results, the residual check-to-promotion race note, costs and fallbacks, and the Owner's dated approval."
+covers = ["R11"]
+after = [1, 2, 9]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending"
+timebox_hours = 2
+

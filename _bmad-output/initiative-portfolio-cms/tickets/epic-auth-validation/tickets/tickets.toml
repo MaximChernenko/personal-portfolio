@@ -1,0 +1,78 @@
+# Epic 3 — Better Auth security verified or AU-1 reopened.
+# Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification C): SP-A3 reduced to the AU-1 go/no-go (entry 1, ~12 h cap:
+# A3-1..A3-4, A3-20, A3-21, A3-22, verdict included). Entries 2-5 dropped; their checks are epic 7's regression suite (7.11).
+# timebox_hours is the Owner's effort cap per spike (Claude Code assisted).
+
+[[entry]]
+id = 1
+type = "spike"
+title = "SP-A3 AU-1 go/no-go: are the security context, session token, TOTP replay and backup codes safe on better-auth 1.7.18?"
+description = "Builds the throwaway Fastify + PostgreSQL + better-auth 1.7.18 harness and runs the AU-1 go/no-go checks A3-1..A3-4, A3-20 (endpoint-policy enumeration), A3-21 (TOTP replay under concurrency) and A3-22 (concurrent backup-code consumption), then writes the verdict the Owner accepts."
+verify = "The go/no-go evidence record gives pass/fail per check with the request sequences and concurrency counts, AU-1 confirmed or reopened, the checks handed to 7.11, and the Owner's dated acceptance."
+covers = ["R1", "R3", "R5"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 12
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): its checks move to epic 7's regression suite 7.11.
+id = 2
+type = "spike"
+title = "SP-A3 group 2: do sessions expire, rotate and resist CSRF as required?"
+description = "Runs A3-5, A3-8, A3-9, A3-11, A3-15 and A3-16 in the harness."
+verify = "The group-2 evidence record gives pass/fail per check, including the polling and cross-site negative cases."
+covers = ["R2", "R5"]
+after = [1]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 8
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): A3-21/A3-22 move into entry 1, the rest into 7.11.
+id = 3
+type = "spike"
+title = "SP-A3 group 3: are second factors, enrolment and recovery safe under concurrency?"
+description = "Runs A3-6, A3-7, A3-10, A3-14, A3-17, A3-19, A3-21, A3-22 and the enrolment-token and 2FA-disable additions."
+verify = "The group-3 evidence record gives pass/fail per check, including concurrent replay and concurrent backup-code consumption results."
+covers = ["R3", "R5"]
+after = [1]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 12
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): its checks and threshold fixing move into 7.11.
+id = 4
+type = "spike"
+title = "SP-A3 group 4: does layered throttling stop abuse without locking out the Owner?"
+description = "Runs A3-12, A3-13, A3-18 and the D9 throttling, alerting and abuse negatives, and proposes thresholds from the results."
+verify = "The group-4 evidence record gives pass/fail per check and the proposed thresholds with the measurements behind them."
+covers = ["R4", "R5"]
+after = [1]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 8
+
+[[entry]]
+# Dropped 2026-11-07 (Owner-approved Simplification C): the verdict is merged into entry 1.
+id = 5
+type = "spike"
+title = "SP-A3 verdict: is AU-1 confirmed, and what does epic 7 inherit?"
+description = "Consolidates the four groups into the gate verdict, the decisions each failure triggers, and the fixed thresholds; the Owner accepts it."
+verify = "The verdict record lists every check's result, AU-1 confirmed or reopened, fixed thresholds and session limits, and the Owner's dated acceptance."
+covers = ["R1", "R2", "R3", "R4", "R5"]
+after = [2, 3, 4]
+hitl = true
+risk = "high"
+refine = true
+gate_status = "pending" # evidence status, separate from planning approval
+timebox_hours = 3

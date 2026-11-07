@@ -1,0 +1,125 @@
+# Epic 6 — Public Project page rendered as a static release. DRAFT 2026-11-07 for Owner review.
+# Every entry has refine = true. Staging verification happens when epic 9's site-sync deploys a real build (9.17, 9.13).
+# Amended 2026-11-07 (REPLAN, Owner-approved Simplification): fixture export validated by Zod and export schema version (no digest); SP-F1 -> V1 (2.1).
+
+[[entry]]
+id = 2
+type = "story"
+title = "Design token pipeline"
+description = "Commits tokens.json from DESIGN.md's token sections with reconciledWith and divergences, generates tokens.css (Dark role mapping via data-theme) and tokens.ts, fails CI on a regeneration mismatch, and warns without blocking on DESIGN.md drift."
+verify = "Editing tokens.json without regenerating fails CI; changing a DESIGN.md token section produces a non-blocking warning naming the drift."
+covers = ["R6", "R13"]
+after = ["1.2"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Persistent header, navigation and static Homepage"
+description = "Dark public-ui header with the Owner's name and main navigation as text, a static Homepage with identity and contact links, SCSS Modules on generated tokens, no decorative motion."
+verify = "Playwright on three engines shows the header and contact links as text on every page, usable by keyboard with visible focus and with JavaScript disabled, and axe reports no serious or critical violations."
+covers = ["R1", "R7", "R9", "R10", "R11"]
+after = [2]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 1
+type = "story"
+title = "Tracer: Project page from a fixture export"
+description = "apps/site validates a committed fixture export (render models, content_version, export schema version) against its Zod schema and expected export schema version, then builds /en/work/<slug>/ as a static export with generateStaticParams and dynamicParams = false through a minimal public-ui Project page that fetches nothing."
+verify = "The CI build emits the Project page as static HTML from the fixture, a fixture with a different export schema version or an invalid schema fails the build before any page is written, and a Playwright test opens the page with JavaScript disabled."
+covers = ["R2", "R14"]
+after = ["1.6"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "spike"
+title = "SP-F3: do theme and locale head scripts run before paint under the chosen CSP, and how are fonts delivered?"
+description = "Proves the pre-paint theme and locale scripts' ordering and CSP compatibility against the V1 CSP result (2.1), decides locale and theme preference storage together, and settles the next/font/local delivery shape, its byte cost, licences and Cyrillic glyph coverage; the Owner accepts the verdict."
+verify = "The SP-F3 evidence record shows no flash on hard reload with stored preferences under the chosen CSP, the storage decision, the font shape with measured bytes, and the licence and glyph checks."
+covers = ["R3", "R12"]
+after = [1, "2.1"]
+hitl = true
+risk = "medium"
+refine = true
+timebox_hours = 6
+
+[[entry]]
+id = 5
+type = "story"
+title = "Complete Project page composition"
+description = "Renders every Project field from the render model per the design, through the safe rich-text renderer (no raw HTML, link schemes rechecked) and RouteRef resolution via the site's addressing context, with a route to related content."
+verify = "Playwright and unit tests show every field rendered in design order on three engines, malicious link and attribute values neutralized, internal links resolving to canonical paths, and no serious or critical axe violations."
+covers = ["R2", "R9", "R10", "R11", "R12"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Locale routing L1 and localized not-found pages"
+description = "Builds /en/ and /uk/ routes, locale-less English pages with a canonical link to /en/ and an early redirect only when a Ukrainian preference is stored, localized 404 pages, typed dictionaries and per-page lang, with the permanent SP-7 suite."
+verify = "The SP-7 suite passes on three engines: no visible language flash, Back/Forward, query and fragment preserved, explicit locale URL wins over the stored preference, Accept-Language uk without a preference gets English with no prompt, and the PRD-H8 no-JS behaviour holds."
+covers = ["R3", "R15"]
+after = [3, 4, "1.3"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Language Switch and English Fallback"
+description = "The Language Switch opens the same item in the other Locale and remembers the choice; missing Ukrainian Tier-1 fields render the English Fallback from the render model's availability data with a text indicator and lang=en; nothing renders empty."
+verify = "Playwright on three engines shows switching keeps the item, a later locale-less visit opens the chosen Locale, the switch announces its name and state in both Locales, and a fixture missing Ukrainian fields shows the indicator, English content marked lang=en and no empty section."
+covers = ["R4", "R5", "R10", "R15"]
+after = [6, 5]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Self-hosted fonts per the SP-F3 verdict"
+description = "Lands the self-hosted font files (licences and Cyrillic coverage already checked in SP-F3) through next/font/local in the delivery shape SP-F3 chose, preloading only critical above-the-fold faces; until then pages use the system font stack."
+verify = "Built pages load only self-hosted font files with no third-party font request, Ukrainian text renders in the brand faces, and only the critical faces are preloaded."
+covers = ["R12"]
+after = [3, 4]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 8
+type = "spike"
+title = "SP-F2: what are the initial JS and lab metrics of the MVP public pages?"
+description = "Measures initial compressed JS and main-thread cost on the Homepage and Project page in both Locales with a pinned Lighthouse version and mobile profile over repeated runs; records a budget candidate for Launch; the Owner accepts the verdict."
+verify = "The SP-F2 evidence record lists the pinned profile, per-run and median results, and the budget candidate."
+covers = ["R8"]
+after = [5, 7, 10]
+hitl = true
+risk = "low"
+refine = true
+timebox_hours = 4
+
+[[entry]]
+id = 9
+type = "story"
+title = "Refactor sweep"
+description = "Cleanup only, scoped at its start from plans and review findings the epic deferred; scope pushed out of another story is a new story."
+verify = "The site build, SP-7 suite, axe and Playwright checks still pass, and every deferred finding is fixed or recorded with a reason."
+covers = []
+after = [1, 2, 3, 4, 5, 6, 7, 8]
+hitl = false
+risk = "low"
+refine = true

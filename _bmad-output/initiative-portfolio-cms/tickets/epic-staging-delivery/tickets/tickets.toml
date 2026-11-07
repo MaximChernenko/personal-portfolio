@@ -1,0 +1,86 @@
+# epic-staging-delivery. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Provision staging accounts and resources from the approved decision"
+description = "The Owner creates the approved staging accounts, databases (managed PostgreSQL), storage and DNS with phishing-resistant MFA and usage limits, and records them in the inventory without secrets. Also sets up the external alert channel (email) that AD-22 alerts use"
+verify = "Every staging resource in the decision record exists with MFA and limits on, and the inventory lists it without any secret value."
+covers = ["R1", "R7"]
+after = ["2.11"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Tracer: deploy the API image by digest to staging"
+description = "CI builds the apps/api image once, pushes it, and deploys it to staging by digest with config and secrets injected from outside the image."
+verify = "The staging API's running digest equals the CI-built digest, and its health endpoint answers through the access protection."
+covers = ["R3", "R5"]
+after = [1, "5.1", 3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Staging access protection on every origin"
+description = "Puts genuine authentication in front of the API and CMS origins and configures the static host's protection for every deployment, per-deployment and historical (superseded) deployment URL through normal host configuration, with noindex on every response. The static-host behaviour is verified in 9.17 on the first site-sync deployment, because no standalone site deploy path exists (AD-10)."
+verify = "Unauthenticated requests to the API origin are denied and authenticated responses carry noindex; the static host configuration, including historical-URL protection, is recorded for 9.17's verification."
+covers = ["R1", "R6"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "HTTPS, HSTS, security headers and per-locale 404 routing"
+description = "Configures HTTPS-only with HSTS, the CSP option approved in the host decision record (V1 result) and the other security headers on each origin, and the static host's per-locale 404 rules."
+verify = "Header checks on the API and CMS origins show HSTS, the approved CSP and the other headers; the static host's headers and per-locale 404 rules are configured and verified in 9.17."
+covers = ["R2", "R6"]
+after = [3, 5, "2.11"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Main workflow: expand-only migrate, deploy api and cms, smoke tests"
+description = "Extends the main workflow to run expand-only migrations under the migration role, deploy api then cms by digest, and run unauthenticated smoke tests."
+verify = "A main-branch run migrates, deploys both images by digest and passes smoke tests (health, 401/404 on protected routes; 8.12 and 9.13 extend the smoke set), the CMS origin denies unauthenticated requests, and a failed migration stops before any deploy."
+covers = ["R3", "R4", "R5"]
+after = [2, "1.7", "1.8", "1.9"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Staging secret inventory and rotation runbook"
+description = "Documents every staging secret with owner, storage and rotation, splits host-observe and host-deploy, and writes the rotation runbook."
+verify = "The inventory lists every secret the staging pipeline uses with owner, storage and rotation, and a rotation dry run of one secret follows the runbook."
+covers = ["R3", "R7"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "CMS origin forwards /api to the API"
+description = "apps/cms forwards /api/* to the API with no caching and with Cookie, Origin and Sec-Fetch-* preserved, and the API trusts exactly the measured proxy chain (SP-A1); used by epic 7's staging verification and epic 8's screens."
+verify = "On staging, requests through the CMS origin reach the API with the headers intact and no shared caching, and a spoofed client IP is not trusted."
+covers = ["R8"]
+after = [5, "2.9"]
+hitl = false
+risk = "high"
+refine = true
+

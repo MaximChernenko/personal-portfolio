@@ -1,0 +1,146 @@
+# epic-cms-editor-preview. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+
+[[entry]]
+id = 1
+type = "story"
+title = "CMS app shell and contract-typed test mocks"
+description = "Builds the apps/cms Dark English shell on epic 4's /api forward, holding no DB credentials, and a mock layer typed from contracts available only in tests and development."
+verify = "The shell renders on three engines with no serious axe violation, and a CI check proves the production build contains no mock module."
+covers = ["R8", "R9"]
+after = ["1.6", "4.7", "1.10", "1.8"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Project list with Content State and explanations"
+description = "Shows Projects with their Content State and a plain-language explanation of each state."
+verify = "Playwright (mocks) shows every state with its explanation, keyboard usable on three engines with no serious axe violation."
+covers = ["R1", "R7", "R8"]
+after = [1, "5.4"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Project editor with explicit Save and unsaved-changes protection"
+description = "Edits Project fields with explicit Save via If-Match, a text unsaved indicator, a leave warning, and failed Save keeping content with retry."
+verify = "Playwright (mocks) shows the indicator, the leave warning, and content kept with a retry after a failed Save."
+covers = ["R2", "R8"]
+after = [2, "5.3"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Accessible validation display"
+description = "Shows Save and Publish validation errors per UX-H8: field named in text, programmatically associated, announced, content never discarded."
+verify = "Playwright and axe show each error associated with its field and announced, and the entered content unchanged."
+covers = ["R3", "R8"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Conflict handling: one 412 with its reason"
+description = "Presents the single 412 per UX-H9 (simplified 2026-11-07) with its reason (saved_elsewhere, published, discarded, unpublished, restored): local edits kept, no automatic retry with a new ETag, inspect or copy local changes, explicit Owner choice, reload only without unsaved edits."
+verify = "Playwright shows each reason's message, local edits preserved, and no Save sent without the Owner's explicit choice."
+covers = ["R2"]
+after = [4, "5.7"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Pending Changes and Discard in the editor"
+description = "Shows the Published-with-Pending-Changes state block and Discard with a labelled confirmation."
+verify = "Playwright shows the state block and a Discard that needs confirmation and returns to Published."
+covers = ["R6", "R7"]
+after = [5]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Render-model builder for Project in the API domain"
+description = "Builds Project render models from the Working Copy or the live set with the public allowlist, availability, fallback and RouteRefs; reused by epic 9's export endpoint (9.6)."
+verify = "Tests show a model built from a Working Copy and from a live revision match render-model v1, contain only allowlisted fields, and carry fallback data."
+covers = ["R5", "R9"]
+after = ["1.6", "5.6"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Preview on the CMS origin"
+description = "Serves Owner-only Preview of the last saved Working Copy through the builder and public-ui with private, no-store and noindex, the Preview bar, the 'CMS commit differs from site commit' notice (D5, amended 2026-11-07) and the UX-H8 failure state. The notice is built against a no-site-observed state here and fed the observed site commit in 9.14"
+verify = "Tests show unauthenticated Preview refused without revealing existence, headers private no-store and noindex, and the commit-differs notice shown when the commits differ and absent when they match or no site commit is known."
+covers = ["R5", "R9"]
+after = [7, "6.5", 1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Reduced Preview parity suite"
+description = "Adds the permanent SP-6 suite: normalized DOM equality between Preview and the public page plus one Project visual snapshot."
+verify = "CI fails when a public-ui change makes Preview and the public page differ in normalized DOM or the snapshot."
+covers = ["R5", "R9"]
+after = [8, "6.5"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "In-place re-authentication dialog"
+description = "After expiry, an in-place dialog re-authenticates without losing editor content and retries the pending Save with its original If-Match only after full owner authentication."
+verify = "Playwright shows content kept across expiry and re-authentication, the retried Save hitting normal conflict handling when stale, and a backup code entering recovery instead."
+covers = ["R4"]
+after = [3, "7.9", 12]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Real-session end-to-end suite and staging run"
+description = "Runs the editor and Preview suites against the real API with a real Owner session in CI test data (expiry, network errors, re-authentication, each 412 reason, several tabs), then on staging."
+verify = "The suite passes in CI on three engines and on staging, with the staging run recorded as verification evidence."
+covers = ["R2", "R4", "R5", "R8"]
+after = [5, 6, 9, 10, "7.4", "4.5", 12]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "CMS sign-in, enrolment and recovery screens"
+description = "Builds the UX-H6 screens on epic 7's API: two-step sign-in, token enrolment, backup codes shown at generation, the recovery flow and the idle warning, within the auth accessibility floor."
+verify = "Playwright on three engines passes sign-in, enrolment and recovery with password-manager autocomplete and paste, a single OTP input, stated retry times, and no serious axe violation."
+covers = ["R8", "R10"]
+after = [1, "7.2", "7.6", "7.8", "1.10", "7.4"]
+hitl = false
+risk = "high"
+refine = true
+

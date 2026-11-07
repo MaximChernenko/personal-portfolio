@@ -1,0 +1,251 @@
+# epic-publish-project. Every entry has refine = true (full criteria before it starts).
+# Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification A, B, E): durable publication = one Publish transaction +
+# the idempotent site-sync rebuild with catch-up. Entries 1, 2, 3, 4, 7, 8 and 10 are dropped (kept here, status dropped;
+# reasons in the epic's Notes). Build order: 5 -> 6 -> 15 -> 16 -> 17 -> 9 -> 18 -> 11 -> 12 -> 14 -> 19 -> 20 -> 13.
+
+[[entry]]
+# Dropped 2026-11-07: the UX-H5/H7 replacement landed in the Owner-approved UX Update.
+id = 1
+type = "story"
+title = "Land the UX-H5 and UX-H7 handoffs"
+description = "The Owner runs and approves a bmad-ux Update for UX-H5 and UX-H7 informed by the SP-H1 decision, before the publish and recovery UI stories."
+verify = "EXPERIENCE.md shows UX-H5 and UX-H7 landed and Owner-approved."
+covers = []
+after = ["2.10"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no lane, outbox or transition function; the remaining schema (site_state columns, site_build log) is part of 5.
+id = 2
+type = "story"
+title = "Publication schema, lane and the single transition function"
+description = "Adds publication, publication_lane (promotion_fence) and outbox tables using story 1.4's closed status enum, and the one transition function as compare-and-set on status and lease_epoch."
+verify = "Pure and real-PostgreSQL tests show every allowed transition, refusal of every disallowed one, live and failed absorbing, and stale lease_epoch refused."
+covers = ["R6"]
+after = ["5.5", "1.4"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no code_release operations or release policy; the main pipeline calls site-sync (15).
+id = 3
+type = "story"
+title = "Release policy: enqueue code_release from the main workflow"
+description = "POST /publications/code-release accepts only the main deploy workflow's OIDC token, takes the commit from its sha claim, checks ancestry, and enqueues idempotently; the step is added to epic 4's main workflow."
+verify = "Tests show a valid main-branch token enqueues once per commit, and other branches, forks, non-ancestor commits and body-supplied commits are refused."
+covers = ["R6", "R9"]
+after = [2, "4.5", "2.6"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no contract-window check; the build validates the export schema version (15).
+id = 4
+type = "story"
+title = "Contract-window check in the deploy pipeline"
+description = "Blocks an API deploy that would drop a render-model contract version the live release or an unfinished code_release needs; epic 10 adds rollback candidates."
+verify = "A pipeline run with an API build missing a needed contract version stops before deploying."
+covers = ["R9"]
+after = [2, "4.5", 3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Publish transaction: revision, slug, NDA/Commercial block and versions"
+description = "Publish (If-Match on db_epoch and edit_version) runs publish readiness (422) and the MVP NDA/Commercial block (409), then in one transaction writes the immutable revision from W, moves the live pointer and live references, assigns the slug at first Publish, clears W, increments edit_version and content_version and sets live_content_version; adds content_version, auto_rebuild_enabled, live_content_version and the append-only site_build log by expand migration."
+verify = "Real-PostgreSQL tests show each rejection (428, 412 with reason, 422, 409) leaving W, the live pointer and both versions unchanged, a successful Publish doing every step atomically, a competing Save or Discard after Publish getting 412 published, and a deterministic slug collision suffix."
+covers = ["R1", "R2", "R3", "R6", "R9"]
+after = ["5.5", "5.8"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Export endpoint and read-only export credential"
+description = "Serves the live set through the render-model builder (8.7) and the public allowlist in one snapshot transaction with its content_version, export schema version and deployed commit under the export policy; the export credential is stored hashed, rotatable, masked in logs, and reads no drafts, Owner data, auth data or secrets."
+verify = "Tests show the export holding only allowlisted live fields (no Working Copy, Owner-only field or Anonymized employer name), the export credential refused on every other route and the owner session refused on export, rotation invalidating the old credential, and the credential masked in logs."
+covers = ["R6", "R8", "R9"]
+after = [5, "8.7"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no OIDC executor identity or lease; dispatch moves to 9, the export credential to 6.
+id = 7
+type = "story"
+title = "Executor identity, lease and dispatch"
+description = "The outbox dispatches the CI workflow with only the operation id; the OIDC exchange validates immutable claims, acquires the lease with a new lease_epoch and issues an operation-scoped token."
+verify = "Tests show dispatch carrying only the operation id, duplicate dispatch harmless, wrong claims refused, and the token limited to that operation's bundle and events."
+covers = ["R6", "R8"]
+after = [6, "2.6"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 15
+type = "story"
+title = "site-sync workflow and build job with Verify gates and public-safety scan"
+description = "Adds the site-sync GitHub Actions workflow (one concurrency group per environment; called by the main pipeline after the api and cms deploys succeed) and its build job, which holds no deploy or DB credential: fetch the export, Zod-validate it incl. the export schema version (a mismatch fails safely), static export plus version.json, Verify gates (axe, internal links, Anonymized-name and Owner-only-marker scan), artifact upload only after the scan with 1-day retention. Enforces the CI hardening checklist (former SP-9)."
+verify = "A run builds and uploads the artifact from the export; a schema-version mismatch, a serious axe violation, a broken internal link or a planted Anonymized name or Owner-only marker fails before upload; a workflow lint shows split jobs, SHA-pinned actions, no pull_request_target, no content in logs or caches, and no deploy or DB credential in the build job."
+covers = ["R6", "R8", "R9"]
+after = [6, "6.7", "1.8", "4.5"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no promote-intent, lease or promotion_fence; replaced by the deploy job's version and ancestry check (16).
+id = 8
+type = "story"
+title = "Promote-intent transaction"
+description = "The promote-intent transaction locks the lane, revalidates A1 preconditions, makes the slug permanent, advances promotion_fence and records promoting before any upload."
+verify = "Real-PostgreSQL tests show stale lease or fence refused, failed preconditions failing before exposure, and exactly one promotion owner under concurrency."
+covers = ["R6", "R7", "R8"]
+after = [15]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 16
+type = "story"
+title = "Deploy job: version and ancestry check, atomic promotion and post-promotion verification"
+description = "The deploy job (host credential only, pinned deploy CLI) uploads without promoting where the host supports it, checks immediately before promotion that production's content version is at most ours and production's commit is an ancestor of or equal to ours, promotes with the host's atomic deploy, verifies the deployment metadata afterwards and alerts on mismatch; the accepted residual check-to-promotion race is recorded in the runbook."
+verify = "Tests against the host adapter show an older version or a non-ancestor commit refused before promotion, a matching run promoted atomically, a post-promotion mismatch raising an alert, and the build job unable to reach the host credential."
+covers = ["R6", "R8"]
+after = [15, "2.11", "4.3"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 17
+type = "story"
+title = "Preflight: the first site-sync deployment proves staging protection, historical-URL protection and headers"
+description = "Before any content is published, the first site-sync run (empty live set, no content) deploys to the staging static host, and the Owner records real-provider evidence that access protection, per-deployment and historical deployment URL protection, HSTS, CSP and noindex as served, and per-locale 404 behave as configured in 4.3/4.4. No standalone deploy path is used."
+verify = "The preflight evidence record shows unauthenticated requests to the staging public hostname, every per-deployment URL and a superseded deployment's URL denied or removed, the headers present as served, per-locale 404s, and the Owner's dated sign-off; until it exists no content is published on staging."
+covers = ["R8"]
+after = [16, "4.3", "4.4"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Dispatch, site_build log, observed version and derived visibility (API)"
+description = "After each Publish commit the API dispatches site-sync with the ci-dispatch credential (a failure is logged and never fails the Publish), completes site_build rows from the CI run status, reads production's observed version and commit through host-observe, derives each item's visibility (Live, Published updating public site, Not confirmed, Public site update failed) without storing it, and serves Retry now as an idempotent rebuild needing no content input."
+verify = "Tests show a dispatch failure leaving the Publish committed and logged, Live only when the observed version is at least live_content_version, Not confirmed when host-observe is unreadable (never failed), failed with its reason after a failed run, Retry now dispatching with no content input, and no CI workflow able to write to the API."
+covers = ["R2", "R7"]
+after = [5, 15, "4.6"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 18
+type = "story"
+title = "Catch-up: Decide step, lazy check, hourly run, retry cap and dead-man alert"
+description = "Adds site-sync's Decide step (desired version via the export credential, production metadata from the host API; in sync -> heartbeat and exit; auto_rebuild_enabled false -> stop and alert; last 3 runs for the same version and commit failed -> skip and alert), the hourly schedule, and the API's lazy re-dispatch on CMS activity when production is behind and nothing was requested in 10 min; the Owner configures the external monitor to alert after 2 h of unresolved divergence."
+verify = "Tests show a lost dispatch caught up by the lazy check or the hourly run, duplicate runs exiting in sync, a fourth automatic retry for the same version and commit skipped with an alert, and auto_rebuild_enabled false stopping the run; on staging a withheld heartbeat raises the external alert after 2 h (external gate)."
+covers = ["R7"]
+after = [9, 16, "4.1"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: no reconciler, needs_attention or propagation bound; catch-up is 18, failure status is 9.
+id = 10
+type = "story"
+title = "Reconciler: roll-forward, failure evidence and needs_attention"
+description = "Evaluates deadlines lazily, rolls forward on consistent evidence, fails only on A4 evidence, raises needs_attention and an alert for unknown markers, and keeps the lane closed meanwhile."
+verify = "Tests show each evidence case reaching its state with the SP-3 bound, and an unknown marker raising needs_attention without repair."
+covers = ["R7"]
+after = [9, "2.3", "4.1"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Cache policy, purge, superseded-deployment clean-up and version-skew mitigation"
+description = "Sets the explicit shared-cache policy per output type, has the deploy job purge removed or changed paths, protects or removes superseded deployments through host configuration (a guard test proves the active deployment is never touched; taken over from dropped 10.3), and applies the version-skew mitigation for client navigation across a deployment switch (former SP-4)."
+verify = "Tests show content-bearing outputs revalidated or short-lived, hashed assets immutable, removed paths purged after a deploy, the clean-up never touching the active deployment, and a navigation started before a promotion completing without a broken page."
+covers = ["R8"]
+after = [16]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "CMS Publish flow, visibility status and Retry now"
+description = "Publish from the editor per EXPERIENCE.md (blocked while unsaved; the 409 NDA/Commercial, 422 readiness and 412 messages) and the item's visibility status block (Live with link, Published updating public site, Not confirmed, Public site update failed with the reason, the automatic retry and Retry now) with its explanations and live-region announcements; never shows Live before the API reports it."
+verify = "Playwright on three engines shows each visibility status with its text, Retry now offered only on failure, the 409 and 422 messages, Publish disabled with unsaved changes, and no Live shown before the API reports it; no serious axe violation."
+covers = ["R2"]
+after = [5, 9, "8.6", "1.10"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 14
+type = "story"
+title = "Preview commit-mismatch notice"
+description = "Completes D5 as amended 2026-11-07: the Preview bar shows 'CMS commit differs from site commit' when the CMS commit differs from the observed production deployment commit (9), and nothing when they match or the site commit cannot be read."
+verify = "Tests show the notice when the commits differ, absent when they match, and no false notice when the site commit is unreadable."
+covers = ["R10"]
+after = [9, "8.8"]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 19
+type = "story"
+title = "Failed-release and conventional rollback runbooks with guard tests"
+description = "Writes the versioned runbooks 'public site update failed or divergent' and 'conventional code rollback' (git revert and redeploy, previous API digest, host-level promotion of an older site deployment only if no removal or redaction happened since, auto_rebuild_enabled false until the revert is deployed) and adds guard tests for the rules they rely on (taken over from dropped epic 10: 10.4, 10.8)."
+verify = "Guard tests show a hand-promoted older deployment re-promoted by the next run unless auto_rebuild_enabled is false, and the rollback runbook refusing host-level promotion after a removal; a revert-and-redeploy rehearsal on staging restores the previous site without content loss; the runbooks contain no secrets."
+covers = ["R6", "R9"]
+after = [16, 18]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 20
+type = "story"
+title = "Emergency takedown runbook and staging drill (non-cuttable)"
+description = "Documents the manual emergency takedown with normal host capabilities (restrict access or block paths in the host dashboard, purge, verify externally, protect historical URLs, repair and rebuild, lift the restriction after normal removal is verified), states the residual exposure beyond our infrastructure, and the Owner drills it on staging with timings before MVP completion."
+verify = "The drill evidence shows a published test page made unreachable on every public and historical URL, verified from outside with cache bypass, within the measured time, then restored after repair; the runbook is versioned and secret-free."
+covers = ["R7", "R8"]
+after = [11, 17]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 13
+type = "story"
+title = "Staging verification: NFR-REL-1 drill, publication regression suite and latency"
+description = "On staging: the NFR-REL-1 drill (API and DB stopped, restart, cache eviction, API redeploy); the V2 scenario scripts re-run against the product pipeline and kept as the permanent publication regression suite (duplicate and delayed runs, lost dispatch, forced build failure, old-run refusal, Not confirmed, check-race tests with the residual race recorded); at least 20 timed product-pipeline publications with p50/p95 against the provisional target; the Owner lands the PRD-H6 bmad-prd Update with the result (separate authorization)."
+verify = "The evidence records the drill passing, every regression scenario passing, p50/p95 against the provisional target (never claimed met unless it is), the residual race recorded, and the PRD-H6 handoff."
+covers = ["R4", "R5", "R6", "R7"]
+after = [12, 17, 18, 19, 20, "2.2"]
+hitl = true
+risk = "high"
+refine = true

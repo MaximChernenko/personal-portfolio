@@ -1,0 +1,145 @@
+# epic-owner-auth. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Better Auth integration, bootstrap CLI and enrolment token"
+description = "Integrates better-auth 1.7.18 into Fastify (reviewed SQL migrations, Argon2id hooks), and a trusted-environment CLI that creates the Owner and issues a single-use enrolment token (TTL at most 15 min, stored as a keyed hash)."
+verify = "Tests show the CLI creates exactly one Owner, a token works once and expires, a used or expired token is refused, and the stored value is a keyed hash."
+covers = ["R5", "R8"]
+after = ["3.1", "5.1"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Tracer: password + TOTP sign-in grants the owner context"
+description = "Verified TOTP enrolment with the token, replay-protected password + TOTP sign-in, the owner context reaching an owner route, and distinguishable problem codes for an expired code or lapsed second-factor challenge."
+verify = "An integration test enrols with a token, signs in with password and TOTP, and reaches an owner route; password alone, a replayed code and a password-only enrolment attempt are refused. An expired code and a lapsed challenge return distinct problem codes"
+covers = ["R1", "R2", "R7", "R8"]
+after = [1, "2.9", "2.11"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Security-context gate with per-context allowlists on every route"
+description = "Puts the gate in front of /api/auth/* and every route, enumerating coverage, blocking the 2FA-disable and general backup-code viewing endpoints, and overriding trustDevice."
+verify = "The enumeration test lists every endpoint with its allowed contexts, and forbidden-context, missing-context and trustDevice attempts are refused."
+covers = ["R1", "R8"]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Session lifetimes, sign-out and invalidation"
+description = "Enforces 24 h absolute and 30 min idle on declared activity routes only, the input-triggered heartbeat, immediate sign-out revocation, invalidation after credential or factor changes, and the host-only cookie."
+verify = "Tests show expiry under passive polling, refresh only on declared activity, a replayed token failing after sign-out, and other sessions revoked after a password change."
+covers = ["R4", "R8"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "CSRF protection on Better Auth and our routes"
+description = "Sets trustedOrigins to the CMS origin and rejects unsafe requests with a foreign Origin, cross-site Sec-Fetch-Site, missing custom header or non-JSON body; no state change on GET."
+verify = "Negative tests for each CSRF case are refused, and a legitimate CMS request succeeds."
+covers = ["R1", "R8"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Backup codes and restricted recovery"
+description = "Stores backup codes encrypted, shows them only at generation or regeneration, and makes backup-code sign-in yield only the recovery context: re-enrol TOTP, rotate codes, revoke sessions, then fresh sign-in."
+verify = "Tests show a backup code works once (also under concurrency), recovery cannot reach owner routes, and the full recovery path ends with all old sessions revoked."
+covers = ["R5", "R6", "R8"]
+after = [3, 4, 7]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Security event log with retention"
+description = "Records sign-in, failure, recovery and break-glass events in security_event with minimal metadata, 90-day lazy cleanup, and no secrets."
+verify = "Tests show each event type recorded with timestamp and no password, code, token or secret, and rows past retention removed lazily."
+covers = ["R3"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Layered throttling and security alerts"
+description = "Applies per-IP limits behind the V3-verified proxy chain, the bounded framework lockout, separate recovery throttling, generic failures with retry times, and external alerts at the provisional thresholds, which 7.11's regression results fix."
+verify = "Tests show limits hold (incl. IPv6 /64 grouping), no permanent lockout, recovery throttled separately, and an alert on password-correct-TOTP-wrong."
+covers = ["R3", "R7"]
+after = [3, 7, "2.9", "4.7", "4.1"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Step-up and re-authentication rules on the API"
+description = "Requires recent authentication for sensitive operations, a fresh full sign-in after expiry, and routes a backup code into restricted recovery, with 401/403 sub-codes the editor can act on."
+verify = "Tests show a stale session refused for a sensitive operation with the step-up sub-code, an expired session refused with the expiry sub-code, and a backup code never restoring owner context."
+covers = ["R6", "R8"]
+after = [4, 6]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Permanent SP-A3 regression suite and version-pin guard"
+description = "Writes the SP-A3 checks not run in the go/no-go (A3-5..A3-19, enrolment token required, 2FA-disable blocked, layered throttling with its negative tests for distributed attacks, lockout abuse and recovery DoS) as a permanent product regression suite against the real integration, re-runs the go/no-go checks (A3-1..A3-4, A3-20..A3-22) on the product, fixes the throttling thresholds and session limits from the results, and fails CI on any better-auth version change unless the suite passes on it; epic 7 does not count as verified until it passes."
+verify = "The suite runs in CI against the product integration with one test per SP-A3 check (including each negative case), the thresholds are recorded with the measurements behind them, and a PR changing the better-auth version fails unless the suite passes on it."
+covers = ["R8", "R9"]
+after = [2, 3, 6, 8]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Break-glass and backup-code recovery drills on staging"
+description = "The audited break-glass CLI revokes all sessions and backup codes and issues an enrolment token; the Owner drills it on staging and documents the runbook. The Owner also drills backup-code recovery end to end on staging; both runbooks are documented"
+verify = "The staging drill restores access from lost password and lost factors with every session and code revoked, and the evidence and runbook are recorded."
+covers = ["R5"]
+after = [6, 7, "4.5", "4.7"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 13
+type = "story"
+title = "Staging verification of every AD-14/AD-15 rule"
+description = "Re-checks proxy trust, sessions, CSRF and throttling through the real CMS origin on staging and records evidence for the owner and public policies and every AD-14 rule (the export policy is verified in 9.6); until then, and until 7.11 passes, the epic reports implemented, not verified."
+verify = "The evidence table lists every AD-14/AD-15 rule with its staging result, and the epic status changes to verified only when all pass."
+covers = ["R1", "R3", "R4", "R5"]
+after = [8, 9, 11, 12, "4.7", 5]
+hitl = true
+risk = "high"
+refine = true

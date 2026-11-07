@@ -1,0 +1,91 @@
+# epic-backups-restore. Every entry has refine = true (full criteria before it starts).
+# Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification F): managed backups (7) + encrypted off-provider dump with heartbeat (1)
+# + offline key (4) + post-restore procedure (6) + MV-5 (5). 2 (manifests) and 3 (heartbeat, merged into 1) are dropped.
+
+[[entry]]
+id = 7
+type = "story"
+title = "Managed PostgreSQL backups configured and recovery window verified"
+description = "The Owner enables the provider's managed backups or PITR on the staging database per the host decision record, records the retention and recovery window, and verifies the restore capability with one provider-side restore into a scratch branch or instance."
+verify = "The evidence shows managed backups on with a recovery window meeting at most 24 h data loss, and a provider restore into scratch completing with its elapsed time recorded."
+covers = ["R1", "R2"]
+after = ["4.1"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 1
+type = "story"
+title = "Encrypted off-provider pg_dump with heartbeat"
+description = "The Owner creates the independent backup storage at a separate provider or account; a scheduled job dumps the staging DB through the read-only backup role, encrypts it, writes it with a 30-day retention baseline where the job's credential cannot delete or overwrite, and pings the external monitor on success; the monitor emails the Owner after 26 h without a ping."
+verify = "A run produces an encrypted dump that decrypts and restores in a spot check, delete and overwrite with the job's credential fail, and a skipped run triggers the email within the window."
+covers = ["R1", "R2", "R3"]
+after = ["4.1", "4.5"]
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 (Simplification F): no backup manifests or backup policy endpoint.
+id = 2
+type = "story"
+title = "Backup manifests under the backup policy"
+description = "The job reports each run's manifest to the API under the backup policy; the API never holds backup-storage credentials."
+verify = "Tests show a manifest accepted only from the backup identity and recorded with its checksum."
+covers = ["R2"]
+after = [1, "5.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07 (Simplification F): the heartbeat is part of 1.
+id = 3
+type = "story"
+title = "External heartbeat monitor and alerting"
+description = "The job pings an external monitor on success; the monitor emails after 26 h of silence and on a failed integrity check."
+verify = "A skipped run triggers the email within the window, and a corrupted checksum triggers the integrity alert."
+covers = ["R3"]
+after = [1, "4.1"]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Offline key escrow and restore procedure"
+description = "The encryption key is escrowed in the password manager plus a second offline copy, never only in CI or the hosting account, and the restore procedure is written for both paths (managed backup or PITR restore, and dump restore)."
+verify = "The Owner decrypts a test dump using only the escrowed key and the written procedure."
+covers = ["R3"]
+after = [1]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Post-restore procedure"
+description = "Implements and tests what runs after any DB restore: regenerate db_epoch (every pre-restore ETag becomes stale), revoke all sessions, set auto_rebuild_enabled false, produce the diff of the restored live set against the deployed site for the Owner, and on re-enable raise content_version above the deployed version so the reviewed rebuild passes the deploy check; a restore never auto-publishes."
+verify = "Real-PostgreSQL tests restore a dump and show a pre-restore ETag refused with 412 restored, all sessions revoked, auto_rebuild_enabled false with site-sync stopping and alerting, the diff produced, and re-enabling setting content_version above the deployed version."
+covers = ["R4"]
+after = ["9.6", "9.18", "7.4", "5.3"]
+hitl = false
+risk = "high"
+refine = true
+
+
+[[entry]]
+id = 5
+type = "story"
+title = "MV-5 restore rehearsal"
+description = "Rehearses a restore from a real backup into scratch PostgreSQL with the post-restore procedure: integrity check, db_epoch regenerated, sessions revoked, rebuilds held until the Owner's diff review, elapsed time recorded against 24 h."
+verify = "The rehearsal evidence shows every check passing and elapsed time against 24 h."
+covers = ["R1", "R4"]
+after = [7, 1, 4, 6]
+hitl = true
+risk = "high"
+refine = true
+

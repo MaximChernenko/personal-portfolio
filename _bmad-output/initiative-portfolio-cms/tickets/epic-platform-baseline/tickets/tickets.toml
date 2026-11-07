@@ -1,0 +1,124 @@
+# Epic 1 — Platform baseline and shared contracts. DRAFT 2026-11-07 for Owner review.
+# Every entry has refine = true (Owner Decision: every MVP story gets full acceptance criteria before it starts).
+# Covers cite this epic's Requirements ids. Entries 7, 8 and 9 each add their own CI job (separate job definitions), so they depend only on entry 2's workflow.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Minimal workspace with unit boundaries"
+description = "Creates the pnpm workspace with apps/site (static-export placeholder page), apps/cms, apps/api, packages/public-ui and packages/contracts on the pinned stack, and the contribution log. The Owner runs create-next-app with the architecture's overrides. Kept minimal because V1, V2 and V3 (2.1, 2.2, 2.9) wait on it."
+verify = "A clean checkout builds all five units, apps/site emits a static export, and the contribution log exists with its first entry."
+covers = ["R11"]
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Initial CI workflow with secret scanning"
+description = "Adds the import-boundary lint (dependency direction, no cycles) and the PR workflow (frozen-lockfile install, typecheck, lint incl. boundaries, Vitest, build) with SHA-pinned actions, no pull_request_target, telemetry off, and pre-commit plus CI secret scanning; settles ESLint vs Biome as a dated Decision."
+verify = "A PR with a type error, a boundary violation or a planted fake secret fails CI; a clean PR passes."
+covers = ["R4", "R6", "R7"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Land the MVP PRD handoffs"
+description = "The Owner runs and approves one bmad-prd Update for PRD-H1, H2, H3, H8 and H9, so the Project schema and locale stories rest on landed product decisions; the initiative's Source conflict lines for H3 and H8 are then settled."
+verify = "The PRD shows each listed handoff landed and Owner-approved, and the initiative Notes carry a dated Decision settling the H3 and H8 conflicts."
+covers = []
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Land the MVP UX handoffs that do not depend on spike results"
+description = "The Owner runs and approves one bmad-ux Update for UX-H4 (reduced to the removal statuses), H6 (auth surfaces, the CMS-commit-differs notice), H8 (Preview failure, Save-time validation) and H9 (one 412 with a reason). UX-H5 and H7, replaced by the visibility and removal statuses (Simplification 2026-11-07), land in the same Update."
+verify = "EXPERIENCE.md shows each listed handoff landed and Owner-approved."
+covers = []
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Contracts baseline: problem codes, status enum and URL paths"
+description = "Adds to packages/contracts the closed ProblemCode registry and problem+json schema, the visibility and removal status values with their CMS presentation mapping (AD-11), and the AD-8 path functions with RouteRef and MediaRef, all browser-safe and unit-tested."
+verify = "Unit tests show every path function produces the canonical trailing-slash URL for each AD-8 route, unknown problem codes and status values are rejected at the type and schema level, and the package builds in a browser bundle."
+covers = ["R9"]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "spike"
+title = "SP-F4a: does the paragraph/text subset round-trip with the candidate editor?"
+description = "Proves the MVP rich-text subset converts both ways with Tiptap without loss before the schema is fixed; the Owner accepts the verdict."
+verify = "The evidence record shows lossless round-trips for the agreed sample set, or the schema adjustment the Owner approved."
+covers = ["R10"]
+after = [1]
+hitl = true
+risk = "medium"
+refine = true
+timebox_hours = 4
+
+[[entry]]
+id = 6
+type = "story"
+title = "Project schemas and render-model v1"
+description = "Defines the Project draft and publish schema tiers (fields, required/optional, tier, locale maps, schema_version), the rich-text subset schema with limits, Project render-model v1 (public allowlist, available_locales and fallback data, RouteRefs) and the export schema with its export schema version that the site build validates with Zod, using the landed PRD-H1/H2/H3 decisions and the SP-F4a verdict. No bundle digest (AD-24, amended 2026-11-07)."
+verify = "Contract tests accept an incomplete but safe Draft at the save tier, reject it at the publish tier with field errors, reject dangerous rich-text nodes and attributes, show no Owner-only field can enter a render model or the export, and reject an export whose schema version differs from the consumer's."
+covers = ["R9"]
+after = [3, 4, 5]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Real-PostgreSQL test harness and migration runner"
+description = "Runs integration tests on real PostgreSQL 18 in CI, plus a conditional PostgreSQL 17 job kept only while 17 stays an approved fallback (Testcontainers vs CI service settled as a dated Decision), adds the migration runner with a dedicated migration role, lock and statement timeouts and an empty baseline migration, and the kysely-codegen regeneration check with its hand-written fallback."
+verify = "CI runs a sample integration test on PostgreSQL 18 and the conditional 17 job, a deliberately failing integration test blocks the PR, the baseline migration applies under the migration role, and CI fails when generated DB types differ from the committed ones."
+covers = ["R8"]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Browser and accessibility gates"
+description = "Commits the browserslist target and adds blocking Playwright smoke tests on Chromium, Firefox and WebKit plus automated axe checks on the existing site and CMS pages."
+verify = "A PR introducing a serious axe violation or breaking the smoke page in one engine fails CI."
+covers = ["R2", "R3"]
+after = [2]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Dependency audit and public-bundle composition gates"
+description = "Adds dependency and security scanning with the triage rule (critical applicable findings block, others go to a documented review path) and the public-bundle analysis that fails when a CMS-only module reaches apps/site."
+verify = "A PR adding a planted CMS-only import to apps/site, or a dependency with a known critical applicable advisory, fails CI; a low-confidence finding lands in the review path without blocking."
+covers = ["R1", "R5"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true

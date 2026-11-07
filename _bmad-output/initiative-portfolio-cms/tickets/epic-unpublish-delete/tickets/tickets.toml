@@ -1,0 +1,90 @@
+# epic-unpublish-delete (MVP-cuttable). Every entry has refine = true (full criteria before it starts).
+# Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification D, E): Unpublish transaction + removal record (1), removal
+# verification and states (7), guarded Delete (3), CMS (4), staging verification (5). 6 (UX-H4 landed) and 2 (merged into 1) dropped.
+
+[[entry]]
+# Dropped 2026-11-07: UX-H4 (reduced to removal statuses) landed in the Owner-approved UX Update.
+id = 6
+type = "story"
+title = "Land the UX-H4 Unpublishing status handoff"
+description = "The Owner runs and approves a bmad-ux Update for the UX-H4 Unpublishing\u2026 status, needed only if this epic ships in the MVP."
+verify = "EXPERIENCE.md shows the Unpublishing\u2026 status landed and Owner-approved."
+covers = []
+after = []
+hitl = true
+risk = "low"
+refine = true
+
+
+[[entry]]
+id = 1
+type = "story"
+title = "Unpublish transaction with removal record"
+description = "Unpublish (If-Match) is one transaction: refused (409, naming each) while live dependants or inbound references need the item; state Unpublished; live pointer and live references cleared; W materialized from the live body when absent, kept when present; edit_version and content_version incremented; a removal_record listing every public path (both locales, old slugs)."
+verify = "Real-PostgreSQL tests show the transaction atomic, both W cases, the removal_record listing every path, 409 with names for a referenced item, 412 unpublished for a competing stale editor, and Singletons refused."
+covers = ["R1", "R3", "R4"]
+after = ["9.5"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Removal verification and removal states"
+description = "site-sync's clean-up step verifies removal from outside (cache-bypassing 404 on every removal_record path, historical deployment URLs protected or removed), records Removed — verified, and reports a failed verification to the heartbeat as an immediate fail; the API derives Removal requested until then and raises Removal failed — act now with an external alert when no verifying run succeeded within 30 min."
+verify = "Tests show verified only after every path returns 404 and historical URLs are protected, an immediate heartbeat fail on a failed verification, and the 30-minute deadline raising the failed state and the alert."
+covers = ["R1", "R4"]
+after = [1, "9.11", "9.18"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+# Dropped 2026-11-07: Working Copy materialization is part of the Unpublish transaction (1).
+id = 2
+type = "story"
+title = "Unpublish Live semantics: Working Copy materialization"
+description = "The Unpublish Live transaction materializes W from the live revision with a new generation when W is absent, keeps W unchanged when present, and allows Save during Unpublishing."
+verify = "Real-PostgreSQL tests cover both W cases and Save during Unpublishing without spurious 412. After Live the item is Unpublished with W per AD-4"
+covers = ["R3", "R4"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Guarded Delete"
+description = "Delete is refused (409, naming the reasons) while live or working references or another data-model dependency needs the item; slug tombstones and audit records remain; there is no in-flight operation concept (D7 simplified)."
+verify = "Tests show each refusal case, Delete refused for Published items, and a permitted Delete leaving the slug reserved forever."
+covers = ["R2", "R4"]
+after = ["5.5", "9.5"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Unpublish and Delete in the CMS with removal states"
+description = "Labelled confirmations naming the item (the Unpublish confirmation says its pages stay publicly reachable until removal is verified), the removal status block (Removal requested — still publicly reachable, Removed — verified with date, Removal failed — act now with the emergency-takedown link) and refusal reasons."
+verify = "Playwright shows both confirmations, each removal status with its text and the takedown link on failure, and the refusal messages, with keyboard and axe passing."
+covers = ["R1", "R2"]
+after = [1, 3, 7, "9.12"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Staging verification: Unpublish leaves nothing reachable"
+description = "On staging, an unpublished Project's URLs in both Locales, including old slugs, return 404 at the public hostname with cache bypass, historical deployment URLs are protected, and the CMS shows Removed — verified; a forced verification failure raises the alert."
+verify = "The staging evidence shows 404 for every URL after Unpublish, historical URLs protected, the verified state with its date, and the alert on a forced failure."
+covers = ["R1"]
+after = [4, 7, "9.17"]
+hitl = true
+risk = "medium"
+refine = true
