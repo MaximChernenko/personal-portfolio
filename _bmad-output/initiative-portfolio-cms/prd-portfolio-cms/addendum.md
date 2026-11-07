@@ -2,7 +2,7 @@
 title: "PRD Addendum: Portfolio CMS"
 status: final
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-07
 ---
 
 # PRD Addendum: Portfolio CMS
@@ -12,6 +12,7 @@ These notes came up during PRD discovery and are meant for downstream workflows.
 ## A. Guidance for Architecture
 
 - **MFA (FR-20, OQ-1).** The Owner wants MFA from the Technical MVP onward, provided it can be done safely without unnecessary custom authentication complexity. Assess methods and scope; using a provider rather than building custom auth is the implied preference. If MFA threatens the MVP target, raise the scheduling trade-off. Do not weaken security.
+  - *Architecture outcome (PRD-H9, recorded 2026-11-07, Owner-approved):* authentication uses Better Auth running inside the product's own API, not a hosted identity provider. This departs from the implied provider preference above. Reasons recorded in Architecture for not using a hosted identity provider: its email-based recovery conflicts with FR-23, the API stays the sole owner of the Owner's data, and the backend learning goal. The choice is conditional on Architecture's AU-1 validation gate; if an essential requirement cannot be met, AU-1 is reopened, with no automatic fallback to a custom authentication system.
 - **Unpublish and Delete extensibility (FR-31, FR-32).** These are MVP-cuttable. The content-state design should let them be added later without unnecessary rework.
 - **Publish visibility (NFR-PUB-1).** The ≤ 1 minute target is provisional. The rendering and publishing strategy must report back how achievable it is and what it costs. FR-29 needs a way to tell *Publish requested* from *Live*, and to surface asynchronous failures on the item.
 - **Reliability (NFR-REL-1).** Published pages must survive CMS, API or database downtime. No rendering or caching strategy is assumed.

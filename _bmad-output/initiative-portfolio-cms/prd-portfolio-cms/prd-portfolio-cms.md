@@ -2,7 +2,7 @@
 title: "PRD: Portfolio CMS"
 status: final
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-11-07
 initiative: portfolio-cms
 inputs:
   - ../brief-portfolio-cms/brief-portfolio-cms.md
@@ -23,6 +23,17 @@ This PRD turns the final Product Brief (`../brief-portfolio-cms/`) into testable
 - **Locked decisions stay locked.** The Brief's principles, MoSCoW priorities, the Technical MVP / Professional Launch split, translation tiers and NDA rules are carried over unchanged.
 - **Structure.** Vocabulary is anchored in the Glossary (§3). Features (§4) contain globally numbered FRs (FR-n), each tagged with its milestone and MoSCoW priority. Cross-cutting NFRs are in §5, scope and launch readiness in §6.
 - **What stays open.** Inferred points are tagged `[ASSUMPTION]` and indexed in §10. Implementation-sensitive targets are tagged `[VALIDATE]`. Technology, rendering, storage and visual design remain open for Architecture and UX (§9).
+
+### 0.1 Change log
+
+- **2026-11-07 — Owner-approved amendments** (decision record: `../architecture-portfolio-cms/.working/simplification-2026-11-07.md`, section H). The Owner approved each change below on 2026-11-07. The PRD stays final.
+  - FR-29: Publish records a new immutable Published Revision and clears Pending Changes in one step; the Public Site updates afterwards; failure, retry and Live behaviour restated. Glossary *Publish*, *Published Revision* and *Content State* aligned, *Live* added, and the UJ-4 publish-failure edge case aligned.
+  - FR-31: removal is requested first and verified afterwards; a failed removal raises an alert and points to the documented emergency takedown.
+  - FR-37: a confirmation authorizes one exact Published Revision and checklist version; first public visibility is recorded separately. This supersedes the pending clarification PRD-H5.
+  - Content State Transitions: the Publish and Unpublish rows match FR-29 and FR-31.
+  - NFR-REL-3: note on how the backup targets are met; targets unchanged.
+  - Pending handoffs incorporated: PRD-H1 optional Project period and Work index order (FR-24); PRD-H2 Project Evidence Label options and Commercial lock (FR-9, Glossary); PRD-H3 MVP Slug generation (FR-4, Glossary); PRD-H4 global Public ADR numbers (FR-11); PRD-H8 no-JavaScript locale limitation (FR-12); PRD-H9 authentication approach (§4.5, OQ-1, addendum A).
+  - Not changed: NFR-PUB-1 and OQ-2 (PRD-H6 waits for the publication validation result) and FR-35 (PRD-H7 waits for approval of exact Launch wording).
 
 ## 1. Vision
 
@@ -122,7 +133,7 @@ Personas and their locations or industries are only examples. The product does n
   - **Climax:** A clear success confirmation with a link to the live page. The new Project is publicly visible.
   - **Resolution:** Later the Owner edits the published Project. The live version stays unchanged until they publish the Pending Changes.
   - **Edge cases:**
-    - **Publishing fails:** the Owner sees a clear error, the live site is unchanged and the Draft is kept.
+    - **Publishing fails:** the Owner sees a clear error, the live site is unchanged and nothing the Owner entered is lost. If the Publish was recorded but the public site update failed, the CMS says so, retries automatically and offers Retry without re-entering content (FR-29).
     - **Session expires mid-edit:** the Owner re-authenticates and then saves the editor content, which was not silently discarded.
     - **Unpublishing a Project with published dependants:** the CMS blocks it and names the affected Case Studies and Public ADRs.
   - **Milestone:** Technical MVP for one Content Type (Project), covering MFA sign-in, Draft, Save, minimal real-component Preview and Publish with feedback. Professional Launch adds media, the remaining Content Types, full Preview and dependency management across types.
@@ -155,10 +166,11 @@ Personas and their locations or industries are only examples. The product does n
 - **Project** — A body of work presented on the Public Site. It is the first Content Type in the Technical MVP.
 - **Case Study** — A narrative about a Project's problem, role, decisions, outcomes and evidence. It has exactly one Case Study Class.
 - **Case Study Class** — *Commercial* (an NDA-safe narrative about confidential work) or *Personal* (fully public work with public evidence).
-- **Evidence Label** — A visible text marker showing the nature of the evidence: *Commercial*, *Personal* or *Illustrative*. Every Project and Case Study carries one. A Case Study's label matches its Case Study Class. *Illustrative* marks a diagram, code snippet or scenario inside content that is a simplified or reconstructed example rather than a real artefact.
+- **Evidence Label** — A visible text marker showing the nature of the evidence: *Commercial*, *Personal* or *Illustrative*. Every Project and Case Study carries one. A Project's label is *Commercial* or *Personal* (FR-9). A Case Study's label matches its Case Study Class. *Illustrative* marks a diagram, code snippet or scenario inside content that is a simplified or reconstructed example rather than a real artefact.
 - **Evidence Link** — A link from public content to supporting public material, such as a repository, CI results or reports. It may point only to the Portfolio CMS project or to explicitly public personal projects.
 - **Theme** — One of the two complete presentations of the single design system: *Light* or *Dark*.
-- **Published Revision** — The content of an item as made live by one specific Publish. FR-37 links NDA checklist confirmations to it. This is not a version history (§7).
+- **Published Revision** — The immutable content of an item recorded by one specific Publish (FR-29). It becomes Live once the Public Site serves it. FR-37 binds NDA checklist confirmations to it. This is not a version history (§7).
+- **Live** — A Published Revision is Live once the Public Site actually serves it. Between Publish and that moment, the CMS shows the public site update as pending (FR-29).
 - **Public ADR** — A curated, publicly presented Architecture Decision Record, managed in the CMS and linked to exactly one parent Project or Case Study. It is distinct from internal engineering ADRs kept in the repository.
 - **Content Type** — A kind of structured content the CMS manages, such as Project, Case Study or Public ADR.
 - **Locale** — A supported content language: English (`en`, the default) or Ukrainian (`uk`).
@@ -179,19 +191,21 @@ Personas and their locations or industries are only examples. The product does n
   - *Published*: live, with no Pending Changes.
   - *Published with Pending Changes*: live, with saved but unpublished edits.
   - *Unpublished*: previously published, now not publicly available, and kept in the CMS.
+
+  Publish and Unpublish change the Content State at once. The Public Site follows afterwards, so a Published Revision becomes Live, or an Unpublished item's removal is verified, only after the Public Site has updated (FR-29, FR-31).
 - **Pending Changes** — Saved edits to a Published item that are not yet live. *Discard Pending Changes* deletes them and keeps the live version.
 - **Deep Case Study** — The fully public, Personal Case Study of this system (LR-2).
 - **Save** — Persists the editor's content as a Draft, as Pending Changes, or as the content of an Unpublished item. It never changes the Public Site and never publishes automatically.
 - **Preview** — An Owner-only rendering of content that is not live, shown through the real public components.
-- **Publish** — Makes saved content live on the Public Site: a Draft, Pending Changes, or the content of an Unpublished item. It acts only on saved content.
+- **Publish** — Records saved content as a new Published Revision, which the Public Site then serves (FR-29): a Draft, Pending Changes, or the content of an Unpublished item. It acts only on saved content.
 - **Unpublish** — Removes a Published item from the Public Site while keeping it in the CMS. Not available for Singletons.
 - **Delete** — Permanently removes a Draft or Unpublished item. Not available for Singletons.
-- **Slug** — The editable, human-readable part of an item's public URL.
+- **Slug** — The editable, human-readable part of an item's public URL. In the Technical MVP it is generated from the English title at first Publish and then stays unchanged (FR-4).
 - **Dependant** — Content linked to a parent item: a Case Study or Public ADR of a Project, or a Public ADR of a Case Study.
 - **Media Asset** — An image the Owner uploads for use in content.
 - **NDA-Sensitive Content** — Content whose disclosure is governed by NDA or employer rules. This covers:
   - every Commercial Case Study
-  - any Project the Owner marks as commercial
+  - every Project whose Evidence Label is *Commercial* (FR-9), and any other Project the Owner marks as NDA-Sensitive
   - any Experience Entry the Owner marks as disclosure-sensitive
   - any Dependant of NDA-Sensitive Content
   - any Media Asset attached to NDA-Sensitive Content
@@ -243,6 +257,7 @@ A Visitor can open any Project, Case Study or Public ADR directly from a shared 
 - A page opened directly, with no prior navigation, renders complete content, the persistent header (FR-2) and a route to related content.
 - A URL for content that is not live, or does not exist, returns a not-found response and page, never draft content.
 - The Owner can change the Slug of a published item. The change takes effect on Publish. Every previously published URL of the item, in every Locale, then permanently redirects to the item's current canonical URL in the same Locale. Only canonical URLs appear in the sitemap (FR-40). Slug changes are available at Launch; if the MVP offers them, this redirect rule applies.
+- In the Technical MVP, a Project's Slug is generated from its English title at its first Publish. It then stays unchanged; later title edits do not change it. Only an explicit Slug change (Launch) can change it. *[Clarification, Owner-approved 2026-11-07, PRD-H3.]*
 - Redirects from old Slugs are created automatically per item. There is no general-purpose redirect-management feature.
 
 ### 4.2 Professional Profile
@@ -289,6 +304,7 @@ Every Project and Case Study shows a visible Evidence Label. Illustrative exampl
 **Consequences (testable):**
 - Every Case Study has exactly one Case Study Class, and the CMS cannot save a Case Study without one. Its Evidence Label matches its Case Study Class.
 - The CMS cannot publish a Project without an Evidence Label.
+- A Project's Evidence Label is either *Commercial* or *Personal*. A Commercial Project is NDA-Sensitive Content (FR-35), and its NDA-Sensitive marking cannot be removed while its label is Commercial. *[Clarification, Owner-approved 2026-11-07, PRD-H2.]*
 - The Evidence Label renders as visible text near the title. It is not conveyed by color or icon alone, and assistive technology can read it.
 - A Commercial Case Study shows a short statement about the nature of its evidence. The Owner edits this statement and it uses a neutral tone; the wording belongs to UX and content.
 
@@ -304,6 +320,7 @@ The Owner can author Public ADRs in the CMS, each linked to exactly one parent P
 
 **Consequences (testable):**
 - A Public ADR has a title, date, context, decision, alternatives considered and consequences.
+- Each Public ADR receives a number at its first Publish. Numbers are global across all Public ADRs and never change. They need not be consecutive: gaps are allowed. *[Addition, Owner-approved 2026-11-07, PRD-H4.]*
 - A Public ADR page shows its parent and a link back to it. The parent lists its published Public ADRs.
 - The CMS cannot publish a Public ADR unless its parent is live. Likewise, it cannot publish a Case Study unless its parent Project is live.
 
@@ -317,9 +334,10 @@ The Owner can author Public ADRs in the CMS, each linked to exactly one parent P
 A Visitor can reach every public page in each Locale through an explicit locale URL. *Foundation in MVP; complete at Launch · Must.* Realizes UJ-3.
 
 **Consequences (testable):**
-- A URL without an explicit Locale serves the Visitor's remembered manual choice (FR-13) if there is one, and English otherwise.
+- A URL without an explicit Locale serves the Visitor's remembered manual choice (FR-13) if there is one, and English otherwise, subject to the limitation below.
 - An explicit locale URL serves that Locale, even when the Visitor has a different stored preference.
 - The product never redirects or prompts based on browser language. A request with `Accept-Language: uk` and no explicit Locale or stored preference gets English with no prompt.
+- Documented limitation: with JavaScript disabled in the browser, a URL without an explicit Locale opens in English even when the stored manual choice is Ukrainian. Explicit locale URLs are unaffected. *[Clarification, Owner-approved 2026-11-07, PRD-H8.]*
 
 #### FR-13: Language Switch with remembered choice
 A Visitor can switch Locale from any public page. The choice is remembered for future visits. *MVP (available on staging even when Ukrainian content is incomplete) · Must.* Realizes UJ-3.
@@ -372,7 +390,7 @@ When the Owner publishes an item with missing Tier-1 translations, the CMS shows
 
 ### 4.5 CMS Access and Security
 
-**Description:** Only the Owner can reach the CMS or perform protected operations. This holds from the Technical MVP onward. Sign-in is protected by MFA. The authentication provider, second-factor method, session mechanism and recovery implementation are Architecture decisions. Architecture also assesses whether MFA is feasible within the MVP. Security is never weakened to meet the provisional MVP target. If a conflict arises, it is raised as a scheduling trade-off under the capacity rule (§6). Realizes UJ-4.
+**Description:** Only the Owner can reach the CMS or perform protected operations. This holds from the Technical MVP onward. Sign-in is protected by MFA. The authentication provider, second-factor method, session mechanism and recovery implementation are Architecture decisions. Architecture also assesses whether MFA is feasible within the MVP. Architecture has chosen to run authentication inside the product's own API rather than through a hosted identity provider. That choice is conditional on Architecture's authentication validation gate (AU-1); the details and reasons are in addendum A. *[Informational, Owner-approved 2026-11-07, PRD-H9.]* Security is never weakened to meet the provisional MVP target. If a conflict arises, it is raised as a scheduling trade-off under the capacity rule (§6). Realizes UJ-4.
 
 #### FR-19: Owner-only access to the CMS and protected operations
 Only the authenticated Owner can access the CMS or create, edit, Save, Preview, Publish, Unpublish or Delete content, or upload Media Assets. *MVP · Must.* Realizes UJ-4.
@@ -429,6 +447,7 @@ The Owner manages content as structured Content Types with defined fields, requi
 - Dedicated featured-project and content-ordering management, beyond the Homepage fields, stays Could (§6.2).
 - The Homepage and the Profile are Singletons. They can be neither Deleted nor Unpublished. Edits to them stay Draft or Pending Changes until an explicit Publish.
 - Each Experience Entry has its own Content State and is edited and published independently of the Profile Singleton. It can be Unpublished and Deleted like other items.
+- A Project has an optional, Owner-authored period (a month and year range). It is shown publicly only when the Owner supplies it, never derived from system dates. The public list of Projects (the Work index) is ordered newest first by this period; Projects without a period are ordered by their first-publish date, which is not shown. *[Addition, Owner-approved 2026-11-07, PRD-H1.]*
 
 #### FR-25: Create, edit and Save with unsaved-changes protection
 The Owner can create items and edit Drafts, Pending Changes or Unpublished items, saving them explicitly. *MVP · Must.* Realizes UJ-4.
@@ -471,10 +490,12 @@ The Owner can Preview saved content that is not live (a Draft, Pending Changes, 
 #### FR-29: Publish with clear feedback
 The Owner can Publish saved content (a Draft, Pending Changes, or an Unpublished item) and receives an unambiguous success or failure result. *MVP · Must.* Realizes UJ-4.
 
-**Consequences (testable):**
-- The CMS distinguishes *Publish requested* from *Live*. It shows Live only once the change is actually available on the Public Site, and then links to the live page.
+**Consequences (testable):** *[Amended, Owner-approved 2026-11-07.]*
+- Publish records the saved content as a new immutable Published Revision and clears the Pending Changes in one step: either both happen or neither does.
+- The Public Site updates afterwards. Until it serves the new Published Revision, the CMS shows the public site update as pending. The CMS shows *Live* only once the Public Site serves that revision, and then links to the live page.
 - The Public Site shows the new version within the publish-visibility target (NFR-PUB-1).
-- A Publish can fail synchronously or asynchronously after the request was accepted. Either way, the CMS shows the failure on the item and states what the Owner can do. The previously live version, or the absence of one, stays unchanged, and the Draft or Pending Changes are kept.
+- If the Publish itself is rejected, nothing is recorded: the previously live version, or the absence of one, and the Draft or Pending Changes stay unchanged, and the CMS states why.
+- If the public site update fails or is delayed, the Public Site keeps serving the previous version (or nothing, for a first Publish) and the Published Revision is kept. The CMS states the failure on the item and that an automatic retry will follow. The Owner can also Retry; Retry never requires re-entering content.
 - Visitors never see a partially published item.
 - Publish acts only on successfully saved content. While the editor has unsaved changes, Publish is blocked until the Owner Saves or cancels.
 - No separate email or push notification for Publish failures is required.
@@ -492,7 +513,9 @@ Editing a Published item creates Pending Changes without changing the live versi
 The Owner can Unpublish a Published item. The CMS blocks Unpublishing a parent that has Published Dependants. *MVP for Projects (cuttable to Launch, §6.1) · Dependency protection at Launch · Must.* Realizes UJ-4.
 
 **Consequences (testable):**
-- After Unpublish, the item's public URLs return a not-found response in every Locale, and the item is kept in the CMS as *Unpublished*.
+- After Unpublish, the item is kept in the CMS as *Unpublished*. Its removal from the Public Site becomes visible after the public site update is deployed and verified. *[Amended, Owner-approved 2026-11-07.]*
+- The CMS separates *removal requested*, while the item may still be publicly reachable, from *removal verified*. Removal is verified when every public URL of the item, in every Locale and including earlier Slugs, returns a not-found response, and no earlier published copy of the Public Site still serves it at a historical URL. *[Amended, Owner-approved 2026-11-07.]*
+- A failed removal raises an alert and points the Owner to the documented emergency takedown procedure. *[Amended, Owner-approved 2026-11-07.]*
 - Unpublishing a Project with Published Case Studies or Public ADRs is blocked. The CMS names each affected item and offers a link to each one.
 - Unpublish is also blocked while other live content references the item, for example a Homepage featured reference. The CMS names each referencing item. This prevents dangling references (LR-3).
 - The CMS never Unpublishes or Deletes Dependants automatically.
@@ -526,22 +549,22 @@ The CMS is usable after long gaps without consulting technical documentation. *L
 
 #### Content State Transitions
 
-This table consolidates FR-24, FR-25 and FR-29 to FR-32. A Publish of NDA-Sensitive Content also requires FR-36. Singletons (Homepage, Profile) follow the same rows, except that Unpublish and Delete are unavailable for them.
+This table consolidates FR-24, FR-25 and FR-29 to FR-32. A Publish of NDA-Sensitive Content also requires FR-36. Publish and Unpublish change the Content State at once; the Public Site follows afterwards (FR-29, FR-31). The Publish and Unpublish rows were amended on 2026-11-07 (Owner-approved). Singletons (Homepage, Profile) follow the same rows, except that Unpublish and Delete are unavailable for them.
 
 | From state | Action | Result |
 |---|---|---|
 | — | Create + Save | *Draft* |
 | *Draft* | Save | *Draft* (updated) |
-| *Draft* | Publish (required English fields complete, FR-26) | *Published* |
+| *Draft* | Publish (required English fields complete, FR-26) | *Published*. A new Published Revision is recorded; it becomes Live once the Public Site serves it (FR-29). |
 | *Draft* | Delete (confirmed, no inbound links) | removed |
 | *Published* | Save edits | *Published with Pending Changes*; live version unchanged |
-| *Published* | Unpublish (no Published Dependants) | *Unpublished* |
+| *Published* | Unpublish (no Published Dependants) | *Unpublished*. Removal from the Public Site is requested, then verified (FR-31). |
 | *Published* / *Published with Pending Changes* | Delete | blocked |
-| *Published with Pending Changes* | Publish | *Published* (Pending Changes become live) |
+| *Published with Pending Changes* | Publish | *Published*. The Pending Changes become a new Published Revision and are cleared in the same step; it becomes Live once the Public Site serves it (FR-29). |
 | *Published with Pending Changes* | Discard Pending Changes (confirmed) | *Published* |
-| *Published with Pending Changes* | Unpublish (no Published Dependants) | *Unpublished*, no longer live. The latest saved Pending Changes become the item's current content. |
+| *Published with Pending Changes* | Unpublish (no Published Dependants) | *Unpublished*. The latest saved Pending Changes become the item's current content. Removal from the Public Site is requested, then verified (FR-31). |
 | *Unpublished* | Save edits | *Unpublished* (updated directly). Nothing is live, so there are no Pending Changes. |
-| *Unpublished* | Publish | *Published*. The item reuses its established public URLs, unless its Slug was explicitly changed (FR-4). |
+| *Unpublished* | Publish | *Published*. A new Published Revision is recorded; it becomes Live once the Public Site serves it (FR-29). The item reuses its established public URLs, unless its Slug was explicitly changed (FR-4). |
 | *Unpublished* | Delete (confirmed, no inbound links) | removed |
 | any | Publish with unsaved editor changes | blocked until Save or cancel (FR-29) |
 | any | Save of stale content (newer version saved elsewhere) | conflict. The entered content is kept and an explicit resolution is required (FR-25). |
@@ -581,12 +604,14 @@ Before each Publish of new or updated NDA-Sensitive Content, the Owner must conf
 - The checklist states in plain language that it does not replace external authorization or legal disclosure obligations.
 
 #### FR-37: Checklist confirmation record
-Each confirmation of the NDA-safe Publishing Checklist is recorded with a timestamp and linked to the Published Revision it made live. *Launch · Must.* Realizes UJ-5.
+Each confirmation of the NDA-safe Publishing Checklist is recorded with a timestamp as the authorization of the exact Published Revision it was given for. *Launch · Must.* Realizes UJ-5.
 
-**Consequences (testable):**
-- For any Published NDA-Sensitive item, the Owner can see in the CMS when the checklist was last confirmed for the current Published Revision.
-- A confirmation is never carried over to a later Published Revision.
-- A confirmation is recorded only for a Publish that reaches Live. If the Publish fails (FR-29), the next attempt requires the checklist again.
+**Consequences (testable):** *[Amended, Owner-approved 2026-11-07.]* This supersedes the earlier pending clarification PRD-H5.
+- A confirmation is bound to the exact immutable Published Revision and to the checklist version the Owner confirmed. It is recorded at Publish.
+- When that revision first becomes publicly visible is recorded separately from the confirmation.
+- For any Published NDA-Sensitive item, the Owner can see in the CMS when the checklist was confirmed for the current Published Revision, and whether and when that revision became publicly visible.
+- Retrying the public site update for the same revision (FR-29) needs no new confirmation. Any new Published Revision needs a new one; a confirmation is never carried over to a later Published Revision.
+- A revision that never became publicly visible is never reported as published evidence.
 
 **Out of Scope (4.7):** automated disclosure-status gate and automated content analysis (Could), approval workflows, multi-user review. The checklist does not ship in the Technical MVP.
 
@@ -673,6 +698,7 @@ These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implemen
 - **NFR-REL-1:** Previously published public pages stay available while the CMS, API or database is unavailable, provided the public hosting infrastructure is working. *Testable:* with the CMS, API and database stopped on staging, the published pages still load completely. *MVP · Must.*
 - **NFR-REL-2:** There is no uptime SLA beyond what the hosting provider offers.
 - **NFR-REL-3 [VALIDATE]:** Content is backed up at least daily, so no more than 24 hours of data is lost. A recoverable failure is restored within 24 hours. Media Assets are included once media management exists (Launch). Managed infrastructure capabilities are preferred over custom backup systems. *MVP · Must.*
+  - *Note (Owner-approved 2026-11-07):* the targets are met by the hosting provider's managed database backups plus an independent, scheduled, encrypted backup copy kept in separate storage with its own alerting. The targets are unchanged.
 - **NFR-REL-4:** At least one restore test is performed and documented before Professional Launch.
 - **NFR-OPS-1:** By Launch, an external availability check of the Public Site sends an email alert when the site fails. No observability platform or dashboard is required. *Launch · Must.*
 
@@ -877,7 +903,7 @@ These measures are deliberately not optimized for. They never weaken the perform
 
 Each item has an owner and a revisit condition.
 
-1. **OQ-1 — MFA feasibility in the MVP** (FR-20). *Owner: Architecture.* Assess a safe method that avoids unnecessary custom authentication. If it threatens the MVP target, raise the trade-off. Security is not weakened.
+1. **OQ-1 — MFA feasibility in the MVP** (FR-20). *Owner: Architecture.* Assess a safe method that avoids unnecessary custom authentication. If it threatens the MVP target, raise the trade-off. Security is not weakened. *Status (2026-11-07): Architecture chose authentication inside the product's own API, conditional on its AU-1 validation gate (§4.5, addendum A).*
 2. **OQ-2 — Publish visibility ≤ 1 min** (NFR-PUB-1). *Owner: Architecture.* Validate against the publishing and rendering strategy before the Architecture document is finalized.
 3. **OQ-3 — Public JavaScript budget** (NFR-PERF-4) and the **mobile lab profile** (NFR-PERF-1). *Owner: Architecture / Implementation Planning.* Resolve before the performance gate in NFR-CI-2 is introduced.
 4. **OQ-4 — Security parameters:** brute-force thresholds, session idle and absolute limits, recovery factor, log retention (FR-21 to FR-23). *Owner: Architecture.*
