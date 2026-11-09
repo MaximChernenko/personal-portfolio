@@ -1,6 +1,6 @@
 # Definition of Done: Portfolio CMS stories
 
-Every story's own Definition of Done section lists only what this file does not cover. Sources: initiative C1, C5, the Owner decisions of 2026-11-07 (including the proportionality rules of the approved Simplification, §J), and the architecture's Consistency Conventions.
+Every story's own Definition of Done section lists only what this file does not cover. Sources: initiative C1, C5, the Owner decisions of 2026-11-07 (including the proportionality rules of the approved Simplification, §J) and 2026-11-09 (Owner Learning Summary, completion and effort rules), and the architecture's Consistency Conventions.
 
 ## Three kinds of verification
 
@@ -21,13 +21,26 @@ Passing CI never proves a hosting, recovery or security property that needs real
 5. The change was reviewed by the `bmad-build` review. Only high-risk security and data stories (authentication and authorization, DB transactions and migrations, publication and deployment credentials, backups and restore) also get an independent review pass (a second agent or `bmad-code-review`) focused on their invariants and failure paths.
 6. A story that changes behaviour covered by a runbook, the secret inventory or `AGENTS.md` updates it in the same change.
 7. The contribution log records what AI proposed and what the Owner changed or rejected, for any significant decision in the story (LR-2).
-8. Status is honest. The plan says *implemented* when the code and CI checks pass, and *verified* only when the story's named verification (a staging drill, gate evidence, a measurement) has run and its evidence is recorded. Compiling or passing local unit tests never counts as verified.
-9. The build moves the plan to `built`. Only the Owner marks `done`, after signing off the manual checks and external evidence the story names.
-10. One line in `effort-log.md` records the story's actual effort by category.
+8. Status is honest. *Implemented*, *verified* and *done* are distinct. The plan says *implemented* when the code and CI checks pass, and *verified* only when the story's named verification (a staging drill, gate evidence, a measurement) has run and its evidence is recorded. Compiling or passing local unit tests never counts as verified. GitHub branch protection, deployment safety and external security requirements are never claimed as verified without evidence.
+9. The build moves the plan to `built`. The story is `done` when its acceptance criteria are satisfied, the required implementation review has passed, every mandatory verification gate that applies to it has passed (or the story is explicitly scoped as implementation-only, with external verification tracked separately), no material blocker remains, and the Owner has authorized completion.
+10. Effort tracking is optional. When the Owner reports hours, one line in `effort-log.md` records them by category. Missing or imprecise effort never blocks `done`, and effort is never invented.
+11. Claude writes the story's Owner Learning Summary (below).
 
-## Significant or unfamiliar work
+## Owner Learning Summary (Owner decision 2026-11-09)
 
-A story that touches AD-1, AD-3..AD-5, AD-7, AD-9..AD-16 or AD-21..AD-22, or introduces a concept new to the Owner, also carries a lightweight **can-explain-it note** in its plan: a few sentences on how it works, why it was chosen, and its important failure scenarios, in the Owner's own words. No separate document or template is required; `learning-explainer.md` is the architecture-level companion.
+After every implementation story, Claude writes an **Owner Learning Summary** in the story plan, headed as AI-generated learning material. It covers:
+
+1. **What was implemented:** main changes, the modules involved and their responsibilities.
+2. **How it works:** the important technical mechanisms and data flow.
+3. **Why this approach:** architectural choices and meaningful trade-offs.
+4. **Important details:** limitations, failure scenarios, security considerations and pitfalls.
+5. **Verification:** checks performed, tests passed, and anything still unverified.
+
+Depth follows the story: concise for simple UI or configuration stories; a deeper technical explanation with examples for backend, authentication, database, security, concurrency and publishing stories. The reader is an experienced frontend developer learning backend and full-stack engineering, so familiar React and TypeScript fundamentals are not explained unless asked.
+
+The Owner may ask for clarification or a walkthrough but does not rewrite or approve the summary, and the summary never blocks `done` on its own.
+
+This replaces the earlier owner-written can-explain-it note. Every "can-explain-it note", "can explain it" or "teach-back" requirement in the initiative, epic, story and spike tickets, and the architecture's teach-back convention, is met by this summary and never blocks `done`. The PRD, architecture and UX documents are not edited for this; `learning-explainer.md` stays the architecture-level companion.
 
 ## Spikes
 

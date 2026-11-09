@@ -1,6 +1,6 @@
 # Effort log: Portfolio CMS
 
-One row per completed story or spike, added when the Owner marks it done (definition-of-done.md item 10). Hours are honest estimates to the nearest 0.5 h, tracked while working; exact timekeeping is not required. This log feeds the reforecasts in `implementation-plan-estimate.md` §8.
+One row per completed story or spike when the Owner reports hours (optional; definition-of-done.md item 10). A missing row never blocks `done`, and hours are never invented. Hours are honest estimates to the nearest 0.5 h, tracked while working; exact timekeeping is not required. This log feeds the reforecasts in `implementation-plan-estimate.md` §8.
 
 ## Columns
 
