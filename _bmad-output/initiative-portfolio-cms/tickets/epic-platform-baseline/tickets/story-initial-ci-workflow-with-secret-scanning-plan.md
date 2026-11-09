@@ -146,6 +146,10 @@ Observed: lint, test and build failures fail only their own step. A type error a
 - Work moved to feature branch `story/1-2-initial-ci-workflow`, created from `main` at `24e96ec14dcb89aac822f1c47bb138c63db1d492` with the uncommitted changes carried over; story 1.1's commits are unchanged. `origin/main` is at `959f96cec90388fe253f8758073ec4dfc9c67e10`, so story 1.1's two commits are not on GitHub yet.
 - ESLint + Prettier Decision recorded in the epic Notes at the Owner's request; can-explain-it note drafted in Design Notes for the Owner to rewrite.
 
+**Remote CI (2026-11-09):** commits `6d1ee4b`, `481358e`, `fcc68a2` on `story/1-2-initial-ci-workflow`; `main` fast-forwarded on GitHub `959f96c..24e96ec` (story 1.1). PR https://github.com/MaximChernenko/personal-portfolio/pull/1, run `42659272983` (`pull_request`): `Checks` success in 46 s, every step green in order (install, build contracts, env-file check, workflow check, format, lint, typecheck, test 79/79, build), Node v26.13.0; `Secret scan` success in 9 s, gitleaks archive checksum OK, 31 commits scanned, no leaks. Non-blocking warning: Vite reports `vitest.config.ts` as ESM syntax loaded as CommonJS (root `package.json` has no `"type": "module"`); a `.mts` rename would silence it. Merge blocking remains *not verified* (advisory CI).
+
+**Final corrections (2026-11-09, Owner-approved):** `vitest.config.ts` renamed to `vitest.config.mts` (no other references); locally the Vite warning is gone and test (79/79), lint, format and typecheck exit 0. Contribution-log entries for the CI implementation and the review fixes accepted by the Owner. The can-explain-it note stays a Claude-written draft pending the Owner's own wording; the effort row stays pending until the Owner reports hours.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -184,5 +188,5 @@ Can-explain-it (DRAFT by Claude for the Owner to rewrite in their own words; DoD
 - `grep -nE 'uses: [^.].*@' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}'` -- expected: no output
 
 **Manual checks (if no CLI):**
-- Remote: first real GitHub run of `ci.yml` on a normal PR; record date and result here.
+- Remote: first real GitHub run of `ci.yml` on PR #1, 2026-11-09: both jobs passed (see Implementation Notes, "Remote CI").
 - Owner: add the dated ESLint/Biome Decision to the epic Notes (ticket files are not edited by the build).
