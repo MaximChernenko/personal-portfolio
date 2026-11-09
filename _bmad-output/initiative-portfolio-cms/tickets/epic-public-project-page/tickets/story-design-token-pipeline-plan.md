@@ -99,7 +99,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented, not verified*. Every local check passes and the `bmad-build` review is complete (two loops). DoD item 8 counts *implemented* only once the CI checks pass, so the CI run on the PR, including the `tokens` job as its own green check, is still open. No commit has been made.
+Status: *implemented and verified*, not *done*. The `bmad-build` review is complete (two loops). Every acceptance criterion is CI-verifiable, and the named PR check passed (evidence below). The story has no manual or external gates. *Done* needs the Owner's authorization and the merge (DoD item 9).
 
 - `tokens.json` was transcribed from DESIGN.md with a one-off script (not committed): the 21 Dark roles (the 5 Launch effect colours left out), 16 typography roles without `note`, `rounded`, `chamfer`, `borderWidth` without `light-frame`, and all 37 `spacing` entries in DESIGN.md order. `reconciledWith` was then filled by `pnpm tokens:reconcile`. `divergences` records the 5 Launch effect colours (Decision 7).
 - `tokens.json` is read with `yaml.parseDocument(...).toJS({ mapAsMap: true })` after a strict `JSON.parse`. Plain objects reorder integer-like keys (`spacing.4` before `spacing.0.5`), which would break the file-order rule and make reconcile reorder the file.
@@ -117,7 +117,7 @@ Status: *implemented, not verified*. Every local check passes and the `bmad-buil
 - Final run after review loop 2: `pnpm install --frozen-lockfile`, `pnpm test` (109 tests in 3 files, 30 of them in `tooling/tokens.test.mjs`, none skipped), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`, `pnpm check:workflows` and `pnpm build` all pass. The site build emits the SCSS Module as `@media (min-width:720px)` from `breakpoints.$bp-medium` (package-name `@use`) and the `:root,[data-theme=dark]` role block.
 - After loop 1, on the real repo (backed up and restored byte for byte): `dark-ink` changed and `dark-rail` added in DESIGN.md → drift warned about the section, the value and the missing path; after `tokens:reconcile` the value and missing-path warnings remained and the section warning was gone; exit 0 throughout.
 - Manual: `colors.dark-ink` changed to `#ebece9` in `tokens.json` → `tokens:check` exit 1 naming `tokens.css` and `tokens.ts` as stale; `tokens:drift` warned with the path and both values, exit 0. `dark-ink` changed to `#ffffff` in DESIGN.md → `tokens:drift` warned "section(s) changed …: colors" plus the value warning, exit 0. `$color_surface: red;` appended to `page.module.scss` → `tokens:check` exit 1 with `apps/site/app/page.module.scss:18`. All three edits reverted; `git diff` on DESIGN.md is empty and both commands pass again.
-- Not run: the `tokens` job on a GitHub PR.
+- CI on PR #4, run 42679929648, head `0a36ec649b50423c2548fdfa89e1db05fc253f34` (2026-11-09): `Checks` passed (frozen install, contracts build, env-file check, workflow check, format, lint, typecheck, test, build), `Secret scan` passed, and `Tokens` passed as its own check. In `Tokens`, `tokens:check` printed "Token check passed." and `tokens:drift` printed "No DESIGN.md drift." with 0 annotations. CI is advisory on this repository plan (README), so this is not branch protection.
 
 ## Plan Change Log
 
@@ -200,4 +200,4 @@ Iteration 2, lens `quick` (2026-11-09), on the patched tree. No intent_gap or ba
 - A `divergences` entry names one leaf path (`typography.caption.fontSize`). A parent path (`typography.caption`) suppresses nothing, so leaving out a whole role takes one entry per leaf.
 - A stale divergence (the values match again) is not reported, so remove it by hand when DESIGN.md and code converge.
 
-**Verification.** Unit tests cover every row of the I/O matrix plus determinism, the Dark mapping in the committed `tokens.css` and the absence of Light output. Local lint, typecheck, format, workflow check and build pass, and the stale and drift cases were reproduced by hand. Not yet verified: the `tokens` job on a real GitHub PR.
+**Verification.** Unit tests cover every row of the I/O matrix plus determinism, the Dark mapping in the committed `tokens.css` and the absence of Light output. Local lint, typecheck, format, workflow check and build pass, and the stale and drift cases were reproduced by hand. On PR #4, the `Checks`, `Secret scan` and `Tokens` jobs all passed, and `Tokens` ran as its own check.
