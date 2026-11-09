@@ -101,7 +101,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented, not verified* (DoD item 8). Code and local checks pass and the `bmad-build` review (quick lens) has run with its patches applied; the story PR's first `Browser and accessibility` CI run has not happened, and merge blocking stays advisory (README). Nothing is committed.
+Status: *implemented and CI-verified on the story PR; not done* (DoD items 8–9). Local checks pass, the `bmad-build` review (quick lens) ran with its patches applied, and PR #6's CI passed (see "Remote CI"). Merge blocking stays advisory (README), so "blocks the PR" is *implemented, not verified*. Awaiting Owner authorization to merge.
 
 - **Deviation: `@types/node` 26.6.6** added to the root devDependencies (the apps' pin). Playwright's own declarations import `child_process`, `stream` and `fs`, and `playwright.config.ts` uses `node:fs`/`process.env`, so `tsc -p e2e` needs Node types. Also noted in the contribution log.
 - **Lockfile side effect:** adding `@playwright/test` (an optional peer of `next`) collapsed the two `next@16.4.5` peer variants into one; `apps/cms` now resolves the same `next` snapshot as `apps/site` (with the `sass` and `@playwright/test` optional peers). No version changed.
@@ -131,6 +131,19 @@ Status: *implemented, not verified* (DoD item 8). Code and local checks pass and
 - `docs/contribution-log.md`: plan-decision outcome changed to `changed` with the three clarifications.
 
 **Post-review verification (orchestrator, 2026-11-09, Node 26.13.0):** frozen install OK; `format:check`, `lint`, `typecheck`, `test` (115 tests: the browserslist file now has 6), `build`, `check:workflows` all exit 0; `CI=1 pnpm test:e2e` 14 passed. Independent re-run of the WebKit-only probe (temporary `e2e/site/zz-temp-probe.spec.ts`, then deleted): exit 1, `1 failed, 16 passed`, `::error` annotation titled `[site-webkit] › … › TEMP webkit-only probe`. `git diff -- apps/` empty.
+
+**Remote CI (2026-11-09, Owner-authorized Git stage):** commits `c699844` (`ci: add playwright browser and accessibility gates`) and `72ef8c0` (plan) on `story/1-8-browser-and-accessibility-gates`; Lefthook gitleaks found no leaks on either. PR https://github.com/MaximChernenko/personal-portfolio/pull/6, run `42692939759` (`pull_request`, head `72ef8c02b1256fe91b3070f1be2858a995b6590f`): all four jobs success.
+
+| Job | Result | Duration |
+|---|---|---|
+| Checks | success | 65 s |
+| Tokens | success | 23 s |
+| Secret scan | success | 8 s |
+| Browser and accessibility | success | 101 s (steps 97 s) |
+
+Browser job steps: set up Node 8 s, install pnpm 3 s, frozen install 6 s, `pnpm build` 15 s, **Playwright browser install with system deps 41 s**, `pnpm test:e2e` 21 s (Playwright: 14 passed in 20.4 s, 1 worker). Downloaded builds: Chrome for Testing 158.0.8127.18 (plus headless shell), Firefox 159.0, WebKit 27.2. The log shows all 14 tests: `site-` and `cms-` × chromium, firefox, webkit (smoke + axe each), plus the 2 `axe-gate` tests.
+
+Local vs GitHub differences: the browser download took 41 s, well under the 2–3 min estimate in Design Notes; Playwright ran 1 worker on the runner (7 locally), so tests took 20 s instead of ~3.5 s, and the first WebKit test took 5.4 s (cold start). Failure reporting (non-zero exit, `[site-webkit]` annotation, axe rule and element) was verified locally with `CI=1`, the same reporters CI uses; no deliberately failing commit was pushed to GitHub (story 1.2 precedent: no test PRs).
 
 ## Plan Change Log
 
@@ -204,4 +217,4 @@ Pass 1 (2026-11-09, lens `quick`): high 0, medium 0, low 6, false 1, maybe-false
 - Run everything: `pnpm build && pnpm test:e2e`. One file: `pnpm exec playwright test e2e/site/pages.spec.ts`. One engine: `pnpm exec playwright test --project=site-webkit`. Watch it: add `--headed` or `--ui`. Every command needs a fresh `pnpm build`, because the tests run against built output.
 - Reading a CI failure: the job log and the PR annotation give the project (engine), the test and, for axe, one line per rule with its help link and the CSS selector of each element.
 
-**Verification.** All local gates and `pnpm test:e2e` (14 tests) pass. The WebKit-only failure, the missing `alt`, an uncaught page error, a busy port, a missing build and a browserslist typo were each reproduced by hand and failed as specified, then reverted. The GitHub run of the new job and its duration are not yet recorded, and "blocks the PR" stays implemented, not verified, because CI is advisory on this repository plan.
+**Verification.** All local gates and `pnpm test:e2e` (14 tests) pass. The WebKit-only failure, the missing `alt`, an uncaught page error, a busy port, a missing build and a browserslist typo were each reproduced by hand and failed as specified, then reverted. On GitHub, PR #6 ran all 14 tests on the three engines in a 101 s job (41 s of it the browser download); "blocks the PR" stays implemented, not verified, because CI is advisory on this repository plan.
