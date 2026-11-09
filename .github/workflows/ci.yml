@@ -99,6 +99,40 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm tokens:drift
 
+  # Smoke and axe tests on the built site and CMS in the Chromium, Firefox and
+  # WebKit builds bundled with @playwright/test (story 1.8). Browsers are
+  # downloaded on every run (no cache); failures go to the log and annotations.
+  browser-a11y:
+    name: Browser and accessibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Browser and accessibility tests
+        run: pnpm test:e2e
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-24.04

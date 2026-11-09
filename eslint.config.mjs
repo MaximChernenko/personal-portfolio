@@ -139,6 +139,8 @@ export default defineConfig([
     "_bmad-output/",
     ".claude/",
     "tooling/fixtures/",
+    "test-results/",
+    "playwright-report/",
   ]),
   tseslint.configs.recommended,
   ...nextConfigs,
