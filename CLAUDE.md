@@ -31,6 +31,7 @@
 - Run `git status`, then read the complete diff of everything you plan to commit: `git diff`, `git diff --staged`, and the contents of new untracked files.
 - Write the message from that diff, not from the conversation.
 - Split unrelated changes into separate atomic commits. Stage by explicit path, not `git add -A` or `git add .`.
+- The pre-commit hook (Lefthook, `lefthook.yml`) scans staged changes with gitleaks. If it blocks a commit, remove the cause; never bypass it with `--no-verify` or `LEFTHOOK=0`. If gitleaks is missing locally, install it (`brew install gitleaks`) rather than skipping the scan.
 - Never stage secrets, `.env*` files (`.env.example` is fine), credentials, local or temporary files (`.claude/settings.local.json`, logs, build output), or changes unrelated to the request. If any are already staged, unstage them and tell the user.
 
 ### Message format
