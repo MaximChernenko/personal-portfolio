@@ -20,3 +20,4 @@ One row per completed story or spike, added when the Owner marks it done (defini
 
 | Date | Ticket | Planned | Owner active | AI-assisted | Learning and review | Unexpected | Total | External wait | Notes |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-11-09 | 1.1 | — (no per-story estimate; epic 1: 33–60 h) | 0.1 | 0.5 | 0.1 | 0 | 0.7 | 0 days | Owner-reported hours, recorded as given (finer than the 0.5 h rounding). Starter run by the Owner; quick review: 3 patches, 0 deferred. |
