@@ -6,6 +6,12 @@
 - Involve the user only for: authentication or their personal accounts; significant architecture or security decisions; destructive operations or anything touching external infrastructure (push, PRs, repo settings); missing access or permissions.
 - Respect permission prompts; never bypass security controls or use elevated privileges unnecessarily.
 
+## BMAD stories
+
+- After every implementation story, write its Owner Learning Summary in the story plan, as `definition-of-done.md` describes. It is AI-generated learning material: the Owner does not rewrite or approve it, and it never blocks `done`.
+- A story is `done` under `definition-of-done.md` item 9, with the Owner's authorization. Keep *implemented*, *verified* and *done* distinct; never claim branch protection, deployment safety or external security requirements as verified without evidence.
+- Effort tracking is optional: record only hours the Owner reports, never invent them, and never block `done` on them.
+
 ## Git and commits
 
 ### Permissions
@@ -18,6 +24,7 @@
 ### Branches
 
 - Implementation stories are built on a feature branch created from `main` (`story/<epic>-<entry>-<slug>`) and merged through a PR to `main`; never commit story work directly on `main`.
+- After a feature PR is merged and the CI run on `main` passes, delete the merged branch locally and on the remote without asking, once you have verified that every branch commit is in `main` and no uncommitted work would be lost. Never delete `main`, an unmerged branch, or a branch holding unique work.
 
 ### Before committing
 
