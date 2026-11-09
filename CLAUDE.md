@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## Command execution
+
+- Run development commands yourself whenever terminal access permits: installing dev tools and dependencies, format, lint, typecheck, test, build, local verification, debugging, and inspecting git status and diffs. Do not hand the user commands to run.
+- Involve the user only for: authentication or their personal accounts; significant architecture or security decisions; destructive operations or anything touching external infrastructure (push, PRs, repo settings); missing access or permissions.
+- Respect permission prompts; never bypass security controls or use elevated privileges unnecessarily.
+
 ## Git and commits
 
 ### Permissions
@@ -8,6 +14,10 @@
 - "create commit for current changes" is that explicit request: follow "Before committing", stage, write the message(s), and commit without asking the user to pick a message or confirm again. Claude Code's normal permission prompt is the only approval step. Leave anything that must not be staged unstaged and report it afterwards.
 - Never push, amend, rebase, reset, force-push, skip hooks (`--no-verify`), or otherwise rewrite history unless the user explicitly authorizes that specific action.
 - BMAD workflows never commit. This overrides any BMAD skill step that says to commit (e.g. the "Commit" step in `bmad-build`): skip it, leave the changes uncommitted, and tell the user they are ready for review.
+
+### Branches
+
+- Implementation stories are built on a feature branch created from `main` (`story/<epic>-<entry>-<slug>`) and merged through a PR to `main`; never commit story work directly on `main`.
 
 ### Before committing
 
