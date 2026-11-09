@@ -1,4 +1,5 @@
 # personal-portfolio
+
 Personal full-stack portfolio and CMS built with Next.js, Node.js and TypeScript
 
 ## Prerequisites
@@ -8,13 +9,13 @@ Personal full-stack portfolio and CMS built with Next.js, Node.js and TypeScript
 
 ## Workspace
 
-| Unit | Package | Build |
-| --- | --- | --- |
-| `apps/site` | `@portfolio/site` | Next.js static export to `apps/site/out/` |
-| `apps/cms` | `@portfolio/cms` | Next.js |
-| `apps/api` | `@portfolio/api` | `tsc` to `dist/`; `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001) |
-| `packages/contracts` | `@portfolio/contracts` | `tsc` to `dist/` (ESM + `.d.ts`) |
-| `packages/public-ui` | `@portfolio/public-ui` | source-only; `tsc --noEmit` type check |
+| Unit                 | Package                | Build                                                                                   |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `apps/site`          | `@portfolio/site`      | Next.js static export to `apps/site/out/`                                               |
+| `apps/cms`           | `@portfolio/cms`       | Next.js                                                                                 |
+| `apps/api`           | `@portfolio/api`       | `tsc` to `dist/`; `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001) |
+| `packages/contracts` | `@portfolio/contracts` | `tsc` to `dist/` (ESM + `.d.ts`)                                                        |
+| `packages/public-ui` | `@portfolio/public-ui` | source-only; `tsc --noEmit` type check                                                  |
 
 ## Install and build
 
@@ -25,3 +26,49 @@ pnpm build
 ```
 
 `pnpm build` runs `pnpm -r build`, which builds every unit in dependency order. All versions are pinned exactly; after changing a `package.json`, run `pnpm install` and commit the updated `pnpm-lock.yaml`.
+
+## Checks
+
+| Command                | What it does                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm format`          | Formats the repository with Prettier (defaults).                                                                  |
+| `pnpm format:check`    | Fails if any file is not Prettier-formatted.                                                                      |
+| `pnpm lint`            | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
+| `pnpm typecheck`       | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
+| `pnpm test`            | Vitest, once (`vitest run`).                                                                                      |
+| `pnpm build`           | Builds every unit.                                                                                                |
+| `pnpm build:contracts` | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`. |
+| `pnpm check:workflows` | Workflow-hardening check over `.github/workflows/`.                                                               |
+
+### Import boundaries
+
+`pnpm lint` enforces the AD-2 dependency direction. The only permitted edges between units are:
+
+- `apps/site` and `apps/cms` import `packages/public-ui` and `packages/contracts`.
+- `packages/public-ui` and `apps/api` import `packages/contracts`.
+- `packages/contracts` imports no unit.
+
+Every other edge is a lint error, whether written as a package name (`@portfolio/api`) or a relative path (`../../api/src/server`), and the error names the import. `apps/site` and `packages/public-ui` also may not import the editor (`@tiptap/*`) or the auth client (`better-auth*`, `@better-auth/*`). Import cycles fail `import/no-cycle`.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+
+- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, typecheck, test and build, each as its own step.
+- **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
+
+The workflow-hardening check fails any workflow that uses an action not pinned to a full commit SHA, triggers on `pull_request_target`, uses `actions/upload-artifact`, caches anything other than npm or pnpm dependencies through `actions/setup-node`, or does not set `NEXT_TELEMETRY_DISABLED: "1"` at workflow level.
+
+**CI is advisory for now.** The repository plan does not support required status checks, so GitHub does not block a red PR. The rule is: **never merge a red PR**. A branch ruleset requiring both jobs is added once the plan or the repository visibility allows it.
+
+### Optional local secret scan
+
+There is no pre-commit hook. To scan staged changes before committing, install gitleaks (for example `brew install gitleaks`) and run:
+
+```sh
+gitleaks git --pre-commit --staged --redact
+```
+
+To scan the whole history the way CI does: `gitleaks git --redact --verbose --log-opts=HEAD .`
+
+If a scan finds a real secret, rotate it first, then remove it from the branch history before pushing.
