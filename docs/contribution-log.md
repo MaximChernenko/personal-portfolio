@@ -94,3 +94,9 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **Owner decided**: replace the owner-written can-explain-it note with an AI-written Owner Learning Summary after every implementation story, never blocking `done`; make effort tracking optional; define `done` by acceptance criteria, review, applicable gates, no material blocker and Owner authorization; delete merged feature branches automatically after `main` CI passes.
 - **AI proposed**: apply the change in `definition-of-done.md` and `CLAUDE.md` with one supersession clause covering every teach-back requirement in the initiative, epic, story and spike tickets, instead of editing about 40 ticket files; the PRD, architecture and UX documents stay unchanged.
 - **Owner**: pending review.
+
+### 2026-11-09: Pre-commit secret scan with Lefthook
+
+- **Owner decided**: revisit the deferred pre-commit scan; use Lefthook and the existing gitleaks scanner, installed automatically on local setup, failing closed, with no other checks on commit.
+- **AI proposed**: enable Lefthook's own install script in `allowBuilds` instead of a root `prepare` script, because it already skips installation when `CI` is set and never fails `pnpm install`; a small wrapper script that reuses CI's flags (`--redact`, default rules), reads the expected gitleaks version from `ci.yml` and only warns on a mismatch; no `.gitleaks.toml`.
+- **Owner**: pending review.
