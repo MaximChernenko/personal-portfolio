@@ -79,11 +79,12 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `tooling/check-workflows.mjs` covers the five workflow rules and nothing else.
   - Root devDependencies not named in the plan, added because the tools need them: `typescript` 6.0.3 (peer of typescript-eslint), `vite` 8.3.6 (required peer of Vitest 5), `eslint-import-resolver-typescript` 3.10.1 (the TypeScript resolver; 3.10.1 matches eslint-config-next, so both share one eslint-plugin-import instance).
   - `prettier --write` run once over the repository; it reformatted `README.md` (table alignment, blank line after the title) and this log (emphasis style). `CLAUDE.md`, `_bmad/`, `_bmad-output/`, `.claude/`, `skills-lock.json` and `pnpm-lock.yaml` are excluded.
-- **Owner**: pending review.
+- **Owner**: accepted on 2026-11-09 after the review and the first GitHub CI run on PR #1.
 
 ### 2026-11-09: Review fixes and contracts build order
 
 - **AI proposed**:
-  - From the bmad-build quick review: boundary rules also catch `import()` and `require()`; the boundary rules and TypeScript resolver are anchored to the config directory, so linting from a package folder still works; the workflow check compares real paths so it cannot pass without running; ignore lists cover only real build output. Rejected review findings (composite actions, job-level telemetry overrides) were judged out of proportion.
-  - After the Owner flagged it: a `build:contracts` root script and a CI step that builds `packages/contracts` before typecheck and tests, because the package exposes compiled `dist/`. Reproduced the failure with a temporary consumer, then verified the fix from a fresh install.
-- **Owner**: pending review.
+  - From the bmad-build quick review: boundary rules also catch `import()` and `require()`; the boundary rules, the TypeScript resolver and the Next.js `rootDir` setting are anchored to the config directory, so linting from a package folder still works; the workflow check compares real paths so it cannot pass without running; ignore lists cover only real build output. Rejected review findings (local composite actions, job-level telemetry overrides) were judged out of proportion.
+  - The Owner flagged the contracts build order; the AI added a `build:contracts` root script and a CI step that builds `packages/contracts` before typecheck and tests, because the package exposes compiled `dist/`. Reproduced the failure with a temporary consumer, then verified the fix from a fresh install.
+  - After the first GitHub CI run warned that Vite loads `vitest.config.ts` as CommonJS, the Owner approved renaming it to `vitest.config.mts`.
+- **Owner**: accepted on 2026-11-09.
