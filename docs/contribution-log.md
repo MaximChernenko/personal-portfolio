@@ -140,4 +140,4 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Failure output in the CI log and GitHub annotations only (`github` + `list` reporters); traces, screenshots, videos and HTML reports are off, so nothing can be uploaded.
   - `webServer` uses `port` rather than `url`, so any listener on 3100 or 3101 (HTTP or not) stops the run with the port named. The static server's per-request stderr log is ignored to keep the test log readable; a missing `apps/site/out` fails at config load with "run `pnpm build` first", because the static server would otherwise answer 404 until the start-up timeout.
   - `@types/node` 26.6.6 (the apps' pin) added at the root, not named in the plan: Playwright's type declarations and `tsc -p e2e` need Node types.
-- **Owner**: pending review.
+- **Owner**: accepted on 2026-11-09 (merge approval of PR #6) after the bmad-build review and green PR CI, including the documented limitations.

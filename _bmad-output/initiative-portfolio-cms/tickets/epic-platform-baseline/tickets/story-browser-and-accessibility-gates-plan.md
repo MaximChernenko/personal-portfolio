@@ -145,6 +145,10 @@ Browser job steps: set up Node 8 s, install pnpm 3 s, frozen install 6 s, `pnpm 
 
 Local vs GitHub differences: the browser download took 41 s, well under the 2–3 min estimate in Design Notes; Playwright ran 1 worker on the runner (7 locally), so tests took 20 s instead of ~3.5 s, and the first WebKit test took 5.4 s (cold start). Failure reporting (non-zero exit, `[site-webkit]` annotation, axe rule and element) was verified locally with `CI=1`, the same reporters CI uses; no deliberately failing commit was pushed to GitHub (story 1.2 precedent: no test PRs).
 
+Second PR run `42693374104` (`pull_request`, head `36abc5afaac8d848d229c276fa57c89f2741abfa`, after the CI-record commit): all four jobs success. Checks 68 s, Tokens 23 s, Secret scan 7 s, Browser and accessibility 192 s, of which the Playwright browser install took 117 s and `pnpm test:e2e` 28 s (14 passed in 27.6 s, 1 worker). The browser download varies between runs (41 s and 117 s), so the job takes about 1.5–3 min.
+
+- Owner approval (2026-11-09): the implementation, review findings, local verification, PR CI results and documented limitations were accepted, no further code changes were required, and PR #6 was approved for merge.
+
 ## Plan Change Log
 
 ## Review Triage Log
