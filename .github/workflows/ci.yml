@@ -68,6 +68,37 @@ jobs:
       - name: Build
         run: pnpm build
 
+  # Design tokens (AD-17 FE-2): generated files and SCSS duplicates block;
+  # DESIGN.md drift only warns.
+  tokens:
+    name: Tokens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check generated tokens and SCSS duplicates
+        run: pnpm tokens:check
+
+      - name: DESIGN.md drift (warning only)
+        if: ${{ !cancelled() }}
+        run: pnpm tokens:drift
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-24.04

@@ -7,5 +7,8 @@ saveExact: true
 allowBuilds:
   # Runs `lefthook install` on local installs (skipped when CI is set).
   lefthook: true
+  # sass's file watcher; prebuilt binaries ship as optional dependencies and
+  # the build compiles sass's --watch backend only, which no script uses.
+  "@parcel/watcher": false
   sharp: false
   unrs-resolver: false
