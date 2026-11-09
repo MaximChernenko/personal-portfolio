@@ -3,7 +3,7 @@ title: 'Initial CI workflow with secret scanning'
 type: 'chore'
 ticket: '2'
 created: '2026-11-09'
-status: 'built'
+status: done
 baseline_revision: '24e96ec14dcb89aac822f1c47bb138c63db1d492'
 route: 'full'
 route_source: 'auto'
@@ -150,6 +150,13 @@ Observed: lint, test and build failures fail only their own step. A type error a
 
 **Final corrections (2026-11-09, Owner-approved):** `vitest.config.ts` renamed to `vitest.config.mts` (no other references); locally the Vite warning is gone and test (79/79), lint, format and typecheck exit 0. Contribution-log entries for the CI implementation and the review fixes accepted by the Owner. The can-explain-it note stays a Claude-written draft pending the Owner's own wording; the effort row stays pending until the Owner reports hours.
 
+**Completion (2026-11-09):** PR #1 merged into `main` as merge commit `7dfffc8e3af22fc605d66a68f7152b275d3c9895` (`ci: merge story 1.2 initial CI workflow (#1)`), no checks bypassed. Final PR run `42660223005` on `b24989d`: `Checks` and `Secret scan` success, 79/79 tests, 33 commits scanned, no leaks, no Vite warning. Post-merge `push` run on `main` `42660675743`: both jobs success. Local `main` equals the story branch tree; the branch was deleted locally and on GitHub after confirming all its commits are in `main`. The can-explain-it draft was replaced by the Owner Learning Summary below (Owner decision 2026-11-09, `definition-of-done.md`). Effort: not reported; the `effort-log.md` row stays empty and does not block `done`.
+
+Final state per requirement:
+- R1 import boundaries, R2 gates, R4 workflow hardening: *verified* in GitHub CI (PR #1 and `main`). Merge *blocking* is **not verified**: CI is advisory, with no required status checks on this private repository.
+- R3 secrets: CI scan *verified* on GitHub (clean history) and against a planted key locally; only `.env.example` may be tracked (CI step). The pre-commit half is deferred (`deferred-work.md`).
+- Owner authorized `done` on 2026-11-09.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -174,10 +181,41 @@ Why `--log-opts=HEAD`: gitleaks scans only the ancestry of the checked-out commi
 
 Why download gitleaks instead of `gitleaks-action`: no third-party action and no licence question; the checksum check keeps the binary pinned.
 
-Can-explain-it (DRAFT by Claude for the Owner to rewrite in their own words; DoD "Significant or unfamiliar work", AD-22):
-- **How it works.** Every PR runs two GitHub Actions jobs. `checks` installs exactly the locked dependencies, builds `packages/contracts` (its `dist/` is what other units import), then runs the workflow-hardening script, Prettier, ESLint, `tsc`, Vitest and the build, each as its own step so the failing gate is named. ESLint knows the AD-2 diagram as an allow-list: any import from one unit into another that the diagram does not draw, by package name, relative path, `import()` or `require()`, is an error naming the import. `secret-scan` downloads a checksum-verified gitleaks and scans every commit reachable from the PR's merge commit, printing findings with the secret redacted.
-- **Why this way.** ESLint over Biome because Next's own rule set (with jsx-a11y) and mature boundary and cycle rules matter more than speed here. Actions pinned to commit SHAs because a tag can be moved to malicious code; a SHA cannot. No `pull_request_target`, caches or artifacts, because those are the usual ways secrets or untrusted code leak in CI (AD-20, AD-22). gitleaks is downloaded rather than used through its action to avoid another third-party action and its licence terms.
-- **Failure scenarios.** (1) A secret committed and then deleted in a later commit is still caught, because history is scanned, not just the final tree; the fix is rotating the secret and rewriting the branch, since deletion alone leaves it in history. (2) CI is advisory: on this private repo GitHub cannot block a red PR, so the protection is only as good as the "never merge red" rule until a ruleset exists. (3) Lint catches imports, not runtime HTTP calls or bundling; the public-bundle check (story 1.9) covers what lint cannot. (4) A new workflow that adds an unpinned action, a cache or an artifact upload fails `check:workflows`, but a local composite action is not scanned.
+## Owner Learning Summary
+
+> AI-generated learning material, written by Claude (2026-11-09). Not written or approved by the Owner; it does not gate `done`.
+
+**1. What was implemented**
+- `.github/workflows/ci.yml`: two jobs on every PR and every push to `main`. `checks` runs install, `build:contracts`, an env-file check, `check:workflows`, Prettier, ESLint, typecheck, Vitest and build, each as its own step. `secret-scan` runs gitleaks over the git history.
+- `eslint.config.mjs`: one flat config for the whole workspace. typescript-eslint everywhere; Next.js rules (including jsx-a11y and react-hooks) only for `site`, `cms` and `public-ui`; AD-2 import boundaries and `import/no-cycle`; Prettier conflicts switched off.
+- `tooling/check-workflows.mjs`: a small script that parses every workflow file and enforces five rules (SHA-pinned actions, no `pull_request_target`, no artifact upload, no cache beyond npm/pnpm, `NEXT_TELEMETRY_DISABLED=1`).
+- `tooling/*.test.mjs`: 79 Vitest tests that run ESLint and the workflow checker against forbidden and allowed cases.
+- Root scripts (`lint`, `typecheck`, `test`, `format`, `format:check`, `check:workflows`, `build:contracts`) and a `typecheck` script per unit.
+
+**2. How it works**
+- *CI runner.* GitHub starts a fresh Ubuntu VM per job. Nothing carries over between runs (no cache), so every run proves the repo builds from the lockfile alone. `pnpm install --frozen-lockfile` fails if `package.json` and `pnpm-lock.yaml` disagree, so the versions tested are exactly the versions committed.
+- *Why contracts builds first.* `@portfolio/contracts` publishes `dist/` (compiled JS plus `.d.ts`). Other units resolve the package through its `exports` field, which points at `dist/`. On a fresh VM `dist/` does not exist, so `tsc` and Vitest in a consumer would fail with "cannot find module". Building contracts right after install removes that ordering trap. The build step does not depend on it: `pnpm build` runs `pnpm -r build`, which builds units in dependency order, so contracts is always built before the apps.
+- *Import boundaries.* AD-2 is encoded as an allow-list per unit, for example `apps/api` may import only `packages/contracts`. Three rules cover the three ways code can reach another unit: `no-restricted-imports` for package names (`import x from "@portfolio/api"`), `import/no-restricted-paths` for relative paths that cross a unit folder (`../../api/src/server`), and `no-restricted-syntax` for `import()` and `require()`. A violation reads like `apps/site must not import apps/api (AD-2 dependency direction)`.
+- *Secret scanning.* gitleaks matches patterns and high-entropy strings (AWS keys, tokens, private keys) in every commit diff reachable from the checked-out commit (`--log-opts=HEAD`). On a PR that is the merge commit, so every PR commit is scanned, not just the final files. `--redact` replaces the secret with `REDACTED` in the log.
+
+**3. Why this approach**
+- *ESLint over Biome.* Biome is faster, but Next's own rule set and mature boundary and cycle rules mattered more for R7. ESLint 9 rather than 10, because three plugins do not support 10 yet.
+- *SHA-pinned actions.* A tag like `@v7` can be moved by whoever controls the action repository. A 40-character commit SHA cannot. This is the main defence against a compromised third-party action reading the repository or tokens.
+- *No `pull_request_target`, caches or artifacts.* `pull_request_target` runs PR code with the base repository's permissions; caches and artifacts outlive the run and can carry build output or secrets (AD-20, AD-22). With `permissions: contents: read`, the job token can read the repository and nothing else.
+- *gitleaks binary instead of its action.* One fewer third-party action, no licence question, and the download is pinned by SHA-256.
+- *Advisory CI.* Required status checks are unavailable on this private repository's plan, so the rule "never merge a red PR" replaces enforcement for now.
+
+**4. Important details**
+- A secret that is committed and then deleted still fails the scan, because history is scanned. The fix is to rotate the secret first, then rewrite the branch; deleting the line is not enough.
+- Lint sees imports, not runtime behaviour. An HTTP call from `cms` to `api` is allowed by design, and lint cannot prove what ends up in the public bundle; story 1.9's bundle check covers that.
+- `import/no-cycle` crashes on unsaved editor buffers (a plugin bug). `pnpm lint` on files is unaffected.
+- The workflow checker reads `.github/workflows/` only. Local composite actions and job-level env overrides are not scanned (accepted in review as out of proportion).
+- Next build output (`.next/`) contains key-like values. It is gitignored and never cached or uploaded, and must stay that way.
+- No pre-commit hook: a secret can still reach a pushed branch. It is caught on the PR, but by then it must be rotated.
+
+**5. Verification**
+- Passed: all checks locally from a clean install; one injected failure per gate; gitleaks against a key planted in an earlier commit of a throwaway repo (found and redacted); GitHub CI on PR #1 (two runs) and on `main` after the merge, 79/79 tests, no leaks.
+- Not verified: merge blocking (advisory CI, no required checks); the pre-commit scan (deferred).
 
 ## Verification
 
@@ -189,4 +227,4 @@ Can-explain-it (DRAFT by Claude for the Owner to rewrite in their own words; DoD
 
 **Manual checks (if no CLI):**
 - Remote: first real GitHub run of `ci.yml` on PR #1, 2026-11-09: both jobs passed (see Implementation Notes, "Remote CI").
-- Owner: add the dated ESLint/Biome Decision to the epic Notes (ticket files are not edited by the build).
+- ESLint/Biome Decision recorded in the epic Notes on 2026-11-09 at the Owner's request.
