@@ -3,7 +3,7 @@ title: 'Design token pipeline'
 type: 'feature'
 ticket: '2'
 created: '2026-11-09'
-status: 'built'
+status: 'done'
 baseline_revision: '26652a2b4048fa2641e0be5837c0593e242db8d1'
 route: 'full'
 route_source: 'auto'
@@ -99,7 +99,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented and verified*, not *done*. The `bmad-build` review is complete (two loops). Every acceptance criterion is CI-verifiable, and the named PR check passed (evidence below). The story has no manual or external gates. *Done* needs the Owner's authorization and the merge (DoD item 9).
+Status: *done* (DoD item 9). The acceptance criteria are verified in CI on the PR and on `main`, the `bmad-build` review is complete (two loops), the story has no manual or external gates, no material blocker remains, and the Owner authorized completion on 2026-11-09. See Completion below.
 
 - `tokens.json` was transcribed from DESIGN.md with a one-off script (not committed): the 21 Dark roles (the 5 Launch effect colours left out), 16 typography roles without `note`, `rounded`, `chamfer`, `borderWidth` without `light-frame`, and all 37 `spacing` entries in DESIGN.md order. `reconciledWith` was then filled by `pnpm tokens:reconcile`. `divergences` records the 5 Launch effect colours (Decision 7).
 - `tokens.json` is read with `yaml.parseDocument(...).toJS({ mapAsMap: true })` after a strict `JSON.parse`. Plain objects reorder integer-like keys (`spacing.4` before `spacing.0.5`), which would break the file-order rule and make reconcile reorder the file.
@@ -119,6 +119,8 @@ Status: *implemented and verified*, not *done*. The `bmad-build` review is compl
 - Manual: `colors.dark-ink` changed to `#ebece9` in `tokens.json` → `tokens:check` exit 1 naming `tokens.css` and `tokens.ts` as stale; `tokens:drift` warned with the path and both values, exit 0. `dark-ink` changed to `#ffffff` in DESIGN.md → `tokens:drift` warned "section(s) changed …: colors" plus the value warning, exit 0. `$color_surface: red;` appended to `page.module.scss` → `tokens:check` exit 1 with `apps/site/app/page.module.scss:18`. All three edits reverted; `git diff` on DESIGN.md is empty and both commands pass again.
 - CI on PR #4, run 42679929648, head `0a36ec649b50423c2548fdfa89e1db05fc253f34` (2026-11-09): `Checks` passed (frozen install, contracts build, env-file check, workflow check, format, lint, typecheck, test, build), `Secret scan` passed, and `Tokens` passed as its own check. In `Tokens`, `tokens:check` printed "Token check passed." and `tokens:drift` printed "No DESIGN.md drift." with 0 annotations. CI is advisory on this repository plan (README), so this is not branch protection.
 - Owner approval (2026-11-09): the implementation, review results, acceptance-criteria verification and documented limitations were accepted, and PR #4 was approved for merge. Before commit, the Owner asked for one README clarification: component-specific layout values may be defined locally, while shared design-system values always come from the tokens.
+
+**Completion (2026-11-09):** PR #4 was merged into `main` as merge commit `a4b8c6cc1dc785b532b5f35b8c7f656398a6f7fb` (`feat(public-ui): merge design token pipeline (#4)`), pinned to the verified head `c82a38a4c7258cab94bbecd3568aff3637f9fdfe`, with no checks bypassed. The final PR run `42681651333` on `c82a38a` passed `Checks`, `Secret scan` and `Tokens`. The post-merge `push` run on `main`, `42681902565`, passed all three jobs. All four story commits (`179056c`, `0a36ec6`, `a97259c`, `c82a38a`) are in `main`, and the branch tree equalled `main`; the branch was then deleted locally and on GitHub. Effort was not reported, so there is no `effort-log.md` row, which does not block `done`. Merge blocking stays **not verified**: CI is advisory on this repository plan.
 
 ## Plan Change Log
 
