@@ -124,3 +124,20 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 
 - **AI proposed**: the first implementation compared values only from `tokens.json` to DESIGN.md, so a token that exists only in DESIGN.md was never named and `tokens:reconcile` silenced it (review finding). Fix: drift also walks DESIGN.md's compared sections and warns for each path missing from `tokens.json`, independently of the hashes; `light-*` keys, typography `note` and the `effects` section are skipped in code; the 5 Launch effect colours are recorded as `divergences` with a reason; only a divergence with a non-empty `reason` suppresses a warning. Held review patches applied in the same pass: `/*` and `*/` rejected in values, `.sass` files scanned for duplicates, README wording.
 - **Owner**: decided (Decision 7, 2026-11-09): patch in place, no revert.
+
+## Story 1.8: Browser and accessibility gates
+
+### 2026-11-09: Plan decisions
+
+- **AI proposed**: in the plan, Python's standard-library HTTP server for the static site (alternative: pinned `serve` 14.2.7), `next start` for the CMS, one dedicated CI job, no browser caching, no extra test infrastructure.
+- **Owner**: changed on 2026-11-09 (plan approval), adding three clarifications: declared support (browserslist) is not the tested matrix (bundled Chromium, Firefox and WebKit on desktop only); shared test code stays page-agnostic, every run starts its own servers and a busy port fails the run; README and the axe helper say axe is not a complete WCAG 2.2 AA audit. Merge blocking stays advisory, as in story 1.2.
+
+### 2026-11-09: Browser and accessibility gates (implementation)
+
+- **AI proposed**:
+  - One root `.browserslistrc`. `tooling/browserslist.test.mjs` proves discovery with Next's own `getSupportedBrowsers`, loaded from each app, instead of a standalone `browserslist` dependency, and fails when Next would silently fall back to its default targets.
+  - axe tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`; axe-core has no `wcag22a` tag. Only `serious` and `critical` impacts fail.
+  - Failure output in the CI log and GitHub annotations only (`github` + `list` reporters); traces, screenshots, videos and HTML reports are off, so nothing can be uploaded.
+  - `webServer` uses `port` rather than `url`, so any listener on 3100 or 3101 (HTTP or not) stops the run with the port named. The static server's per-request stderr log is ignored to keep the test log readable; a missing `apps/site/out` fails at config load with "run `pnpm build` first", because the static server would otherwise answer 404 until the start-up timeout.
+  - `@types/node` 26.6.6 (the apps' pin) added at the root, not named in the plan: Playwright's type declarations and `tsc -p e2e` need Node types.
+- **Owner**: pending review.

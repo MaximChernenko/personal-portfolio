@@ -37,6 +37,7 @@ pnpm build
 | `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
 | `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
 | `pnpm test`             | Vitest, once (`vitest run`).                                                                                      |
+| `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                       |
 | `pnpm build`            | Builds every unit.                                                                                                |
 | `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`. |
 | `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                               |
@@ -82,11 +83,41 @@ Reconciling never hides a value mismatch or a missing token: the path comparison
 
 - **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, typecheck, test and build, each as its own step.
 - **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
+- **Browser and accessibility**: frozen install, `pnpm build`, a download of Playwright's bundled Chromium, Firefox and WebKit with their system libraries (no cache, so on every run), then `pnpm test:e2e`. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
 
 The workflow-hardening check fails any workflow that uses an action not pinned to a full commit SHA, triggers on `pull_request_target`, uses `actions/upload-artifact`, caches anything other than npm or pnpm dependencies through `actions/setup-node`, or does not set `NEXT_TELEMETRY_DISABLED: "1"` at workflow level.
 
 **CI is advisory for now.** The repository plan does not support required status checks, so GitHub does not block a red PR. The rule is: **never merge a red PR**. A branch ruleset requiring the jobs is added once the plan or the repository visibility allows it.
+
+### Browser and accessibility
+
+**Supported browsers** are declared once, in the root `.browserslistrc` (last two major versions of Chrome, Edge, Firefox, Safari, iOS Safari and Chrome for Android). Both Next apps find it through Next's own browserslist lookup, which walks up from the app to the root; `tooling/browserslist.test.mjs` fails if Next would fall back to its default targets, for example after a typo in the file. The resolved versions come from the caniuse data bundled with Next, so they move only when Next is upgraded.
+
+**Declared support is not the tested matrix.** `.browserslistrc` sets what Next compiles for. Playwright tests only the Chromium, Firefox and WebKit builds bundled with the pinned `@playwright/test`, on desktop (Linux in CI). That proves the pages work in one build of each engine family, not in older releases, branded Chrome, Edge or Safari, or real mobile browsers.
+
+`playwright.config.ts` serves the built site with Python's standard-library HTTP server on `127.0.0.1:3100` and the built CMS with `next start` on `127.0.0.1:3101`. Every run starts its own servers: if anything already listens on either port, the run stops and names the port. Each page runs on three engine projects per app (`site-chromium`, `site-firefox`, `site-webkit`, `cms-chromium`, `cms-firefox`, `cms-webkit`):
+
+- a smoke test: HTTP 200, `html[lang]` set, a non-empty title, exactly one `main` landmark, no uncaught page error (`e2e/support/page-health.ts`), plus that page's own expectations;
+- an axe test (`e2e/support/axe.ts`) with the WCAG 2.0, 2.1 and 2.2 A and AA tags plus `best-practice`. Only `serious` and `critical` violations fail; the message lists impact, rule id, help text, help URL and each element's CSS target.
+
+The `axe-gate` project (Chromium) checks the axe helper itself on fixed fixtures.
+
+**axe is an automated subset, not a WCAG 2.2 AA audit.** Keyboard, screen-reader and both-theme checks stay manual, as the PRD requires.
+
+Page tests live in `e2e/site/pages.spec.ts` and `e2e/cms/pages.spec.ts`: add a page to the file's `PAGES` list, and put page-specific expectations in that file, never in `e2e/support/`. Assert real content, not scaffold text. Under the Definition of Done, CMS screens other than critical flows need one engine plus axe.
+
+Run locally:
+
+```sh
+pnpm exec playwright install   # once, and after a Playwright upgrade
+pnpm build                     # the tests run against the built apps
+pnpm test:e2e
+```
+
+Every Playwright command needs `pnpm build` first, even one that selects only some projects (`--project=axe-gate`, `--project=cms-*`) or only lists tests (`--list`): the config stops when `apps/site/out/index.html` is missing, and both servers start for every project selection.
+
+Merge blocking follows the advisory-CI rule above: a failing test fails the job, and a red PR is never merged, but GitHub does not enforce it. "Blocks the PR" is therefore implemented, not verified.
 
 ### Pre-commit secret scan
 

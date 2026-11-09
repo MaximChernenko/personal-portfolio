@@ -1,0 +1,10 @@
+# Supported browsers (AD-17 NFR-COMPAT-1), read by both Next apps through
+# Next's bundled browserslist, which walks up from each app to this file.
+# This declares compile targets only; Playwright tests the engines bundled
+# with @playwright/test (see README "Browser and accessibility").
+last 2 Chrome major versions
+last 2 Edge major versions
+last 2 Firefox major versions
+last 2 Safari major versions
+last 2 iOS major versions
+last 2 ChromeAndroid major versions

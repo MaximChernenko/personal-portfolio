@@ -19,3 +19,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Playwright output (never committed or uploaded)
+test-results/
+playwright-report/
+
