@@ -5,5 +5,7 @@ packages:
 saveExact: true
 
 allowBuilds:
+  # Runs `lefthook install` on local installs (skipped when CI is set).
+  lefthook: true
   sharp: false
   unrs-resolver: false

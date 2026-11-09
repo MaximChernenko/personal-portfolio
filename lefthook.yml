@@ -1,0 +1,7 @@
+# Shared Git hooks, installed by `pnpm install` (lefthook's postinstall; skipped
+# when CI is set). Only a secret scan runs on commit; lint, types, tests and
+# build stay in CI.
+pre-commit:
+  jobs:
+    - name: secret-scan
+      run: sh tooling/pre-commit-secret-scan.sh
