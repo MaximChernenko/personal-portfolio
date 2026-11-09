@@ -88,3 +88,9 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The Owner flagged the contracts build order; the AI added a `build:contracts` root script and a CI step that builds `packages/contracts` before typecheck and tests, because the package exposes compiled `dist/`. Reproduced the failure with a temporary consumer, then verified the fix from a fresh install.
   - After the first GitHub CI run warned that Vite loads `vitest.config.ts` as CommonJS, the Owner approved renaming it to `vitest.config.mts`.
 - **Owner**: accepted on 2026-11-09.
+
+### 2026-11-09: Completion rules and Owner Learning Summary
+
+- **Owner decided**: replace the owner-written can-explain-it note with an AI-written Owner Learning Summary after every implementation story, never blocking `done`; make effort tracking optional; define `done` by acceptance criteria, review, applicable gates, no material blocker and Owner authorization; delete merged feature branches automatically after `main` CI passes.
+- **AI proposed**: apply the change in `definition-of-done.md` and `CLAUDE.md` with one supersession clause covering every teach-back requirement in the initiative, epic, story and spike tickets, instead of editing about 40 ticket files; the PRD, architecture and UX documents stay unchanged.
+- **Owner**: pending review.
