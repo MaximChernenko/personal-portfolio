@@ -11,7 +11,7 @@ One entry per significant decision, newest story last.
 - **Owner**: `accepted`, `changed` (what changed), `rejected` (why), or `pending review`.
 - **Notes**: optional context, such as deviations or follow-ups.
 
-Entries marked *pending review* were written by the AI during implementation. The Owner sets the outcome when reviewing the story.
+Entries marked _pending review_ were written by the AI during implementation. The Owner sets the outcome when reviewing the story.
 
 ## Story 1: Minimal workspace with unit boundaries
 
@@ -53,3 +53,38 @@ Entries marked *pending review* were written by the AI during implementation. Th
   - `contracts` and `public-ui` placeholder entry points are an empty module (`export {}`), so no product code is introduced.
 - **Owner**: accepted on 2026-11-09 after the bmad-build review and a final diff check.
 - **Notes**: unresolved: the review found `packages/public-ui` sets `jsx: react-jsx` but declares no `react` or `@types/react`. This was rejected for this story and must be resolved by the first story that adds a component.
+
+## Story 2: Initial CI workflow with secret scanning
+
+### 2026-11-09: Linter and formatter
+
+- **AI proposed**: three options, recommending (a) ESLint 9 with eslint-config-next, typescript-eslint and eslint-plugin-import, with no formatter gate yet; (b) Biome; (c) option (a) plus Prettier with a `format:check` CI step. Biome was judged weaker: no Next.js rule set, only partial jsx-a11y coverage, riskier import-boundary and cycle checks for R7. ESLint 10 was ruled out because `eslint-plugin-import`, `eslint-plugin-react` and `eslint-plugin-jsx-a11y` support ESLint up to 9 only.
+- **Owner**: changed on 2026-11-09 (plan approval): chose (c), adding Prettier (defaults, with `eslint-config-prettier`). The dated Decision was recorded in the epic Notes at the Owner's request.
+
+### 2026-11-09: Advisory CI instead of merge blocking
+
+- **AI proposed**: the repository is private on a plan without required status checks, so CI cannot block a merge. CI stays advisory, the README states the rule "never merge a red PR", and a branch ruleset is added once the plan or visibility allows it.
+- **Owner**: accepted on 2026-11-09 (plan approval). Until the ruleset exists, R1–R2's "blocks merge" is _implemented, not verified_.
+
+### 2026-11-09: No pre-commit hook
+
+- **AI proposed**: the draft plan followed R4 and included a local gitleaks pre-commit hook for the "before commit" half.
+- **Owner**: changed. No hook: an unmanaged hook is not portable and no hook manager is wanted now. The pre-commit scan is deferred (recorded in `deferred-work.md`), and the README documents an optional manual staged scan. gitleaks is verified locally in a throwaway repository instead of dedicated test PRs.
+
+### 2026-11-09: CI workflow (implementation)
+
+- **AI proposed**:
+  - `.github/workflows/ci.yml` with two jobs. `checks` runs each gate as its own step; `secret-scan` downloads gitleaks 8.30.1, verifies the archive against a SHA-256 pinned in the workflow (taken from the release checksums file), and runs `gitleaks git --redact --verbose --log-opts=HEAD`. Actions are pinned by commit SHA (`actions/checkout` v7.0.1, `actions/setup-node` v7.1.0), checkout does not persist credentials, and setup-node's automatic package-manager cache is turned off.
+  - Import boundaries implemented as the full AD-2 allow-list (every edge outside the diagram is forbidden), so `cms → site` and `public-ui → site` are also rejected besides the edges R1 names. Package-name imports use `no-restricted-imports`; relative-path imports use `import/no-restricted-paths`.
+  - `tooling/check-workflows.mjs` covers the five workflow rules and nothing else.
+  - Root devDependencies not named in the plan, added because the tools need them: `typescript` 6.0.3 (peer of typescript-eslint), `vite` 8.3.6 (required peer of Vitest 5), `eslint-import-resolver-typescript` 3.10.1 (the TypeScript resolver; 3.10.1 matches eslint-config-next, so both share one eslint-plugin-import instance).
+  - `prettier --write` run once over the repository; it reformatted `README.md` (table alignment, blank line after the title) and this log (emphasis style). `CLAUDE.md`, `_bmad/`, `_bmad-output/`, `.claude/`, `skills-lock.json` and `pnpm-lock.yaml` are excluded.
+- **Owner**: accepted on 2026-11-09 after the review and the first GitHub CI run on PR #1.
+
+### 2026-11-09: Review fixes and contracts build order
+
+- **AI proposed**:
+  - From the bmad-build quick review: boundary rules also catch `import()` and `require()`; the boundary rules, the TypeScript resolver and the Next.js `rootDir` setting are anchored to the config directory, so linting from a package folder still works; the workflow check compares real paths so it cannot pass without running; ignore lists cover only real build output. Rejected review findings (local composite actions, job-level telemetry overrides) were judged out of proportion.
+  - The Owner flagged the contracts build order; the AI added a `build:contracts` root script and a CI step that builds `packages/contracts` before typecheck and tests, because the package exposes compiled `dist/`. Reproduced the failure with a temporary consumer, then verified the fix from a fresh install.
+  - After the first GitHub CI run warned that Vite loads `vitest.config.ts` as CommonJS, the Owner approved renaming it to `vitest.config.mts`.
+- **Owner**: accepted on 2026-11-09.

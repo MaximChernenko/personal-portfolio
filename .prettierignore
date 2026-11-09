@@ -1,0 +1,13 @@
+# Tool-owned or human-owned content, not formatted by Prettier
+_bmad/
+_bmad-output/
+.claude/
+CLAUDE.md
+skills-lock.json
+pnpm-lock.yaml
+
+# Build output and generated files
+apps/*/.next/
+apps/*/out/
+**/dist/
+apps/*/next-env.d.ts
