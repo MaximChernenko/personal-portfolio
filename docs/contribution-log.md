@@ -118,7 +118,7 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The duplicate scan covers `.scss` and `.sass` files under `apps/` and `packages/` and also includes the generated `$bp-*` names, so a hand-written `$bp-medium` is caught too.
   - `sass` 1.106.1 pinned as an `apps/site` devDependency (released 2026-10-21; newer 1.107/1.108 releases were days old). Its optional `@parcel/watcher` dependency has a build script; it is denied in `allowBuilds` because prebuilt binaries ship as optional dependencies and only sass's `--watch` uses it.
   - Next.js 16 (Turbopack) resolved `@use "@portfolio/public-ui/breakpoints.scss"` through the package `exports` with no `sassOptions` change.
-- **Owner**: pending review.
+- **Owner**: accepted on 2026-11-09 (merge approval of PR #4) after the bmad-build review and green PR CI, including the documented limitations. One change before commit: the README now says shared design-system values always come from the tokens, while a genuinely component-specific layout value may be defined locally.
 
 ### 2026-11-09: DESIGN.md-only tokens warn (review loop 1)
 
