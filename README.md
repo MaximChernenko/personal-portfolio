@@ -6,6 +6,7 @@ Personal full-stack portfolio and CMS built with Next.js, Node.js and TypeScript
 
 - Node.js 26.13.0, selected by `.nvmrc`. With nvm: `nvm install` once, then `nvm use` in the repo root.
 - pnpm 12.18.0. Corepack is not bundled with Node 25+, so install it into the Node 26 global packages: `npm install -g pnpm@12.18.0`.
+- gitleaks 8.30.1, required by the pre-commit hook (macOS: `brew install gitleaks`).
 
 ## Workspace
 
@@ -61,13 +62,17 @@ The workflow-hardening check fails any workflow that uses an action not pinned t
 
 **CI is advisory for now.** The repository plan does not support required status checks, so GitHub does not block a red PR. The rule is: **never merge a red PR**. A branch ruleset requiring both jobs is added once the plan or the repository visibility allows it.
 
-### Optional local secret scan
+### Pre-commit secret scan
 
-There is no pre-commit hook. To scan staged changes before committing, install gitleaks (for example `brew install gitleaks`) and run:
+`pnpm install` installs the shared Git hooks from `lefthook.yml` (through Lefthook's install script; it is skipped when `CI` is set). The only pre-commit job runs `tooling/pre-commit-secret-scan.sh`, which scans the staged changes with gitleaks using the same flags as CI (`--redact`, default rules). It blocks the commit when:
 
-```sh
-gitleaks git --pre-commit --staged --redact
-```
+- gitleaks finds a possible secret (values are printed as `REDACTED`);
+- gitleaks is not installed (the message names the version CI uses);
+- gitleaks fails for any other reason.
+
+It warns when the local gitleaks version differs from the one in `.github/workflows/ci.yml`. Lint, typecheck, tests and build do not run on commit; CI runs them. The CI secret scan stays as an independent check.
+
+If the hook is missing in an existing clone (for example, it was cloned before the hook existed and `pnpm install` had nothing to do), run `pnpm exec lefthook install`. Do not bypass the hook (`--no-verify` or `LEFTHOOK=0`).
 
 To scan the whole history the way CI does: `gitleaks git --redact --verbose --log-opts=HEAD .`
 
