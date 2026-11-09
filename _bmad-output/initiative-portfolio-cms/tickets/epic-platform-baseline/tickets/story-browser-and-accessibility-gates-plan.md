@@ -3,7 +3,7 @@ title: 'Browser and accessibility gates'
 type: 'chore'
 ticket: '8'
 created: '2026-11-09'
-status: 'built'
+status: 'done'
 baseline_revision: '0297bb7d79cbc469a1ee0772c0b919896cc6cf33'
 route: 'full'
 route_source: 'auto'
@@ -101,7 +101,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented and CI-verified on the story PR; not done* (DoD items 8–9). Local checks pass, the `bmad-build` review (quick lens) ran with its patches applied, and PR #6's CI passed (see "Remote CI"). Merge blocking stays advisory (README), so "blocks the PR" is *implemented, not verified*. Awaiting Owner authorization to merge.
+Status: *done* (DoD item 9). The acceptance criteria are verified locally and in CI on the PR and on `main`, the `bmad-build` review is complete, the story has no manual or external gates beyond the recorded local checks, no material blocker remains, and the Owner authorized completion on 2026-11-09. Merge blocking stays advisory (README), so "blocks the PR" remains *implemented, not verified*. See Completion below.
 
 - **Deviation: `@types/node` 26.6.6** added to the root devDependencies (the apps' pin). Playwright's own declarations import `child_process`, `stream` and `fs`, and `playwright.config.ts` uses `node:fs`/`process.env`, so `tsc -p e2e` needs Node types. Also noted in the contribution log.
 - **Lockfile side effect:** adding `@playwright/test` (an optional peer of `next`) collapsed the two `next@16.4.5` peer variants into one; `apps/cms` now resolves the same `next` snapshot as `apps/site` (with the `sass` and `@playwright/test` optional peers). No version changed.
@@ -148,6 +148,8 @@ Local vs GitHub differences: the browser download took 41 s, well under the 2–
 Second PR run `42693374104` (`pull_request`, head `36abc5afaac8d848d229c276fa57c89f2741abfa`, after the CI-record commit): all four jobs success. Checks 68 s, Tokens 23 s, Secret scan 7 s, Browser and accessibility 192 s, of which the Playwright browser install took 117 s and `pnpm test:e2e` 28 s (14 passed in 27.6 s, 1 worker). The browser download varies between runs (41 s and 117 s), so the job takes about 1.5–3 min.
 
 - Owner approval (2026-11-09): the implementation, review findings, local verification, PR CI results and documented limitations were accepted, no further code changes were required, and PR #6 was approved for merge.
+
+**Completion (2026-11-09):** PR #6 was merged into `main` as merge commit `6e65289baa5a85425067572a6219ff87277eef90` (`ci: merge playwright browser and accessibility gates (#6)`), pinned to the verified head `159acdb91d71955d6c6652b6e0f10fb41b7f9fe2`, with no checks bypassed. The final PR run `42696208220` on that head: Checks, Tokens, Secret scan and Browser and accessibility all success (browser job 117 s). The post-merge `push` run on `main`, `42696586988`: all four jobs success; Browser and accessibility 125 s, of which the browser install took 54 s and `pnpm test:e2e` 27 s (14 passed in 26.5 s). All four branch commits (`c699844`, `72ef8c0`, `36abc5a`, `159acdb`) are in `main`; the branch was deleted locally and on GitHub. Effort: not reported; the `effort-log.md` row stays empty and does not block `done`.
 
 ## Plan Change Log
 
