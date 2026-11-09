@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./tokens": "./tokens/tokens.ts",
+    "./tokens.css": "./tokens/tokens.css",
+    "./breakpoints.scss": "./tokens/_breakpoints.scss"
   },
   "scripts": {
     "build": "tsc --noEmit",

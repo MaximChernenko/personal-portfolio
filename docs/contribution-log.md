@@ -100,3 +100,27 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **Owner decided**: revisit the deferred pre-commit scan; use Lefthook and the existing gitleaks scanner, installed automatically on local setup, failing closed, with no other checks on commit.
 - **AI proposed**: enable Lefthook's own install script in `allowBuilds` instead of a root `prepare` script, because it already skips installation when `CI` is set and never fails `pnpm install`; a small wrapper script that reuses CI's flags (`--redact`, default rules), reads the expected gitleaks version from `ci.yml` and only warns on a mismatch; no `.gitleaks.toml`.
 - **Owner**: pending review.
+
+## Story 6.2: Design token pipeline
+
+### 2026-11-09: Plan decisions
+
+- **AI proposed**: in the plan, options for breakpoints, the SCSS proof, font stacks, the duplicate-scan scope and how reconcile treats value mismatches.
+- **Owner**: decided on 2026-11-09 (plan approval): breakpoints as a third generated file `_breakpoints.scss`, not custom properties (1a); prove now that Next.js compiles an SCSS Module from package-name imports, on the existing scaffold page (2a); `fontStacks` with system fallbacks, referenced by typography through `var(--font-*)` (3a); generated SCSS excluded from the duplicate scan; reconcile rewrites only the hashes and never hides a value mismatch.
+
+### 2026-11-09: Token pipeline (implementation)
+
+- **AI proposed**:
+  - `tooling/tokens.mjs`, one script with `generate`, `check`, `drift` and `reconcile`. It reads `tokens.json` order-preserving through `yaml`'s document API, because `JSON.parse` moves integer-like keys (`spacing.4`) in front of `spacing.0.5`, which would break both the "output follows tokens.json order" rule and reconcile's rewrite of the file.
+  - Typography keeps the DESIGN.md family name (`"fontFamily": "Fira Sans"`), so drift compares it by path without a divergence; the generator resolves it to the `fontStacks` entry that starts with that family and emits `var(--font-text)`.
+  - Font stack fallbacks (AI choice, not specified by DESIGN.md): display `'Avenir Next Condensed', 'Arial Narrow', sans-serif`; text `system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif`; mono `ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace`.
+  - Validation also rejects unknown sections, `light-*` keys, and values containing `;`, `{`, `}`, `<`, `>`, `\`, a newline, `/*` or `*/`. This blocks the obvious ways a value could end its declaration or comment out the rest of `tokens.css`; it is not a full CSS value parser.
+  - The duplicate scan covers `.scss` and `.sass` files under `apps/` and `packages/` and also includes the generated `$bp-*` names, so a hand-written `$bp-medium` is caught too.
+  - `sass` 1.106.1 pinned as an `apps/site` devDependency (released 2026-10-21; newer 1.107/1.108 releases were days old). Its optional `@parcel/watcher` dependency has a build script; it is denied in `allowBuilds` because prebuilt binaries ship as optional dependencies and only sass's `--watch` uses it.
+  - Next.js 16 (Turbopack) resolved `@use "@portfolio/public-ui/breakpoints.scss"` through the package `exports` with no `sassOptions` change.
+- **Owner**: pending review.
+
+### 2026-11-09: DESIGN.md-only tokens warn (review loop 1)
+
+- **AI proposed**: the first implementation compared values only from `tokens.json` to DESIGN.md, so a token that exists only in DESIGN.md was never named and `tokens:reconcile` silenced it (review finding). Fix: drift also walks DESIGN.md's compared sections and warns for each path missing from `tokens.json`, independently of the hashes; `light-*` keys, typography `note` and the `effects` section are skipped in code; the 5 Launch effect colours are recorded as `divergences` with a reason; only a divergence with a non-empty `reason` suppresses a warning. Held review patches applied in the same pass: `/*` and `*/` rejected in values, `.sass` files scanned for duplicates, README wording.
+- **Owner**: decided (Decision 7, 2026-11-09): patch in place, no revert.

@@ -30,16 +30,20 @@ pnpm build
 
 ## Checks
 
-| Command                | What it does                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pnpm format`          | Formats the repository with Prettier (defaults).                                                                  |
-| `pnpm format:check`    | Fails if any file is not Prettier-formatted.                                                                      |
-| `pnpm lint`            | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
-| `pnpm typecheck`       | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
-| `pnpm test`            | Vitest, once (`vitest run`).                                                                                      |
-| `pnpm build`           | Builds every unit.                                                                                                |
-| `pnpm build:contracts` | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`. |
-| `pnpm check:workflows` | Workflow-hardening check over `.github/workflows/`.                                                               |
+| Command                 | What it does                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm format`           | Formats the repository with Prettier (defaults).                                                                  |
+| `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                      |
+| `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
+| `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
+| `pnpm test`             | Vitest, once (`vitest run`).                                                                                      |
+| `pnpm build`            | Builds every unit.                                                                                                |
+| `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`. |
+| `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                               |
+| `pnpm tokens`           | Regenerates `tokens.css`, `tokens.ts` and `_breakpoints.scss` from `tokens.json`.                                 |
+| `pnpm tokens:check`     | Fails if a generated token file is stale or missing, or a hand-written SCSS variable reuses a token name.         |
+| `pnpm tokens:drift`     | Warns (never fails) where DESIGN.md differs from `tokens.json`.                                                   |
+| `pnpm tokens:reconcile` | Records the current DESIGN.md token sections as reviewed (rewrites the `reconciledWith` hashes only).             |
 
 ### Import boundaries
 
@@ -51,16 +55,38 @@ pnpm build
 
 Every other edge is a lint error, whether written as a package name (`@portfolio/api`) or a relative path (`../../api/src/server`), and the error names the import. `apps/site` and `packages/public-ui` also may not import the editor (`@tiptap/*`) or the auth client (`better-auth*`, `@better-auth/*`). Import cycles fail `import/no-cycle`.
 
+### Design tokens
+
+`packages/public-ui/tokens/tokens.json` is the only place a design value is written (AD-17 FE-2). Shared design-system values (colours, type, spacing, borders, breakpoints) always come from the tokens; a genuinely component-specific layout value, such as one component's grid column width, may be defined locally in that component's styles. Its token sections mirror the DESIGN.md frontmatter by path (`colors.dark-surface`, `spacing.4`); `fontStacks` adds system fallbacks behind each DESIGN.md family. MVP scope: Dark colours, typography, spacing, chamfer, border widths and radius; no Light theme and no effects.
+
+`pnpm tokens` writes three committed files next to it. Never edit them by hand.
+
+- `tokens.css`: every value except the `spacing.bp-*` breakpoints as a custom property under `:root` (`--color-dark-surface`, `--type-body-font-size`, `--space-0_5`), plus the Dark role mapping under `:root, [data-theme="dark"]` (`--color-surface: var(--color-dark-surface)`). Components use the roles. `apps/site` imports it once in its root layout as `@portfolio/public-ui/tokens.css`.
+- `_breakpoints.scss`: the `spacing.bp-*` breakpoints as SCSS variables, because media queries cannot read custom properties. Use it with `@use "@portfolio/public-ui/breakpoints.scss";` and `breakpoints.$bp-medium`.
+- `tokens.ts`: the raw values, exported as `tokens` from `@portfolio/public-ui`.
+
+Names are `--{prefix}-{path}` with the prefixes `color`, `type`, `space`, `chamfer`, `border-width`, `radius` and `font`; camelCase becomes kebab-case and `.` becomes `_`. Hand-written SCSS must not define a variable with a token name (`$color-surface` or `$color_surface`); use the custom property instead.
+
+To change a value: edit `tokens.json`, run `pnpm tokens`, commit all four files.
+
+When DESIGN.md changes, `pnpm tokens:drift` warns with the changed section(s), every token path whose value differs, and every DESIGN.md token path missing from `tokens.json` (except `light-*` keys, typography `note` and the `effects` section, which are out of MVP scope). To reconcile:
+
+1. Update or add the values in `tokens.json` to match, or, where code deliberately differs or leaves a DESIGN.md token out (such as the five Launch-only effect colours), add a `divergences` entry: `{ "path": "colors.dark-ink", "reason": "..." }`. Each entry names one leaf path (`typography.caption.fontSize`); a parent path (`typography.caption`) suppresses nothing.
+2. Run `pnpm tokens:reconcile` to record the reviewed DESIGN.md sections, then `pnpm tokens`.
+
+Reconciling never hides a value mismatch or a missing token: the path comparison ignores the hashes, so it keeps warning until the values match or a divergence with a non-empty reason is recorded.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
 
 - **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, typecheck, test and build, each as its own step.
+- **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
 
 The workflow-hardening check fails any workflow that uses an action not pinned to a full commit SHA, triggers on `pull_request_target`, uses `actions/upload-artifact`, caches anything other than npm or pnpm dependencies through `actions/setup-node`, or does not set `NEXT_TELEMETRY_DISABLED: "1"` at workflow level.
 
-**CI is advisory for now.** The repository plan does not support required status checks, so GitHub does not block a red PR. The rule is: **never merge a red PR**. A branch ruleset requiring both jobs is added once the plan or the repository visibility allows it.
+**CI is advisory for now.** The repository plan does not support required status checks, so GitHub does not block a red PR. The rule is: **never merge a red PR**. A branch ruleset requiring the jobs is added once the plan or the repository visibility allows it.
 
 ### Pre-commit secret scan
 

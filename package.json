@@ -10,7 +10,11 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:workflows": "node tooling/check-workflows.mjs"
+    "check:workflows": "node tooling/check-workflows.mjs",
+    "tokens": "node tooling/tokens.mjs generate",
+    "tokens:check": "node tooling/tokens.mjs check",
+    "tokens:drift": "node tooling/tokens.mjs drift",
+    "tokens:reconcile": "node tooling/tokens.mjs reconcile"
   },
   "devDependencies": {
     "eslint": "9.39.5",

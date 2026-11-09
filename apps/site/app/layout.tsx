@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@portfolio/public-ui/tokens.css";
 
 export const metadata: Metadata = {
   title: "Portfolio",
