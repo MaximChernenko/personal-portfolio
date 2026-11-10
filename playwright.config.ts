@@ -66,7 +66,11 @@ export default defineConfig({
   webServer: [
     {
       name: "site",
-      command: `python3 -m http.server 3100 --bind 127.0.0.1 --directory ${SITE_OUT}`,
+      // Python's standard-library server, as `python3 -m http.server` but with
+      // a listen backlog of 128 instead of 5: parallel workers overflowed the
+      // backlog, and macOS resets the overflow, so a page could load without
+      // its stylesheet.
+      command: `python3 -c "import functools, http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.ThreadingHTTPServer(('127.0.0.1', 3100), functools.partial(h.SimpleHTTPRequestHandler, directory='${SITE_OUT}')).serve_forever()"`,
       port: 3100,
       reuseExistingServer: false,
       // Python logs every request to stderr; keep the test log readable.

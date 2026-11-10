@@ -54,7 +54,7 @@ const UNSUPPORTED_THEMES = ["light"];
 const COMPARED_SECTIONS = Object.keys(PREFIXES).filter(
   (s) => s !== "fontStacks",
 );
-const SCAN_ROOTS = ["apps", "packages"];
+export const SCAN_ROOTS = ["apps", "packages"];
 const SKIP_DIRS = new Set(["node_modules", ".next", "out", "dist", ".git"]);
 
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
@@ -337,14 +337,19 @@ export function checkGenerated(root, files) {
 }
 
 // Blanks comments but keeps line numbers; one pass, so whichever comment starts
-// first wins (`// see /*` is a line comment).
-function stripComments(text) {
+// first wins (`// see /*` is a line comment). Also used by motion-lint.mjs.
+export function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (comment) =>
     comment.replace(/[^\n]/g, " "),
   );
 }
 
-function scssFiles(dir, root, skip) {
+/**
+ * Lists style files under dir whose names match `pattern` (default: Sass), as
+ * root-relative paths with `/`, sorted; build output, dependencies and `skip`
+ * paths are left out. Also used by motion-lint.mjs.
+ */
+export function styleFiles(dir, root, skip, pattern = /\.s[ac]ss$/) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -357,10 +362,12 @@ function scssFiles(dir, root, skip) {
     .flatMap((entry) => {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        return SKIP_DIRS.has(entry.name) ? [] : scssFiles(full, root, skip);
+        return SKIP_DIRS.has(entry.name)
+          ? []
+          : styleFiles(full, root, skip, pattern);
       }
       const shown = path.relative(root, full).split(path.sep).join("/");
-      return /\.s[ac]ss$/.test(entry.name) && !skip.has(shown) ? [shown] : [];
+      return pattern.test(entry.name) && !skip.has(shown) ? [shown] : [];
     });
 }
 
@@ -374,7 +381,7 @@ export function findScssDuplicates(root, names, skip = Object.values(OUTPUTS)) {
   const skipped = new Set(skip);
   const found = [];
   for (const file of SCAN_ROOTS.flatMap((dir) =>
-    scssFiles(path.join(root, dir), root, skipped),
+    styleFiles(path.join(root, dir), root, skipped),
   )) {
     const lines = stripComments(
       readFileSync(path.join(root, file), "utf8"),

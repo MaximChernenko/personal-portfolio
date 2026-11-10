@@ -1,0 +1,58 @@
+/* Shared floor for the public site (and later the CMS): a minimal reset, the
+   page ground, the focus ring and a visually-hidden utility. Import it once,
+   after tokens.css, as `@portfolio/public-ui/base.css`. Dark only (MVP). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--type-body-font-family);
+  font-size: var(--type-body-font-size);
+  font-weight: var(--type-body-font-weight);
+  line-height: var(--type-body-line-height);
+  letter-spacing: var(--type-body-letter-spacing);
+}
+
+:where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure, blockquote) {
+  margin: 0;
+}
+
+/* Focus ring (DESIGN.md Focus ring): 2px focus outline at 3px offset on every
+   interactive element. Chamfers are drawn on pseudo-elements, so nothing clips
+   it. */
+:focus-visible {
+  outline: var(--border-width-focus) solid var(--color-focus);
+  outline-offset: var(--border-width-focus-offset);
+}
+
+/* The skip-link target receives focus only as a landing point, not as a
+   control; the outline would frame the whole page. */
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

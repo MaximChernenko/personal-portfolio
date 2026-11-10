@@ -7,16 +7,27 @@
     ".": "./src/index.ts",
     "./tokens": "./tokens/tokens.ts",
     "./tokens.css": "./tokens/tokens.css",
+    "./base.css": "./src/styles/base.css",
     "./breakpoints.scss": "./tokens/_breakpoints.scss"
+  },
+  "imports": {
+    "#components/*": "./src/components/*/index.ts",
+    "#tokens": "./tokens/tokens.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@portfolio/contracts": "workspace:*"
+    "@portfolio/contracts": "workspace:*",
+    "clsx": "2.1.1"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
   },
   "devDependencies": {
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
     "typescript": "6.0.3"
   }
 }

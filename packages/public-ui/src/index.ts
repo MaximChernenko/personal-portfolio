@@ -1,2 +1,27 @@
-// Public components and compositions land in later stories.
-export { tokens, type Tokens } from "../tokens/tokens";
+// Public components and compositions. Server Components only: no client
+// JavaScript. Every label is a prop; the apps hold the strings.
+export { tokens, type Tokens } from "#tokens";
+export {
+  MAIN_CONTENT_ID,
+  SkipLink,
+  type SkipLinkProps,
+} from "#components/skip-link";
+export {
+  SiteHeader,
+  type SiteHeaderNavItem,
+  type SiteHeaderProps,
+} from "#components/site-header";
+export { TickScale, type TickScaleProps } from "#components/tick-scale";
+export { TitleBand, type TitleBandProps } from "#components/title-band";
+export {
+  SiteFooter,
+  type SiteFooterContact,
+  type SiteFooterLink,
+  type SiteFooterProps,
+} from "#components/site-footer";
+export {
+  HomePage,
+  type HomeContact,
+  type HomeContactRow,
+  type HomePageProps,
+} from "#components/home-page";

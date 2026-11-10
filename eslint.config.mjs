@@ -164,6 +164,7 @@ export default defineConfig([
           project: [
             `${ROOT}/apps/*/tsconfig.json`,
             `${ROOT}/packages/*/tsconfig.json`,
+            `${ROOT}/e2e/tsconfig.json`,
           ],
         },
       },
