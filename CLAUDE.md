@@ -6,11 +6,26 @@
 - Involve the user only for: authentication or their personal accounts; significant architecture or security decisions; destructive operations or anything touching external infrastructure (push, PRs, repo settings); missing access or permissions.
 - Respect permission prompts; never bypass security controls or use elevated privileges unnecessarily.
 
+## Local verification
+
+Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1–2 s each, and the full three-engine `test:e2e` takes under 10 s. What costs is tool calls, long output and screenshots read into context, so scope those, not the fast gates.
+
+- **While iterating**, run only what covers the change: one fast gate per call is fine, or `pnpm exec playwright test --project=site-chromium e2e/site/<spec>.ts` after `pnpm --filter @portfolio/<app> build`. Playwright serves the built output, and the CMS server needs an existing `apps/cms/.next`.
+- **Once the code is stable**, run the full gate as one command in CI order, and read only the failing step's output:
+  `pnpm build:contracts && pnpm format:check && pnpm lint && pnpm lint:motion && pnpm typecheck && pnpm test && pnpm build && pnpm tokens:check && pnpm check:workflows && pnpm test:e2e`
+- **After a later change**, rerun the gate. Rerun Playwright when the change could affect browser behaviour, rendering, accessibility or the e2e environment, wherever the file lives. That includes markup, styles, tokens, page content, specs and their helpers, `playwright.config.ts`, and build, dependency or browser-target changes. Skip it only when the change demonstrably cannot reach a served page or the test run, for example documentation, BMAD plans, unit tests alone, or CI-only tooling. Redo a manual or visual check only if the change alters what it observed.
+- **Reuse a result** only while the files it covers are unchanged since it ran and you saw its output. Someone else's "passed" is not evidence.
+- **Visual iteration:** screenshot one engine at the one or two viewports the change affects, and batch all shots into one browser launch. Take the full viewport set the story names once, for the Owner review, from the shipped build.
+- **No repeat setup:** run `pnpm install` only after `package.json` or `pnpm-lock.yaml` changes. Run `playwright install` only when a browser is reported missing. Don't re-read files or re-explore the repo when their contents are already in context.
+- **Record verification once:** list the final commands and their results on the final tree, not a log of every run.
+- CI runs every job on every PR and push to `main`, and the gitleaks pre-commit hook runs on every commit. Local scoping never replaces or weakens either.
+
 ## BMAD stories
 
 - After every implementation story, write its Owner Learning Summary in the story plan, as `definition-of-done.md` describes. It is AI-generated learning material: the Owner does not rewrite or approve it, and it never blocks `done`.
 - A story is `done` under `definition-of-done.md` item 9, with the Owner's authorization. Keep *implemented*, *verified* and *done* distinct; never claim branch protection, deployment safety or external security requirements as verified without evidence.
 - Effort tracking is optional: record only hours the Owner reports, never invent them, and never block `done` on them.
+- `bmad-build` verification follows "Local verification" above. The implementer runs the plan's `## Verification` commands once, on the stable tree. In Review, reuse those results while the reviewed tree is unchanged. When step 4 says to re-run Verification after patches, rerun only what the patches affect: the fast gate always; Playwright, screenshots and manual checks only under the rules above. Run extra tests when a finding needs evidence. Reviewers stay inspection-only.
 
 ## Frontend conventions
 
