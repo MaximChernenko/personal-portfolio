@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { clsx } from "clsx";
 import "@portfolio/public-ui/tokens.css";
 import "@portfolio/public-ui/base.css";
 import { SiteFooter, SiteHeader, SkipLink } from "@portfolio/public-ui";
+import { displayFont, monoFont, textFont } from "./brand-fonts";
 import {
   HOME_HREF,
   footerContact,
@@ -18,10 +20,18 @@ export const metadata: Metadata = {
 };
 
 // The persistent public shell: every page renders between the header and the
-// footer, after the skip link.
+// footer, after the skip link. The font variables sit on <html> because
+// tokens.css resolves its font stacks on :root.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={clsx(
+        displayFont.variable,
+        textFont.variable,
+        monoFont.variable,
+      )}
+    >
       <body>
         <SkipLink label={labels.skipLink} />
         <SiteHeader

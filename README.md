@@ -59,7 +59,7 @@ Every other edge is a lint error, whether written as a package name (`@portfolio
 
 ### Design tokens
 
-`packages/public-ui/tokens/tokens.json` is the only place a design value is written (AD-17 FE-2). Shared design-system values (colours, type, spacing, borders, breakpoints) always come from the tokens; a genuinely component-specific layout value, such as one component's grid column width, may be defined locally in that component's styles. Its token sections mirror the DESIGN.md frontmatter by path (`colors.dark-surface`, `spacing.4`); `fontStacks` adds system fallbacks behind each DESIGN.md family. MVP scope: Dark colours, typography, spacing, chamfer, border widths and radius; no Light theme and no effects.
+`packages/public-ui/tokens/tokens.json` is the only place a design value is written (AD-17 FE-2). Shared design-system values (colours, type, spacing, borders, breakpoints) always come from the tokens; a genuinely component-specific layout value, such as one component's grid column width, may be defined locally in that component's styles. Its token sections mirror the DESIGN.md frontmatter by path (`colors.dark-surface`, `spacing.4`); `fontStacks` adds system fallbacks behind each DESIGN.md family, after the self-hosted face's variable (see Brand fonts). MVP scope: Dark colours, typography, spacing, chamfer, border widths and radius; no Light theme and no effects.
 
 `pnpm tokens` writes three committed files next to it. Never edit them by hand.
 
@@ -77,6 +77,12 @@ When DESIGN.md changes, `pnpm tokens:drift` warns with the changed section(s), e
 2. Run `pnpm tokens:reconcile` to record the reviewed DESIGN.md sections, then `pnpm tokens`.
 
 Reconciling never hides a value mismatch or a missing token: the path comparison ignores the hashes, so it keeps warning until the values match or a divergence with a non-empty reason is recorded.
+
+### Brand fonts
+
+The public site self-hosts the brand faces of the font verdict: Fira Sans Extra Condensed 800, Fira Sans 400 and 600, and Martian Mono 500–600 at width 87.5, as four WOFF2 files in `apps/site/app/fonts/`. They are subset to Latin, Latin Extended-A, Cyrillic and ₴, and licensed under the SIL Open Font License 1.1; each family's licence (`OFL-fira.txt`, `OFL-martian-mono.txt`) and the provenance (source commit, hashes, generation commands) sit beside the files in `apps/site/app/fonts/README.md`. No font is loaded from another host.
+
+`apps/site/app/brand-fonts.ts` loads them with one `next/font/local` call per family; only Fira Sans Extra Condensed 800 is preloaded. next/font renames each family, so the faces are reached through CSS variables: the root layout puts the variable classes on `<html>`, and each `fontStacks` entry starts with its variable, for example `var(--font-face-text, 'Fira Sans'), system-ui, …`. Components keep using the `--type-*` tokens. Where the variables are absent (any page that uses `tokens.css` without these classes, such as a future CMS screen), the stack falls back to the family name and the system fonts.
 
 ### Public UI components
 
