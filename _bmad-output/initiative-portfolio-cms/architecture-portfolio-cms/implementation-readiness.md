@@ -1,7 +1,7 @@
 ---
 title: "Implementation Planning readiness and consolidated handoffs — Portfolio CMS"
 date: 2026-11-06
-updated: 2026-11-07
+updated: 2026-11-10
 basis: architecture-portfolio-cms.md (final, conditional; Simplification applied 2026-11-07) + .memlog.md + .working/simplification-2026-11-07.md
 ---
 
@@ -23,7 +23,7 @@ basis: architecture-portfolio-cms.md (final, conditional; Simplification applied
 |---|---|---|---|
 | Monorepo skeleton, tooling, CI gates (lint, types, import boundaries, accessibility baseline, secret scan) | **Ready** | Scaffold with the Stack's starter overrides (no Tailwind, no Cache Components) | — |
 | `packages/contracts` (draft and publish tiers, rich-text tree, ProblemCode registry, export schema version, visibility-status mapping) | **Ready** | Yes | Rich-text editor round-trip: SP-F4a before relying on the long-term schema |
-| Design tokens + SCSS Modules + `public-ui` static components (dark) | **Ready** | Yes | Fonts: licence + glyph coverage (SP-F3); CSP-dependent head scripts: V1 (CSP options) / SP-F3 |
+| Design tokens + SCSS Modules + `public-ui` static components (dark) | **Ready** | Yes | Fonts: licence + glyph coverage (font verdict 6.11); CSP-dependent head scripts: V1 (CSP options) / SP-F3 |
 | Data model + migrations for Project (Kysely, real PostgreSQL integration tests) | **Ready** | Yes | `kysely-codegen` fit (CI regeneration check; fallback defined) |
 | Lifecycle API (Draft, Save, Publish transaction, Pending Changes, Discard; ETag (`db_epoch`, `edit_version`), 412 reasons, 428) | **Ready** | Yes | — (editor conflict presentation: UX-H9, simplified) |
 | Auth (Better Auth + security context + gate) | **Conditional** | SP-A3 go/no-go itself and contract/schema design | **SP-A3 go/no-go** (A3-1..A3-4, A3-20, A3-21, A3-22), **V3** (SP-A1, SP-A2). Failure of A3-1..A3-4 or A3-20 reopens AU-1. The rest of SP-A3 is epic 7's regression suite (story 7.11), required before epic 7 counts as verified |

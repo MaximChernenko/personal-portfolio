@@ -12,7 +12,7 @@ risk: medium
 
 ## Description
 
-apps/site builds a static export from the public export (a fixture in CI). Owns the token pipeline (tokens.json -> generated tokens.css and tokens.ts with a CI regeneration check, FE-2) and Dark-only public-ui components in SCSS Modules: basic persistent header and navigation, the Project page, a static Homepage, localized not-found pages, and L1 locale routing with the Language Switch and English Fallback (SP-7 suite permanent; PRD-H8 limitation). Decides locale and theme preference storage together; head scripts and fonts proven by SP-F3 against the SP-F1 CSP result; initial JS measured by SP-F2; no CMS code in public bundles; cross-browser Playwright on the public pages. Built from a fixture bundle in CI; served publicly once epic 9 publishes it.
+apps/site builds a static export from the public export (a fixture in CI). Owns the token pipeline (tokens.json -> generated tokens.css and tokens.ts with a CI regeneration check, FE-2) and Dark-only public-ui components in SCSS Modules: basic persistent header and navigation, the Project page, a static Homepage, localized not-found pages, and L1 locale routing with the Language Switch and English Fallback (SP-7 suite permanent; PRD-H8 limitation). Decides locale and theme preference storage together; head scripts proven by SP-F3 against the V1 CSP result (2.1) and fonts settled by the font verdict spike (11); initial JS measured by SP-F2; no CMS code in public bundles; cross-browser Playwright on the public pages. Built from a fixture bundle in CI; served publicly once epic 9 publishes it.
 
 ## Outcome
 
@@ -39,7 +39,7 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
 ## Constraints
 
 - SCSS Modules plus CSS custom properties; `@use`/`@forward` only; no Tailwind or runtime CSS-in-JS (AD-17).
-- Self-hosted fonts via `next/font/local` after licence and Cyrillic glyph checks (AD-17, SP-F3).
+- Self-hosted fonts via `next/font/local` after licence and Cyrillic glyph checks (AD-17, font verdict 6.11).
 - packages/public-ui renders render models only and fetches nothing (AD-2).
 - Every story in this epic carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07); significant or unfamiliar work adds a "can explain it" note (C1, architecture Consistency Conventions).
 
@@ -47,7 +47,7 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
 
 - Implemented: a static export builds from a fixture export with the Project page, a static Homepage, header and navigation, localized 404s, L1 routing, the Language Switch and English Fallback; the token pipeline and its CI check exist.
 - The SP-7 locale-routing suite passes and stays permanent (no flash, Back/Forward, query and fragment kept, no-JS, previous-session preference, explicit URL wins).
-- SP-F3 and SP-F2 results recorded; no CMS module in public bundles; zero serious/critical axe violations on three engines.
+- SP-F3, font verdict (11) and SP-F2 results recorded; no CMS module in public bundles; zero serious/critical axe violations on three engines.
 - Staging-verified (separate criterion): the page is served from a real site-sync deployment once epic 9 publishes it (9.17 preflight, 9.13 staging verification).
 
 ## Boundaries
@@ -67,6 +67,12 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
 - Assumption: locale and theme preference storage (cookie vs localStorage) is decided together inside the SP-F3 spike story (architecture Deferred).
 - Waits on epic-platform-baseline because: Project render-model v1 and path functions.
 - Waits on epic-publishing-hosting-validation because: the V1 CSP result (2.1), for head scripts only; components proceed.
-- Gates: SP-7 (permanent); SP-F2 (measurement); SP-F3 (none has run; see architecture Validation Gates).
+- Gates: SP-7 (permanent); SP-F2 (measurement); SP-F3 and the font verdict (11) (none has run; see architecture Validation Gates).
 - Decision: 2026-11-07, Owner. Tracer bullet is entry 1 (Project page from a fixture bundle), proving the static-export-from-bundle path before styling and locales.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Tracer 6.1 builds from a fixture export validated by Zod and its export schema version instead of a digest-checked bundle (criteria back to `refined: false`); SP-F3 (6.3) waits on V1 (2.1) instead of SP-F1.
+- Decision: 2026-11-10, Owner (REPLAN by Sofia). The font decisions (approved families, weights and styles, licences, self-hosting format, Unicode coverage, delivery shape, bytes, preloading) are split out of SP-F3 (6.3) into the font verdict spike (11), which needs no CSP, hosting or 6.1 result because self-hosted fonts are same-origin; SP-F3 keeps the head scripts, CSP and preference storage and its prerequisites 6.1 and V1 (2.1). 6.10 waits on 11 and 6.4. SP-F3's 6 h cap is split 4 h / 2 h, so the initiative's spike total is unchanged. Intended order: 6.4, 11, 10, then the Homepage typography and visual fidelity revisited with the production fonts.
+- Note: 2026-11-10. Owner decision: the architecture spine (AD-17 status and font rule, Validation Gates: SP-F3 row narrowed, new font verdict row) and `implementation-readiness.md` (fonts row) now assign the font checks to the font verdict (11), through a `bmad-architecture` reference update; the self-hosted font architecture is unchanged and no ADR was added.
+- Decision: 2026-11-10, Owner. The Homepage typography and responsive-composition review against V2 in the production fonts, with small typography corrections, belongs to 6.10 (its criterion 4); no separate story.
+- Decision: 2026-11-10, Owner. 6.6 does not wait on 6.10: sharing `apps/site/app/layout.tsx` is not a functional dependency; both keep their existing prerequisites. Not to be re-raised without new evidence.
+- Decision: 2026-11-10, Owner. The Work index stays deferred (`deferred-work.md`, from 6.4 Q1); no ticket is created or refined until the Project page dependency chain is ready.
+- Decision: 2026-11-10, Owner. The font verdict (11) stays focused: families, licences, weights and styles, Latin and Ukrainian Cyrillic coverage, self-hosting formats and practical delivery, as concise source-backed evidence; no extra experiments or documents; the implementation is 10.

@@ -3,7 +3,7 @@ id: 9
 type: story
 title: "Refactor sweep"
 parent: epic-public-project-page
-after: [1, 2, 3, 4, 5, 6, 7, 8]
+after: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]
 refined: true
 hitl: false
 risk: low
