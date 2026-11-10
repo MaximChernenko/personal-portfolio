@@ -1,0 +1,41 @@
+@use "../../styles/geometry";
+
+// Secondary button on surface-raised (DESIGN.md Skip link), placed over the
+// header's top-left corner while focused.
+.skipLink {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised),
+    $width: var(--border-width-hairline)
+  );
+
+  position: absolute;
+  z-index: 10;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-target);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-ink);
+  font-family: var(--type-nav-font-family);
+  font-size: var(--type-nav-font-size);
+  font-weight: var(--type-nav-font-weight);
+  line-height: var(--type-nav-line-height);
+  letter-spacing: var(--type-nav-letter-spacing);
+  text-decoration: none;
+  text-transform: uppercase;
+
+  // Visually hidden until focused; nothing is clipped while it shows.
+  &:not(:focus) {
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

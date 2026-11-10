@@ -1,0 +1,32 @@
+// Shared type treatments composed from the typography tokens.
+
+// label-mono: Martian Mono at 87.5% width, uppercase (DESIGN.md typography).
+@mixin label-mono {
+  font-family: var(--type-label-mono-font-family);
+  font-size: var(--type-label-mono-font-size);
+  font-weight: var(--type-label-mono-font-weight);
+  line-height: var(--type-label-mono-line-height);
+  letter-spacing: var(--type-label-mono-letter-spacing);
+  font-stretch: 87.5%;
+  text-transform: uppercase;
+}
+
+// A `data` link in the given text role ("body", "body-sm") at weight 600,
+// underlined in data at 50% (DESIGN.md Colors: links are never colour-only),
+// and a 44px target.
+@mixin data-link($role) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-target);
+  color: var(--color-data);
+  font-family: var(--type-#{$role}-font-family);
+  font-size: var(--type-#{$role}-font-size);
+  font-weight: 600;
+  line-height: var(--type-#{$role}-line-height);
+  letter-spacing: var(--type-#{$role}-letter-spacing);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,17 @@
+// Page-frame helpers shared by full-bleed parts (header, rules, band, footer):
+// their background runs edge to edge while their content lines up with the
+// page-max column.
+
+// The distance from a full-width box's edge to the page-max content column,
+// never less than $gutter. Percentages resolve against the containing block,
+// so use it only on boxes that span the full viewport width.
+@function content-inset-size($gutter) {
+  @return max(
+    #{$gutter},
+    calc((100% - var(--space-page-max)) / 2 + #{$gutter})
+  );
+}
+
+@mixin content-inset($gutter) {
+  padding-inline: content-inset-size($gutter);
+}

@@ -12,6 +12,30 @@
 - A story is `done` under `definition-of-done.md` item 9, with the Owner's authorization. Keep *implemented*, *verified* and *done* distinct; never claim branch protection, deployment safety or external security requirements as verified without evidence.
 - Effort tracking is optional: record only hours the Owner reports, never invent them, and never block `done` on them.
 
+## Frontend conventions
+
+### Class names
+
+- Compose conditional or multiple CSS Module classes with `clsx` (`clsx(styles.a, isB && styles.b)`). A single static class is just `className={styles.a}`.
+- No template-literal or array-join class strings, no custom `cn()` helper, no `tailwind-merge` or other class utilities.
+
+### Imports
+
+- `./…` only for files in the same directory. No `../…` imports in TypeScript.
+- Across directories inside one unit, use that unit's alias:
+  - `packages/public-ui`: package.json subpath imports, `#components/<folder>` and `#tokens`. These are used instead of tsconfig `paths` because apps compile its source, and only package.json imports resolve the same way under TypeScript, Turbopack and Node in every consumer.
+  - `apps/*`: the tsconfig alias `@/*`.
+  - `e2e`: the tsconfig alias `@e2e/*`.
+- Across workspace packages, import public package exports only (`@portfolio/public-ui`, `@portfolio/public-ui/tokens`), never another package's files by path. Add a `workspace:*` dependency when a unit starts consuming a package.
+- Add an alias only when code needs it. Never use one to bypass the AD-2 import boundaries or `import/no-cycle` in `eslint.config.mjs`.
+- Exception: Sass `@use` stays relative (`../../styles/geometry`), because Turbopack's Sass resolver does not read package.json subpath imports.
+
+### Component entry points and layout
+
+- React components live in `packages/public-ui/src/components/<kebab-folder>/`: `Component.tsx`, `Component.module.scss` and an `index.ts` that names the component and its public types (`export { X, type XProps } from "./X";`). Inside the folder, import files directly with `./…`.
+- `packages/public-ui/src/index.ts` re-exports the public components and types by name from `#components/<folder>`. Consumers import from `@portfolio/public-ui` only, never from a component file.
+- Named exports only. No `export *`, no nested barrels, no layers such as `atoms/`, `organisms/` or `features/`. Shared styles, mixins and non-component files (`styles/`, `styles.d.ts`) stay outside `components/`.
+
 ## Git and commits
 
 ### Permissions

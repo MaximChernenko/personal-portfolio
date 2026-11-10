@@ -35,6 +35,7 @@ pnpm build
 | `pnpm format`           | Formats the repository with Prettier (defaults).                                                                  |
 | `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                      |
 | `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
+| `pnpm lint:motion`      | Fails on any motion declared in hand-written styles (see "No decorative motion").                                 |
 | `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
 | `pnpm test`             | Vitest, once (`vitest run`).                                                                                      |
 | `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                       |
@@ -77,11 +78,32 @@ When DESIGN.md changes, `pnpm tokens:drift` warns with the changed section(s), e
 
 Reconciling never hides a value mismatch or a missing token: the path comparison ignores the hashes, so it keeps warning until the values match or a divergence with a non-empty reason is recorded.
 
+### Public UI components
+
+`packages/public-ui` holds the public site's components as React Server Components with SCSS Modules on the token custom properties. Each lives in `src/components/<folder>/` with an `index.ts`. They ship no client JavaScript, take every label as a prop, and are exported from `@portfolio/public-ui` (conventions: `CLAUDE.md`, "Frontend conventions"):
+
+| Component    | What it renders                                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `SkipLink`   | First focusable element; hidden until focused, then a secondary button that moves to `main` (`MAIN_CONTENT_ID`).                   |
+| `SiteHeader` | `banner` with the identity link (monogram + name, as text) and a Primary `nav` of page cells and actions. One 72px row from 720px. |
+| `TickScale`  | Decorative measurement scale (`aria-hidden`): full-bleed rule with majors inset to the content column, or inline beside a label.   |
+| `TitleBand`  | Full-bleed band with the statement in `heading-band`; renders a `p`, or an `h1` for the slim Project variant.                      |
+| `SiteFooter` | `contentinfo` with the contact group the header's Contact link jumps to.                                                           |
+| `HomePage`   | The static Homepage: tick rule, H1 name, title band with the professional title, lede and Contact plate.                           |
+
+`@portfolio/public-ui/base.css` is the shared floor (reset, page ground, focus ring, `.visually-hidden`); `apps/site` imports it once after `tokens.css`. Shared Sass mixins live in `packages/public-ui/src/styles/`: `_geometry.scss` (chamfers drawn with `clip-path` on pseudo-elements only, so focus rings are never clipped; tick scales), `_layout.scss` and `_type.scss`.
+
+`apps/site/app/site-identity.ts` is the one place the Owner's public identity (name, monogram, professional title, lede, contact links) and the English UI strings live. Change content there, never in a component. A contact channel left out disappears from every page, and the header renders only navigation items with real destinations.
+
+### No decorative motion
+
+`pnpm lint:motion` (`tooling/motion-lint.mjs`) scans hand-written `.scss`, `.sass` and `.css` files under `apps/` and `packages/` (build output, dependencies and generated token files are skipped) and fails with `file:line` and the property for any `transition*`, `animation*` (vendor-prefixed too), `@keyframes` or `scroll-behavior: smooth`. Every declaration counts, including `none` resets. A functional exception goes in its `ALLOWLIST` with a file, property and reason; the list is empty at the MVP. `e2e/site/motion.spec.ts` checks the result in all three engines: on every public page, every element and `::before`/`::after` computes `animation-name: none` and a `0s` transition duration.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
 
-- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, typecheck, test and build, each as its own step.
+- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test and build, each as its own step.
 - **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
 - **Browser and accessibility**: frozen install, `pnpm build`, a download of Playwright's bundled Chromium, Firefox and WebKit with their system libraries (no cache, so on every run), then `pnpm test:e2e`. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
@@ -96,7 +118,7 @@ The workflow-hardening check fails any workflow that uses an action not pinned t
 
 **Declared support is not the tested matrix.** `.browserslistrc` sets what Next compiles for. Playwright tests only the Chromium, Firefox and WebKit builds bundled with the pinned `@playwright/test`, on desktop (Linux in CI). That proves the pages work in one build of each engine family, not in older releases, branded Chrome, Edge or Safari, or real mobile browsers.
 
-`playwright.config.ts` serves the built site with Python's standard-library HTTP server on `127.0.0.1:3100` and the built CMS with `next start` on `127.0.0.1:3101`. Every run starts its own servers: if anything already listens on either port, the run stops and names the port. Each page runs on three engine projects per app (`site-chromium`, `site-firefox`, `site-webkit`, `cms-chromium`, `cms-firefox`, `cms-webkit`):
+`playwright.config.ts` serves the built site with Python's standard-library HTTP server on `127.0.0.1:3100` (started with a listen backlog of 128 instead of `python3 -m http.server`'s 5, which parallel workers overflowed) and the built CMS with `next start` on `127.0.0.1:3101`. Every run starts its own servers: if anything already listens on either port, the run stops and names the port. Each page runs on three engine projects per app (`site-chromium`, `site-firefox`, `site-webkit`, `cms-chromium`, `cms-firefox`, `cms-webkit`):
 
 - a smoke test: HTTP 200, `html[lang]` set, a non-empty title, exactly one `main` landmark, no uncaught page error (`e2e/support/page-health.ts`), plus that page's own expectations;
 - an axe test (`e2e/support/axe.ts`) with the WCAG 2.0, 2.1 and 2.2 A and AA tags plus `best-practice`. Only `serious` and `critical` violations fail; the message lists impact, rule id, help text, help URL and each element's CSS target.
@@ -105,7 +127,9 @@ The `axe-gate` project (Chromium) checks the axe helper itself on fixed fixtures
 
 **axe is an automated subset, not a WCAG 2.2 AA audit.** Keyboard, screen-reader and both-theme checks stay manual, as the PRD requires.
 
-Page tests live in `e2e/site/pages.spec.ts` and `e2e/cms/pages.spec.ts`: add a page to the file's `PAGES` list, and put page-specific expectations in that file, never in `e2e/support/`. Assert real content, not scaffold text. Under the Definition of Done, CMS screens other than critical flows need one engine plus axe.
+Public pages are listed once in `e2e/site/pages.ts` (`PAGES`); `pages.spec.ts` (smoke and axe), `header.spec.ts` (header, navigation and Homepage: blocked enhancements, link integrity, no JavaScript, keyboard and focus ring, 320px reflow and text spacing, the 360px first viewport) and `motion.spec.ts` run over it, so a new page is added there. CMS pages are listed in `e2e/cms/pages.spec.ts`. Page-specific expectations go in spec files beside these, never in `e2e/support/`. Assert real content, not scaffold text. Under the Definition of Done, CMS screens other than critical flows need one engine plus axe.
+
+Keyboard tests press `Alt+Tab` in WebKit on macOS, where WebKit follows Safari's default of skipping links on Tab; everywhere else (including CI on Linux) they press Tab.
 
 Run locally:
 

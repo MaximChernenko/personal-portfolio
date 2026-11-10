@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       "tooling/**/*.test.mjs",
       "{apps,packages}/*/src/**/*.test.{ts,tsx}",
+      "apps/*/app/**/*.test.{ts,tsx}",
     ],
     exclude: ["**/node_modules/**", "tooling/fixtures/**"],
     // The import-boundary tests run ESLint with the TypeScript import resolver.

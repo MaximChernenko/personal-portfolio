@@ -1,6 +1,7 @@
 # Epic 6 — Public Project page rendered as a static release. DRAFT 2026-11-07 for Owner review.
 # Every entry has refine = true. Staging verification happens when epic 9's site-sync deploys a real build (9.17, 9.13).
 # Amended 2026-11-07 (REPLAN, Owner-approved Simplification): fixture export validated by Zod and export schema version (no digest); SP-F1 -> V1 (2.1).
+# Amended 2026-11-10 (REPLAN, Owner decision): font decisions split out of SP-F3 (6.3) into the font verdict spike (11); 10 waits on 11 and 4; 11 and 10 follow 4 in build order.
 
 [[entry]]
 id = 2
@@ -27,6 +28,31 @@ risk = "low"
 refine = true
 
 [[entry]]
+id = 11
+type = "spike"
+title = "Font verdict: which font files are self-hosted, and how are they delivered?"
+description = "Settles the font decisions 10 implements, split out of SP-F3 on 2026-11-10: the approved families, weights and styles (AD-17: Fira Sans Extra Condensed 800, Fira Sans 400/600, Martian Mono variable), their licences, the self-hosting format, the required Unicode coverage (Latin, Cyrillic, Cyrillic Extended for Ukrainian), the next/font/local delivery shape (one full-coverage WOFF2 per weight or several calls), byte cost, and which faces are preloaded; the Owner accepts the verdict. Evidence is concise and source-backed (licence texts, font metadata, glyph tables, measured file sizes), with no experiments beyond what the verdict needs; implementation belongs to 10. Needs no CSP, hosting or 6.1 result: self-hosted fonts are same-origin. The answer goes to evidence/font-verdict.md, then the epic's Notes; on failure, reopen the AD-17 font rule and keep the system font stack."
+verify = "evidence/font-verdict.md lists each approved face with its licence, format, measured bytes and verified Latin and Ukrainian glyph coverage, the chosen delivery shape and preload set, and the Owner's dated acceptance."
+covers = []
+after = []
+hitl = true
+risk = "low"
+refine = true
+timebox_hours = 2
+
+[[entry]]
+id = 10
+type = "story"
+title = "Self-hosted fonts per the font verdict"
+description = "Lands the self-hosted font files (licences and Cyrillic coverage already checked in the font verdict, 11) through next/font/local in the delivery shape it chose, preloading only critical above-the-fold faces; until then pages use the system font stack."
+verify = "Built pages load only self-hosted font files with no third-party font request, Ukrainian text renders in the brand faces, only the critical faces are preloaded, and the Owner approves the Homepage typography and responsive composition against V2 frames 02, 05a, 05d and 06a in the production fonts, with any small typography corrections made in this story."
+covers = ["R12"]
+after = [11, 4]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
 id = 1
 type = "story"
 title = "Tracer: Project page from a fixture export"
@@ -41,15 +67,15 @@ refine = true
 [[entry]]
 id = 3
 type = "spike"
-title = "SP-F3: do theme and locale head scripts run before paint under the chosen CSP, and how are fonts delivered?"
-description = "Proves the pre-paint theme and locale scripts' ordering and CSP compatibility against the V1 CSP result (2.1), decides locale and theme preference storage together, and settles the next/font/local delivery shape, its byte cost, licences and Cyrillic glyph coverage; the Owner accepts the verdict."
-verify = "The SP-F3 evidence record shows no flash on hard reload with stored preferences under the chosen CSP, the storage decision, the font shape with measured bytes, and the licence and glyph checks."
+title = "SP-F3: do theme and locale head scripts run before paint under the chosen CSP?"
+description = "Proves the pre-paint theme and locale scripts' ordering and CSP compatibility against the V1 CSP result (2.1) and decides locale and theme preference storage together; the Owner accepts the verdict. Font decisions moved to the font verdict spike (11) on 2026-11-10."
+verify = "The SP-F3 evidence record shows no flash on hard reload with stored preferences under the chosen CSP and the storage decision."
 covers = ["R3", "R12"]
 after = [1, "2.1"]
 hitl = true
 risk = "medium"
 refine = true
-timebox_hours = 6
+timebox_hours = 4
 
 [[entry]]
 id = 5
@@ -88,18 +114,6 @@ risk = "medium"
 refine = true
 
 [[entry]]
-id = 10
-type = "story"
-title = "Self-hosted fonts per the SP-F3 verdict"
-description = "Lands the self-hosted font files (licences and Cyrillic coverage already checked in SP-F3) through next/font/local in the delivery shape SP-F3 chose, preloading only critical above-the-fold faces; until then pages use the system font stack."
-verify = "Built pages load only self-hosted font files with no third-party font request, Ukrainian text renders in the brand faces, and only the critical faces are preloaded."
-covers = ["R12"]
-after = [3, 4]
-hitl = false
-risk = "low"
-refine = true
-
-[[entry]]
 id = 8
 type = "spike"
 title = "SP-F2: what are the initial JS and lab metrics of the MVP public pages?"
@@ -119,7 +133,7 @@ title = "Refactor sweep"
 description = "Cleanup only, scoped at its start from plans and review findings the epic deferred; scope pushed out of another story is a new story."
 verify = "The site build, SP-7 suite, axe and Playwright checks still pass, and every deferred finding is fixed or recorded with a reason."
 covers = []
-after = [1, 2, 3, 4, 5, 6, 7, 8]
+after = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11]
 hitl = false
 risk = "low"
 refine = true

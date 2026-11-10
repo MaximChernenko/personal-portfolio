@@ -7,6 +7,7 @@
     "build:contracts": "pnpm --filter @portfolio/contracts build",
     "typecheck": "pnpm -r typecheck && tsc -p e2e",
     "lint": "eslint .",
+    "lint:motion": "node tooling/motion-lint.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.65.0",
+    "@portfolio/public-ui": "workspace:*",
     "@types/node": "26.6.6",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",

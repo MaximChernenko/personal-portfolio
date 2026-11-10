@@ -1,9 +1,13 @@
-import styles from "./page.module.scss";
+import { HomePage } from "@portfolio/public-ui";
+import { contactRows, identity, labels } from "./site-identity";
 
 export default function Home() {
   return (
-    <main className={styles.main}>
-      <div>Hello world!</div>
-    </main>
+    <HomePage
+      name={identity.name}
+      professionalTitle={identity.professionalTitle}
+      lede={identity.lede}
+      contact={{ heading: labels.contact, rows: contactRows }}
+    />
   );
 }

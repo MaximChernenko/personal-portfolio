@@ -1,0 +1,69 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/layout";
+
+// Component-intrinsic minimum height (DESIGN.md title-band.minHeight).
+$band-min-height: 66px;
+
+// Band ticks are band-ink at 40% (major) and 20% (minor), derived in DESIGN.md.
+$tick-major: color-mix(in srgb, var(--color-band-ink) 40%, transparent);
+$tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
+
+.band {
+  @include layout.content-inset(var(--space-gutter-mobile));
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: $band-min-height;
+  padding-block: var(--space-3) var(--space-4);
+  color: var(--color-band-ink);
+
+  // The band surface, cut bottom-right.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-band);
+    @include geometry.chamfer-band(var(--chamfer-lg));
+  }
+
+  // Band ticks along the bottom, inset to the content column.
+  &::after {
+    @include geometry.tick-scale(
+      $tick-minor,
+      $tick-major,
+      $minor-height: calc(var(--space-tick-h-compact) / 2),
+      $major-height: var(--space-tick-h-compact),
+      $edge: bottom
+    );
+
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: layout.content-inset-size(var(--space-gutter-mobile));
+    height: var(--space-tick-h-compact);
+    pointer-events: none;
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    @include layout.content-inset(var(--space-gutter-desktop));
+
+    &::after {
+      inset-inline: layout.content-inset-size(var(--space-gutter-desktop));
+    }
+  }
+}
+
+.text {
+  min-width: 0;
+  font-family: var(--type-heading-band-font-family);
+  font-size: var(--type-heading-band-fluid);
+  font-weight: var(--type-heading-band-font-weight);
+  line-height: var(--type-heading-band-line-height);
+  letter-spacing: var(--type-heading-band-letter-spacing);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}

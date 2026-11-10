@@ -59,6 +59,10 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # R7: no decorative motion declared in hand-written styles (story 6.4).
+      - name: Motion lint
+        run: pnpm lint:motion
+
       - name: Typecheck
         run: pnpm typecheck
 

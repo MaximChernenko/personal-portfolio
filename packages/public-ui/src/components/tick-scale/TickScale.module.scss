@@ -1,0 +1,29 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/layout";
+
+.tickScale {
+  flex: none;
+  height: var(--space-tick-h-major);
+}
+
+// Majors inset to the content column through the padding box; minors run the
+// full width.
+.page {
+  @include layout.content-inset(var(--space-gutter-mobile));
+  @include geometry.tick-scale(
+    var(--color-line),
+    var(--color-line-strong),
+    $major-box: content-box
+  );
+
+  @media (min-width: breakpoints.$bp-medium) {
+    @include layout.content-inset(var(--space-gutter-desktop));
+  }
+}
+
+.inline {
+  @include geometry.tick-scale(var(--color-line), var(--color-line-strong));
+
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}

@@ -41,10 +41,10 @@ gates = ["SP-A3 AU-1 go/no-go"]
 id = 6
 slug = "epic-public-project-page"
 title = "Public Project page rendered as a static release"
-description = "apps/site builds a static export from the public export (a fixture in CI, validated by Zod and its export schema version). Owns the token pipeline (tokens.json -> generated tokens.css and tokens.ts with a CI regeneration check, FE-2) and Dark-only public-ui components in SCSS Modules: basic persistent header and navigation, the Project page, a static Homepage, localized not-found pages, and L1 locale routing with the Language Switch and English Fallback (SP-7 suite permanent; PRD-H8 limitation now in FR-12). Decides locale and theme preference storage together; head scripts and fonts proven by SP-F3 against the V1 CSP result; initial JS measured by SP-F2; no CMS code in public bundles; cross-browser Playwright on the public pages. Built from a fixture export in CI; served publicly once epic 9's site-sync deploys it."
+description = "apps/site builds a static export from the public export (a fixture in CI, validated by Zod and its export schema version). Owns the token pipeline (tokens.json -> generated tokens.css and tokens.ts with a CI regeneration check, FE-2) and Dark-only public-ui components in SCSS Modules: basic persistent header and navigation, the Project page, a static Homepage, localized not-found pages, and L1 locale routing with the Language Switch and English Fallback (SP-7 suite permanent; PRD-H8 limitation now in FR-12). Decides locale and theme preference storage together; head scripts proven by SP-F3 against the V1 CSP result and fonts settled by the font verdict (6.11); initial JS measured by SP-F2; no CMS code in public bundles; cross-browser Playwright on the public pages. Built from a fixture export in CI; served publicly once epic 9's site-sync deploys it."
 covers = ["R2", "R4", "R13", "R14", "R16", "R40", "R41", "R46", "R49", "R50", "R57", "R58", "R61", "R62"]
 milestone = "MVP"
-gates = ["SP-7 (permanent)", "SP-F2 (measurement)", "SP-F3"]
+gates = ["SP-7 (permanent)", "SP-F2 (measurement)", "SP-F3", "font verdict (6.11)"]
 after = [{ epic = 1, needs = "Project render-model v1, the export schema and path functions" }, { epic = 2, needs = "the V1 CSP result (2.1), for head scripts only; components proceed" }]
 
 [[epic]]

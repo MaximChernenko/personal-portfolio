@@ -1,7 +1,7 @@
 ---
 id: 3
 type: spike
-title: "SP-F3: do theme and locale head scripts run before paint under the chosen CSP, and how are fonts delivered?"
+title: "SP-F3: do theme and locale head scripts run before paint under the chosen CSP?"
 parent: epic-public-project-page
 covers: [R3, R12]
 after: [1, 2.1]
@@ -10,13 +10,13 @@ hitl: true
 risk: medium
 ---
 
-# SP-F3: do theme and locale head scripts run before paint under the chosen CSP, and how are fonts delivered?
+# SP-F3: do theme and locale head scripts run before paint under the chosen CSP?
 
 ## Description
 
-**Question.** Do the theme and locale pre-paint scripts run before paint under the chosen CSP, and how are fonts delivered?
+**Question.** Do the theme and locale pre-paint scripts run before paint under the chosen CSP?
 
-**Hypothesis.** Small head scripts can apply stored preferences before first paint within the CSP option recommended by V1, and one font delivery shape covers Latin and Cyrillic at acceptable bytes.
+**Hypothesis.** Small head scripts can apply stored preferences before first paint within the CSP option recommended by V1.
 
 **Who waits.** Stories 6.6 and 6.7, epic 17 (theme toggle), AD-17, AD-19.
 
@@ -24,7 +24,7 @@ risk: medium
 
 ## Approach
 
-**Timebox:** 6 h of Owner effort (Claude Code assisted); a cap, not an estimate.
+**Timebox:** 4 h of Owner effort (Claude Code assisted); a cap, not an estimate.
 
 **Prerequisites:**
 
@@ -35,7 +35,6 @@ risk: medium
 
 1. Implement minimal theme and locale head scripts; test hard reloads with stored preferences on three engines under the V1 CSP option; record any flash or violation.
 2. Decide locale and theme preference storage together (cookie vs localStorage) against NFR-PRIV-2 and the redirect needs.
-3. Check font licences and Ukrainian glyph coverage on the self-hosted files; compare one full-coverage WOFF2 per weight vs several next/font/local calls; measure bytes.
 
 **Rules:**
 
@@ -46,12 +45,10 @@ risk: medium
 ## Acceptance Criteria
 
 1. **No flash on hard reload with stored preferences under the chosen CSP, measured as: first contentful paint occurs only after the theme attribute and locale decision are applied (Playwright trace), on three engines; the CSP is emulated locally and headers as served are evidenced in 4.4, 9.17 and 9.13**
-   Verify: `evidence/sp-f3-head-scripts-fonts.md`
+   Verify: `evidence/sp-f3-head-scripts.md`
 2. **The storage decision is recorded with its reasons**
    Verify: same file and epic Notes as a dated Decision
-3. **Font shape, bytes, licences and glyph coverage are recorded**
-   Verify: same file
-4. **The Owner accepts the verdict**
+3. **The Owner accepts the verdict**
    Verify: same file, dated
 
 ## References
@@ -64,3 +61,4 @@ risk: medium
 - On failure: Reopen AD-17 theme/locale delivery (Validation Gates SP-F3).
 - Human step: the Owner reviews the evidence and dates the verdict.
 - Decision: 2026-11-07, Owner-approved Simplification C (REPLAN by Sofia). Prerequisite repointed from SP-F1 (2.8, dropped) to V1 (2.1); criteria unchanged, so `refined` stays true.
+- Decision: 2026-11-10, Owner (REPLAN by Sofia). The font question (licences, glyph coverage, delivery shape, bytes) moved to the font verdict spike (11), which needs no CSP, hosting or 6.1 result; this spike keeps the head scripts, CSP and preference storage with its prerequisites 6.1 and V1. Criterion 3 (font record) removed and the timebox cut from 6 h to 4 h (2 h moved to 11). Only scope was removed, so `refined` stays true.

@@ -1,0 +1,66 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+.footer {
+  @include layout.content-inset(var(--space-gutter-mobile));
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--space-footer);
+  padding-block: calc(var(--space-tick-h-compact) + var(--space-1))
+    var(--space-1);
+  background-color: var(--color-surface-chrome);
+  border-block-start: var(--border-width-hairline) solid
+    var(--color-line-strong);
+
+  // Minor-tick row under the top edge (decorative).
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: var(--space-tick-h-compact);
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-line) 0 1px,
+      transparent 1px var(--space-tick-minor)
+    );
+    pointer-events: none;
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    @include layout.content-inset(var(--space-gutter-desktop));
+
+    justify-content: flex-end;
+  }
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
+  min-width: 0;
+}
+
+.key {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// body-sm 600 data links; standalone, but they keep the underline.
+.link {
+  @include type.data-link(body-sm);
+}

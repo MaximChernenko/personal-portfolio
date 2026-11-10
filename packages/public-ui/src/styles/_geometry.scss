@@ -1,0 +1,113 @@
+// The one geometry vocabulary of the public site (DESIGN.md Shapes): 45°
+// chamfers, never radii, and the measurement scale. Mixins only; every value
+// comes from a token custom property passed in by the caller.
+//
+// Chamfers are drawn with clip-path on pseudo-elements, never on the element
+// itself, so a focusable host keeps its full 2px focus ring at 3px offset.
+
+// Top-left + bottom-right cut: plates, controls, the monogram.
+@mixin chamfer-plate($size) {
+  clip-path: polygon(
+    #{$size} 0,
+    100% 0,
+    100% calc(100% - #{$size}),
+    calc(100% - #{$size}) 100%,
+    0 100%,
+    0 #{$size}
+  );
+}
+
+// Bottom-right cut only: bands and bays, which join the structure above them.
+@mixin chamfer-band($size) {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - #{$size}),
+    calc(100% - #{$size}) 100%,
+    0 100%
+  );
+}
+
+// A chamfered frame: ::before draws the edge, ::after the fill inset by the
+// border width. The inner cut is smaller by width × (2 − √2), so the diagonal
+// edge is as thick as the straight ones. $corners is `plate` (TL + BR) or
+// `band` (BR only). The host must not set z-index on its content.
+@mixin chamfer-frame(
+  $size,
+  $edge,
+  $fill,
+  $width: var(--border-width-frame),
+  $corners: plate
+) {
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: 0;
+    background: $edge;
+    @if $corners == band {
+      @include chamfer-band($size);
+    } @else {
+      @include chamfer-plate($size);
+    }
+  }
+
+  &::after {
+    background: $fill;
+    $inner: calc(#{$size} - #{$width} * 0.586);
+    @if $corners == band {
+      inset: 0 #{$width} #{$width} 0;
+      @include chamfer-band($inner);
+    } @else {
+      inset: #{$width};
+      @include chamfer-plate($inner);
+    }
+  }
+}
+
+// Measurement scale backgrounds: 1px minor ticks every tick-minor across the
+// whole border box, and 1px major ticks every tick-major across $major-box
+// (`content-box` insets the majors by the host's inline padding). Ticks hang
+// from the top edge, or rise from the bottom edge with $edge: bottom.
+// Decorative only.
+@mixin tick-scale(
+  $minor,
+  $major,
+  $minor-height: var(--space-tick-h-minor),
+  $major-height: var(--space-tick-h-major),
+  $major-box: border-box,
+  $edge: top
+) {
+  $y: 0;
+  @if $edge == bottom {
+    $y: 100%;
+  }
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #{$major} 0 1px,
+      transparent 1px var(--space-tick-major)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #{$minor} 0 1px,
+      transparent 1px var(--space-tick-minor)
+    );
+  background-size:
+    100% #{$major-height},
+    100% #{$minor-height};
+  background-position:
+    0 $y,
+    0 $y;
+  background-repeat: no-repeat;
+  background-origin: $major-box, border-box;
+  background-clip: $major-box, border-box;
+}

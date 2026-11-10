@@ -1,0 +1,107 @@
+import { Fragment } from "react";
+import { MAIN_CONTENT_ID } from "#components/skip-link";
+import { TickScale } from "#components/tick-scale";
+import { TitleBand } from "#components/title-band";
+import styles from "./HomePage.module.scss";
+
+export interface HomeContactRow {
+  /** Row key, e.g. "Email" (localized by the app). */
+  key: string;
+  /** `mailto:` or `https:` destination. */
+  href: string;
+  /** Visible link text, e.g. the address or `github.com/…`. */
+  text: string;
+}
+
+export interface HomeContact {
+  /** Heading of the Contact plate, e.g. "Contact". */
+  heading: string;
+  /** Only rows the Owner supplied; the plate is omitted when empty. */
+  rows: readonly HomeContactRow[];
+}
+
+export interface HomePageProps {
+  /** The Owner's display name: the page's H1. */
+  name: string;
+  /** Professional title, set in the title band. */
+  professionalTitle: string;
+  /** Optional one-line introduction; omitted when not supplied. */
+  lede?: string;
+  contact?: HomeContact;
+}
+
+// Lets a narrow plate wrap an email address before its "@" instead of
+// mid-domain; overflow-wrap stays the last resort.
+function breakBeforeAt(text: string) {
+  return text.split(/(?=@)/).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
+
+/**
+ * The static MVP Homepage (Engineered Megastructure V2, no Launch effects):
+ * tick rule › H1 name › full-bleed title band › lede and Contact plate.
+ * Rendered between the persistent header and footer of the app layout.
+ */
+export function HomePage({
+  name,
+  professionalTitle,
+  lede,
+  contact,
+}: HomePageProps) {
+  const words = name.trim().split(/\s+/);
+  const hasContact = contact !== undefined && contact.rows.length > 0;
+  const contactHeadingId = "home-contact-heading";
+
+  return (
+    <>
+      <TickScale />
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
+        <div className={styles.hero}>
+          <h1 className={styles.name}>
+            {words.map((word, index) => (
+              <span key={index}>
+                {word}
+                {index < words.length - 1 ? " " : null}
+              </span>
+            ))}
+          </h1>
+        </div>
+        <TitleBand>{professionalTitle}</TitleBand>
+        {(lede || hasContact) && (
+          <div className={styles.sub}>
+            {lede && <p className={styles.lede}>{lede}</p>}
+            {hasContact && (
+              <section
+                className={styles.contact}
+                aria-labelledby={contactHeadingId}
+              >
+                <div className={styles.contactHead}>
+                  <h2 id={contactHeadingId} className={styles.contactHeading}>
+                    {contact.heading}
+                  </h2>
+                  <TickScale variant="inline" className={styles.contactScale} />
+                </div>
+                <dl className={styles.plate}>
+                  {contact.rows.map((row) => (
+                    <div key={row.href} className={styles.row}>
+                      <dt className={styles.key}>{row.key}</dt>
+                      <dd className={styles.value}>
+                        <a className={styles.link} href={row.href}>
+                          {breakBeforeAt(row.text)}
+                        </a>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
