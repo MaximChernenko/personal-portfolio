@@ -15,15 +15,23 @@ const BP_MEDIUM = parseInt(tokens.spacing["bp-medium"], 10);
 // Resolves once no font load is pending and at least one brand face has
 // loaded. Faces a page does not use stay "unloaded". next/font adds a
 // metric-adjusted "<family> Fallback" face per family; those are local system
-// fonts and never load.
+// fonts and never load. Polled from the test, not in the page, so it also
+// works where page scripts are disabled (Firefox runs no in-page polling then).
 async function brandFontsLoaded(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () =>
-      document.fonts.status === "loaded" &&
-      [...document.fonts].some(
-        (face) => !face.family.endsWith("Fallback") && face.status === "loaded",
-      ),
-  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document.fonts.status === "loaded" &&
+            [...document.fonts].some(
+              (face) =>
+                !face.family.endsWith("Fallback") && face.status === "loaded",
+            ),
+        ),
+      { message: "brand fonts loaded", timeout: 20_000 },
+    )
+    .toBe(true);
 }
 
 for (const { path: pagePath } of PAGES) {
@@ -111,68 +119,78 @@ const ROLES = [
   },
 ] as const;
 
-test("Ukrainian text renders in the self-hosted faces (R12)", async ({
-  page,
-  browserName,
-}) => {
-  await page.goto("/");
-  await page.evaluate(
-    ({ roles, specimen }) => {
-      document.body.replaceChildren(
-        ...roles.map(({ role, style }) => {
-          const p = document.createElement("p");
-          p.lang = "uk";
-          p.dataset.role = role;
-          p.style.cssText = `${style} font-size: 24px;`;
-          p.textContent = specimen;
-          return p;
-        }),
-      );
-    },
-    { roles: ROLES, specimen: SPECIMEN },
-  );
-  await brandFontsLoaded(page);
+// JavaScript is off so no page script runs while the specimen is measured:
+// in CI the specimen node vanished before CDP read it, most likely React
+// hydrating after the body was replaced and re-rendering it.
+test.describe("Ukrainian specimen", () => {
+  test.use({ javaScriptEnabled: false });
 
-  if (browserName === "chromium") {
-    // The fonts Chromium actually drew each specimen with.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("DOM.enable");
-    await cdp.send("CSS.enable");
-    const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
-    const problems: string[] = [];
-    for (const { role, postScript } of ROLES) {
-      const { nodeId } = await cdp.send("DOM.querySelector", {
-        nodeId: root.nodeId,
-        selector: `[data-role="${role}"]`,
-      });
-      const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {
-        nodeId,
-      });
-      for (const font of fonts) {
-        if (!font.isCustomFont || !font.postScriptName.startsWith(postScript)) {
-          problems.push(
-            `${role}: ${font.glyphCount} glyph(s) drawn by ${font.familyName} (${font.postScriptName})`,
-          );
+  test("Ukrainian text renders in the self-hosted faces (R12)", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/");
+    await page.evaluate(
+      ({ roles, specimen }) => {
+        document.body.replaceChildren(
+          ...roles.map(({ role, style }) => {
+            const p = document.createElement("p");
+            p.lang = "uk";
+            p.dataset.role = role;
+            p.style.cssText = `${style} font-size: 24px;`;
+            p.textContent = specimen;
+            return p;
+          }),
+        );
+      },
+      { roles: ROLES, specimen: SPECIMEN },
+    );
+    await brandFontsLoaded(page);
+
+    if (browserName === "chromium") {
+      // The fonts Chromium actually drew each specimen with.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("DOM.enable");
+      await cdp.send("CSS.enable");
+      const { root } = await cdp.send("DOM.getDocument", { depth: -1 });
+      const problems: string[] = [];
+      for (const { role, postScript } of ROLES) {
+        const { nodeId } = await cdp.send("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: `[data-role="${role}"]`,
+        });
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", {
+          nodeId,
+        });
+        for (const font of fonts) {
+          if (
+            !font.isCustomFont ||
+            !font.postScriptName.startsWith(postScript)
+          ) {
+            problems.push(
+              `${role}: ${font.glyphCount} glyph(s) drawn by ${font.familyName} (${font.postScriptName})`,
+            );
+          }
         }
       }
+      expect(problems, "glyphs drawn by a fallback font").toEqual([]);
+    } else {
+      // Firefox and WebKit expose no per-glyph font; every brand face must
+      // have loaded for the specimen.
+      const faces = await page.evaluate(() =>
+        [...document.fonts]
+          .filter((face) => !face.family.endsWith("Fallback"))
+          .map((face) => `${face.weight} ${face.status}`)
+          .sort(),
+      );
+      expect(faces).toEqual([
+        "400 loaded",
+        "500 600 loaded",
+        "600 loaded",
+        "800 loaded",
+      ]);
     }
-    expect(problems, "glyphs drawn by a fallback font").toEqual([]);
-  } else {
-    // Firefox and WebKit expose no per-glyph font; every brand face must
-    // have loaded for the specimen.
-    const faces = await page.evaluate(() =>
-      [...document.fonts]
-        .filter((face) => !face.family.endsWith("Fallback"))
-        .map((face) => `${face.weight} ${face.status}`)
-        .sort(),
-    );
-    expect(faces).toEqual([
-      "400 loaded",
-      "500 600 loaded",
-      "600 loaded",
-      "800 loaded",
-    ]);
-  }
+  });
 });
 
 // A page with tokens.css but without the next/font classes on <html> (a future
