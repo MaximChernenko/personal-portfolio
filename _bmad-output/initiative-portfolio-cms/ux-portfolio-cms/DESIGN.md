@@ -2,7 +2,7 @@
 name: Portfolio CMS
 status: final
 created: 2026-11-03
-updated: 2026-11-07
+updated: 2026-11-10
 initiative: portfolio-cms
 description: 'Engineered Megastructure: the portfolio of a senior frontend engineer drawn as one engineered structure (monumental signage type, chamfered industrial plates, measurement scales and readouts) in two equal lighting conditions, Dark (night) and Light (daylight); the single-user CMS shares the foundations in a calm, function-first register.'
 colors:
@@ -82,11 +82,11 @@ typography:
     lineHeight: '0.82'
     letterSpacing: -0.01em
     fluid:
-      oneLineEn: 'min(12.38vw - 0.744rem, 9.25rem)'
-      oneLineUk: 'min(13.15vw - 0.7875rem, 9.25rem)'
-      stackedEn: 'max(3.875rem, 21.8vw - 0.4375rem)'
-      stackedUk: 'max(3.875rem, 24.64vw - 0.495rem)'
-    note: 'Homepage name only; uppercase. Fitted per locale string to 99% of the measure, cap 148px, floor 62px. Two stacked lines on narrow screens, one line once it fits. Never nowrap: under zoom or text spacing it may break onto more lines instead of overflowing.'
+      oneLineEn: 'min(12vw - 0.72rem, 8.875rem)'
+      oneLineUk: 'min(12.75vw - 0.765rem, 8.875rem)'
+      stackedEn: 'max(3.875rem, 21.15vw - 0.423rem)'
+      stackedUk: 'max(3.875rem, 23.9vw - 0.478rem)'
+    note: 'Homepage name only; uppercase. Fitted per locale string to 96% of the measure, floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (EN 145px at 719). Two stacked lines below bp-medium, one line from it. Never nowrap: under zoom or text spacing it may break onto more lines instead of overflowing.'
   display-title:
     fontFamily: Fira Sans Extra Condensed
     fontWeight: '800'
@@ -812,6 +812,8 @@ The visual contract for the public portfolio and its single-user CMS. Behaviour,
 
 **Change note (2026-11-07, approved by the Owner):** UX-H3 only. The evidence board has Owner-authored rows only: the ADR evidence row treatment (`evidence-board.adrRowIndicator`, `adrRowColor`, the 3px `data` inset and connector stub) and the decision-to-evidence `data` bus are removed. A later consistency fix the same day aligned the State chip with the visibility and removal statuses that replace Publishing… and Publish failed (token `state-chip.updating` replaces `publishing`). Nothing else in the visual contract changed; behaviour changes of the same Update are in EXPERIENCE.md.
 
+**Change note (2026-11-10, story 6.10, Owner Decision 3):** with the self-hosted fonts shipped, the hero is fitted to 96% of the measure with a 142px one-line cap (was 99% and 148px), the `display-hero.fluid` tokens follow, the font-file count is four, and the header and hero switch points are confirmed at `bp-medium` for English (Typography, Layout & Spacing).
+
 ## Brand & Style
 
 An experienced engineer making deliberate technical and design decisions, shown as one engineered digital megastructure. The site should feel like a structure you can read rather than a landing page you scroll past: monumental signage type set into industrial plates, measurement scales running along every edge, readouts that report real professional facts, and a visible chain from claim to decision to ADR to evidence.
@@ -888,7 +890,7 @@ No AA failure remains on any text, UI or focus pair in use. **Token contrast is 
 
 ## Typography
 
-Three families, eight files, all with standard Ukrainian Cyrillic. Font delivery is an Architecture decision under NFR-PRIV-1 (the prototypes load Google Fonts only for review).
+Three families, four self-hosted files (one per face: Fira Sans Extra Condensed 800, Fira Sans 400 and 600, Martian Mono 500–600 at width 87.5), all with standard Ukrainian Cyrillic. Font delivery is an Architecture decision under NFR-PRIV-1, settled by the font verdict (6.11) and shipped in 6.10; the prototypes load Google Fonts only for review.
 
 - **Fira Sans Extra Condensed 800** for display, headings, nav and buttons: the signage voice.
 - **Fira Sans 400/600** for reading, UI and the whole CMS editing surface.
@@ -896,7 +898,7 @@ Three families, eight files, all with standard Ukrainian Cyrillic. Font delivery
 
 | Role | Size | Use |
 |---|---|---|
-| `display-hero` | 62–148px, fit-to-width per locale | Homepage name only |
+| `display-hero` | 62px floor; one line capped at 142px, stacked uncapped (EN 145px at 719); fit-to-width per locale | Homepage name only |
 | `display-title` | 56–120px | Case Study and page H1 |
 | `display-plate` | 32–48px | Featured-project and Work row titles |
 | `display-numeral` | 48–72px | Decision numbers (decorative order) |
@@ -920,7 +922,7 @@ Rules:
 - **Mono floor:** anything meaningful in mono is at least 11px. Ten pixels only when the same meaning exists elsewhere. Sizes may grow, or layouts change, for Ukrainian, zoom or narrow widths; no new roles are added for that.
 - **Cyrillic is not enough:** letterforms must be standard Ukrainian forms. Verify д, т, в, ж, к, Д, Л. Fonts that default to Bulgarian-style Cyrillic (Sofia Sans) are banned.
 - **Fluid sizes are rem-based** (`fluid` fields), so text follows the user's font-size setting; vw-only sizing is not allowed.
-- **Hero fit:** fitted per locale to 99% of the measure (1184px at 1280), cap 148px. Measured in real fonts ([`mockups/key-validation-public.md`](mockups/key-validation-public.md), case 2): Ukrainian "МАКСИМ ЧЕРНЕНКО" reaches the cap with 69.4px spare at 1280; English "MAKSYM CHERNENKO" at 100% fit left only 0.9px, so 99% gives 146.6px at 1280. Stacked at 320/360: English 3.0/3.5px slack, Ukrainian 35.7/40.8px at the English-derived size, hence the per-locale stacked rule. The hero is never `nowrap`.
+- **Hero fit:** fitted per locale to 96% of the measure (1184px at 1280), floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (English 145px at 719, Ukrainian about 164px by calculation). The fit was 99% with a 148px cap until 6.10; measured in the self-hosted fonts (Chromium, Firefox and WebKit agree within 0.1px), that left 0.9px spare for English at the cap and 3px at 320, and a classic 15–17px desktop scrollbar (which `vw` does not subtract) wrapped the one-line name at 720–1280 (simulated in Chromium) and, by calculation, would split the stacked surname in desktop windows below 720. Widths at 1em: "MAKSYM CHERNENKO" 7.994, "CHERNENKO" 4.538, "МАКСИМ ЧЕРНЕНКО" 7.531, "ЧЕРНЕНКО" 4.017. English now leaves 25px spare at 720, 49px at 1280 (142px), 6.6px at 320 (the 62px floor) and 13px at 360 (69.4px); Ukrainian follows the same 96% rule. The hero is never `nowrap`.
 - **The CMS** uses `body` for everything, `heading-section` for the page H1 only, and mono at 11px or more for metadata only.
 
 ## Layout & Spacing
@@ -934,12 +936,12 @@ A 4px base scale from `{spacing.1}` (4px) to `{spacing.16}` (64px), with 2px hal
 | < 720 (`bp-medium`) | Evidence board and CMS list table stack into rows; decision wires removed, ADR port sits under the rationale; readout key above value; Publish Review becomes a full-screen sheet |
 | 720–1100 | Readout bay in two rows (cells, then a full-width timeline) |
 | ≥ 1100 (`bp-wide`) | Readout bay in one row (key cells `fit-content(300px)`, timeline `minmax(0,1fr)`); EN/УКР field pairs side by side |
-| 1280 (`bp-max`) | Content caps at `page-max`; bands, rules and grid keep running full-bleed; hero name stops at 148px |
+| 1280 (`bp-max`) | Content caps at `page-max`; bands, rules and grid keep running full-bleed; hero name stops at 142px |
 
 - **Gutters:** `{spacing.gutter-mobile}` and `{spacing.gutter-desktop}`.
 - **Measures:** long-form `{spacing.measure}`; decision and evidence modules `{spacing.module-max}`; Case Study rail `{spacing.rail}` with a `{spacing.14}` column gap.
 - **Structure:** the shared motif is a measurement scale with an 8px minor and 80px major interval, the same 80px as the structural grid. The hero composition is not a two-column layout: the name runs full width, and the readout is docked into the title band.
-- [ASSUMPTION] The header switch point (two-row mobile ↔ single-row desktop), the hero stacked ↔ one-line switch and the rail ↔ mobile TOC switch point are not yet numbers. They are set by real-font fit tests in EN and UK, not by a fixed breakpoint.
+- **Switch points (6.10, measured in the self-hosted fonts, EN):** the header (two-row mobile ↔ single-row desktop) and the hero (stacked ↔ one line) both switch at `bp-medium` (720). From 720 the English header identity is one line at 25px and the hero one line at 74.9px; below it the hero is two whole-word lines. The stacked size grows to 145px at 719, so the hero changes scale sharply at the switch; each side fits. [ASSUMPTION] The Ukrainian header switch is confirmed when 6.6 adds the Ukrainian header; the rail ↔ mobile TOC switch point is not yet a number and is set by real-font fit tests in EN and UK.
 
 ## Elevation & Depth
 

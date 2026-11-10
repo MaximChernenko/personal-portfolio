@@ -2,9 +2,9 @@
 
 export const tokens = {
   "fontStacks": {
-    "display": "'Fira Sans Extra Condensed', 'Avenir Next Condensed', 'Arial Narrow', sans-serif",
-    "text": "'Fira Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
-    "mono": "'Martian Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
+    "display": "var(--font-face-display, 'Fira Sans Extra Condensed'), 'Avenir Next Condensed', 'Arial Narrow', sans-serif",
+    "text": "var(--font-face-text, 'Fira Sans'), system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+    "mono": "var(--font-face-mono, 'Martian Mono'), ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
   },
   "colors": {
     "dark-surface": "#0b0d10",
@@ -37,10 +37,10 @@ export const tokens = {
       "lineHeight": "0.82",
       "letterSpacing": "-0.01em",
       "fluid": {
-        "oneLineEn": "min(12.38vw - 0.744rem, 9.25rem)",
-        "oneLineUk": "min(13.15vw - 0.7875rem, 9.25rem)",
-        "stackedEn": "max(3.875rem, 21.8vw - 0.4375rem)",
-        "stackedUk": "max(3.875rem, 24.64vw - 0.495rem)",
+        "oneLineEn": "min(12vw - 0.72rem, 8.875rem)",
+        "oneLineUk": "min(12.75vw - 0.765rem, 8.875rem)",
+        "stackedEn": "max(3.875rem, 21.15vw - 0.423rem)",
+        "stackedUk": "max(3.875rem, 23.9vw - 0.478rem)",
       },
     },
     "display-title": {

@@ -121,8 +121,12 @@ function leaves(node, segments, errors) {
   return [[segments, node]];
 }
 
+// The family a stack starts with. A stack may start with a custom property
+// whose fallback names the family (`var(--font-face-text, 'Fira Sans'), …`, the
+// self-hosted face's next/font variable): the family is that fallback.
 function firstFamily(stack) {
-  return stack
+  const variable = /^\s*var\(\s*--[\w-]+\s*,([^)]*)\)/.exec(stack);
+  return (variable ? variable[1] : stack)
     .split(",")[0]
     .trim()
     .replace(/^['"]|['"]$/g, "");
