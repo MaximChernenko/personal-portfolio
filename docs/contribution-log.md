@@ -173,3 +173,10 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 
 - **Owner**: set four frontend conventions and asked for them to be applied to the story and recorded in `CLAUDE.md`: `clsx` for class composition; same-directory `./` imports only, aliases within a unit and public package exports across units; a named-export `index.ts` per component folder re-exported from `@portfolio/public-ui`; components under `packages/public-ui/src/components/`.
 - **AI proposed**: package.json subpath imports (`#components/*`, `#tokens`) as public-ui's internal alias, because the apps compile its source and tsconfig `paths` would not resolve there; a tsconfig alias `@e2e/*` for the e2e project, and a root `workspace:*` dependency on `@portfolio/public-ui` so e2e imports `@portfolio/public-ui/tokens` instead of a relative path into the package; Sass `@use` stays relative, because Turbopack's Sass resolver does not read subpath imports (a test build failed). Pending review.
+
+## Spike 6.11: Font verdict
+
+### 2026-11-10: Self-hosted font files and delivery
+
+- **AI proposed**: keep the AD-17 families. Ship four WOFF2 files, one per face, subset from the Google Fonts repository builds to Latin, Latin Extended-A, Cyrillic and ₴ (173 KB in total). Instance Martian Mono to wdth 87.5 with a 500–600 weight axis (23 KB instead of 59 KB). Use one `next/font/local` call per family and preload only Fira Sans Extra Condensed 800. Rejected per-range Latin/Cyrillic files, because English pages show Cyrillic in the Language Switch. Flagged that next/font hashes family names, so the token font stacks must consume its CSS variables.
+- **Owner**: accepted as proposed. The display-only preload is a starting point, revisited only on real browser evidence. 6.10 must scope the next/font variables so the generated tokens and `packages/public-ui` components use them, and must correct DESIGN.md's font-file count. No separate 6.11 ticket file.
