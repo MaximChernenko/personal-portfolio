@@ -3,7 +3,7 @@ title: 'Self-hosted fonts per the font verdict'
 type: 'feature'
 ticket: '10'
 created: '2026-11-10'
-status: 'built'
+status: 'done'
 baseline_revision: '0299e733acd4bc1099ad2a8bb72463ade7b15dc4'
 route: 'full'
 route_source: 'auto'
@@ -96,7 +96,7 @@ context:
 
 ## Implementation Notes
 
-Status: **implemented, locally verified, reviewed and visually approved by the Owner (2026-11-10).** Code and every local gate pass on the final tree; the Quick review ran and its two low findings were patched. Not verified: CI on the PR, and branch protection or deployment safety (no evidence collected). Not `done`: that needs the Owner's authorization under `definition-of-done.md` item 9. Nothing is staged or committed; Git stage, commit, push, PR and merge wait for the Owner's explicit authorization.
+Status: *done* (DoD item 9). The acceptance criteria are verified locally and in CI on the PRs and on `main`, the `bmad-build` review is complete with its patches applied, the Owner's visual approval is recorded, no material blocker remains, and the Owner authorized completion on 2026-11-10. Branch protection and deployment safety are not verified (no evidence collected; merge blocking stays advisory). See Completion below.
 
 **Fonts (`apps/site/app/fonts/`).** Source TTFs downloaded from `raw.githubusercontent.com/google/fonts/<full commit>/…` at the verdict commits (resolved: `a8eaa3ebfc21d9c4b7d830a84ce7ba2f16eec1e1`, `ed7143b8f0c9587f9dcfbcdf5b34ec1a7bc07fca`, `1386d6284a09c9c25d8c1db08717d6e42a44867d`); all four SHA-256 match the verdict. Generated once with the verdict's instancer and `pyftsubset` commands (`uvx --from 'fonttools[woff]==4.60.1'`, brotli 1.2.1). Every file covers the verdict's Ukrainian, punctuation, Latin Ext-A and ₴ set (checked on the cmap) and has `fsType` 0. Total 173,048 B, 224 B less than the verdict's run with the same commands; the cause was not established (the verdict did not record its brotli version). `README.md` holds provenance, output hashes and commands; `OFL-fira.txt` (Fira Sans and Fira Sans Extra Condensed ship byte-identical `OFL.txt`) and `OFL-martian-mono.txt` are the upstream licence files at the source commits. Cosmetic: the Martian Mono instance's internal name-table family reads "Martian Mono SemiExpanded", because the verdict's instancer command does not update the name table; next/font assigns its own family name, so nothing reads it.
 
@@ -125,7 +125,19 @@ Status: **implemented, locally verified, reviewed and visually approved by the O
 - The Story 6.4 typography refinements deferred to this story are accepted as complete within 6.10.
 - No further visual adjustments are needed.
 
-Acceptance criterion 4 is met. The PR is no longer gated on visual review; Git stage, commit, push, PR and merge wait for the Owner's explicit authorization.
+Acceptance criterion 4 is met.
+
+**Completion (2026-11-10):**
+- **PR #11** (`story/6-10-self-hosted-fonts`, commits `62cbeae`, `c23470c`): PR run `42894610765` on head `c23470c4a1a1288d11efd9aacd833e8da1cff3da`, with Checks, Tokens, Secret scan and Browser and accessibility all successful. Merged with the Owner's approval as merge commit `333b419f3136a63e7a4e4e6b6e2990004324a963` (`feat: merge self-hosted brand fonts per the font verdict (#11)`), pinned to that head. No checks were bypassed.
+- **Post-merge failure:** the `push` run on `main`, `42895426373`, failed in Browser and accessibility on one test of 56. In `site-chromium`, `Ukrainian text renders in the self-hosted faces (R12)` failed with `CSS.getPlatformFontsForNode: Could not find node with given id`. It is timing-dependent: the specimen node vanished between the CDP query and the font read, most likely because React hydrated after the test replaced the body. It did not reproduce in 40 local repeats.
+- **Fix, PR #12** (`fix/6-10-ukrainian-font-test-race`, commit `681155a`, `fonts.spec.ts` only):
+  - The Ukrainian test runs with JavaScript disabled. Decision 2 holds, because the specimen still sits on the built page's shipped CSS.
+  - `brandFontsLoaded` polls `document.fonts` from the test, because Firefox runs no in-page polling without scripts.
+  - Local evidence: 45 of 45 repeats passed on three engines, an out-of-subset glyph still fails the check, and the full gate passed.
+  - PR run `42896690207` on head `681155a467fadb04837b433a55dca248bf407324`: all four jobs successful. Merged with the Owner's approval as merge commit `c646690c90187f0423a94692f20f19d760b84b76`.
+- **`main`:** the `push` run on `c646690`, `42897324029`, succeeded in all four jobs: Secret scan 7 s, Tokens 24 s, Checks 65 s, Browser and accessibility 150 s.
+- **Branches:** every commit of both branches is in `main`. Both branches were deleted locally and on GitHub.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
@@ -139,7 +151,7 @@ Acceptance criterion 4 is met. The PR is no longer gated on visual review; Git s
 
 **Important details.** The fonts are a one-off output, not a build step; regenerate them only with the README's commands. `display: swap` plus next/font's metric-adjusted Arial fallback limits layout shift while Fira Sans and Martian Mono load; only FSEC is preloaded, and that may change only on browser evidence. Characters outside the subset (Greek, Vietnamese, Serbian Cyrillic letters in Martian Mono) render per glyph in a fallback font. The hero still breaks a word under a larger user font size or text spacing (accepted by DESIGN.md: never `nowrap`, never overflow). The Ukrainian hero tokens are refitted by calculation and get their real test with 6.6.
 
-**Verification.** All local gates and 56 Playwright tests pass on three engines; the new spec was shown to fail on a fallback glyph and on a wrong line count. The Quick review ran; two low findings were patched (see Review Triage Log). The Owner approved the visual result on 2026-11-10, keeping the 720px switch point. Still open: CI on the PR. Real-device and Windows scrollbar behaviour are reasoned and simulated, not tested on those platforms.
+**Verification.** All local gates and 56 Playwright tests pass on three engines; the new spec was shown to fail on a fallback glyph and on a wrong line count. The Quick review ran; two low findings were patched (see Review Triage Log). The Owner approved the visual result on 2026-11-10, keeping the 720px switch point. CI passed on the PRs and on `main`, after a test-only fix for a timing-dependent failure of the Chromium Ukrainian check (Completion, above). Real-device and Windows scrollbar behaviour are reasoned and simulated, not tested on those platforms.
 
 ## Plan Change Log
 
