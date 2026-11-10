@@ -180,3 +180,20 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 
 - **AI proposed**: keep the AD-17 families. Ship four WOFF2 files, one per face, subset from the Google Fonts repository builds to Latin, Latin Extended-A, Cyrillic and ₴ (173 KB in total). Instance Martian Mono to wdth 87.5 with a 500–600 weight axis (23 KB instead of 59 KB). Use one `next/font/local` call per family and preload only Fira Sans Extra Condensed 800. Rejected per-range Latin/Cyrillic files, because English pages show Cyrillic in the Language Switch. Flagged that next/font hashes family names, so the token font stacks must consume its CSS variables.
 - **Owner**: accepted as proposed. The display-only preload is a starting point, revisited only on real browser evidence. 6.10 must scope the next/font variables so the generated tokens and `packages/public-ui` components use them, and must correct DESIGN.md's font-file count. No separate 6.11 ticket file.
+
+## Story 6.10: Self-hosted fonts per the font verdict
+
+### 2026-11-10: Plan decisions
+
+- **AI proposed**: in the plan, three `next/font/local` calls with the FSEC-only preload, the font variables on `<html>` feeding `tokens.json` `fontStacks` through `var(--font-face-*, '<Family>')`, a `firstFamily` change in the token generator, a Ukrainian glyph check and the Homepage typography review in the same story.
+- **Owner**: decided on 2026-11-10 (plan approval): (1) plan approved, including the typography refinement and visual review despite its length; (2) the Ukrainian check uses an isolated test-time DOM fixture on a built page, with no test content in shipped files; (3) the hero size may shrink and the responsive hero tokens may change to keep `CHERNENKO` intact, visual balance over the prototype's exact size, still never `nowrap`, transform scaling or fallback-metric hacks; (4) final screenshots go to the Owner before any Git stage.
+
+### 2026-11-10: Fonts, tokens and hero fit (implementation)
+
+- **AI proposed**:
+  - The four WOFF2 files regenerated once with the verdict's fontTools 4.60.1 commands from source TTFs whose SHA-256 match the verdict; provenance, output hashes and commands in `apps/site/app/fonts/README.md`, licences as `OFL-fira.txt` (Fira Sans and Fira Sans Extra Condensed ship byte-identical `OFL.txt` files) and `OFL-martian-mono.txt`. The output is 224 bytes smaller in total than the verdict's run (cause not established; the verdict did not record its brotli version).
+  - `firstFamily` in `tooling/tokens.mjs` reads the family from a leading `var(--x, '<Family>')` fallback, so typography tokens keep resolving to their stack; a stack starting with a `var()` without that fallback still fails generation.
+  - Hero fit corrected under Decision 3: measured in the real fonts, the 99% fit left 0.9px spare for English at the 148px cap and 3px at 320, and a simulated 17px classic scrollbar wrapped the one-line name at 720–1280. All four `display-hero.fluid` tokens are refitted to 96% of the measure with a 142px cap on the one-line size (62px floor unchanged; the stacked size stays uncapped, 145px at 719), in `tokens.json` and DESIGN.md together. Rejected: switching the hero to container query units (exact, but a larger token and component change than a size correction) and capping the stacked size.
+  - The hero and header switch points stay at `bp-medium` (720), confirmed for English; the Ukrainian header switch is left to 6.6, the rail switch stays an assumption.
+  - The Ukrainian check reads the fonts Chromium actually drew per role through CDP `CSS.getPlatformFontsForNode`; Firefox and WebKit have no such API and assert the brand faces loaded.
+- **Owner**: accepted on 2026-11-10 (final visual approval): the production fonts, responsive hero typography, header, Contact panel and desktop layout are approved; the 720px switch point stays, and the change from the two-line to the one-line hero is intentional; the deferred Story 6.4 typography refinements are accepted as complete within 6.10; no further visual adjustments.
