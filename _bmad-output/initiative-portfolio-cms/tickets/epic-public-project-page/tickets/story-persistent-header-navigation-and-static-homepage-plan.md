@@ -3,7 +3,7 @@ title: 'Persistent header, navigation and static Homepage'
 type: 'feature'
 ticket: '4'
 created: '2026-11-10'
-status: 'built'
+status: 'done'
 baseline_revision: 'aa992cf3513a512e0e057e50b76f8d583b24c5f9'
 route: 'full'
 route_source: 'auto'
@@ -138,7 +138,7 @@ context:
 
 ## Implementation Notes
 
-Status: **implemented, locally verified, awaiting PR CI.** Code and local checks pass, the bmad-build review ran (Review Triage Log) and the Owner approved the visual result on 2026-11-10 (below); the PR CI run is still open. R1's Work navigation is **not implemented** (Decision 1): the header renders Contact only, and the Work cell arrives with the follow-up Work index story.
+Status: *done* (DoD item 9). The CI-verifiable criteria passed locally, in CI on the PR and on `main`; the bmad-build review is complete (Review Triage Log); the Owner's visual approval, the documented manual check, is recorded (below); the deferred typography refinements were completed and accepted in Story 6.10 (already `done`); the Owner authorized completion on 2026-11-11. Branch protection and deployment safety are not verified (no evidence collected; merge blocking stays advisory). See Completion below. R1's Work navigation is **not implemented** (Decision 1): the header renders Contact only, and the Work cell arrives with the follow-up Work index story.
 
 **Deviations and additions to the plan (2026-11-10):**
 
@@ -180,7 +180,16 @@ Status: **implemented, locally verified, awaiting PR CI.** Code and local checks
 - The mobile header and Contact plate may need typography and spacing refinements once the real fonts are available.
 - The desktop Homepage has substantial empty space, because the Launch-only sections are outside 6.4.
 
-No temporary font scaling, custom fallback metrics or other typography workarounds. The typography-dependent refinement belongs to 6.10 (criterion 4), after the font verdict (6.11). The Git and CI stage waits for the Owner's explicit authorization.
+No temporary font scaling, custom fallback metrics or other typography workarounds. The typography-dependent refinement belongs to 6.10 (criterion 4), after the font verdict (6.11).
+
+**Completion (2026-11-11):**
+- **PR #8** (`story/6-4-persistent-header-navigation-and-static-homepage`, commits `068625e`, `078f618`, `681e73f`, `b0ae81e`, `a1840bb`): PR run `42876422136` on head `a1840bb698c4c8e61087b3ed093a82c5f1d1384f`, with Checks, Tokens, Secret scan and Browser and accessibility all successful. Merged on 2026-11-10 as merge commit `0ce5991db94b50f3b69a5206194d857c93867195` (`feat(public-ui): merge persistent header, navigation and static homepage (#8)`).
+- **`main`:** the `push` run on `0ce5991`, `42877092060`, succeeded in all four jobs: Secret scan 6 s, Tokens 24 s, Checks 63 s, Browser and accessibility 121 s.
+- **Deferred typography:** the accepted 6.4 limitations above were resolved in Story 6.10, whose Owner final visual approval (2026-11-10) accepts the deferred 6.4 typography refinements as complete within 6.10.
+- **Still open, by Owner decision:** R1's Work navigation is not implemented (Decision 1); it stays open until the Work index follow-up story (`deferred-work.md`).
+- **Branch:** every commit of the story branch is in `main`; the branch no longer exists locally or on GitHub.
+- **Owner authorization:** the Owner authorized marking Story 6.4 `done` on 2026-11-11.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
@@ -194,7 +203,7 @@ No temporary font scaling, custom fallback metrics or other typography workaroun
 
 **Important details.** The hero sizes assume Fira Sans Extra Condensed's widths, so until 6.10 ships the font, fallback fonts stack the name and can break the surname mid-word at narrow widths; `overflow-wrap: anywhere` keeps that from becoming horizontal scroll. Width-matched fallback faces (`@font-face` + `size-adjust`) were prototyped and verified, then rejected by the Owner as disproportionate for temporary fonts. `-en` fluid tokens are hard-wired; 6.6 must switch to the `-uk` ones per locale. The header page-cell path has no automated test until a cell exists, and on narrow screens its focus order (cells, then Contact) differs from the visual order (Contact in row 1); revisit in the Work story. The motion lint flags `transition: none` too, by design. `contactContent(contact)` in `site-identity.ts` is the single derivation of the Contact plate, footer links and header Contact link, so omitting a channel removes it everywhere (unit-tested). The plate's email carries a `<wbr>` before "@" so narrow screens wrap it at a natural point instead of mid-domain. Two test-infrastructure pitfalls surfaced: Python's default backlog of 5 dropped requests under parallel workers, and WebKit on macOS skips links on Tab.
 
-**Verification.** All local gates and the full Playwright suite pass on three engines; the manual motion check failed and recovered as expected. The bmad-build review ran once: its one intent gap (hero fit under fallback fonts) was closed by the Owner: keep the planned tokens and record the limitation until 6.10; everything else was rejected with evidence (Review Triage Log). The Owner approved the visual result on 2026-11-10 with the font-related limitations recorded in Implementation Notes. Not yet verified: CI on the PR. Branch protection does not exist (advisory CI), so "blocks the PR" stays implemented, not verified.
+**Verification.** All local gates and the full Playwright suite pass on three engines; the manual motion check failed and recovered as expected. The bmad-build review ran once: its one intent gap (hero fit under fallback fonts) was closed by the Owner: keep the planned tokens and record the limitation until 6.10; everything else was rejected with evidence (Review Triage Log). The Owner approved the visual result on 2026-11-10 with the font-related limitations recorded in Implementation Notes. CI passed on PR #8 and on `main` after the merge (Completion, above); the typography limitations were resolved in 6.10. Branch protection does not exist (advisory CI), so "blocks the PR" stays implemented, not verified.
 
 ## Review Triage Log
 
