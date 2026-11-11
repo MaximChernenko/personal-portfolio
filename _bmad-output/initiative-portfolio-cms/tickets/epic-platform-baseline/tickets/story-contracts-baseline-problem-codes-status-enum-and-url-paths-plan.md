@@ -3,7 +3,7 @@ title: 'Contracts baseline: problem codes, status enum and URL paths'
 type: 'feature'
 ticket: '4'
 created: '2026-11-11'
-status: 'built'
+status: 'done'
 baseline_revision: '1d5fa3bfb782ff6469bed9f07cb509c8dcb710ea'
 route: 'full'
 route_source: 'auto'
@@ -111,7 +111,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented* and review-patched (bmad-build Quick review, 4 findings patched). Not *verified* in CI and not *done*; nothing is committed.
+Status: *done* (DoD item 9). The acceptance criteria are all CI-verifiable and passed locally, in CI on the PR and on `main`; the `bmad-build` Quick review is complete with its four patches applied; the Owner accepted the implementation, approved the merge and authorized completion on 2026-11-11; no material blocker remains. The story names no documented manual check or external gate. Branch protection and deployment safety are not verified (no evidence collected; merge blocking stays advisory). See Completion below.
 
 - **Problem codes:** the closed tuple is `PROBLEM_CODE_VALUES` (the union and `problemCodeSchema` derive from it), and `PROBLEM_CODES` is the code → `{status, description}` registry, typed `as const satisfies Record<ProblemCode, ProblemCodeInfo>` so a missing or extra key fails `tsc`. The tuple is separate from the registry so the "union from a const tuple" rule and the "unique codes" test both have something to hold.
 - **Problem document shape:** `title`, `status` (integer) and `code` are required; `type`, `detail`, `instance` and `reason` are optional. It uses `z.looseObject`, so RFC 9457 extension members (e.g. a 412's saved-at and saved-from (AD-5), a 429's retry time) pass through parsing untouched; it does not type or validate them. Stories that own an extension member may add it to the schema, expand-only. One `superRefine` checks status against the registry and enforces "412 requires `reason`, others must not carry it".
@@ -124,6 +124,14 @@ Status: *implemented* and review-patched (bmad-build Quick review, 4 findings pa
 **Verification on the final tree (2026-11-11):**
 - `pnpm build:contracts && pnpm format:check && pnpm lint && pnpm lint:motion && pnpm typecheck && pnpm test && pnpm build && pnpm tokens:check && pnpm check:workflows`: all passed on the final, review-patched tree (Vitest: 10 files, 226 tests, including 94 contracts tests and 2 bundle-check tests). `packages/contracts/dist` holds only `index`, `locale`, `problem`, `routes` and `visibility` `.js`/`.d.ts`, no tests.
 - `pnpm test:e2e` (same tree, same command chain): 56 passed.
+
+**Completion (2026-11-11):**
+- **Owner review:** accepted the implementation and the four resolved review findings, including preserving unspecified problem-document extension members on the recorded terms (contribution log, Story 1.4).
+- **PR #14** (`story/1-4-contracts-baseline`, commits `5077490`, `621dd13`): PR run `43084899773` on head `621dd13fce25142bbec2016ccb416f5e2021b583`, with Checks, Tokens, Secret scan and Browser and accessibility all successful. Merged on the Owner's explicit approval as merge commit `c19187f4e400fb899ddc3bcadc8452d5bb5046c3` (`feat(contracts): merge problem codes, visibility statuses and route paths (#14)`). No checks or hooks were bypassed.
+- **`main`:** the `push` run on `c19187f`, `43085473461`, succeeded in all four jobs: Secret scan 7 s, Tokens 23 s, Checks 74 s, Browser and accessibility 167 s.
+- **Branch:** every commit of `story/1-4-contracts-baseline` is in `main`; the branch was deleted locally and on GitHub.
+- **Owner authorization:** the Owner authorized marking Story 1.4 `done` on 2026-11-11.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
@@ -168,7 +176,7 @@ The bundle test calls Vite's `build()` in library mode with an extra plugin that
 - **Slugs are ASCII.** `slugify` (story 5.x) must emit `^[a-z0-9]+(?:-[a-z0-9]+)*$`, 1 to 100 characters, or `routePath` will throw on its output.
 - **Not covered here:** visibility derivation (epic 9), locale-less URLs and canonical links (6.6), public-bundle composition (1.9).
 
-**5. Verification.** All CI-verifiable: 94 unit tests cover every I/O-matrix row, all six route kinds in both locales, and the registry invariants; `@ts-expect-error` lines prove the type-level rejections and are checked by `pnpm typecheck`; the bundle test passes for contracts and fails, as intended, for a `node:fs` entry. The full local gate and `pnpm test:e2e` passed on the final tree. The `bmad-build` Quick review ran and its four findings were patched. Not yet done: a CI run on a pushed branch. Nothing here needs a manual check or an external gate.
+**5. Verification.** All CI-verifiable: 94 unit tests cover every I/O-matrix row, all six route kinds in both locales, and the registry invariants; `@ts-expect-error` lines prove the type-level rejections and are checked by `pnpm typecheck`; the bundle test passes for contracts and fails, as intended, for a `node:fs` entry. The full local gate and `pnpm test:e2e` passed on the final tree. The `bmad-build` Quick review ran and its four findings were patched. CI passed on PR #14 and on `main` after the merge (Completion, above). Nothing here needs a manual check or an external gate.
 
 ## Plan Change Log
 
