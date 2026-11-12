@@ -7,7 +7,7 @@ paradigm: 'Ports-and-adapters API core with a static publication pipeline (trans
 scope: 'Portfolio CMS initiative: public static site, single-owner CMS, API, data, publishing, auth, media, hosting/ops'
 status: final
 created: '2026-11-06'
-updated: '2026-11-10'
+updated: '2026-11-12'
 binds: [FR-1..FR-43, NFR-PERF-1..NFR-PERF-4, NFR-PE-1..NFR-PE-2, NFR-PUB-1, NFR-REL-1..NFR-REL-4, NFR-OPS-1, NFR-COMPAT-1..NFR-COMPAT-2, NFR-A11Y-1..NFR-A11Y-3, NFR-SEC-1..NFR-SEC-5, NFR-CI-1..NFR-CI-2, NFR-PRIV-1..NFR-PRIV-4, LR-1..LR-5]
 sources:
   - prd-portfolio-cms/prd-portfolio-cms.md
@@ -43,7 +43,7 @@ sources:
 
 This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. Nothing in this document is evidence that a gate has passed.
 
-- **No validation gate has run yet:** V1–V3, SP-A3 (AU-1 go/no-go), SP-F2..SP-F4a, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending.
+- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending.
 - **OQ-2 is unresolved:** the ~1-minute NFR-PUB-1 target is approved as a target only, pending V2 measurement and tracked as PRD-H6 (AD-10).
 - **FR-35 conflict:** AD-9's conservative NDA gate conflicts with FR-35's literal wording and awaits formal reconciliation via PRD-H7.
 - **Hosting providers are not selected** (V1; Deferred).
@@ -364,7 +364,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-18 — Rich-text contract
 
-- **Status:** Approved-conditional (gate: SP-F4a, SP-F4)
+- **Status:** Approved-conditional (gate: SP-F4; SP-F4a accepted 2026-11-12 with schema rules R1–R6)
 - **Binds:** `packages/contracts`, `packages/public-ui` renderer, `apps/cms` editor; FR-24, NFR-SEC-2
 - **Prevents:** stored HTML; editor lock-in in persisted content; XSS through links or attributes; silent data loss on conversion.
 - **Rule:**
@@ -372,6 +372,15 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - The renderer in `packages/public-ui` stays safe against malicious values, links and attributes (no raw HTML injection; link schemes rechecked at render). The schema is not described as eliminating XSS on its own.
   - The stored schema is independent of any editor library. The editor lives only in `apps/cms`; Tiptap is the preferred candidate, not locked.
   - MVP text fields already use this schema with `paragraph` and `text` nodes only, edited via plain inputs; zero conversion for a later editor is not guaranteed without SP-F4a.
+  - SP-F4a result (Owner-accepted 2026-11-12; evidence `../tickets/epic-platform-baseline/evidence/sp-f4a-rich-text.md`): on Tiptap 3.33.1 in Chromium, the paragraph/text subset loads and reads back without text loss when stored bodies are canonical. The stored subset enforces R1–R6:
+    - R1: at least one paragraph.
+    - R2: at most one text node per paragraph.
+    - R3: an empty paragraph has no `content`.
+    - R4: text is non-empty, has no U+0000 and is well-formed UTF-16.
+    - R5: strict objects, with no attrs, marks or unknown keys.
+    - R6: no `\r`/`\n` in text.
+
+    The schema encodes this canonical form instead of relying on the editor to repair invalid stored documents. These are provisional schema rules for story 1.6, not verified production editor behaviour. The following stay unverified, and SP-F4 or the owning stories carry them: other engines, real clipboard content, IME input and wider paragraph editing, PostgreSQL's handling of U+0000, pinned transitive ProseMirror versions, and intentional inline line breaks.
 
 ### AD-19 — Internationalization
 
@@ -686,7 +695,7 @@ No gate below has run yet. Gates are workstream-specific: work blocked by a gate
 | SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
 | SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
 | Font verdict (6.11) | Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
-| SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
+| SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor. **Accepted 2026-11-12** (Chromium only): no text loss on load, and stored-schema rules R1–R6 are adopted for 1.6 (AD-18) | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
 | SP-F4 editor PoC | Tiptap ↔ schema round-trip, paste, unsupported nodes, keyboard accessibility, Preview and revision compatibility | AD-18 | Launch | Select another editor; schema unchanged |
 | SP-5 Open Graph images | OG images under static export incl. Ukrainian glyphs | AD-19 | Launch (FR-16) | Pre-generation fallback |
 | SP-6 Preview parity | DOM + visual + functional parity harness runs in CI | AD-13, AD-24 | MVP permanent test | Reopen AD-13 / AD-24 |
