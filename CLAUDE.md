@@ -64,6 +64,7 @@ Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1â
 
 - Implementation stories are built on a feature branch created from `main` (`story/<epic>-<entry>-<slug>`) and merged through a PR to `main`; never commit story work directly on `main`.
 - After a feature PR is merged and the CI run on `main` passes, delete the merged branch locally and on the remote without asking, once you have verified that every branch commit is in `main` and no uncommitted work would be lost. Never delete `main`, an unmerged branch, or a branch holding unique work.
+- After a story's PR is merged and CI passes on `main`, its documentation closure (`done` status, merge commit, CI evidence, contribution log) may go in the next appropriate story PR instead of a separate docs-only PR, preferably as its own commit. Record only a merge and CI result that have already happened. This never bypasses Owner approval, required CI checks, security hooks or substantive architecture updates. When no next PR is planned, a standalone docs PR is still fine.
 
 ### Before committing
 
