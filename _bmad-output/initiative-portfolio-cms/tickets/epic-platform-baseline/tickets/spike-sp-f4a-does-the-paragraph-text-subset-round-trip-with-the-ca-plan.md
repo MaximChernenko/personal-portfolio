@@ -3,7 +3,7 @@ title: 'SP-F4a: paragraph/text subset round-trip with Tiptap'
 type: 'chore'
 ticket: '5'
 created: '2026-11-12'
-status: 'built'
+status: 'done'
 baseline_revision: 'c51689c56ea5ede5fcd7951667bd62fd30d74ae4'
 route: 'full'
 route_source: 'auto'
@@ -98,7 +98,7 @@ context:
 
 ## Implementation Notes
 
-Status: *implemented and verified; gate accepted by the Owner on 2026-11-12 with schema adjustments R1–R6* (AC 3 met). Not yet *done*: under `definition-of-done.md` item 9 that needs the Owner's authorization, after the Git stage the Owner has not yet authorized.
+Status: *done* (DoD item 9). The Owner accepted the gate on 2026-11-12 with schema adjustments R1–R6 (AC 3), PR #16 is merged with CI successful on the PR and on `main`, and the Owner authorized completion on 2026-11-12. The schema rules are provisional decisions for 1.6, not verified production editor behaviour. The limitations stay acknowledged and unverified. See Completion below.
 
 - **Tiptap 3.33.1** for all five packages. It was the current stable on 2026-11-12, published 2026-11-10. pnpm resolved prosemirror-model 1.25.13 and prosemirror-view 1.42.9 under `@tiptap/pm`. The harness has its own `node_modules` and a gitignored `pnpm-lock.yaml`; the root lockfile is untouched.
 - **API names confirmed against the pinned version:**
@@ -125,6 +125,17 @@ Status: *implemented and verified; gate accepted by the Owner on 2026-11-12 with
 - Harness sources typecheck cleanly under a scratch `tsconfig` (TypeScript 6.0.3, strict, ES2024 + DOM); no file is added to the repo for this.
 - `pnpm format:check`, `pnpm lint` and `pnpm test` (226 tests) pass, confirming the harness under `_bmad-output/` does not reach the repo gates.
 - `git status --short`: only the evidence folder, `docs/contribution-log.md` and this plan.
+
+**Completion (2026-11-12):**
+- **Owner verdict:** accepted with schema adjustments R1–R6 on 2026-11-12 (`evidence/sp-f4a-rich-text.md`).
+- **PR #16** (`story/1-5-sp-f4a-rich-text-round-trip`, commit `76c5df76cbf0e650a5f55f303695c4afa1284f43`):
+  - PR run `43299879273` on that head succeeded: Checks, Tokens, Secret scan, and Browser and accessibility.
+  - Merged on the Owner's explicit approval as merge commit `dee4e5839faf4ec6ac1e0e7b44901b083637c81d`.
+- **`main`:** the `push` run on `dee4e58`, `43301566163`, succeeded in all four jobs: Secret scan 7 s, Tokens 26 s, Checks 65 s, Browser and accessibility 145 s.
+- **Branch:** every commit of `story/1-5-sp-f4a-rich-text-round-trip` is in `main`. The branch was deleted locally and on GitHub.
+- **Architecture:** AD-18 and the SP-F4a Validation Gates row record the accepted result and R1–R6, as a provisional schema direction.
+- **Owner authorization:** the Owner authorized marking SP-F4a `done` on 2026-11-12.
+- **Effort:** not reported. No effort row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
