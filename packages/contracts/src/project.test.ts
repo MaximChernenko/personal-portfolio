@@ -1,0 +1,950 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import {
+  PROJECT_BODY_SCHEMA_VERSION,
+  PROJECT_FIELDS,
+  type ProjectBody,
+  type ProjectFieldClassification,
+  type ProjectFieldName,
+  type ProjectGovernance,
+  projectAvailableLocales,
+  projectBodySchema,
+  projectGovernanceSchema,
+  projectPublishSchema,
+  projectSaveSchema,
+} from "./project.js";
+import type { RichText } from "./rich-text.js";
+
+function doc(...paragraphs: string[]): RichText {
+  return {
+    type: "doc",
+    content: paragraphs.map((text) =>
+      text === ""
+        ? { type: "paragraph" }
+        : { type: "paragraph", content: [{ type: "text", text }] },
+    ),
+  };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+const completeBody = {
+  title: { en: "Portfolio CMS" },
+  summary: { en: doc("A headless CMS for this portfolio.") },
+  role: { en: doc("Sole developer.") },
+  keyOutcomes: { en: doc("Shipped the first accessible release.") },
+  technologies: ["TypeScript", "PostgreSQL"],
+  period: { start: { year: 2025, month: 9 }, end: { year: 2026, month: 11 } },
+} satisfies ProjectBody;
+
+const personal = { evidenceLabel: "personal", ndaSensitive: false } as const;
+
+type Schema = typeof projectSaveSchema | typeof projectPublishSchema;
+
+function check(schema: Schema, value: unknown) {
+  const input = deepFreeze(JSON.parse(JSON.stringify(value)) as unknown);
+  const result = schema.safeParse(input);
+  // Validation never changes its input.
+  expect(input).toEqual(value);
+  if (result.success) {
+    // A passing value comes back unchanged: nothing is converted or defaulted.
+    expect(result.data).toEqual(value);
+  } else {
+    // A failing value is never returned in a corrected form.
+    expect(result.data).toBeUndefined();
+  }
+  return {
+    success: result.success,
+    issues: result.error?.issues ?? [],
+    paths: (result.error?.issues ?? []).map((issue) => issue.path.join(".")),
+  };
+}
+
+const save = (value: unknown) => check(projectSaveSchema, value);
+const publish = (value: unknown) => check(projectPublishSchema, value);
+
+describe("I/O matrix: tiers", () => {
+  it("Empty Draft: save passes, publish names each required field", () => {
+    const value = { body: {}, governance: { ndaSensitive: false } };
+    expect(save(value).success).toBe(true);
+    expect(publish(value).paths).toEqual([
+      "body.title.en",
+      "body.summary.en",
+      "body.role.en",
+      "body.keyOutcomes.en",
+      "governance.evidenceLabel",
+    ]);
+  });
+
+  it("an empty governance object is a valid Draft", () => {
+    expect(save({ body: {}, governance: {} }).success).toBe(true);
+  });
+
+  it("Ukrainian missing: save and publish pass", () => {
+    const value = { body: completeBody, governance: personal };
+    expect(save(value).success).toBe(true);
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("a partial Ukrainian translation never fails publish", () => {
+    const value = {
+      body: {
+        ...completeBody,
+        title: { en: "Portfolio CMS", uk: "Портфоліо CMS" },
+        summary: { en: completeBody.summary.en, uk: doc("") },
+      },
+      governance: personal,
+    };
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("Qualitative outcome: publish passes with no metric", () => {
+    const value = {
+      body: {
+        ...completeBody,
+        keyOutcomes: { en: doc("Shipped the first accessible release.") },
+      },
+      governance: personal,
+    };
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("the minimal publishable Project has no technologies or period", () => {
+    const { title, summary, role, keyOutcomes } = completeBody;
+    const body = { title, summary, role, keyOutcomes };
+    expect(
+      publish({ body, governance: { evidenceLabel: "personal" } }).success,
+    ).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ["title", { title: { en: "   " } }],
+    ["summary", { summary: { en: doc("  ", "\t") } }],
+    ["role", { role: { en: doc("", "   ") } }],
+    ["keyOutcomes", { keyOutcomes: { en: doc(" ") } }],
+  ])(
+    "Whitespace-only required %s: publish fails at that field",
+    (field, patch) => {
+      const value = {
+        body: { ...completeBody, ...(patch as object) },
+        governance: personal,
+      };
+      expect(save(value).success).toBe(true);
+      expect(publish(value).paths).toEqual([`body.${field}.en`]);
+    },
+  );
+
+  it.each<[string, string, unknown]>([
+    ["title", "ZWSP only", { title: { en: "\u200b\u200b" } }],
+    ["title", "LRM and RLM only", { title: { en: "\u200e\u200f" } }],
+    ["title", "isolates only", { title: { en: "\u2066\u2069" } }],
+    ["summary", "ZWJ and ZWNJ only", { summary: { en: doc("\u200d\u200c") } }],
+    ["role", "combining marks only", { role: { en: doc("\u0301\u0308") } }],
+    ["keyOutcomes", "a Hangul filler", { keyOutcomes: { en: doc("\u3164") } }],
+    [
+      "keyOutcomes",
+      "soft hyphen and word joiner",
+      { keyOutcomes: { en: doc("\u00ad\u2060", " ") } },
+    ],
+    ["title", "a blank Braille pattern", { title: { en: "\u2800" } }],
+    ["title", "noncharacters only", { title: { en: "\uffff\ufdd0" } }],
+    [
+      "summary",
+      "variation selectors and spaces",
+      { summary: { en: doc(" \ufe0f ") } },
+    ],
+  ])(
+    "Invisible-only required %s (%s): save passes, publish fails at that field",
+    (field, _name, patch) => {
+      const value = {
+        body: { ...completeBody, ...(patch as object) },
+        governance: personal,
+      };
+      expect(save(value).success).toBe(true);
+      expect(publish(value).paths).toEqual([`body.${field}.en`]);
+    },
+  );
+
+  it("meaningful text keeps its joiners, marks and direction controls", () => {
+    const value = {
+      body: {
+        ...completeBody,
+        title: { en: "\u2066Портфоліо\u2069 CMS\u200e" },
+        summary: { en: doc("Розробник 👩🏽‍💻 з 🇺🇦") },
+        role: { en: doc("Cafe\u0301 lead") },
+        keyOutcomes: { en: doc("1\ufe0f\u20e3 release") },
+      },
+      governance: personal,
+    };
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("a Ukrainian value never stands in for a missing English one", () => {
+    const value = {
+      body: { ...completeBody, title: { uk: "Портфоліо CMS" } },
+      governance: personal,
+    };
+    expect(publish(value).paths).toEqual(["body.title.en"]);
+  });
+
+  it("a Personal label exempts nothing", () => {
+    expect(publish({ body: {}, governance: personal }).paths).toEqual([
+      "body.title.en",
+      "body.summary.en",
+      "body.role.en",
+      "body.keyOutcomes.en",
+    ]);
+  });
+
+  it("Period order: end before start passes save and fails publish", () => {
+    for (const end of [
+      { year: 2025, month: 8 },
+      { year: 2024, month: 12 },
+    ]) {
+      const value = {
+        body: {
+          ...completeBody,
+          period: { start: { year: 2025, month: 9 }, end },
+        },
+        governance: personal,
+      };
+      expect(save(value).success).toBe(true);
+      expect(publish(value).paths).toEqual(["body.period"]);
+    }
+  });
+
+  it("an ongoing period (no end) passes save and publish", () => {
+    const value = {
+      body: { ...completeBody, period: { start: { year: 2025, month: 9 } } },
+      governance: personal,
+    };
+    expect(save(value).success).toBe(true);
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("a one-month period passes publish", () => {
+    const month = { year: 2026, month: 1 };
+    const value = {
+      body: { ...completeBody, period: { start: month, end: month } },
+      governance: personal,
+    };
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("publish reports save-tier issues too", () => {
+    const value = { body: { title: { en: 42 } }, governance: personal };
+    expect(publish(value).paths).toContain("body.title.en");
+  });
+
+  it("publish reports a continuable save-tier issue with the publish issues", () => {
+    const value = {
+      body: {},
+      governance: { evidenceLabel: "commercial", ndaSensitive: false },
+    };
+    expect(publish(value).paths).toEqual([
+      "governance.ndaSensitive",
+      "body.title.en",
+      "body.summary.en",
+      "body.role.en",
+      "body.keyOutcomes.en",
+    ]);
+  });
+});
+
+describe("I/O matrix: governance", () => {
+  it("an absent ndaSensitive is never an NDA clearance", () => {
+    // Optional at Save, but only `true` satisfies the Commercial lock.
+    expect(save({ body: {}, governance: {} }).success).toBe(true);
+    expect(
+      publish({
+        body: completeBody,
+        governance: { evidenceLabel: "commercial" },
+      }).paths,
+    ).toEqual(["governance.ndaSensitive"]);
+  });
+
+  it("Commercial lock: save fails at ndaSensitive and nothing is changed", () => {
+    for (const governance of [
+      { evidenceLabel: "commercial", ndaSensitive: false },
+      { evidenceLabel: "commercial" },
+    ]) {
+      const result = save({ body: {}, governance });
+      expect(result.success).toBe(false);
+      expect(result.paths).toEqual(["governance.ndaSensitive"]);
+    }
+  });
+
+  it("Commercial, locked: both tiers pass (the 409 block is story 9.5's)", () => {
+    const value = {
+      body: completeBody,
+      governance: { evidenceLabel: "commercial", ndaSensitive: true },
+    };
+    expect(save(value).success).toBe(true);
+    expect(publish(value).success).toBe(true);
+  });
+
+  it("a Personal Project may be NDA-sensitive", () => {
+    const value = {
+      body: completeBody,
+      governance: { evidenceLabel: "personal", ndaSensitive: true },
+    };
+    expect(publish(value).success).toBe(true);
+  });
+
+  it.each<[string, unknown, string]>([
+    [
+      "an unknown label",
+      { evidenceLabel: "client" },
+      "governance.evidenceLabel",
+    ],
+    [
+      "a capitalised label",
+      { evidenceLabel: "Personal" },
+      "governance.evidenceLabel",
+    ],
+    ["a string NDA flag", { ndaSensitive: "true" }, "governance.ndaSensitive"],
+    ["a null label", { evidenceLabel: null }, "governance.evidenceLabel"],
+  ])("rejects %s", (_name, governance, path) => {
+    expect(save({ body: {}, governance }).paths).toEqual([path]);
+  });
+});
+
+describe("I/O matrix: wrong type and oversize", () => {
+  const draft = (body: unknown) => ({ body, governance: {} });
+  const paragraphs = (count: number) => doc(...Array<string>(count).fill("p"));
+
+  it.each<[string, unknown, string, boolean]>([
+    ["title 42", { title: { en: 42 } }, "body.title.en", false],
+    [
+      "title as a string, not a locale map",
+      { title: "Portfolio" },
+      "body.title",
+      false,
+    ],
+    ["empty title", { title: { en: "" } }, "body.title.en", false],
+    [
+      "200-code-point title",
+      { title: { en: "a".repeat(200) } },
+      "body.title.en",
+      true,
+    ],
+    [
+      "201-code-point title",
+      { title: { en: "a".repeat(201) } },
+      "body.title.en",
+      false,
+    ],
+    [
+      "200-emoji title (400 UTF-16 units)",
+      { title: { en: "😀".repeat(200) } },
+      "body.title.en",
+      true,
+    ],
+    [
+      "201-emoji title",
+      { title: { en: "😀".repeat(201) } },
+      "body.title.en",
+      false,
+    ],
+    [
+      "Ukrainian 201-emoji title",
+      { title: { uk: "😀".repeat(201) } },
+      "body.title.uk",
+      false,
+    ],
+    [
+      "100 letters with a combining mark (200 code points)",
+      { title: { en: "é".repeat(100) } },
+      "body.title.en",
+      true,
+    ],
+    [
+      "100 letters with a combining mark and one more",
+      { title: { en: `${"é".repeat(100)}a` } },
+      "body.title.en",
+      false,
+    ],
+    [
+      "200 summary paragraphs",
+      { summary: { en: paragraphs(200) } },
+      "body.summary.en.content",
+      true,
+    ],
+    [
+      "201 summary paragraphs",
+      { summary: { en: paragraphs(201) } },
+      "body.summary.en.content",
+      false,
+    ],
+    [
+      "201 role paragraphs in Ukrainian",
+      { role: { uk: paragraphs(201) } },
+      "body.role.uk.content",
+      false,
+    ],
+    [
+      "20,000 summary characters",
+      { summary: { en: doc("a".repeat(20_000)) } },
+      "body.summary.en",
+      true,
+    ],
+    [
+      "20,001 summary characters",
+      { summary: { en: doc("a".repeat(20_001)) } },
+      "body.summary.en",
+      false,
+    ],
+    [
+      "20,001 keyOutcomes characters",
+      { keyOutcomes: { en: doc("a".repeat(10_000), "a".repeat(10_001)) } },
+      "body.keyOutcomes.en",
+      false,
+    ],
+    [
+      "summary as a plain string",
+      { summary: { en: "A summary" } },
+      "body.summary.en",
+      false,
+    ],
+    [
+      "30 technologies",
+      { technologies: Array.from({ length: 30 }, (_, i) => `t${i}`) },
+      "body.technologies",
+      true,
+    ],
+    [
+      "31 technologies",
+      { technologies: Array.from({ length: 31 }, (_, i) => `t${i}`) },
+      "body.technologies",
+      false,
+    ],
+    [
+      "a 60-code-point technology",
+      { technologies: ["😀".repeat(60)] },
+      "body.technologies.0",
+      true,
+    ],
+    [
+      "a 61-code-point technology",
+      { technologies: ["😀".repeat(61)] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "an empty technology",
+      { technologies: [""] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a duplicate technology",
+      { technologies: ["Go", "Rust", "Go"] },
+      "body.technologies.2",
+      false,
+    ],
+    [
+      "a duplicate technology in another case",
+      { technologies: ["React", "Vue", "react"] },
+      "body.technologies.2",
+      false,
+    ],
+    [
+      "a Ukrainian duplicate in another case",
+      { technologies: ["Ґрафана", "ҐРАФАНА"] },
+      "body.technologies.1",
+      false,
+    ],
+    [
+      "distinct technologies that only share a prefix",
+      { technologies: ["Go", "Golang", "go-zero"] },
+      "body.technologies",
+      true,
+    ],
+    [
+      "a space-only technology",
+      { technologies: [" "] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a tab-only technology",
+      { technologies: ["\t"] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a technology with a leading space",
+      { technologies: [" Go"] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a technology with a trailing space",
+      { technologies: ["Go "] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a technology with a trailing NBSP",
+      { technologies: ["Go\u00a0"] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "an invisible-only technology",
+      { technologies: ["\u200b"] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a combining-mark-only technology",
+      { technologies: ["\u0301"] },
+      "body.technologies.0",
+      false,
+    ],
+    [
+      "a technology with inner spaces",
+      { technologies: ["Ruby on Rails", "Node.js"] },
+      "body.technologies",
+      true,
+    ],
+    [
+      "technologies as a string",
+      { technologies: "Go, Rust" },
+      "body.technologies",
+      false,
+    ],
+    [
+      "an empty technologies list",
+      { technologies: [] },
+      "body.technologies",
+      true,
+    ],
+    [
+      "year 1900..2100",
+      {
+        period: {
+          start: { year: 1900, month: 1 },
+          end: { year: 2100, month: 12 },
+        },
+      },
+      "body.period",
+      true,
+    ],
+    [
+      "year 1899",
+      {
+        period: {
+          start: { year: 1899, month: 1 },
+          end: { year: 2000, month: 1 },
+        },
+      },
+      "body.period.start.year",
+      false,
+    ],
+    [
+      "year 2101",
+      {
+        period: {
+          start: { year: 2000, month: 1 },
+          end: { year: 2101, month: 1 },
+        },
+      },
+      "body.period.end.year",
+      false,
+    ],
+    [
+      "month 0",
+      {
+        period: {
+          start: { year: 2000, month: 0 },
+          end: { year: 2000, month: 1 },
+        },
+      },
+      "body.period.start.month",
+      false,
+    ],
+    [
+      "month 13",
+      {
+        period: {
+          start: { year: 2000, month: 1 },
+          end: { year: 2000, month: 13 },
+        },
+      },
+      "body.period.end.month",
+      false,
+    ],
+    [
+      "a fractional month",
+      {
+        period: {
+          start: { year: 2000, month: 1.5 },
+          end: { year: 2000, month: 2 },
+        },
+      },
+      "body.period.start.month",
+      false,
+    ],
+    [
+      "a string year",
+      {
+        period: {
+          start: { year: "2000", month: 1 },
+          end: { year: 2000, month: 2 },
+        },
+      },
+      "body.period.start.year",
+      false,
+    ],
+    [
+      "an ongoing period (no end)",
+      { period: { start: { year: 2000, month: 1 } } },
+      "body.period",
+      true,
+    ],
+    [
+      'a "Present" end sentinel',
+      { period: { start: { year: 2000, month: 1 }, end: "Present" } },
+      "body.period.end",
+      false,
+    ],
+    [
+      "an ongoing flag",
+      { period: { start: { year: 2000, month: 1 }, ongoing: true } },
+      "body.period",
+      false,
+    ],
+    [
+      "a period without a start",
+      { period: { end: { year: 2000, month: 1 } } },
+      "body.period.start",
+      false,
+    ],
+    [
+      "a period with a day",
+      {
+        period: {
+          start: { year: 2000, month: 1, day: 3 },
+          end: { year: 2000, month: 2 },
+        },
+      },
+      "body.period.start",
+      false,
+    ],
+  ])("%s", (_name, body, path, ok) => {
+    const result = save(draft(body));
+    expect(result.success).toBe(ok);
+    if (!ok) {
+      // The field's own issue, plus any for the node inside it that is too long.
+      expect(result.paths).toContain(path);
+      for (const issuePath of result.paths) {
+        expect(issuePath.startsWith(path)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("I/O matrix: rich text inside the body", () => {
+  const text = (value: string) => ({ type: "text", text: value });
+
+  it.each<[string, unknown]>([
+    ["an HTML string", "<p>Hello</p>"],
+    [
+      "a heading",
+      { type: "doc", content: [{ type: "heading", content: [text("H")] }] },
+    ],
+    [
+      "marks",
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ ...text("b"), marks: [{ type: "bold" }] }],
+          },
+        ],
+      },
+    ],
+    [
+      "attrs",
+      { type: "doc", content: [{ type: "paragraph", attrs: { id: "x" } }] },
+    ],
+    [
+      "a javascript: link",
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                ...text("x"),
+                marks: [
+                  { type: "link", attrs: { href: "javascript:alert(1)" } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    [
+      "a paragraph in a paragraph",
+      {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "paragraph" }] }],
+      },
+    ],
+    ["a content: [] doc", { type: "doc", content: [] }],
+    [
+      "a content: [] paragraph",
+      { type: "doc", content: [{ type: "paragraph", content: [] }] },
+    ],
+    [
+      "two text nodes",
+      {
+        type: "doc",
+        content: [{ type: "paragraph", content: [text("a"), text("b")] }],
+      },
+    ],
+    [
+      "empty text",
+      { type: "doc", content: [{ type: "paragraph", content: [text("")] }] },
+    ],
+    ["LF", doc("a\nb")],
+    ["CR", doc("a\rb")],
+    ["U+0000", doc("a\u0000b")],
+    ["a lone surrogate", doc("a\ud83d")],
+  ])("save fails inside the field for %s", (_name, value) => {
+    for (const field of ["summary", "role", "keyOutcomes"]) {
+      const result = save({ body: { [field]: { en: value } }, governance: {} });
+      expect(result.success).toBe(false);
+      for (const path of result.paths) {
+        expect(path.startsWith(`body.${field}.en`)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("I/O matrix: references and unknown keys", () => {
+  it.each<[string, unknown, string, string]>([
+    [
+      "a slug reference",
+      { body: { relatedProject: "other-slug" }, governance: {} },
+      "body",
+      "relatedProject",
+    ],
+    [
+      "a URL reference",
+      { body: { relatedProject: "/en/work/x/" }, governance: {} },
+      "body",
+      "relatedProject",
+    ],
+    [
+      "a link field",
+      { body: { url: "https://example.com" }, governance: {} },
+      "body",
+      "url",
+    ],
+    ["a media field", { body: { media: [] }, governance: {} }, "body", "media"],
+    [
+      "a body version key",
+      { body: { schemaVersion: 1 }, governance: {} },
+      "body",
+      "schemaVersion",
+    ],
+    [
+      "an unknown locale",
+      { body: { title: { en: "A", de: "B" } }, governance: {} },
+      "body.title",
+      "de",
+    ],
+    [
+      "a governance internal",
+      { body: {}, governance: { firstPublishedAt: "2026-01-01" } },
+      "governance",
+      "firstPublishedAt",
+    ],
+    [
+      "a slug in governance",
+      { body: {}, governance: { slug: "x" } },
+      "governance",
+      "slug",
+    ],
+    [
+      "an extra top-level key",
+      { body: {}, governance: {}, slug: "x" },
+      "",
+      "slug",
+    ],
+  ])("save rejects %s", (_name, value, path, key) => {
+    const result = save(value);
+    expect(result.success).toBe(false);
+    expect(result.issues).toEqual([
+      expect.objectContaining({ code: "unrecognized_keys", keys: [key] }),
+    ]);
+    expect(result.paths).toEqual([path]);
+  });
+
+  it.each([
+    ["no body", { governance: {} }, "body"],
+    ["no governance", { body: {} }, "governance"],
+  ])("save rejects %s", (_name, value, path) => {
+    expect(save(value).paths).toEqual([path]);
+  });
+});
+
+describe("PROJECT_FIELDS classification", () => {
+  const fieldNames = Object.keys(PROJECT_FIELDS) as ProjectFieldName[];
+  const namesIn = (group: ProjectFieldClassification["group"]) =>
+    fieldNames.filter((name) => PROJECT_FIELDS[name].group === group).sort();
+
+  it("classifies exactly the body and governance schema keys, by group", () => {
+    expect(namesIn("body")).toEqual(
+      Object.keys(projectBodySchema.shape).sort(),
+    );
+    expect(namesIn("governance")).toEqual(
+      Object.keys(projectGovernanceSchema.shape).sort(),
+    );
+  });
+
+  it("matches the schema keys at the type level", () => {
+    type InGroup<G> = {
+      [K in ProjectFieldName]: (typeof PROJECT_FIELDS)[K]["group"] extends G
+        ? K
+        : never;
+    }[ProjectFieldName];
+    expectTypeOf<InGroup<"body">>().toEqualTypeOf<keyof ProjectBody>();
+    expectTypeOf<InGroup<"governance">>().toEqualTypeOf<
+      keyof ProjectGovernance
+    >();
+  });
+
+  it("fails typecheck when a field is unclassified", () => {
+    const partial: Omit<typeof PROJECT_FIELDS, "ndaSensitive"> = PROJECT_FIELDS;
+    // @ts-expect-error -- `ndaSensitive` has no classification.
+    const incomplete = partial satisfies Record<
+      ProjectFieldName,
+      ProjectFieldClassification
+    >;
+    expectTypeOf(incomplete).not.toHaveProperty("ndaSensitive");
+  });
+
+  it("records the plan's attributes", () => {
+    const rows = fieldNames.map((name) => {
+      const { group, kind, localization, publish, exposure } =
+        PROJECT_FIELDS[name];
+      return [name, group, kind, localization, publish, exposure];
+    });
+    expect(rows).toEqual([
+      ["title", "body", "plainText", "tier1", "required", "public"],
+      ["summary", "body", "richText", "tier1", "required", "public"],
+      ["role", "body", "richText", "tier1", "required", "public"],
+      ["keyOutcomes", "body", "richText", "tier1", "required", "public"],
+      [
+        "technologies",
+        "body",
+        "textList",
+        "notLocalized",
+        "optional",
+        "public",
+      ],
+      ["period", "body", "period", "notLocalized", "optional", "public"],
+      [
+        "evidenceLabel",
+        "governance",
+        "evidenceLabel",
+        "notLocalized",
+        "required",
+        "public",
+      ],
+      [
+        "ndaSensitive",
+        "governance",
+        "boolean",
+        "notLocalized",
+        "none",
+        "ownerOnly",
+      ],
+    ]);
+  });
+
+  it("marks only ndaSensitive Owner-only", () => {
+    expect(
+      fieldNames.filter(
+        (name) => PROJECT_FIELDS[name].exposure === "ownerOnly",
+      ),
+    ).toEqual(["ndaSensitive"]);
+  });
+
+  it("gives every field a source", () => {
+    for (const name of fieldNames) {
+      expect(PROJECT_FIELDS[name].sources.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("has body schema version 1", () => {
+    expect(PROJECT_BODY_SCHEMA_VERSION).toBe(1);
+  });
+});
+
+describe("projectAvailableLocales", () => {
+  it("is English only when Ukrainian is missing", () => {
+    expect(projectAvailableLocales(completeBody)).toEqual(["en"]);
+  });
+
+  it("includes Ukrainian when every required field has Ukrainian text", () => {
+    const body: ProjectBody = {
+      ...completeBody,
+      title: { en: "Portfolio CMS", uk: "Портфоліо CMS" },
+      summary: { en: completeBody.summary.en, uk: doc("Headless CMS.") },
+      role: { en: completeBody.role.en, uk: doc("Єдиний розробник.") },
+      keyOutcomes: {
+        en: completeBody.keyOutcomes.en,
+        uk: doc("Перший реліз."),
+      },
+    };
+    expect(projectAvailableLocales(body)).toEqual(["en", "uk"]);
+  });
+
+  it("excludes Ukrainian when a required Ukrainian field has only invisible characters", () => {
+    const body: ProjectBody = {
+      title: { en: "A", uk: "\u200b" },
+      summary: { en: doc("S"), uk: doc("S") },
+      role: { en: doc("R"), uk: doc("R") },
+      keyOutcomes: { en: doc("K"), uk: doc("K") },
+    };
+    expect(projectAvailableLocales(body)).toEqual(["en"]);
+  });
+
+  it("excludes Ukrainian when one required field is whitespace in Ukrainian", () => {
+    const body: ProjectBody = {
+      title: { en: "A", uk: "А" },
+      summary: { en: doc("S"), uk: doc("S") },
+      role: { en: doc("R"), uk: doc("R") },
+      keyOutcomes: { en: doc("K"), uk: doc(" ") },
+    };
+    expect(projectAvailableLocales(body)).toEqual(["en"]);
+  });
+
+  it("is empty for an empty Draft and ignores optional fields", () => {
+    expect(projectAvailableLocales({})).toEqual([]);
+    expect(projectAvailableLocales({ technologies: ["Go"] })).toEqual([]);
+  });
+
+  it("can list Ukrainian without English (publish still requires English)", () => {
+    const body: ProjectBody = {
+      title: { uk: "А" },
+      summary: { uk: doc("S") },
+      role: { uk: doc("R") },
+      keyOutcomes: { uk: doc("K") },
+    };
+    expect(projectAvailableLocales(body)).toEqual(["uk"]);
+  });
+});

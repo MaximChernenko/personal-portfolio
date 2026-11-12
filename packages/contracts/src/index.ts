@@ -13,6 +13,44 @@ export {
   problemStatus,
 } from "./problem.js";
 export {
+  EVIDENCE_LABELS,
+  type EvidenceLabel,
+  PROJECT_BODY_SCHEMA_VERSION,
+  PROJECT_FIELDS,
+  PROJECT_LIMITS,
+  type ProjectBody,
+  type ProjectFieldClassification,
+  type ProjectFieldName,
+  type ProjectGovernance,
+  type ProjectPeriod,
+  type ProjectPublish,
+  type ProjectSave,
+  evidenceLabelSchema,
+  projectAvailableLocales,
+  projectBodySchema,
+  projectGovernanceSchema,
+  projectPeriodIsOrdered,
+  projectPeriodSchema,
+  projectPublishSchema,
+  projectSaveSchema,
+  projectTechnologiesSchema,
+} from "./project.js";
+export {
+  EXPORT_SCHEMA_VERSION,
+  type Export,
+  type ProjectRenderLocale,
+  type ProjectRenderModel,
+  exportSchema,
+  projectRenderLocaleSchema,
+  projectRenderModelSchema,
+} from "./project-render-model.js";
+export {
+  RICH_TEXT_LIMITS,
+  type RichText,
+  richTextHasText,
+  richTextSchema,
+} from "./rich-text.js";
+export {
   type MediaRef,
   ROUTE_KINDS,
   type RouteKind,
@@ -26,6 +64,12 @@ export {
   routeRefSchema,
   slugSchema,
 } from "./routes.js";
+export {
+  FORBIDDEN_CODE_POINT_RANGES,
+  codePointLength,
+  hasVisibleText,
+  safeTextSchema,
+} from "./text.js";
 export {
   REMOVAL_PRESENTATION,
   REMOVAL_STATUSES,
