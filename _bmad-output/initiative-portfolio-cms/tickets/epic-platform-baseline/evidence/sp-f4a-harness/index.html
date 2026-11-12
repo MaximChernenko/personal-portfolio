@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SP-F4a harness (disposable)</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; margin: 16px; max-width: 900px; }
+      #editor .tiptap { border: 1px solid #888; min-height: 6em; padding: 8px; }
+      #editor .tiptap p { margin: 0 0 0.5em; }
+      pre { background: #f4f4f4; padding: 8px; overflow: auto; white-space: pre-wrap; }
+      #rt { position: absolute; left: -10000px; top: 0; width: 600px; }
+    </style>
+  </head>
+  <body>
+    <h1>SP-F4a harness</h1>
+    <p>Disposable spike page: Tiptap with Document, Paragraph and Text only. Paste into the box; the JSON and the candidate-schema result update live.</p>
+    <div id="editor"></div>
+    <p>Candidate schema: <strong id="validity">–</strong></p>
+    <pre id="json"></pre>
+    <div id="rt" aria-hidden="true"></div>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,3538 @@
+{
+  "spike": "SP-F4a",
+  "run": "2026-11-12T20:12:34.085Z",
+  "browser": "chromium 158.0.8127.18",
+  "versions": {
+    "node": "v26.13.0",
+    "@playwright/test": "1.65.0",
+    "vite": "8.3.6",
+    "@tiptap/core": "3.33.1",
+    "@tiptap/pm": "3.33.1",
+    "@tiptap/extension-document": "3.33.1",
+    "@tiptap/extension-paragraph": "3.33.1",
+    "@tiptap/extension-text": "3.33.1",
+    "zod": "4.6.7",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-view": "1.42.9",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-transform": "1.12.5"
+  },
+  "roundTrip": [
+    {
+      "id": "01-empty-body",
+      "covers": "empty body (0 paragraphs)",
+      "inputValid": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "contentError (enableContentCheck): [tiptap error]: Invalid JSON content (cause: Invalid content for node doc: <>)",
+        "fromTiptap refused: content: Invalid input: expected array, received undefined"
+      ],
+      "differences": [
+        "$.content: [] → undefined"
+      ],
+      "contentError": "[tiptap error]: Invalid JSON content (cause: Invalid content for node doc: <>)",
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.02,
+        "editorLoadAndGetJSON": 0.9,
+        "pageCallWall": 3.05,
+        "fromTiptap": 0.31
+      },
+      "input": {
+        "type": "doc",
+        "content": []
+      },
+      "output": {
+        "type": "doc"
+      }
+    },
+    {
+      "id": "02-single-paragraph",
+      "covers": "baseline",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.03,
+        "editorLoadAndGetJSON": 0.8,
+        "pageCallWall": 1.39,
+        "fromTiptap": 0.03
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Senior frontend engineer building portfolio CMS."
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Senior frontend engineer building portfolio CMS."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "03-html-like-text",
+      "covers": "text that looks like HTML or entities stays literal text",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.02,
+        "editorLoadAndGetJSON": 0.6,
+        "pageCallWall": 1.15,
+        "fromTiptap": 0.04
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "<script>alert(\"x\")</script> & &amp; <b>not bold</b>"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "javascript:alert(1) \"quotes\" 'single' `tick` \\ backslash"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "<script>alert(\"x\")</script> & &amp; <b>not bold</b>"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "javascript:alert(1) \"quotes\" 'single' `tick` \\ backslash"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "04-adjacent-text-nodes",
+      "covers": "2+ text nodes in one paragraph",
+      "inputValid": true,
+      "class": "normalized",
+      "causes": [
+        "adjacent text nodes joined: Fragment.fromArray merges same-mark text nodes on load"
+      ],
+      "differences": [
+        "$.content[0].content.length: 3 → 1",
+        "$.content[0].content[0].text: \"First half, \" → \"First half, second half and a third.\""
+      ],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.4,
+        "pageCallWall": 1,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "First half, "
+              },
+              {
+                "type": "text",
+                "text": "second half"
+              },
+              {
+                "type": "text",
+                "text": " and a third."
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "First half, second half and a third."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "05-empty-paragraph",
+      "covers": "empty paragraph between paragraphs (no content key)",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.4,
+        "pageCallWall": 1.06,
+        "fromTiptap": 0.02
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              }
+            ]
+          },
+          {
+            "type": "paragraph"
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              }
+            ]
+          },
+          {
+            "type": "paragraph"
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "06-empty-content-array",
+      "covers": "empty paragraph written as content: []",
+      "inputValid": true,
+      "class": "normalized",
+      "causes": [
+        "empty `content: []` omitted: Node.toJSON writes content only when childCount > 0"
+      ],
+      "differences": [
+        "$.content[1].content: [] → undefined"
+      ],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.3,
+        "pageCallWall": 2.58,
+        "fromTiptap": 0.02
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": []
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              }
+            ]
+          },
+          {
+            "type": "paragraph"
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "07-spaces",
+      "covers": "leading, trailing and multiple spaces",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.02,
+        "editorLoadAndGetJSON": 0.4,
+        "pageCallWall": 0.96,
+        "fromTiptap": 0.03
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "  two leading, three   inner, two trailing  "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": " "
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "  two leading, three   inner, two trailing  "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": " "
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "08-tab-nbsp",
+      "covers": "tab and NBSP",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 0.3,
+        "pageCallWall": 0.87,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "col1\tcol2\t\tcol4"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "5 ₴ and 10 km "
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "col1\tcol2\t\tcol4"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "5 ₴ and 10 km "
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "09-lf-in-text",
+      "covers": "\\n inside a text node",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.4,
+        "pageCallWall": 1.03,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one\nline two\n"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\n"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one\nline two\n"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "10-crlf-cr-in-text",
+      "covers": "\\r\\n and lone \\r inside a text node",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 0.2,
+        "pageCallWall": 0.8,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "windows\r\nline\rold-mac"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "windows\r\nline\rold-mac"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "11-whitespace-only-paragraphs",
+      "covers": "whitespace-only paragraphs",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 3,
+        "pageCallWall": 3.57,
+        "fromTiptap": 0.03
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "   "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\t"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "  "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "　"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "   "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\t"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "  "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "　"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "12-ukrainian",
+      "covers": "Ukrainian incl. ʼ U+02BC, ґ є і ї, «», №, ₴, typographic apostrophe",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.3,
+        "pageCallWall": 0.83,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Пʼять ґанків у Києві — «Їжак» №1, ціна 5 ₴."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Мʼята, обʼєкт, Мар’яна (U+2019), ЄДРПОУ, Ґудзь, їжачок."
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Пʼять ґанків у Києві — «Їжак» №1, ціна 5 ₴."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Мʼята, обʼєкт, Мар’яна (U+2019), ЄДРПОУ, Ґудзь, їжачок."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "13-nfc-vs-nfd",
+      "covers": "NFC vs NFD forms kept byte-exact",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 0.3,
+        "pageCallWall": 0.68,
+        "fromTiptap": 0.02
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "NFC: é й ї"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "NFD: é й ї"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "NFC: é й ї"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "NFD: é й ї"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "14-emoji-zwj",
+      "covers": "emoji ZWJ sequences, flags, skin tones, variation selectors",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 0.7,
+        "pageCallWall": 1.13,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "👩‍💻 👨‍👩‍👧‍👦 🏳️‍🌈 🇺🇦 👍🏽 ❤️ ☺︎"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "👩‍💻 👨‍👩‍👧‍👦 🏳️‍🌈 🇺🇦 👍🏽 ❤️ ☺︎"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "15-combining-marks",
+      "covers": "combining marks: stress accent, stacked diacritics",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 0.2,
+        "pageCallWall": 0.68,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "за́мок, замо́к"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Z͑ͣͫa͒l͉g͙ó"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "за́мок, замо́к"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Z͑ͣͫa͒l͉g͙ó"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "16-rtl-bidi",
+      "covers": "RTL scripts and bidi controls (LRM, RLM, RLO, PDF, isolates)",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 2.1,
+        "pageCallWall": 2.68,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "שלום world مرحبا 123"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "‎ltr mark ‏rtl mark ‮override‬ ⁧isolate⁩"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "שלום world مرحبا 123"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "‎ltr mark ‏rtl mark ‮override‬ ⁧isolate⁩"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "17-zero-width",
+      "covers": "zero-width and invisible characters",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.01,
+        "editorLoadAndGetJSON": 0.3,
+        "pageCallWall": 0.78,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zw​sp zw‌nj zw‍j word⁠joiner soft­hyphen bom﻿"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zw​sp zw‌nj zw‍j word⁠joiner soft­hyphen bom﻿"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "18-controls-separators",
+      "covers": "C0/C1 controls other than U+0000, U+2028/U+2029, U+FFFD, astral",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0,
+        "editorLoadAndGetJSON": 4,
+        "pageCallWall": 4.46,
+        "fromTiptap": 0.01
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "bel\u0007 esc\u001b del c1 ls ps  rep�"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "𝕏 𝔘 𠜎 (astral, surrogate pairs)"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "bel\u0007 esc\u001b del c1 ls ps  rep�"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "𝕏 𝔘 𠜎 (astral, surrogate pairs)"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "19-long-realistic",
+      "covers": "long realistic body: 40 paragraphs, one 12 000-char word",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.06,
+        "editorLoadAndGetJSON": 64.8,
+        "pageCallWall": 68.95,
+        "fromTiptap": 0.11
+      },
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "1. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "2. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "3. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "4. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "5. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "6. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "7. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "8. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "9. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "10. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "11. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "12. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "13. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "14. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "15. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "16. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "17. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "18. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "19. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "20. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "21. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "22. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "23. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "24. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "25. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "26. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "27. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "28. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "29. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "30. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "31. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "32. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "33. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "34. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "35. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "36. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "37. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "38. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "39. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "1. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "2. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "3. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "4. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "5. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "6. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "7. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "8. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "9. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "10. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "11. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "12. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "13. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "14. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "15. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "16. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "17. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "18. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "19. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "20. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "21. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "22. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "23. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "24. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "25. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "26. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "27. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "28. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "29. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "30. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "31. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "32. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "33. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "34. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "35. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "36. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "37. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "38. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "39. The portfolio case study explains the problem, the constraints and the measurable outcome. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. Кейс пояснює проблему, обмеження та вимірюваний результат. "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "20-large-probe",
+      "covers": "generated probe ≥100 000 chars / ≥1 000 paragraphs",
+      "inputValid": true,
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "contentError": null,
+      "domMatchesOutput": true,
+      "ms": {
+        "toTiptap": 0.49,
+        "editorLoadAndGetJSON": 15.8,
+        "pageCallWall": 36.14,
+        "fromTiptap": 0.49
+      },
+      "input": {
+        "paragraphs": 1000,
+        "chars": 109905,
+        "sha256_16": "33eb8289ee4a7a39"
+      },
+      "output": {
+        "paragraphs": 1000,
+        "chars": 109905,
+        "sha256_16": "33eb8289ee4a7a39"
+      }
+    }
+  ],
+  "emptyEditorDefault": {
+    "output": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph"
+        }
+      ]
+    },
+    "contentError": null
+  },
+  "editPath": [
+    {
+      "id": "09-lf-in-text",
+      "covers": "\\n inside a text node",
+      "cursor": "end of first paragraph (pos 19)",
+      "class": "loss/unsupported",
+      "causes": [
+        "readDOMChange re-parses the edited paragraph with preserveWhitespace: true; prosemirror-model's DOMParser replaces \\r?\\n|\\r with a space"
+      ],
+      "differences": [
+        "$.content[0].content[0].text: \"line one\\nline two\\nX\" → \"line one line two X\""
+      ],
+      "before": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one\nline two\n"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\n"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one line two X"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "09-lf-in-text (doc end)",
+      "covers": "\\n inside a text node",
+      "cursor": "end of doc (pos 22)",
+      "class": "loss/unsupported",
+      "causes": [
+        "readDOMChange re-parses the edited paragraph with preserveWhitespace: true; prosemirror-model's DOMParser replaces \\r?\\n|\\r with a space"
+      ],
+      "differences": [
+        "$.content[1].content[0].text: \"\\nX\" → \" X\""
+      ],
+      "before": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one\nline two\n"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\n"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "line one\nline two\n"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": " X"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "10-crlf-cr-in-text",
+      "covers": "\\r\\n and lone \\r inside a text node",
+      "cursor": "end of first paragraph (pos 22)",
+      "class": "loss/unsupported",
+      "causes": [
+        "readDOMChange re-parses the edited paragraph with preserveWhitespace: true; prosemirror-model's DOMParser replaces \\r?\\n|\\r with a space"
+      ],
+      "differences": [
+        "$.content[0].content[0].text: \"windows\\r\\nline\\rold-macX\" → \"windows line old-macX\""
+      ],
+      "before": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "windows\r\nline\rold-mac"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "windows line old-macX"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "control-spaces-tab",
+      "covers": "control: double space and tab, no line breaks",
+      "cursor": "end of first paragraph (pos 9)",
+      "class": "exact",
+      "causes": [],
+      "differences": [],
+      "before": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b\tc d"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a  b\tc dX"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "invalidStored": [
+    {
+      "id": "N1-unknown-node",
+      "covers": "unknown node (heading)",
+      "refused": true,
+      "converter": "refused: content.0.type: Invalid input: expected \"paragraph\"; content.0: Unrecognized key: \"attrs\"",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: Unknown node type: heading); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "H"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N2-mark",
+      "covers": "mark on text (bold)",
+      "refused": true,
+      "converter": "refused: content.0.content.0: Unrecognized key: \"marks\"",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: There is no mark type bold in this schema); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "b",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N3-paragraph-attr",
+      "covers": "attribute on paragraph",
+      "refused": true,
+      "converter": "refused: content.0: Unrecognized key: \"attrs\"",
+      "editor": "loaded WITHOUT error but changed to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"a\"}]}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": "center"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "a"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N4-nested-paragraph",
+      "covers": "paragraph inside paragraph",
+      "refused": true,
+      "converter": "refused: content.0.content.0.type: Invalid input: expected \"text\"; content.0.content.0.text: Invalid input: expected string, received undefined; content.0.content.0: Unrecognized key: \"content\"",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: Invalid content for node paragraph: <paragraph(\"inner\")>); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"inner\"}]}]}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "inner"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N5-empty-text",
+      "covers": "empty text node",
+      "refused": true,
+      "converter": "refused: content.0.content.0.text: empty text node",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: Empty text nodes are not allowed); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N6-nul",
+      "covers": "U+0000 in text",
+      "refused": true,
+      "converter": "refused: content.0.content.0.text: U+0000 in text",
+      "editor": "loaded unchanged, no error",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "before\u0000after"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N7-lone-high-surrogate",
+      "covers": "lone high surrogate",
+      "refused": true,
+      "converter": "refused: content.0.content.0.text: lone surrogate in text",
+      "editor": "loaded unchanged, no error",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "broken \ud83d emoji"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N8-lone-low-surrogate",
+      "covers": "lone low surrogate",
+      "refused": true,
+      "converter": "refused: content.0.content.0.text: lone surrogate in text",
+      "editor": "loaded unchanged, no error",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "broken \ude00 emoji"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N9-text-at-doc-level",
+      "covers": "text node directly in doc",
+      "refused": true,
+      "converter": "refused: content.0.type: Invalid input: expected \"paragraph\"; content.0: Unrecognized key: \"text\"",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: Invalid content for node doc: <\"loose\">); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"text\",\"text\":\"loose\"}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "text",
+            "text": "loose"
+          }
+        ]
+      }
+    },
+    {
+      "id": "N10-hard-break",
+      "covers": "hardBreak node",
+      "refused": true,
+      "converter": "refused: content.0.content.1.type: Invalid input: expected \"text\"; content.0.content.1.text: Invalid input: expected string, received undefined",
+      "editor": "contentError: [tiptap error]: Invalid JSON content (cause: Unknown node type: hardBreak); editor fell back to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "a"
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "type": "text",
+                "text": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "N11-extra-key",
+      "covers": "unknown key on doc",
+      "refused": true,
+      "converter": "refused: (root): Unrecognized key: \"version\"",
+      "editor": "loaded WITHOUT error but changed to {\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}]}",
+      "input": {
+        "type": "doc",
+        "version": 2,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "x"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfSubsetTiptap": [
+    {
+      "id": "T1-bold-mark",
+      "covers": "text with a bold mark",
+      "refused": true,
+      "converter": "refused: content.0.content.0: Unrecognized key: \"marks\"",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "b",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "T2-heading",
+      "covers": "heading node",
+      "refused": true,
+      "converter": "refused: content.0.type: Invalid input: expected \"paragraph\"; content.0: Unrecognized key: \"attrs\"",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 1
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "H"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "T3-link-mark",
+      "covers": "link mark with href",
+      "refused": true,
+      "converter": "refused: content.0.content.0: Unrecognized key: \"marks\"",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "l",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "javascript:alert(1)"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "T4-paragraph-attrs",
+      "covers": "paragraph with attrs (textAlign)",
+      "refused": true,
+      "converter": "refused: content.0: Unrecognized key: \"attrs\"",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": "right"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "r"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "T5-empty-marks",
+      "covers": "text with an empty marks array",
+      "refused": true,
+      "converter": "refused: content.0.content.0: Unrecognized key: \"marks\"",
+      "input": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "m",
+                "marks": []
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "paste": [
+    {
+      "id": "P1-plain-multiline",
+      "kind": "plain",
+      "api": "view.pasteText",
+      "handled": true,
+      "class": "exact",
+      "causes": [],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Line one",
+        "Line two",
+        "Line three"
+      ],
+      "outputParagraphs": [
+        "Line one",
+        "Line two",
+        "Line three"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "Line one\nLine two\nLine three",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Line one"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Line two"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Line three"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "P2-plain-blank-lines",
+      "kind": "plain",
+      "api": "view.pasteText",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "blank lines dropped: prosemirror-view pasteText splits plain text on /(?:\\r\\n?|\\n)+/"
+      ],
+      "textOutcome": "identical except dropped blank lines",
+      "differences": [
+        "$.length: 6 → 3",
+        "$[1]: \"\" → \"Second paragraph\"",
+        "$[2]: \"Second paragraph\" → \"Third\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "First paragraph",
+        "",
+        "Second paragraph",
+        "",
+        "",
+        "Third"
+      ],
+      "outputParagraphs": [
+        "First paragraph",
+        "Second paragraph",
+        "Third"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "First paragraph\n\nSecond paragraph\n\n\nThird",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "First paragraph"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Second paragraph"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Third"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "P3-plain-crlf",
+      "kind": "plain",
+      "api": "view.pasteText",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "blank lines dropped: prosemirror-view pasteText splits plain text on /(?:\\r\\n?|\\n)+/"
+      ],
+      "textOutcome": "identical except dropped blank lines",
+      "differences": [
+        "$.length: 5 → 4",
+        "$[2]: \"\" → \"After blank\"",
+        "$[3]: \"After blank\" → \"Old Mac\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Windows one",
+        "Windows two",
+        "",
+        "After blank",
+        "Old Mac"
+      ],
+      "outputParagraphs": [
+        "Windows one",
+        "Windows two",
+        "After blank",
+        "Old Mac"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "Windows one\r\nWindows two\r\n\r\nAfter blank\rOld Mac",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Windows one"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Windows two"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After blank"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old Mac"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "P4-plain-tabs",
+      "kind": "plain",
+      "api": "view.pasteText",
+      "handled": true,
+      "class": "exact",
+      "causes": [],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Name\tRole\tYear",
+        "\tIndented line",
+        "Trailing tab\t"
+      ],
+      "outputParagraphs": [
+        "Name\tRole\tYear",
+        "\tIndented line",
+        "Trailing tab\t"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "Name\tRole\tYear\n\tIndented line\nTrailing tab\t",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Name\tRole\tYear"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "\tIndented line"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Trailing tab\t"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "P5-plain-spaces-unicode",
+      "kind": "plain",
+      "api": "view.pasteText",
+      "handled": true,
+      "class": "exact",
+      "causes": [],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "  two leading, three   inner, trailing  ",
+        "Пʼять ґанків 👩‍💻 é NBSP​"
+      ],
+      "outputParagraphs": [
+        "  two leading, three   inner, trailing  ",
+        "Пʼять ґанків 👩‍💻 é NBSP​"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "  two leading, three   inner, trailing  \nПʼять ґанків 👩‍💻 é NBSP​",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "  two leading, three   inner, trailing  "
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Пʼять ґанків 👩‍💻 é NBSP​"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R1-bold-italic",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bold, italic, underline, inline code"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Plain bold strong italic em under code"
+      ],
+      "outputParagraphs": [
+        "Plain bold strong italic em under code"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<p>Plain <b>bold</b> <strong>strong</strong> <i>italic</i> <em>em</em> <u>under</u> <code>code</code></p>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Plain bold strong italic em under code"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R2-headings",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: heading levels"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Title",
+        "Subtitle",
+        "Body text"
+      ],
+      "outputParagraphs": [
+        "Title",
+        "Subtitle",
+        "Body text"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<h1>Title</h1><h2>Subtitle</h2><p>Body text</p>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Title"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Subtitle"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Body text"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R3-lists",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bullet list, ordered list, nesting"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "One",
+        "Two",
+        "Nested",
+        "First",
+        "Para in item"
+      ],
+      "outputParagraphs": [
+        "One",
+        "Two",
+        "Nested",
+        "First",
+        "Para in item"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<ul><li>One</li><li>Two<ul><li>Nested</li></ul></li></ul><ol><li>First</li><li><p>Para in item</p></li></ol>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "One"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Two"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Nested"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "First"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Para in item"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R4-links",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: link (href, title, target)"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "See the site and bad."
+      ],
+      "outputParagraphs": [
+        "See the site and bad."
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<p>See <a href=\"https://example.com/x\" title=\"t\" target=\"_blank\" rel=\"noopener\">the site</a> and <a href=\"javascript:window.__spikeXss++\">bad</a>.</p>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See the site and bad."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R5-images",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: image (src, alt)"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "BeforeAfter"
+      ],
+      "outputParagraphs": [
+        "BeforeAfter"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<p>Before<img src=\"x\" alt=\"alt text\" onerror=\"window.__spikeXss++\">After</p><img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"second\">",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "BeforeAfter"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R6-table",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: table structure",
+        "paragraphs: expected 4, got 1"
+      ],
+      "textOutcome": "visible text or block boundaries differ",
+      "differences": [
+        "$.length: 4 → 1",
+        "$[0]: \"Col A\" → \"Col ACol BA1B1\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Col A",
+        "Col B",
+        "A1",
+        "B1"
+      ],
+      "outputParagraphs": [
+        "Col ACol BA1B1"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<table><thead><tr><th>Col A</th><th>Col B</th></tr></thead><tbody><tr><td>A1</td><td>B1</td></tr></tbody></table>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Col ACol BA1B1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R7-hostile-html",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: inline style, class/id/data attributes, script, style, svg, iframe, image"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Styled",
+        "End"
+      ],
+      "outputParagraphs": [
+        "Styled",
+        "End"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<p style=\"color:red\" onclick=\"window.__spikeXss++\" class=\"x\" id=\"y\" data-foo=\"bar\">Styled</p><script>window.__spikeXss++</script><style>p{color:red}</style><svg onload=\"window.__spikeXss++\"></svg><iframe src=\"javascript:window.__spikeXss++\"></iframe><img src=\"x\" onerror=\"window.__spikeXss++\"><p>End</p>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Styled"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "End"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R8-line-breaks",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: hard break",
+        "blank paragraphs: expected 1, got 0",
+        "paragraphs: expected 5, got 2"
+      ],
+      "textOutcome": "visible text or block boundaries differ",
+      "differences": [
+        "$.length: 5 → 2",
+        "$[0]: \"Line one\" → \"Line one Line two\"",
+        "$[1]: \"Line two\" → \"Next After double\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Line one",
+        "Line two",
+        "Next",
+        "",
+        "After double"
+      ],
+      "outputParagraphs": [
+        "Line one Line two",
+        "Next After double"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<p>Line one<br>Line two</p><p>Next<br><br>After double</p>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Line one Line two"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Next After double"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R9-google-docs-style",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bold (span font-weight:700), bullet list, hard break (Shift+Enter), inline styles",
+        "blank paragraphs: expected 1, got 0",
+        "paragraphs: expected 6, got 4"
+      ],
+      "textOutcome": "visible text or block boundaries differ",
+      "differences": [
+        "$.length: 6 → 4",
+        "$[1]: \"\" → \"Пʼять ґанків у Києві.\"",
+        "$[2]: \"Пʼять ґанків у Києві.\" → \"Bullet item\"",
+        "$[3]: \"Bullet item\" → \"Soft break\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Bold lead and normal text.",
+        "",
+        "Пʼять ґанків у Києві.",
+        "Bullet item",
+        "Soft",
+        "break"
+      ],
+      "outputParagraphs": [
+        "Bold lead and normal text.",
+        "Пʼять ґанків у Києві.",
+        "Bullet item",
+        "Soft break"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-1a2b3c4d-7fff-1234-5678-9abcdef01234\"><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Bold lead</span><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\"> and normal text.</span></p><br><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Пʼять ґанків у Києві.</span></p><ul style=\"margin-top:0;margin-bottom:0;padding-inline-start:48px;\"><li dir=\"ltr\" style=\"list-style-type:disc;font-size:11pt;font-family:Arial,sans-serif;\" aria-level=\"1\"><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\" role=\"presentation\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Bullet item</span></p></li></ul><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Soft</span><br><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">break</span></p></b><br class=\"Apple-interchange-newline\">",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bold lead and normal text."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Пʼять ґанків у Києві."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bullet item"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Soft break"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R10-word-style",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bold, Word list (mso-list), inline styles, tab stop"
+      ],
+      "textOutcome": "visible text or block boundaries differ",
+      "differences": [
+        "$[1]: \"Текст з апострофом пʼять\\tafter tab\" → \"Текст з апострофом пʼять after tab\"",
+        "$[2]: \"List item\" → \"·       List item\"",
+        "$[3]: \"\" → \" \""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Bold first line",
+        "Текст з апострофом пʼять\tafter tab",
+        "List item",
+        ""
+      ],
+      "outputParagraphs": [
+        "Bold first line",
+        "Текст з апострофом пʼять after tab",
+        "·       List item",
+        " "
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w=\"urn:schemas-microsoft-com:office:word\" xmlns=\"http://www.w3.org/TR/REC-html40\"><head><meta http-equiv=Content-Type content=\"text/html; charset=utf-8\"><meta name=Generator content=\"Microsoft Word 15\"><style><!-- p.MsoNormal {margin:0cm; font-size:12.0pt; font-family:\"Calibri\",sans-serif;} --></style></head><body lang=UK style='tab-interval:36.0pt'><!--StartFragment--><p class=MsoNormal><b><span lang=EN-US style='mso-ansi-language:EN-US'>Bold first line</span></b><span lang=EN-US><o:p></o:p></span></p><p class=MsoNormal><span lang=UK>Текст з апострофом пʼять</span><span lang=EN-US style='mso-tab-count:1'>\t</span><span lang=EN-US>after tab<o:p></o:p></span></p><p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-fareast-font-family:Symbol;mso-bidi-font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]><span lang=EN-US>List item<o:p></o:p></span></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><!--EndFragment--></body></html>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bold first line"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Текст з апострофом пʼять after tab"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "·       List item"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": " "
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R11-prosemirror-origin",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: heading, bullet list, bold"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Heading from a richer ProseMirror editor",
+        "Bold list item"
+      ],
+      "outputParagraphs": [
+        "Heading from a richer ProseMirror editor",
+        "Bold list item"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<h2 data-pm-slice=\"1 1 []\">Heading from a richer ProseMirror editor</h2><ul><li><p><strong>Bold</strong> list item</p></li></ul>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Heading from a richer ProseMirror editor"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bold list item"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "R12-prosemirror-origin-context",
+      "kind": "rich",
+      "api": "view.pasteHTML",
+      "handled": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bullet list (slice context)"
+      ],
+      "textOutcome": "identical",
+      "differences": [],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Copied list item",
+        "Second item"
+      ],
+      "outputParagraphs": [
+        "Copied list item",
+        "Second item"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": "<li data-pm-slice=\"2 2 [&quot;bulletList&quot;,null]\"><p>Copied list item</p></li><li><p>Second item</p></li>",
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Copied list item"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Second item"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "E1-clipboard-event (R9-google-docs-style)",
+      "kind": "rich",
+      "api": "synthetic ClipboardEvent('paste') with text/html + text/plain on view.dom",
+      "handled": true,
+      "sameAsPasteHTML": true,
+      "class": "loss/unsupported",
+      "causes": [
+        "not in subset, dropped or flattened: bold (span font-weight:700), bullet list, hard break (Shift+Enter), inline styles",
+        "blank paragraphs: expected 1, got 0",
+        "paragraphs: expected 6, got 4"
+      ],
+      "textOutcome": "visible text or block boundaries differ",
+      "differences": [
+        "$.length: 6 → 4",
+        "$[1]: \"\" → \"Пʼять ґанків у Києві.\"",
+        "$[2]: \"Пʼять ґанків у Києві.\" → \"Bullet item\"",
+        "$[3]: \"Bullet item\" → \"Soft break\""
+      ],
+      "schemaValid": true,
+      "schemaIssues": [],
+      "expectParagraphs": [
+        "Bold lead and normal text.",
+        "",
+        "Пʼять ґанків у Києві.",
+        "Bullet item",
+        "Soft",
+        "break"
+      ],
+      "outputParagraphs": [
+        "Bold lead and normal text.",
+        "Пʼять ґанків у Києві.",
+        "Bullet item",
+        "Soft break"
+      ],
+      "forbiddenFound": [],
+      "xss": 0,
+      "domElements": [
+        "p"
+      ],
+      "domAttributes": [],
+      "input": {
+        "text/html": "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-1a2b3c4d-7fff-1234-5678-9abcdef01234\"><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Bold lead</span><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\"> and normal text.</span></p><br><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Пʼять ґанків у Києві.</span></p><ul style=\"margin-top:0;margin-bottom:0;padding-inline-start:48px;\"><li dir=\"ltr\" style=\"list-style-type:disc;font-size:11pt;font-family:Arial,sans-serif;\" aria-level=\"1\"><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\" role=\"presentation\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Bullet item</span></p></li></ul><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">Soft</span><br><span style=\"font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;\">break</span></p></b><br class=\"Apple-interchange-newline\">",
+        "text/plain": "Bold lead and normal text.\n\nПʼять ґанків у Києві.\nBullet item\nSoft\nbreak"
+      },
+      "output": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bold lead and normal text."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Пʼять ґанків у Києві."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Bullet item"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Soft break"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
