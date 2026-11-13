@@ -3,7 +3,7 @@ title: 'Tracer: Project page from a fixture export'
 type: 'feature'
 ticket: '1'
 created: '2026-11-13'
-status: 'built'
+status: 'done'
 baseline_revision: '3da4bd40b11c79ba34a436ad156848c024e61d63'
 route: 'full'
 route_source: 'auto'
@@ -144,6 +144,14 @@ Status: built and reviewed (Quick lens; see the Review Triage Log); the full gat
 **Verification on the final tree (2026-11-13, after the review patches):**
 - `pnpm build:contracts && pnpm format:check && pnpm lint && pnpm lint:motion && pnpm typecheck && pnpm test && pnpm test:build && pnpm build && pnpm tokens:check && pnpm check:workflows && pnpm test:e2e`: all passed (Vitest 15 files, 695 tests, 12 new in `site-export.test.ts`; `test:build` 2 tests; Playwright 98 passed on Chromium, Firefox and WebKit). Run by the orchestrator on the patched tree.
 - Manual check (Claude, 2026-11-13): Chromium screenshots of `/en/work/fixture-tracer-project/` at 360 px and 1440 px in one launch. The page sits inside the shell (header, footer, dark tokens, brand fonts), with no horizontal overflow (`scrollWidth − clientWidth = 0` at both widths). The review patches (README and the build test only) cannot change what it observed. Owner review of the screenshots is not recorded.
+
+**Completion (2026-11-14):**
+- **PR #19** (`story/6-1-tracer-project-page-from-fixture-export`, commits `3922523` (Story 1.6 closure), `903fb4a`, `8cbd896`, `8b7d09f`): PR run `43490089927` on head `8b7d09fed3067f619a2cefc6a9f518ea3d69e683`, with Checks, Tokens, Secret scan and Browser and accessibility all successful. Merged with the Owner's approval on 2026-11-13 (19:16 UTC) as merge commit `4a84421af38958feebeb104a775dbeef12755ec1` (`feat(site): merge project page from a validated fixture export (#19)`).
+- **`main`:** the `push` run on `4a84421`, `43490660534`, succeeded in all four jobs: Checks, Secret scan, Browser and accessibility, Tokens.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Owner:** authorized marking Story 6.1 `done` on this evidence, with the closure recorded in the next story PR (Story 1.7) under the CLAUDE.md Branches rule.
+- **Open limitation (accepted):** a schema-valid export with zero Projects fails `build:export` (fails closed); deferred to Epic 9, story 9.15.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
