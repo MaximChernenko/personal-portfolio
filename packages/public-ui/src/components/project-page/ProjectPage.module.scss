@@ -1,0 +1,65 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/layout";
+
+.main {
+  flex: 1 0 auto;
+  padding-block-end: var(--space-12);
+}
+
+.column {
+  @include layout.content-column;
+
+  padding-block-start: var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-block-start: var(--space-12);
+  }
+}
+
+// display-title, uppercase (DESIGN.md: page H1). `anywhere` is the last
+// resort against horizontal scroll for a long word.
+.title {
+  font-family: var(--type-display-title-font-family);
+  font-size: var(--type-display-title-fluid);
+  font-weight: var(--type-display-title-font-weight);
+  line-height: var(--type-display-title-line-height);
+  letter-spacing: var(--type-display-title-letter-spacing);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  max-width: var(--space-measure);
+  margin-block-start: var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-12);
+  }
+}
+
+// heading-section, uppercase (DESIGN.md: section headings).
+.heading {
+  margin-block-end: var(--space-4);
+  font-family: var(--type-heading-section-font-family);
+  font-size: var(--type-heading-section-fluid);
+  font-weight: var(--type-heading-section-font-weight);
+  line-height: var(--type-heading-section-line-height);
+  letter-spacing: var(--type-heading-section-letter-spacing);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+// body-long at the 68ch reading measure.
+.paragraph {
+  color: var(--color-ink);
+  font-family: var(--type-body-long-font-family);
+  font-size: var(--type-body-long-fluid);
+  font-weight: var(--type-body-long-font-weight);
+  line-height: var(--type-body-long-line-height);
+  letter-spacing: var(--type-body-long-letter-spacing);
+  overflow-wrap: anywhere;
+
+  & + & {
+    margin-block-start: var(--space-4);
+  }
+}

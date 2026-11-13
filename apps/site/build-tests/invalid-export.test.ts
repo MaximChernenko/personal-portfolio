@@ -1,0 +1,78 @@
+// Story 6.1 criterion 2 against the real build: `build:export` with an invalid
+// export fails, names the problem and leaves no `out/`, so no stale earlier
+// export can be published. Runs under `pnpm test:build` only (it deletes
+// apps/site/out); `pnpm build` re-creates the export afterwards.
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+
+const SITE_DIR = path.resolve(__dirname, "..");
+const OUT_DIR = path.join(SITE_DIR, "out");
+const FIXTURE = path.join(SITE_DIR, "fixtures/site-export.json");
+
+const dir = mkdtempSync(path.join(tmpdir(), "site-build-test-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+/** Runs `build:export` on a changed copy of the fixture. */
+function buildWith(
+  name: string,
+  change: (data: Record<string, unknown>) => void,
+) {
+  const data = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<
+    string,
+    unknown
+  >;
+  change(data);
+  const file = path.join(dir, `${name}.json`);
+  writeFileSync(file, JSON.stringify(data));
+
+  // A stand-in for an earlier successful export.
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(path.join(OUT_DIR, "index.html"), "<!doctype html>");
+
+  const result = spawnSync("pnpm", ["run", "build:export"], {
+    cwd: SITE_DIR,
+    // `next build` gets the production setting the real script gets, not
+    // Vitest's `test`.
+    env: { ...process.env, NODE_ENV: "production", SITE_EXPORT_FILE: file },
+    encoding: "utf8",
+    // spawnSync blocks the worker, so testTimeout cannot end a hung build.
+    timeout: 240_000,
+  });
+  return {
+    status: result.status,
+    output: `${result.stdout}\n${result.stderr}`,
+    file,
+  };
+}
+
+describe("build:export with an invalid export", () => {
+  it("fails on another export schema version and leaves no out/", () => {
+    const { status, output, file } = buildWith("wrong-version", (data) => {
+      data.exportSchemaVersion = 2;
+    });
+    expect(status, output).not.toBe(0);
+    expect(output).toContain(file);
+    expect(output).toMatch(/exportSchemaVersion: /);
+    expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
+  });
+
+  it("fails on a schema violation and leaves no out/", () => {
+    const { status, output, file } = buildWith("smuggled-key", (data) => {
+      (data.projects as Record<string, unknown>[])[0].ndaSensitive = true;
+    });
+    expect(status, output).not.toBe(0);
+    expect(output).toContain(file);
+    expect(output).toMatch(/projects\.0: .*ndaSensitive/);
+    expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
+  });
+});

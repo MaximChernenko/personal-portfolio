@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "SITE_EXPORT_FILE=fixtures/site-export.json next dev",
+    "build": "SITE_EXPORT_FILE=fixtures/site-export.json pnpm run build:export",
+    "build:export": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\" && next build",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

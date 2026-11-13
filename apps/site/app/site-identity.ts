@@ -59,6 +59,12 @@ export const labels = {
   email: "Email",
   github: "GitHub",
   linkedin: "LinkedIn",
+  /** Project page section headings (story 6.1). */
+  project: {
+    summary: "Summary",
+    role: "Role",
+    keyOutcomes: "Key outcomes",
+  },
 } as const;
 
 export const HOME_HREF = "/";
