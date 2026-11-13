@@ -25,3 +25,8 @@ export {
   type HomeContactRow,
   type HomePageProps,
 } from "#components/home-page";
+export {
+  ProjectPage,
+  type ProjectPageLabels,
+  type ProjectPageProps,
+} from "#components/project-page";

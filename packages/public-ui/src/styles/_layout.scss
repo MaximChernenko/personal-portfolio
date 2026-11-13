@@ -1,6 +1,7 @@
-// Page-frame helpers shared by full-bleed parts (header, rules, band, footer):
-// their background runs edge to edge while their content lines up with the
-// page-max column.
+// Page-frame helpers: the page-max content column, and the inset that lines up
+// full-bleed parts (header, rules, band, footer) with it while their
+// background runs edge to edge.
+@use "../../tokens/breakpoints";
 
 // The distance from a full-width box's edge to the page-max content column,
 // never less than $gutter. Percentages resolve against the containing block,
@@ -14,4 +15,17 @@
 
 @mixin content-inset($gutter) {
   padding-inline: content-inset-size($gutter);
+}
+
+// Content capped at page-max with the page gutters (the Homepage's hero and
+// sub grid, the Project page column); full-bleed parts run between.
+@mixin content-column {
+  width: 100%;
+  max-width: var(--space-page-max);
+  margin-inline: auto;
+  padding-inline: var(--space-gutter-mobile);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline: var(--space-gutter-desktop);
+  }
 }

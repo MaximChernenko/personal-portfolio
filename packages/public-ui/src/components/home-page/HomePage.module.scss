@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
+@use "../../styles/layout";
 @use "../../styles/type";
 
 // Component-intrinsic width of the Contact plate column (V2 `.sub` grid).
@@ -8,25 +9,13 @@ $contact-column: 392px;
 $wide-plate: 30rem;
 $key-column: 6rem;
 
-// Content is capped at page-max; the band runs full-bleed between.
-@mixin content-column {
-  width: 100%;
-  max-width: var(--space-page-max);
-  margin-inline: auto;
-  padding-inline: var(--space-gutter-mobile);
-
-  @media (min-width: breakpoints.$bp-medium) {
-    padding-inline: var(--space-gutter-desktop);
-  }
-}
-
 .main {
   flex: 1 0 auto;
   padding-block-end: var(--space-12);
 }
 
 .hero {
-  @include content-column;
+  @include layout.content-column;
 
   padding-block: var(--space-5) var(--space-4);
 
@@ -63,7 +52,7 @@ $key-column: 6rem;
 
 // Lede and Contact plate: stacked, side by side from bp-wide.
 .sub {
-  @include content-column;
+  @include layout.content-column;
 
   display: grid;
   gap: var(--space-8);

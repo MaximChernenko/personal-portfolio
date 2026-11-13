@@ -172,6 +172,9 @@ importers:
       '@playwright/test':
         specifier: 1.65.0
         version: 1.65.0
+      '@portfolio/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@portfolio/public-ui':
         specifier: workspace:*
         version: link:packages/public-ui

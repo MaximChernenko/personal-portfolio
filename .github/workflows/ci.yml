@@ -69,6 +69,11 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # Real `next build` runs on invalid site exports (story 6.1): each must
+      # fail and leave no apps/site/out. Before Build, which re-creates it.
+      - name: Build regression
+        run: pnpm test:build
+
       - name: Build
         run: pnpm build
 

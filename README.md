@@ -10,13 +10,13 @@ Personal full-stack portfolio and CMS built with Next.js, Node.js and TypeScript
 
 ## Workspace
 
-| Unit                 | Package                | Build                                                                                   |
-| -------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| `apps/site`          | `@portfolio/site`      | Next.js static export to `apps/site/out/`                                               |
-| `apps/cms`           | `@portfolio/cms`       | Next.js                                                                                 |
-| `apps/api`           | `@portfolio/api`       | `tsc` to `dist/`; `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001) |
-| `packages/contracts` | `@portfolio/contracts` | `tsc` to `dist/` (ESM + `.d.ts`)                                                        |
-| `packages/public-ui` | `@portfolio/public-ui` | source-only; `tsc --noEmit` type check                                                  |
+| Unit                 | Package                | Build                                                                                                                                                                                                                                            |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/site`          | `@portfolio/site`      | Next.js static export to `apps/site/out/`. `pnpm build` is a fixture build (`SITE_EXPORT_FILE=fixtures/site-export.json`); `build:export` requires `SITE_EXPORT_FILE`, has no default and is the publication entry point, never with the fixture |
+| `apps/cms`           | `@portfolio/cms`       | Next.js                                                                                                                                                                                                                                          |
+| `apps/api`           | `@portfolio/api`       | `tsc` to `dist/`; `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001)                                                                                                                                                          |
+| `packages/contracts` | `@portfolio/contracts` | `tsc` to `dist/` (ESM + `.d.ts`)                                                                                                                                                                                                                 |
+| `packages/public-ui` | `@portfolio/public-ui` | source-only; `tsc --noEmit` type check                                                                                                                                                                                                           |
 
 ## Install and build
 
@@ -30,22 +30,23 @@ pnpm build
 
 ## Checks
 
-| Command                 | What it does                                                                                                      |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pnpm format`           | Formats the repository with Prettier (defaults).                                                                  |
-| `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                      |
-| `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                |
-| `pnpm lint:motion`      | Fails on any motion declared in hand-written styles (see "No decorative motion").                                 |
-| `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                             |
-| `pnpm test`             | Vitest, once (`vitest run`).                                                                                      |
-| `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                       |
-| `pnpm build`            | Builds every unit.                                                                                                |
-| `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`. |
-| `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                               |
-| `pnpm tokens`           | Regenerates `tokens.css`, `tokens.ts` and `_breakpoints.scss` from `tokens.json`.                                 |
-| `pnpm tokens:check`     | Fails if a generated token file is stale or missing, or a hand-written SCSS variable reuses a token name.         |
-| `pnpm tokens:drift`     | Warns (never fails) where DESIGN.md differs from `tokens.json`.                                                   |
-| `pnpm tokens:reconcile` | Records the current DESIGN.md token sections as reviewed (rewrites the `reconciledWith` hashes only).             |
+| Command                 | What it does                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format`           | Formats the repository with Prettier (defaults).                                                                                       |
+| `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                                           |
+| `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                                     |
+| `pnpm lint:motion`      | Fails on any motion declared in hand-written styles (see "No decorative motion").                                                      |
+| `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                                                  |
+| `pnpm test`             | Vitest, once (`vitest run`).                                                                                                           |
+| `pnpm test:build`       | Real `next build` runs on invalid site exports (`vitest.build.config.mts`). It deletes `apps/site/out`, so run it before `pnpm build`. |
+| `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                                            |
+| `pnpm build`            | Builds every unit.                                                                                                                     |
+| `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`.                      |
+| `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                                                    |
+| `pnpm tokens`           | Regenerates `tokens.css`, `tokens.ts` and `_breakpoints.scss` from `tokens.json`.                                                      |
+| `pnpm tokens:check`     | Fails if a generated token file is stale or missing, or a hand-written SCSS variable reuses a token name.                              |
+| `pnpm tokens:drift`     | Warns (never fails) where DESIGN.md differs from `tokens.json`.                                                                        |
+| `pnpm tokens:reconcile` | Records the current DESIGN.md token sections as reviewed (rewrites the `reconciledWith` hashes only).                                  |
 
 ### Import boundaries
 
@@ -88,14 +89,15 @@ The public site self-hosts the brand faces of the font verdict: Fira Sans Extra 
 
 `packages/public-ui` holds the public site's components as React Server Components with SCSS Modules on the token custom properties. Each lives in `src/components/<folder>/` with an `index.ts`. They ship no client JavaScript, take every label as a prop, and are exported from `@portfolio/public-ui` (conventions: `CLAUDE.md`, "Frontend conventions"):
 
-| Component    | What it renders                                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `SkipLink`   | First focusable element; hidden until focused, then a secondary button that moves to `main` (`MAIN_CONTENT_ID`).                   |
-| `SiteHeader` | `banner` with the identity link (monogram + name, as text) and a Primary `nav` of page cells and actions. One 72px row from 720px. |
-| `TickScale`  | Decorative measurement scale (`aria-hidden`): full-bleed rule with majors inset to the content column, or inline beside a label.   |
-| `TitleBand`  | Full-bleed band with the statement in `heading-band`; renders a `p`, or an `h1` for the slim Project variant.                      |
-| `SiteFooter` | `contentinfo` with the contact group the header's Contact link jumps to.                                                           |
-| `HomePage`   | The static Homepage: tick rule, H1 name, title band with the professional title, lede and Contact plate.                           |
+| Component     | What it renders                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `SkipLink`    | First focusable element; hidden until focused, then a secondary button that moves to `main` (`MAIN_CONTENT_ID`).                   |
+| `SiteHeader`  | `banner` with the identity link (monogram + name, as text) and a Primary `nav` of page cells and actions. One 72px row from 720px. |
+| `TickScale`   | Decorative measurement scale (`aria-hidden`): full-bleed rule with majors inset to the content column, or inline beside a label.   |
+| `TitleBand`   | Full-bleed band with the statement in `heading-band`; renders a `p`, or an `h1` for the slim Project variant.                      |
+| `SiteFooter`  | `contentinfo` with the contact group the header's Contact link jumps to.                                                           |
+| `HomePage`    | The static Homepage: tick rule, H1 name, title band with the professional title, lede and Contact plate.                           |
+| `ProjectPage` | The tracer Project page: H1 title, then Summary, Role and Key outcomes sections from one Locale of a Project render model.         |
 
 `@portfolio/public-ui/base.css` is the shared floor (reset, page ground, focus ring, `.visually-hidden`); `apps/site` imports it once after `tokens.css`. Shared Sass mixins live in `packages/public-ui/src/styles/`: `_geometry.scss` (chamfers drawn with `clip-path` on pseudo-elements only, so focus rings are never clipped; tick scales), `_layout.scss` and `_type.scss`.
 
@@ -109,7 +111,7 @@ The public site self-hosts the brand faces of the font verdict: Fira Sans Extra 
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
 
-- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test and build, each as its own step.
+- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test, build regression (`pnpm test:build`) and build, each as its own step.
 - **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
 - **Browser and accessibility**: frozen install, `pnpm build`, a download of Playwright's bundled Chromium, Firefox and WebKit with their system libraries (no cache, so on every run), then `pnpm test:e2e`. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.

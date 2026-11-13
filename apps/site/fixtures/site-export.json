@@ -1,0 +1,135 @@
+{
+  "exportSchemaVersion": 1,
+  "contentVersion": 1,
+  "commit": "0000000000000000000000000000000000000001",
+  "projects": [
+    {
+      "kind": "project",
+      "slug": "fixture-tracer-project",
+      "availableLocales": ["en"],
+      "evidenceLabel": "personal",
+      "technologies": ["Synthetic Tech A", "Synthetic Tech B"],
+      "period": { "start": { "year": 2026, "month": 1 } },
+      "locales": {
+        "en": {
+          "lang": "en",
+          "fallback": false,
+          "route": {
+            "kind": "project",
+            "locale": "en",
+            "slug": "fixture-tracer-project"
+          },
+          "title": "Fixture Tracer Project",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "A synthetic Project that proves the static export path."
+                  }
+                ]
+              },
+              { "type": "paragraph" },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Its content is test data, not a real engagement."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  { "type": "text", "text": "Synthetic role: sole builder." }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic outcome: the page is built from the export alone."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "uk": {
+          "lang": "en",
+          "fallback": true,
+          "route": {
+            "kind": "project",
+            "locale": "uk",
+            "slug": "fixture-tracer-project"
+          },
+          "title": "Fixture Tracer Project",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "A synthetic Project that proves the static export path."
+                  }
+                ]
+              },
+              { "type": "paragraph" },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Its content is test data, not a real engagement."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  { "type": "text", "text": "Synthetic role: sole builder." }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic outcome: the page is built from the export alone."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
