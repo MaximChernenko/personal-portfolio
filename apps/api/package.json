@@ -4,16 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "migrate": "node dist/adapters/db/migrate.js",
+    "db:types": "DB_TYPES_WRITE=1 vitest run --root ../.. --config vitest.integration.config.mts apps/api/src/adapters/db/types.integration.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@portfolio/contracts": "workspace:*",
-    "fastify": "5.12.8"
+    "fastify": "5.12.8",
+    "kysely": "0.29.8",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "kysely-codegen": "0.20.0",
     "typescript": "6.0.3"
   }
 }

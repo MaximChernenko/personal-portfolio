@@ -14,7 +14,7 @@ Personal full-stack portfolio and CMS built with Next.js, Node.js and TypeScript
 | -------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/site`          | `@portfolio/site`      | Next.js static export to `apps/site/out/`. `pnpm build` is a fixture build (`SITE_EXPORT_FILE=fixtures/site-export.json`); `build:export` requires `SITE_EXPORT_FILE`, has no default and is the publication entry point, never with the fixture |
 | `apps/cms`           | `@portfolio/cms`       | Next.js                                                                                                                                                                                                                                          |
-| `apps/api`           | `@portfolio/api`       | `tsc` to `dist/`; `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001)                                                                                                                                                          |
+| `apps/api`           | `@portfolio/api`       | `tsc` to `dist/` (tests, the test harness and fixtures excluded); `pnpm --filter @portfolio/api start` listens on `PORT` (default 3001); `migrate` applies the SQL migrations (see "Database")                                                   |
 | `packages/contracts` | `@portfolio/contracts` | `tsc` to `dist/` (ESM + `.d.ts`)                                                                                                                                                                                                                 |
 | `packages/public-ui` | `@portfolio/public-ui` | source-only; `tsc --noEmit` type check                                                                                                                                                                                                           |
 
@@ -30,23 +30,24 @@ pnpm build
 
 ## Checks
 
-| Command                 | What it does                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format`           | Formats the repository with Prettier (defaults).                                                                                       |
-| `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                                           |
-| `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                                     |
-| `pnpm lint:motion`      | Fails on any motion declared in hand-written styles (see "No decorative motion").                                                      |
-| `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                                                  |
-| `pnpm test`             | Vitest, once (`vitest run`).                                                                                                           |
-| `pnpm test:build`       | Real `next build` runs on invalid site exports (`vitest.build.config.mts`). It deletes `apps/site/out`, so run it before `pnpm build`. |
-| `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                                            |
-| `pnpm build`            | Builds every unit.                                                                                                                     |
-| `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`.                      |
-| `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                                                    |
-| `pnpm tokens`           | Regenerates `tokens.css`, `tokens.ts` and `_breakpoints.scss` from `tokens.json`.                                                      |
-| `pnpm tokens:check`     | Fails if a generated token file is stale or missing, or a hand-written SCSS variable reuses a token name.                              |
-| `pnpm tokens:drift`     | Warns (never fails) where DESIGN.md differs from `tokens.json`.                                                                        |
-| `pnpm tokens:reconcile` | Records the current DESIGN.md token sections as reviewed (rewrites the `reconciledWith` hashes only).                                  |
+| Command                 | What it does                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format`           | Formats the repository with Prettier (defaults).                                                                                            |
+| `pnpm format:check`     | Fails if any file is not Prettier-formatted.                                                                                                |
+| `pnpm lint`             | ESLint: typescript-eslint, Next.js rules for `site`, `cms`, `public-ui`, import boundaries, cycles                                          |
+| `pnpm lint:motion`      | Fails on any motion declared in hand-written styles (see "No decorative motion").                                                           |
+| `pnpm typecheck`        | `tsc --noEmit` in every unit; the Next apps run `next typegen` first.                                                                       |
+| `pnpm test`             | Vitest, once (`vitest run`).                                                                                                                |
+| `pnpm test:build`       | Real `next build` runs on invalid site exports (`vitest.build.config.mts`). It deletes `apps/site/out`, so run it before `pnpm build`.      |
+| `pnpm test:integration` | Builds `apps/api`, then runs the real-PostgreSQL suite (`vitest.integration.config.mts`). Needs `TEST_DATABASE_ADMIN_URL` (see "Database"). |
+| `pnpm test:e2e`         | Playwright smoke and axe tests on the built site and CMS (see "Browser and accessibility").                                                 |
+| `pnpm build`            | Builds every unit.                                                                                                                          |
+| `pnpm build:contracts`  | Builds `packages/contracts` only. Run it after a fresh install: typecheck and tests resolve its compiled `dist/`.                           |
+| `pnpm check:workflows`  | Workflow-hardening check over `.github/workflows/`.                                                                                         |
+| `pnpm tokens`           | Regenerates `tokens.css`, `tokens.ts` and `_breakpoints.scss` from `tokens.json`.                                                           |
+| `pnpm tokens:check`     | Fails if a generated token file is stale or missing, or a hand-written SCSS variable reuses a token name.                                   |
+| `pnpm tokens:drift`     | Warns (never fails) where DESIGN.md differs from `tokens.json`.                                                                             |
+| `pnpm tokens:reconcile` | Records the current DESIGN.md token sections as reviewed (rewrites the `reconciledWith` hashes only).                                       |
 
 ### Import boundaries
 
@@ -107,6 +108,98 @@ The public site self-hosts the brand faces of the font verdict: Fira Sans Extra 
 
 `pnpm lint:motion` (`tooling/motion-lint.mjs`) scans hand-written `.scss`, `.sass` and `.css` files under `apps/` and `packages/` (build output, dependencies and generated token files are skipped) and fails with `file:line` and the property for any `transition*`, `animation*` (vendor-prefixed too), `@keyframes` or `scroll-behavior: smooth`. Every declaration counts, including `none` resets. A functional exception goes in its `ALLOWLIST` with a file, property and reason; the list is empty at the MVP. `e2e/site/motion.spec.ts` checks the result in all three engines: on every public page, every element and `::before`/`::after` computes `animation-name: none` and a `0s` transition duration.
 
+## Database
+
+`apps/api` is the only unit that talks to PostgreSQL (AD-1). Queries will use Kysely, with no ORM; the schema is authoritative and the TypeScript DB types are generated from it (AD-3). All database code lives in `apps/api/src/adapters/db/`.
+
+### Roles
+
+| Role                 | Used by                            | Privileges                                                                                                                                                                                                                                                                                                                       |
+| -------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `portfolio_migrator` | the migration runner only          | Owns the database, so it owns the `public` schema and every object it creates. Not a superuser, no `CREATEDB` or `CREATEROLE`.                                                                                                                                                                                                   |
+| `portfolio_api`      | the API at runtime (later stories) | `USAGE` on `public`, and `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables (plus `USAGE`, `SELECT` on sequences) only through the default privileges in `0001_baseline.sql`. No `CREATE` on the schema and no access to `portfolio_migrations`. No `CREATE` or `TEMP` on the database once provisioning has revoked them (below). |
+
+Staging and production roles are provisioned by the deployment stories (epic 4), not here. The test harness creates both roles as `NOSUPERUSER NOCREATEDB NOCREATEROLE` on its throwaway server and creates each test database owned by `portfolio_migrator`.
+
+`REVOKE TEMP, CREATE ON DATABASE … FROM PUBLIC` is a **provisioning step**, not part of `0001_baseline.sql`: PostgreSQL grants `TEMP` on every new database to `PUBLIC` by default, so without it `portfolio_api` could create temporary tables. The harness does it for each test database; the deployment stories in epic 4 must do it for staging and production.
+
+### Migrations
+
+Migrations are hand-written, reviewed SQL in `apps/api/migrations/NNNN_snake_name.sql`, applied in name order. They run as their own step, never on app start:
+
+```sh
+pnpm --filter @portfolio/api build
+MIGRATION_DATABASE_URL=… pnpm --filter @portfolio/api migrate
+```
+
+| Variable                      | Default  | Meaning                                                                                                                             |
+| ----------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `MIGRATION_DATABASE_URL`      | required | Connection as `portfolio_migrator`. Never printed: logs show `user@host/db`.                                                        |
+| `MIGRATION_LOCK_TIMEOUT`      | `5s`     | `lock_timeout` for every migration statement: a PostgreSQL duration with a unit (`ms`, `s`, `min`, `h`), e.g. `5s`. `0` is refused. |
+| `MIGRATION_STATEMENT_TIMEOUT` | `5min`   | `statement_timeout` for every migration statement: a PostgreSQL duration with a unit, e.g. `5min`. `0` is refused.                  |
+
+Exit codes: `0` applied or already up to date, `1` the run failed (the report is on stderr), `2` the configuration is missing or invalid (checked before connecting).
+
+What the runner (`migrator.ts`, a small hand-written runner on `pg`) does, in order, on one dedicated connection:
+
+1. Refuses any role but `portfolio_migrator`, and refuses a superuser, before it reads a file. The session itself must be `portfolio_migrator`: a session that started as another role and switched (for example a superuser connecting with `-c role=portfolio_migrator`) is refused, since it could switch back.
+2. Takes a session advisory lock that covers the whole run, including non-transactional files. If another run holds it, it exits `1` at once with `migration already running`.
+3. Sets `lock_timeout` and `statement_timeout` (and sets them again before each file, so a file that changes them cannot affect the next), and creates the ledger `portfolio_migrations.applied` (name, SHA-256 of the file, time) if needed.
+4. Checks everything before running anything: every file name matches `NNNN_snake_name.sql` with no repeated number; every applied file still exists with the recorded checksum; no pending file sorts before the latest applied one. Any violation names the file, and nothing runs.
+5. Applies the pending files in order and stops at the first failure. On success and on every failure it releases the lock and closes the connection.
+
+**Transactional files** (the default) run in one transaction together with their ledger row: both commit, or neither does. A file must not contain its own `BEGIN`, `COMMIT` or `ROLLBACK`.
+
+**Non-transactional files** start with the exact first line `-- migrate:no-transaction` and hold exactly one statement, for operations PostgreSQL refuses inside a transaction such as `CREATE INDEX CONCURRENTLY` (a second statement makes PostgreSQL run the file as one implicit transaction, which it then rejects). They are **not atomic**:
+
+- The statement runs first and the ledger row is written afterwards. A crash between the two leaves the change applied but unrecorded, and the next run tries the file again and fails (for example `relation … already exists`).
+- A failed statement can leave partial state. A failed `CREATE INDEX CONCURRENTLY` leaves an `INVALID` index behind.
+
+**When a run fails**, the report names the file, whether it was transactional, the SQLSTATE and PostgreSQL's message. A non-transactional failure says `may be partially applied` (or `applied but not recorded` when only the ledger write failed). Nothing after the failed file runs, and nothing is cleaned up or rolled back automatically. To recover:
+
+1. Read the report. A transactional failure was rolled back completely: fix the cause (for example, wait for the lock holder, or correct a new, unapplied file) and rerun.
+2. For a non-transactional failure, inspect the database first, for example `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;` for invalid indexes.
+3. Undo the partial state by hand (for example `DROP INDEX CONCURRENTLY <name>;`) and rerun. If the change is complete and only the ledger row is missing, either drop the change and rerun, or record it by hand with the checksum of the file as committed. Never edit an applied file: its checksum must keep matching.
+
+**Review rules** that the runner does not enforce: every migration is expand/contract, so it stays compatible with every API, CMS and site version that may run beside it, and destructive steps wait for a later release (AD-3). There are no down migrations. A migration must not change session settings (`SET` or `RESET` of the timeouts or the role, `RESET ALL`, `SET SESSION AUTHORIZATION`), call advisory-lock functions, use `DISCARD`, or contain transaction control (`BEGIN`, `COMMIT`, `ROLLBACK`). Write `GENERATED ALWAYS AS (…) STORED` explicitly, and use no PostgreSQL 18-only feature (`uuidv7()`, virtual generated columns, `OLD`/`NEW` in `RETURNING`) while 17 is an approved fallback.
+
+### DB types
+
+`apps/api/src/adapters/db/database.ts` is generated by kysely-codegen from a freshly migrated database, never edited by hand. The integration suite regenerates it with `--verify` on PostgreSQL 18 and 17, and any difference fails. A test-only fixture schema (`fixtures/generated-column/`, types in `fixtures/fixture-database.ts`) covers a `STORED` generated column. kysely-codegen 0.20.0 types such a column as `Generated<T>`, which lets an insert write it, so the fixture uses a hand-written override `GeneratedAlways<T>`, listed in `types.integration.test.ts`. A test checks that each override names a live `STORED` column and is still needed, and an insert or update of the column fails to compile. Product tables get the same treatment through `PRODUCT_OVERRIDES` (empty today): a test fails, naming the column, for any `STORED` column of the product schema without an entry.
+
+After a migration changes the schema, regenerate both files and commit them with the migration:
+
+```sh
+TEST_DATABASE_ADMIN_URL=… pnpm --filter @portfolio/api db:types
+```
+
+Both files are excluded from Prettier and ESLint, because `--verify` compares them exactly, ignoring only leading and trailing whitespace.
+
+### Integration tests
+
+`pnpm test:integration` runs `apps/api/src/**/*.integration.test.ts` on real PostgreSQL. The harness (`test-harness.ts`) reads only `TEST_DATABASE_ADMIN_URL`. The run fails, without connecting, when the variable is unset, is not a `postgres://` URL on a loopback host (`127.0.0.1`, `[::1]`, `localhost`) or carries query parameters; nothing is skipped. Each test works in its own `pf_test_<random>` database, which the harness creates and drops.
+
+A loopback URL can still reach a real server through an SSH tunnel or a port-forward, so before any role change, `CREATE DATABASE` or `DROP DATABASE` the harness also checks the server itself (`assertExpectedCluster`): it refuses, changing nothing, when the server holds any database other than `postgres`, `template0`, `template1` and `pf_test_*`, or when that inspection fails. The check only refuses a server that visibly holds other data; it does not prove the server is disposable. The suite runs its files one at a time, because the test of this check briefly creates such a database.
+
+The admin URL in CI and in the examples below, `postgres://postgres@127.0.0.1:<port>/postgres`, carries no password and points at a throwaway loopback server with `trust` auth, so it is not a secret and is committed. A connection URL that carries a password or reaches a real server is a secret: never commit or log it. The runner and the harness log a target only as `user@host/db`.
+
+Run PostgreSQL 18 (the target) and 17 (the approved fallback) locally with the same digest-pinned images CI uses, bound to loopback, with `trust` auth and no volume, so nothing persists and no password exists:
+
+```sh
+open -a Docker   # macOS, if Docker Desktop is not running; wait for `docker info` to succeed
+docker run -d --rm --name portfolio-pg18 -p 127.0.0.1:54318:5432 -e POSTGRES_HOST_AUTH_METHOD=trust \
+  postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+docker run -d --rm --name portfolio-pg17 -p 127.0.0.1:54317:5432 -e POSTGRES_HOST_AUTH_METHOD=trust \
+  postgres:17.12@sha256:dbb9623d5121b5d2c2c9e2fba56e40193cbb3510d4af7f035b1ab1823aff3205
+
+TEST_DATABASE_ADMIN_URL=postgres://postgres@127.0.0.1:54318/postgres pnpm test:integration
+TEST_DATABASE_ADMIN_URL=postgres://postgres@127.0.0.1:54317/postgres pnpm test:integration
+
+docker stop portfolio-pg18 portfolio-pg17   # removes them (--rm)
+```
+
+Never point `TEST_DATABASE_ADMIN_URL` at a server that holds data you need: the harness creates roles and databases on it. The preflight check is a safety net, not a permission.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
@@ -114,6 +207,7 @@ The public site self-hosts the brand faces of the font verdict: Fira Sans Extra 
 - **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test, build regression (`pnpm test:build`) and build, each as its own step.
 - **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
 - **Browser and accessibility**: frozen install, `pnpm build`, a download of Playwright's bundled Chromium, Firefox and WebKit with their system libraries (no cache, so on every run), then `pnpm test:e2e`. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded.
+- **Integration (PostgreSQL 18 and 17)**: a matrix job on every PR, with a digest-pinned `postgres` service container (loopback port, `trust` auth, `pg_isready` health check): frozen install, contracts build, then `pnpm test:integration`. PostgreSQL 17 stays in the matrix while it is an approved fallback and is removed only by a dated Decision.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
 
 The workflow-hardening check fails any workflow that uses an action not pinned to a full commit SHA, triggers on `pull_request_target`, uses `actions/upload-artifact`, caches anything other than npm or pnpm dependencies through `actions/setup-node`, or does not set `NEXT_TELEMETRY_DISABLED: "1"` at workflow level.
