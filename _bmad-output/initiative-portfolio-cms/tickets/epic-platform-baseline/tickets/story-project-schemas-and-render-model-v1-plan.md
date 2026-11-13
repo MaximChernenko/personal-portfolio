@@ -3,7 +3,7 @@ title: 'Project schemas and render-model v1'
 type: 'feature'
 ticket: '6'
 created: '2026-11-12'
-status: 'built'
+status: 'done'
 baseline_revision: 'bc3ce28f7269cf67559f74f4b48cb92cc6b8affb'
 route: 'full'
 route_source: 'auto'
@@ -184,6 +184,13 @@ Status: *implemented* and *verified* locally, reviewed (`thorough` plus the inde
 **Verification on the final tree (2026-11-12):**
 - `pnpm build:contracts && pnpm format:check && pnpm lint && pnpm lint:motion && pnpm typecheck && pnpm test && pnpm build && pnpm tokens:check && pnpm check:workflows`: all passed after the review patches and the Owner build-review decisions (Vitest: 14 files, 683 tests; 457 of them new in `text`, `rich-text`, `project` and `project-render-model` tests; the contracts browser-bundle check still passes). `packages/contracts/dist` holds only source modules, no tests. `packages/contracts/package.json` still depends on `zod` only.
 - `pnpm test:e2e`: 56 passed.
+
+**Completion (2026-11-13):**
+- **PR #18** (`story/1-6-project-schemas-and-render-model`, commits `e5ddba0`, `a3b651a`, `0a67a52`): PR run `43317013980` on head `0a67a52368abd866be968df591ac74529ab53bf0`, with Checks, Tokens, Secret scan and Browser and accessibility all successful. Merged with the Owner's approval on 2026-11-12 (22:14 UTC) as merge commit `3da4bd40b11c79ba34a436ad156848c024e61d63` (`feat(contracts): merge project schemas and render model v1 (#18)`).
+- **`main`:** the `push` run on `3da4bd4`, `43318100727`, succeeded in all four jobs: Checks, Tokens, Secret scan, Browser and accessibility.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Owner:** authorized marking Story 1.6 `done` on this evidence, with the closure recorded in the next story PR (Story 6.1) under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
