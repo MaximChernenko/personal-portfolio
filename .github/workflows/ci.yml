@@ -142,6 +142,65 @@ jobs:
       - name: Browser and accessibility tests
         run: pnpm test:e2e
 
+  # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,
+  # role privileges and the DB type check. PostgreSQL 18 is the target; 17 runs
+  # on every PR while it stays an approved fallback and is removed only by a
+  # dated Decision. Images are pinned by digest (the same digests README gives
+  # for local runs). The server is throwaway, bound to loopback, with trust
+  # auth, so no credential exists.
+  integration:
+    name: Integration (PostgreSQL ${{ matrix.postgres }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["18", "17"]
+        include:
+          - postgres: "18"
+            image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+          - postgres: "17"
+            image: postgres:17.12@sha256:dbb9623d5121b5d2c2c9e2fba56e40193cbb3510d4af7f035b1ab1823aff3205
+    services:
+      postgres:
+        image: ${{ matrix.image }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://postgres@127.0.0.1:5432/postgres
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build contracts
+        run: pnpm build:contracts
+
+      # Builds apps/api (the CLI test runs dist/), then runs the suite; the
+      # type check regenerates DB types with kysely-codegen --verify.
+      - name: Integration tests
+        run: pnpm test:integration
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-24.04

@@ -7,7 +7,12 @@ export default defineConfig({
       "{apps,packages}/*/src/**/*.test.{ts,tsx}",
       "apps/*/app/**/*.test.{ts,tsx}",
     ],
-    exclude: ["**/node_modules/**", "tooling/fixtures/**"],
+    // Real-PostgreSQL tests run in `pnpm test:integration` only.
+    exclude: [
+      "**/node_modules/**",
+      "tooling/fixtures/**",
+      "**/*.integration.test.ts",
+    ],
     // The import-boundary tests run ESLint with the TypeScript import resolver.
     testTimeout: 60_000,
   },
