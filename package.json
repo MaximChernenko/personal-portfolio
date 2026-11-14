@@ -15,6 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:workflows": "node tooling/check-workflows.mjs",
+    "audit:deps": "node tooling/dependency-audit.mjs",
+    "check:bundle": "SITE_EXPORT_FILE=fixtures/site-export.json node tooling/check-public-bundle.mjs apps/site",
     "tokens": "node tooling/tokens.mjs generate",
     "tokens:check": "node tooling/tokens.mjs check",
     "tokens:drift": "node tooling/tokens.mjs drift",

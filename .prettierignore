@@ -9,6 +9,8 @@ pnpm-lock.yaml
 # Build output and generated files
 apps/*/.next/
 apps/*/out/
+apps/site/build-tests/fixtures/*/.next/
+apps/site/build-tests/fixtures/.work/
 **/dist/
 apps/*/next-env.d.ts
 test-results/
