@@ -3,7 +3,7 @@ title: 'Real-PostgreSQL test harness and migration runner'
 type: 'feature'
 ticket: '7'
 created: '2026-11-14'
-status: 'built'
+status: 'done'
 baseline_revision: '66ae5db844d1bc6e5c48031e64f2b05c0484603a'
 route: 'full'
 route_source: 'auto'
@@ -152,6 +152,15 @@ context:
 - (4) Git phase approved once the correction passes on PostgreSQL 18 and 17 and the local verification: commit, push, open the normal PR, keep `66ae5db`; no merge before the Owner's own PR review.
 - (5) The deliberately failing CI test is not approved. Not in this PR: first the normal Integration matrix must pass on 18 and 17 in GitHub Actions; then a separate temporary procedure that keeps the failing commit out of `main` history is proposed and needs explicit approval.
 
+**Completion (2026-11-14):**
+- **PR #20** (`story/1-7-real-postgresql-harness-and-migrations`, commits `66ae5db` (Story 6.1 closure), `0a34be6`, `77be708`, `616f8d2`): PR run `43530186028` on head `616f8d21c640141bc6b8af89b350d64bd3079c44`, with all six jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18) and Integration (PostgreSQL 17). Merged with the Owner's explicit approval, after an independent PR review, on 2026-11-14 (00:16 UTC) as merge commit `b150565b0cb95d2f5e8ad5bd07d79b09a328d57c` (`feat(api): merge real-postgresql test harness and migration runner (#20)`).
+- **Negative CI (AC1, CI half):** draft PR #21 (`verify/1-7-integration-red`, base the story branch, never `main`) carried one injected failing integration test in commit `626ae7c235dcb0f45d71ef2c6e073830b72656de`. Its run `43532026470` failed only the two Integration jobs, each with 1 failed and 57 passed; Checks, Tokens, Browser and accessibility and Secret scan passed. The PR was closed unmerged, its branch deleted, and the commit is not reachable from `main` or any branch.
+- **`main`:** the `push` run on `b150565`, `43533057060`, succeeded in all six jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Owner:** authorized marking Story 1.7 `done` on this evidence (Story 1.9 Owner Decision 4), with the closure recorded as its own commit in the Story 1.9 PR under the CLAUDE.md Branches rule.
+- **Carried forward:** the deferred-work entries from the Review Triage Log (epic 4 provisioning and connection obligations, function and identity defaults, service-image pin checking).
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
 ## Plan Change Log
 
 ## Review Triage Log
@@ -177,7 +186,7 @@ Lenses: `quick` (Q, pinned) and the Owner-required independent review (I), both 
 | 15 | I | Loopback is not throwaway: an SSH tunnel or port-forward to a real server on 127.0.0.1 passes the guard, and `setup` alters the two roles there | medium (unverified use) | Owner question | The frozen boundary defines safety as loopback-only; a stronger positive check (for example refusing when non-test databases exist) would extend the intent. Owner (build review): correction required. Implemented as `assertExpectedCluster` with a focused integration test (see the Owner build-review decisions). |
 | 16 | I | Superuser-role membership, transaction-mode poolers, missing client connect timeout, function `EXECUTE` default, `IDENTITY ALWAYS` typing | low–medium | defer | Later-story or deployment concerns (epic 4 / first function or identity-write story). Deferred-work entries. |
 | 17 | I | `check:workflows` does not enforce digest pinning of service images | low | defer | Pre-existing tool scope (recorded in the Code Map). Deferred-work entry. |
-| 18 | Q, I | AC1 (CI half) and AC3 (CI on 18 and 17) not yet met: the job, its loopback port syntax and the PR red-check have never run on GitHub | — | open item | Not a code defect; needs a push with separate Owner approval. Story stays not *verified*. |
+| 18 | Q, I | AC1 (CI half) and AC3 (CI on 18 and 17) not yet met: the job, its loopback port syntax and the PR red-check have never run on GitHub | — | resolved | Not a code defect; needed a push with separate Owner approval. Resolved 2026-11-14: PR run `43530186028` and `main` run `43533057060` passed the Integration jobs on 18 and 17, and negative-CI PR #21 run `43532026470` failed both Integration jobs on the injected test only (see Completion). |
 | 19 | I | A transactional failure is reported "rolled back" even when a dropped connection leaves `COMMIT`'s outcome unknown | low | reject | Rare; the ledger row shares the transaction, so a rerun stays correct; the fix adds a branch. |
 | 20 | I | Role memberships not reset by the harness on a reused local server | low | reject | Affects only reused local servers; fix adds guards. |
 | 21 | I | pg fills unset fields from `PG*` variables, so the harness reads more than `TEST_DATABASE_ADMIN_URL` | low | reject | The host is always passed explicitly, so the loopback guard holds; fix adds complexity. |
