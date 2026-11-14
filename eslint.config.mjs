@@ -142,6 +142,8 @@ export default defineConfig([
     "_bmad-output/",
     ".claude/",
     "tooling/fixtures/",
+    // Fixture app for the public-bundle build test, compiled by Next.js only.
+    "apps/site/build-tests/fixtures/",
     "test-results/",
     "playwright-report/",
   ]),
