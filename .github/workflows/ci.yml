@@ -231,3 +231,41 @@ jobs:
       # (rule, file, line, commit) with the secret value redacted.
       - name: Scan git history
         run: gitleaks git --redact --verbose --no-banner --log-opts=HEAD .
+
+  # Supply-chain gates (story 1.9, AD-2, AD-20). The audit blocks a critical
+  # advisory in the production graph unless it has no fix and an unexpired
+  # allowlist entry; every other finding is a ::warning and a job-summary row
+  # for docs/dependency-review.md. The bundle check runs Next.js's analyzer on
+  # apps/site and fails on any browser module outside the allowlist or on the
+  # deny list. It runs even when the audit fails, so both results show.
+  supply-chain:
+    name: Dependency audit and public bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build contracts
+        run: pnpm build:contracts
+
+      - name: Dependency audit
+        run: pnpm audit:deps
+
+      - name: Public bundle composition
+        if: ${{ !cancelled() }}
+        run: pnpm check:bundle
