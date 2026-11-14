@@ -5,5 +5,6 @@
 import { LOCALES } from "@portfolio/contracts";
 
 export function PlantedLeaf() {
-  return LOCALES.length === 0 ? <p>none</p> : null;
+  const count: number = LOCALES.length;
+  return count === 0 ? <p>none</p> : null;
 }
