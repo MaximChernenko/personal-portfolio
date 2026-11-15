@@ -124,13 +124,18 @@ export function installRoutePolicies(app: FastifyInstance): void {
   });
 }
 
-/** Every recorded route with its policy, sorted by URL then method. */
+/**
+ * Every recorded route with its policy, sorted by URL then method. The records
+ * are copies: the guard reads the originals, so callers must not reach them.
+ */
 export function routePolicyTable(app: FastifyInstance): readonly RoutePolicy[] {
   const table = tables.get(app);
   if (table === undefined) {
     throw new Error("route policies are not installed on this instance");
   }
-  return [...table.values()].sort(
-    (a, b) => a.url.localeCompare(b.url) || a.method.localeCompare(b.method),
-  );
+  return [...table.values()]
+    .map((record) => ({ ...record }))
+    .sort(
+      (a, b) => a.url.localeCompare(b.url) || a.method.localeCompare(b.method),
+    );
 }

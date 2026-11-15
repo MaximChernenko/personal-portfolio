@@ -199,6 +199,22 @@ describe("valid policies", () => {
     await app.close();
   });
 
+  it("mutating a record routePolicyTable returned does not change the recorded policy", async () => {
+    const app = await build(routes);
+    for (const record of routePolicyTable(app)) {
+      (record as { policy: string }).policy = "public";
+    }
+    expect(
+      routePolicyTable(app).find(
+        (record) => record.method === "GET" && record.url === "/owner",
+      )?.policy,
+    ).toBe("owner");
+    const response = await app.inject("/owner");
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toBe(problemBody("unauthenticated"));
+    await app.close();
+  });
+
   it("a post-validation mutation of config.policy does not open the route", async () => {
     const app = await build(async (instance) => {
       // A later onRoute hook rewrites the live config after validation.
