@@ -1,0 +1,164 @@
+// Permanent route enumeration (story 5.1, AC6). On the production wiring:
+// every recorded route has a valid policy, the public routes are exactly the
+// list below, every GET has its generated HEAD twin, and every other route
+// answers the same 401 for two filled-in parameter values, with and without
+// bogus credentials, without a pool connection. Routes later stories add are
+// covered automatically; adding a public route means editing the list here.
+//
+// The same check runs on the test root so the 401 loop is not vacuous while
+// production has no protected route, and there it also proves the recorder
+// sees routes in nested plugins and their HEAD twins.
+import type { FastifyInstance } from "fastify";
+import pg from "pg";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDatabase, type Database } from "./adapters/db/client.js";
+import { POLICIES, routePolicyTable } from "./adapters/http/policies.js";
+import { problemBody } from "./adapters/http/problem.js";
+import { buildProductionApp } from "./production.js";
+import { buildTestApp } from "./testing/test-app.js";
+
+const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
+const silent = { write: () => undefined };
+
+/** The only public routes production may serve. */
+const PRODUCTION_PUBLIC = ["GET /api/health", "HEAD /api/health"];
+
+/** The test root's public probes, on top of production's. */
+const TEST_PUBLIC = [
+  "GET /__test/public/items/:id",
+  "HEAD /__test/public/items/:id",
+  "POST /__test/public/validate",
+  "GET /__test/public/throw",
+  "HEAD /__test/public/throw",
+  "GET /__test/public/problems/:kind",
+  "HEAD /__test/public/problems/:kind",
+  "GET /__test/public/web-response",
+  "HEAD /__test/public/web-response",
+  "GET /__test/failing-send/ok",
+  "HEAD /__test/failing-send/ok",
+  "GET /__test/failing-send/throw",
+  "HEAD /__test/failing-send/throw",
+  "GET /__test/child/plain/:status",
+  "HEAD /__test/child/plain/:status",
+  "GET /__test/child/problem/:kind",
+  "HEAD /__test/child/problem/:kind",
+];
+
+const PARAM_VALUES = ["1", "999999"];
+const CREDENTIALS = [
+  {},
+  { cookie: "session=bogus", authorization: "Bearer bogus" },
+];
+
+function fillParams(url: string, value: string): string {
+  return url
+    .replace(/:[A-Za-z0-9_]+(\([^)]*\))?/g, value)
+    .replace(/\*/g, value);
+}
+
+function label(route: { method: string; url: string }): string {
+  return `${route.method} ${route.url}`;
+}
+
+async function assertRoutePolicies(
+  app: FastifyInstance,
+  expectedPublic: string[],
+): Promise<void> {
+  // Every pool, the production app's own included.
+  const connect = vi.spyOn(pg.Pool.prototype, "connect");
+  const table = routePolicyTable(app);
+  expect(table.length).toBeGreaterThan(0);
+  for (const route of table) {
+    expect(POLICIES, label(route)).toContain(route.policy);
+  }
+
+  expect(
+    table
+      .filter((route) => route.policy === "public")
+      .map(label)
+      .sort(),
+  ).toEqual([...expectedPublic].sort());
+
+  const keys = new Set(table.map(label));
+  for (const route of table.filter((r) => r.method === "GET")) {
+    expect(keys, `HEAD twin of ${label(route)}`).toContain(`HEAD ${route.url}`);
+  }
+
+  const protectedRoutes = table.filter((route) => route.policy !== "public");
+  let reference: { headers: Record<string, unknown>; body: string } | undefined;
+  for (const route of protectedRoutes) {
+    for (const value of PARAM_VALUES) {
+      for (const headers of CREDENTIALS) {
+        const response = await app.inject({
+          method: route.method as "GET",
+          url: fillParams(route.url, value),
+          headers,
+        });
+        const where = `${route.method} ${fillParams(route.url, value)}`;
+        expect(response.statusCode, where).toBe(401);
+        const responseHeaders: Record<string, unknown> = {
+          ...response.headers,
+        };
+        delete responseHeaders.date;
+        if (route.method === "HEAD") {
+          expect(response.body, where).toBe("");
+        } else {
+          expect(response.body, where).toBe(problemBody("unauthenticated"));
+        }
+        reference ??= { headers: responseHeaders, body: response.body };
+        expect(responseHeaders, where).toEqual(reference.headers);
+      }
+    }
+  }
+  expect(connect).not.toHaveBeenCalled();
+}
+
+const databases: Database[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all(databases.splice(0).map((database) => database.destroy()));
+});
+
+describe("route enumeration (AC6)", () => {
+  it("production wiring: every route has a policy, only health is public, the rest is 401", async () => {
+    const app = await buildProductionApp({
+      env: { DATABASE_URL: UNREACHABLE },
+      logStream: silent,
+    });
+    await assertRoutePolicies(app, PRODUCTION_PUBLIC);
+    await app.close();
+  });
+
+  it("test root: the same check, with protected routes in nested plugins", async () => {
+    const database = createDatabase(UNREACHABLE);
+    databases.push(database);
+    const app = await buildTestApp({
+      database,
+      lookups: { count: 0 },
+      logStream: silent,
+    });
+    const table = routePolicyTable(app).map(
+      (route) => `${label(route)} ${route.policy}`,
+    );
+    expect(table).toEqual(
+      expect.arrayContaining([
+        "GET /__test/owner/items/:id owner",
+        "HEAD /__test/owner/items/:id owner",
+        "POST /__test/owner/items owner",
+        "GET /__test/export/items/:id export",
+        "HEAD /__test/export/items/:id export",
+        "GET /__test/child/plain/:status public",
+        "HEAD /__test/child/plain/:status public",
+        "GET /__test/child/problem/:kind public",
+        "HEAD /__test/child/problem/:kind public",
+      ]),
+    );
+    await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
+    expect(database.pool.totalCount).toBe(0);
+    // The loop above really covered protected routes.
+    expect(
+      routePolicyTable(app).filter((route) => route.policy !== "public"),
+    ).toHaveLength(5);
+    await app.close();
+  });
+});

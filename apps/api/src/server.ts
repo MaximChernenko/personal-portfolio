@@ -1,12 +1,11 @@
-import Fastify from "fastify";
+import { buildProductionApp, startupFailureLine } from "./production.js";
 
 const port = Number(process.env.PORT || 3001);
 
-const server = Fastify({ logger: true });
-
 try {
-  await server.listen({ port });
+  const app = await buildProductionApp({ env: process.env });
+  await app.listen({ port });
 } catch (error) {
-  server.log.error(error);
+  process.stderr.write(`${startupFailureLine(error)}\n`);
   process.exit(1);
 }

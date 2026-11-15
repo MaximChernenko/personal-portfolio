@@ -1,0 +1,297 @@
+// Test composition root (story 5.1). Test-only: excluded from the build, and
+// production code never imports it (src/testing/isolation.test.ts proves the
+// production program does not reach it). Nothing selects it at runtime: no
+// env var, flag or argument.
+//
+// It serves the production routes plus `/__test` probes on the same security
+// frame, so the fail-closed guard can be exercised on owner and export routes
+// before any real one exists. There is no authenticator: owner and export
+// probes are unreachable here exactly as in production.
+import { randomUUID } from "node:crypto";
+import type { FastifyPluginAsync } from "fastify";
+import { sql } from "kysely";
+import type { Database } from "../adapters/db/client.js";
+import { buildApp } from "../adapters/http/app.js";
+import type { LogStream } from "../adapters/http/logging.js";
+import { PROBLEM_CONTENT_TYPE, sendProblem } from "../adapters/http/problem.js";
+import { productionRoutes } from "../production.js";
+
+export const TEST_PREFIX = "/__test";
+
+/** In the thrown probe error's message, an enumerable property and its cause. */
+export const THROWN_SENTINEL = `thrown-sentinel-${randomUUID()}`;
+
+/** Body limit of the public validate probe, in bytes. */
+export const VALIDATE_BODY_LIMIT = 1024;
+
+/** Counts every lookup a probe would make: child hooks, handlers, queries. */
+export interface Lookups {
+  count: number;
+}
+
+export interface TestAppOptions {
+  readonly database: Database;
+  readonly lookups: Lookups;
+  readonly logStream?: LogStream;
+}
+
+/** Valid problems a public probe sends as-is, with an `x-probe` header. */
+export const VALID_PROBLEMS = {
+  unauthenticated: JSON.stringify({
+    type: "about:blank",
+    title: "Unauthorized",
+    status: 401,
+    code: "unauthenticated",
+  }),
+  forbidden: JSON.stringify({
+    title: "Forbidden",
+    status: 403,
+    code: "forbidden",
+  }),
+  validation_failed: JSON.stringify({
+    title: "Unprocessable Entity",
+    status: 422,
+    code: "validation_failed",
+    instance: "/probe",
+  }),
+  precondition_failed: JSON.stringify({
+    title: "Precondition Failed",
+    status: 412,
+    code: "precondition_failed",
+    reason: "saved_elsewhere",
+  }),
+} as const;
+
+export type ValidProblemKind = keyof typeof VALID_PROBLEMS;
+
+const VALID_PROBLEM_STATUS: Record<ValidProblemKind, number> = {
+  unauthenticated: 401,
+  forbidden: 403,
+  validation_failed: 422,
+  precondition_failed: 412,
+};
+
+/** application/problem+json bodies that are not valid problems for their response. */
+export const INVALID_PROBLEMS = {
+  // Unknown code.
+  "unknown-code": {
+    status: 403,
+    body: JSON.stringify({ title: "Forbidden", status: 403, code: "nope" }),
+  },
+  // 412 without the required reason.
+  "missing-reason": {
+    status: 412,
+    body: JSON.stringify({
+      title: "Precondition Failed",
+      status: 412,
+      code: "precondition_failed",
+    }),
+  },
+  // The document's status differs from the response status.
+  "status-mismatch": {
+    status: 403,
+    body: JSON.stringify({
+      title: "Unauthorized",
+      status: 401,
+      code: "unauthenticated",
+    }),
+  },
+} as const;
+
+export type InvalidProblemKind = keyof typeof INVALID_PROBLEMS;
+
+const ID_PARAMS = {
+  type: "object",
+  properties: { id: { type: "integer", minimum: 1, maximum: 2147483647 } },
+  required: ["id"],
+} as const;
+
+const ITEM_BODY = {
+  type: "object",
+  properties: { label: { type: "string", minLength: 1, maxLength: 64 } },
+  required: ["label"],
+  additionalProperties: false,
+} as const;
+
+interface Item {
+  id: number;
+  label: string;
+}
+
+async function findItem(
+  { database, lookups }: TestAppOptions,
+  id: unknown,
+): Promise<Item | undefined> {
+  lookups.count += 1;
+  const { rows } = await sql<Item>`
+    SELECT id, label FROM fixture_item WHERE id = ${Number(id)}
+  `.execute(database.db);
+  return rows[0];
+}
+
+function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
+  const { lookups } = options;
+  return async (app) => {
+    // Owner probes inside a child plugin whose own hooks count lookups.
+    await app.register(
+      async (owner) => {
+        owner.addHook("onRequest", async () => {
+          lookups.count += 1;
+        });
+        owner.addHook("preHandler", async () => {
+          lookups.count += 1;
+        });
+        owner.get(
+          "/items/:id",
+          { config: { policy: "owner" }, schema: { params: ID_PARAMS } },
+          async (request) =>
+            (await findItem(options, (request.params as { id: unknown }).id)) ??
+            null,
+        );
+        owner.post(
+          "/items",
+          { config: { policy: "owner" }, schema: { body: ITEM_BODY } },
+          async (_request, reply) => {
+            lookups.count += 1;
+            return reply.code(201).send({ created: true });
+          },
+        );
+      },
+      { prefix: "/owner" },
+    );
+
+    app.get(
+      "/export/items/:id",
+      { config: { policy: "export" }, schema: { params: ID_PARAMS } },
+      async (request) =>
+        (await findItem(options, (request.params as { id: unknown }).id)) ??
+        null,
+    );
+
+    // Public control: the same lookup, served.
+    app.get(
+      "/public/items/:id",
+      { config: { policy: "public" }, schema: { params: ID_PARAMS } },
+      async (request, reply) => {
+        const item = await findItem(
+          options,
+          (request.params as { id: unknown }).id,
+        );
+        return item ?? sendProblem(reply, "not_found");
+      },
+    );
+
+    app.post(
+      "/public/validate",
+      {
+        config: { policy: "public" },
+        bodyLimit: VALIDATE_BODY_LIMIT,
+        schema: { body: ITEM_BODY },
+      },
+      async () => ({ ok: true }),
+    );
+
+    app.get("/public/throw", { config: { policy: "public" } }, async () => {
+      const error = new Error(`boom ${THROWN_SENTINEL}`, {
+        cause: Object.assign(new Error(`cause ${THROWN_SENTINEL}`), {
+          code: "PROBE_CAUSE",
+        }),
+      });
+      throw Object.assign(error, {
+        detail: THROWN_SENTINEL,
+        code: `bad code ${THROWN_SENTINEL}`,
+      });
+    });
+
+    app.get(
+      "/public/problems/:kind",
+      { config: { policy: "public" } },
+      async (request, reply) => {
+        const kind = (request.params as { kind: string })
+          .kind as ValidProblemKind;
+        if (!Object.hasOwn(VALID_PROBLEMS, kind)) {
+          return sendProblem(reply, "not_found");
+        }
+        return reply
+          .code(VALID_PROBLEM_STATUS[kind])
+          .header("x-probe", "valid-problem")
+          .type(PROBLEM_CONTENT_TYPE)
+          .send(VALID_PROBLEMS[kind]);
+      },
+    );
+
+    // A handler returning a web Response with an error status and a body
+    // that must not reach the client.
+    app.get(
+      "/public/web-response",
+      { config: { policy: "public" } },
+      async () => new Response(`stack ${THROWN_SENTINEL}`, { status: 500 }),
+    );
+
+    // A child plugin whose own onSend hook throws, after the root backstop.
+    await app.register(
+      async (failing) => {
+        failing.addHook("onSend", async () => {
+          throw new Error(`onSend ${THROWN_SENTINEL}`);
+        });
+        failing.get("/ok", { config: { policy: "public" } }, async () => ({
+          ok: true,
+        }));
+        failing.get("/throw", { config: { policy: "public" } }, async () => {
+          throw new Error(`handler ${THROWN_SENTINEL}`);
+        });
+      },
+      { prefix: "/failing-send" },
+    );
+
+    // A child plugin with its own error handler that answers in plain JSON,
+    // echoing the error message: the root backstop must normalize it.
+    await app.register(
+      async (child) => {
+        child.setErrorHandler<Error & { statusCode?: number }>(
+          (error, _request, reply) =>
+            reply
+              .code(error.statusCode ?? 500)
+              .send({ error: error.message, detail: THROWN_SENTINEL }),
+        );
+        child.get(
+          "/plain/:status",
+          { config: { policy: "public" } },
+          async (request) => {
+            const status = Number(
+              (request.params as { status: string }).status,
+            );
+            throw Object.assign(new Error(`plain ${THROWN_SENTINEL}`), {
+              statusCode: status,
+            });
+          },
+        );
+        child.get(
+          "/problem/:kind",
+          { config: { policy: "public" } },
+          async (request, reply) => {
+            const kind = (request.params as { kind: string })
+              .kind as InvalidProblemKind;
+            if (!Object.hasOwn(INVALID_PROBLEMS, kind)) {
+              return sendProblem(reply, "not_found");
+            }
+            const { status, body } = INVALID_PROBLEMS[kind];
+            return reply.code(status).type(PROBLEM_CONTENT_TYPE).send(body);
+          },
+        );
+      },
+      { prefix: "/child" },
+    );
+  };
+}
+
+/** The production routes plus the `/__test` probes, on the same frame. */
+export function buildTestApp(options: TestAppOptions) {
+  return buildApp({
+    logStream: options.logStream,
+    routes: async (app) => {
+      await app.register(productionRoutes({ database: options.database }));
+      await app.register(probeRoutes(options), { prefix: TEST_PREFIX });
+    },
+  });
+}
