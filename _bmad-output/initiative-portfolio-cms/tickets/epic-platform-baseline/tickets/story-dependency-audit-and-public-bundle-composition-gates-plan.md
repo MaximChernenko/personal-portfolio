@@ -3,7 +3,7 @@ title: 'Dependency audit and public-bundle composition gates'
 type: 'feature'
 ticket: '9'
 created: '2026-11-14'
-status: 'built'
+status: 'done'
 baseline_revision: 'fb580b8a0606e16edbb00df4342935356eda6a92'
 route: 'full'
 route_source: 'auto'
@@ -103,7 +103,7 @@ context:
 - Given the current tree, when the full CLAUDE.md gate runs, then every step passes, including both new checks.
 - Given a scratch branch adding a dependency with a known critical prod advisory (find one with `pnpm audit` locally; do not guess), when `audit:deps` runs, then it fails and names the advisory. Revert afterwards.
 - Given the moderate dev-only finding, when `audit:deps` runs, then it exits 0 and lists the finding for review.
-- Given the next PR, when `ci.yml` runs, then all six jobs pass (remote check).
+- Given the next PR, when `ci.yml` runs, then all seven jobs pass, the existing six plus `supply-chain` (remote check).
 - Given a temporary branch and draft PR whose base is the story branch (never `main`), planting a critical advisory and a client import of a non-allowlisted module, when CI runs, then `supply-chain` fails and names both (remote check, Owner Decision 3). Afterwards the PR is closed unmerged, its branch deleted, and the run ID recorded.
 
 ## Implementation Notes
@@ -120,6 +120,15 @@ context:
 - (1) Next.js browser polyfills: the current behaviour is approved. A Node built-in that Turbopack turns into a Next.js-owned browser-compatible module stays allowed under `next`; an explicitly visible built-in (`[externals]/…`), server-only packages and `apps/api`/`apps/cms` modules stay forbidden whatever the allowlist says. No AST analysis, custom module resolution or speculative restriction of Next.js internals. README now states the limitation: the gate validates the browser module composition the analyzer can observe, not every original source-level import.
 - (2) `GHSA-g3hv-75wg-m249` (`minimatch` 10.2.6, moderate, dev-only) is accepted as an outstanding non-blocking finding, not a fixed vulnerability, with the revisit date 2027-02-14; `docs/dependency-review.md` updated. The blocking thresholds are unchanged.
 - (3) Git phase authorized: scoped commits on the story branch (the Story 1.7 closure `fb580b8` stays separate), push, and the normal PR to `main`; verify all seven jobs. No merge. The negative-CI draft PR (Owner Decision 3) needs a separate authorization after the Owner's review of the green PR, and stays outside the story branch and `main`.
+
+**Completion (2026-11-15):**
+- **PR #22** (`story/1-9-dependency-audit-and-bundle-gates`, commits `fb580b8` (Story 1.7 closure), `780d796`, `b147f27`, `52d0a8a`, `683a102`): PR run `43644093441` on head `683a102659bbba55ebb1bf793dde695f4d46f5a3`, with all seven jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17) and Dependency audit and public bundle. The Owner reviewed it with no blocking findings on 2026-11-14. Merged with the Owner's explicit approval on 2026-11-14 (21:55:38 UTC) as merge commit `8b0338fe977326d5d90191f0b0a7175b6423b801` (parents `b150565`, `683a102`; `feat: merge dependency audit and public-bundle composition gates (#22)`).
+- **Negative CI (Owner Decision 3):** draft PR #23 (`verify/1-9-supply-chain-red`, base the story branch, never `main`) on head `ee8b4ccd074b609e084524a466cdb13676d0dbe5` planted a client import of `@portfolio/contracts` in `apps/site/app/planted-leaf.tsx` and `minimist@1.2.5`. Its run `43644935160` failed only the "Dependency audit and public bundle" job, in both steps: the audit blocked `GHSA-xvch-5gv4-984h critical minimist@1.2.5`, and the bundle check (our classifier, not a build rejection) reported `packages/contracts/` and `zod` as not allowed on route `/`, with the chain through `planted-leaf.tsx`. The other six jobs passed. The PR was closed unmerged at 21:53:42 UTC, its branch deleted, and its commits are on no branch.
+- **`main`:** the `push` run on `8b0338f`, `43645368092`, succeeded in all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub. `planted-leaf.tsx` and `minimist@1.2.5` are absent from `main`.
+- **Re-checked 2026-11-15** with `gh pr view 22 23` and `gh run view` on the three runs above, before the Story 5.1 work.
+- **Owner:** authorized marking Story 1.9 `done` on this evidence (Story 5.1 Owner Decision 2, 2026-11-15), with the closure recorded as its own commit in the Story 5.1 PR under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 

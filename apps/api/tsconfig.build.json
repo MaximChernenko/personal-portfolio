@@ -3,6 +3,7 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/adapters/db/test-harness.ts",
-    "src/adapters/db/fixtures/**"
+    "src/adapters/db/fixtures/**",
+    "src/testing/**"
   ]
 }
