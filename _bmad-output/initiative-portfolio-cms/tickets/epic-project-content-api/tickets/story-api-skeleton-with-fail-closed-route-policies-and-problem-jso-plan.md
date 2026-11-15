@@ -185,6 +185,7 @@ Lenses: `quick` (Q, pinned, inspection-only) and the independent security review
 | 24 | S | `return503OnClosing` writes a raw non-problem 503 while the app closes | low | reject | Not reachable: production has no graceful-shutdown path yet. |
 | 25 | S | Isolation gaps: `dist/` is never cleaned, and a plain `tsc -p apps/api` (whose `tsconfig.json` includes `src/testing`) would emit test JS into `dist/`; computed `import()` is not lint-enforced | low | reject | `build` uses `tsconfig.build.json` and `typecheck` uses `--noEmit`; CI builds from a clean checkout. Computed `import()` is review-only by the plan. |
 | 26 | Q | Remote seven-job CI and the independent review not yet run | false | reject | Not a defect: the review is this table; the CI run needs the Git phase, and the plan records it as open. |
+| 27 | G | `routePolicyTable()` returns the private table's own record objects, which the guard reads; assigning `policy` on a returned record changes the enforced policy (`readonly` is compile-time only) | medium | patch | Independent GitHub review of PR #24 (2026-11-15), confirmed by a regression test failing on `fd7945e` (`expected 'public' to be 'owner'`). Fixed: `routePolicyTable()` returns copies (`{ ...record }`); test `policies.test.ts` "mutating a record routePolicyTable returned does not change the recorded policy" (recorded `GET /owner` stays `owner`, the request stays 401). |
 
 ## Design Notes
 
