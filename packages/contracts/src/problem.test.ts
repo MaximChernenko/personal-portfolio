@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   PRECONDITION_REASONS,
   PROBLEM_CODES,
   PROBLEM_CODE_VALUES,
   type ProblemCode,
+  fieldErrorSchema,
   problemCodeSchema,
   problemDocumentSchema,
   problemStatus,
@@ -119,5 +121,43 @@ describe("problemDocumentSchema", () => {
       problemDocumentSchema.safeParse({ code: "not_found", status: 404 })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("fieldErrorSchema", () => {
+  it.each([
+    { path: [], message: "Invalid input." },
+    { path: ["body", "title", "en"], message: "Too long." },
+    { path: ["body", "technologies", 2], message: "Duplicate technology." },
+    {
+      path: ["body", "summary", "en", "content", 0, "content", 1],
+      message: "x",
+    },
+  ])("accepts $path", (error) => {
+    expect(fieldErrorSchema.parse(error)).toEqual(error);
+  });
+
+  it.each([
+    ["a negative index", { path: [-1], message: "x" }],
+    ["a fractional index", { path: [1.5], message: "x" }],
+    ["a non-key path element", { path: [null], message: "x" }],
+    ["an empty message", { path: [], message: "" }],
+    ["a missing path", { message: "x" }],
+    ["a missing message", { path: [] }],
+    ["an unknown member", { path: [], message: "x", code: "too_big" }],
+  ])("rejects %s", (_name, error) => {
+    expect(fieldErrorSchema.safeParse(error).success).toBe(false);
+  });
+
+  it("validates a 422 problem's errors member when parsed explicitly", () => {
+    const document = problemDocumentSchema.parse({
+      title: "Unprocessable Entity",
+      status: 422,
+      code: "validation_failed",
+      errors: [{ path: ["body"], message: "Required." }],
+    });
+    expect(z.array(fieldErrorSchema).parse(document.errors)).toEqual([
+      { path: ["body"], message: "Required." },
+    ]);
   });
 });

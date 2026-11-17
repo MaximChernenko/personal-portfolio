@@ -186,3 +186,16 @@ export const problemDocumentSchema = z
   });
 
 export type ProblemDocument = z.infer<typeof problemDocumentSchema>;
+
+/**
+ * One field error of a 422 `validation_failed` problem, carried in its
+ * `errors` extension member (story 5.2). `path` locates the field from the
+ * request body's root: object keys as strings, array positions as integers
+ * (`["body", "technologies", 2]`); an empty path is the body itself.
+ */
+export const fieldErrorSchema = z.strictObject({
+  path: z.array(z.union([z.string(), z.int().nonnegative()])),
+  message: z.string().min(1),
+});
+
+export type FieldError = z.infer<typeof fieldErrorSchema>;

@@ -1,5 +1,15 @@
+export {
+  CONTENT_ITEM_ID_MAX,
+  CONTENT_STATES,
+  type ContentState,
+  type ProjectItem,
+  contentItemIdSchema,
+  contentStateSchema,
+  projectItemSchema,
+} from "./content-item.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
 export {
+  type FieldError,
   PRECONDITION_REASONS,
   PROBLEM_CODES,
   PROBLEM_CODE_VALUES,
@@ -7,6 +17,7 @@ export {
   type ProblemCode,
   type ProblemCodeInfo,
   type ProblemDocument,
+  fieldErrorSchema,
   preconditionReasonSchema,
   problemCodeSchema,
   problemDocumentSchema,
