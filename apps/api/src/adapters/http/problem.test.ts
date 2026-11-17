@@ -414,6 +414,43 @@ describe("validation problem (story 5.2)", () => {
     const huge = validationProblemBody([
       { path: ["k".repeat(MAX_CHECKED_BODY)], message: "Unknown key." },
     ]);
-    expect(parse(huge).errors).toEqual([]);
+    expect(isValidProblem(PROBLEM_CONTENT_TYPE, huge, 422)).toBe(true);
+    expect(parse(huge).errors).toEqual([
+      { path: [`${"k".repeat(63)}…`], message: "Unknown key." },
+    ]);
+  });
+
+  it("keeps at least one bounded error for any oversized issue", () => {
+    // Worst case: every character needs a six-character JSON escape.
+    const escaped = "\u0001";
+    const worst = {
+      path: [
+        "body",
+        ...Array.from({ length: 1000 }, (_, index) =>
+          index % 2 ? index : escaped.repeat(10_000),
+        ),
+      ],
+      message: escaped.repeat(100_000),
+    };
+    for (const issues of [[worst], Array.from({ length: 50 }, () => worst)]) {
+      const body = validationProblemBody(issues);
+      expect(body.length).toBeLessThanOrEqual(MAX_CHECKED_BODY);
+      expect(isValidProblem(PROBLEM_CONTENT_TYPE, body, 422)).toBe(true);
+      const { errors } = parse(body);
+      expect(errors.length).toBeGreaterThanOrEqual(1);
+      const [first] = errors;
+      expect(first.path).toHaveLength(32);
+      expect(first.path[0]).toBe("body");
+      expect(first.path[1]).toBe(`${escaped.repeat(63)}…`);
+      expect(first.path[2]).toBe(1);
+      expect(first.message).toBe(`${escaped.repeat(255)}…`);
+    }
+  });
+
+  it("cuts by code point, never splitting a surrogate pair", () => {
+    const { errors } = parse(
+      validationProblemBody([{ path: ["😀".repeat(100)], message: "x" }]),
+    );
+    expect(errors[0].path[0]).toBe(`${"😀".repeat(63)}…`);
   });
 });

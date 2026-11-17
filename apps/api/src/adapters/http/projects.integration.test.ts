@@ -271,6 +271,11 @@ describe("save-tier validation (AC2)", () => {
     ["an unknown top-level key", { ...VALID, slug: "x" }, []],
     ["an unknown body key", { body: { slug: "x" }, governance: {} }, ["body"]],
     [
+      "an oversized unknown key (Zod quotes it in the message)",
+      { body: { ["k".repeat(20_000)]: "x" }, governance: {} },
+      ["body"],
+    ],
+    [
       "an unknown governance key",
       { body: {}, governance: { visible: true } },
       ["governance"],

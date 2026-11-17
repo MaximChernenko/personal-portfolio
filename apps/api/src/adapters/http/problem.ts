@@ -55,30 +55,54 @@ export interface ValidationIssue {
   readonly message: string;
 }
 
+// Bounds for one field error. A segment or message may echo request text (an
+// unknown key's name), and every character may need a six-character JSON
+// escape, so one bounded error stays far below MAX_CHECKED_BODY: at most
+// 32 × ~390 + ~1,550 characters.
+const MAX_PATH_SEGMENTS = 32;
+const MAX_SEGMENT_LENGTH = 64;
+const MAX_MESSAGE_LENGTH = 256;
+
+/** `text` cut to at most `max` code points, ending in "…" when cut. */
+function bounded(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("")}…`;
+}
+
 function toFieldError({ path, message }: ValidationIssue): FieldError {
   return {
-    path: path.map((key) =>
-      typeof key === "symbol" ? (key.description ?? "") : key,
-    ),
-    message: message || "Invalid value.",
+    // The outermost segments locate the field; deeper ones are dropped.
+    path: path
+      .slice(0, MAX_PATH_SEGMENTS)
+      .map((key) =>
+        typeof key === "number"
+          ? key
+          : bounded(
+              typeof key === "symbol" ? (key.description ?? "") : key,
+              MAX_SEGMENT_LENGTH,
+            ),
+      ),
+    message: bounded(message || "Invalid value.", MAX_MESSAGE_LENGTH),
   };
 }
 
 /**
  * The 422 `validation_failed` problem with an `errors` member listing each
- * issue's `path` and `message`. The errors are cut to fit the size the
- * `onSend` backstop checks, so the problem always passes it as sent.
+ * issue's `path` and `message`. Each error is bounded, and the list is cut
+ * (never below one error) to fit the size the `onSend` backstop checks, so
+ * the problem always passes it as sent.
  */
 export function validationProblemBody(
   issues: readonly ValidationIssue[],
 ): string {
   const head = JSON.parse(problemBody("validation_failed")) as object;
   let errors = issues.map(toFieldError);
-  for (;;) {
-    const body = JSON.stringify({ ...head, errors });
-    if (body.length <= MAX_CHECKED_BODY || errors.length === 0) return body;
+  let body = JSON.stringify({ ...head, errors });
+  while (body.length > MAX_CHECKED_BODY && errors.length > 1) {
     errors = errors.slice(0, Math.floor(errors.length / 2));
+    body = JSON.stringify({ ...head, errors });
   }
+  return body;
 }
 
 export function sendValidationProblem(
