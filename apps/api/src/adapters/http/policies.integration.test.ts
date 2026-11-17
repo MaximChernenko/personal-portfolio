@@ -3,8 +3,8 @@
 // and export requests for an existing and a missing id get the same 401 and
 // open no connection, while the public control returns the row.
 import { afterEach, expect, it } from "vitest";
-import { createDatabase, type Database } from "../db/client.js";
-import { migrate, MIGRATOR_ROLE } from "../db/migrator.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { migrate, MIGRATOR_ROLE } from "#api/adapters/db/migrator.js";
 import {
   API_ROLE,
   createTestDatabase,
@@ -12,8 +12,8 @@ import {
   query,
   removeDir,
   type TestDatabase,
-} from "../db/test-harness.js";
-import { buildTestApp, type Lookups } from "../../testing/test-app.js";
+} from "#api/adapters/db/test-harness.js";
+import { buildTestApp, type Lookups } from "#api/testing/test-app.js";
 import { problemBody } from "./problem.js";
 
 const cleanups: (() => Promise<void>)[] = [];

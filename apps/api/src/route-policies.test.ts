@@ -11,11 +11,11 @@
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDatabase, type Database } from "./adapters/db/client.js";
-import { POLICIES, routePolicyTable } from "./adapters/http/policies.js";
-import { problemBody } from "./adapters/http/problem.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { POLICIES, routePolicyTable } from "#api/adapters/http/policies.js";
+import { problemBody } from "#api/adapters/http/problem.js";
 import { buildProductionApp } from "./production.js";
-import { buildTestApp } from "./testing/test-app.js";
+import { buildTestApp } from "#api/testing/test-app.js";
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };
@@ -25,6 +25,9 @@ const PRODUCTION_PUBLIC = ["GET /api/health", "HEAD /api/health"];
 
 /** The test root's public probes, on top of production's. */
 const TEST_PUBLIC = [
+  "POST /__test/api/projects",
+  "GET /__test/api/projects/:id",
+  "HEAD /__test/api/projects/:id",
   "GET /__test/public/items/:id",
   "HEAD /__test/public/items/:id",
   "POST /__test/public/validate",
@@ -125,6 +128,15 @@ describe("route enumeration (AC6)", () => {
       env: { DATABASE_URL: UNREACHABLE },
       logStream: silent,
     });
+    expect(
+      routePolicyTable(app)
+        .filter((route) => route.url.startsWith("/api/projects"))
+        .map((route) => `${label(route)} ${route.policy}`),
+    ).toEqual([
+      "POST /api/projects owner",
+      "GET /api/projects/:id owner",
+      "HEAD /api/projects/:id owner",
+    ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
     await app.close();
   });
@@ -155,10 +167,11 @@ describe("route enumeration (AC6)", () => {
     );
     await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
     expect(database.pool.totalCount).toBe(0);
-    // The loop above really covered protected routes.
+    // The loop above really covered protected routes: the five owner and
+    // export probes and the three production Project routes.
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(5);
+    ).toHaveLength(8);
     await app.close();
   });
 });

@@ -3,7 +3,7 @@ title: 'API skeleton with fail-closed route policies and problem+json'
 type: 'feature'
 ticket: '1'
 created: '2026-11-15'
-status: 'built'
+status: 'done'
 baseline_revision: 'a7bc6a57aa64266c0512d17933de0625102d3a49'
 route: 'full'
 route_source: 'auto'
@@ -146,6 +146,16 @@ context:
 3. **Fastify's "Reply was already sent" warning** puts the raw URL, query included, in a log line's `msg` when a handler writes `reply.raw` and then returns (a coding bug); the following uncaught `ERR_HTTP_HEADERS_SENT` is printed to stderr as text.
 
 **Owner build-review decision (2026-11-15):** the implementation and local verification report are accepted as sufficient for the Git phase; this is not final story approval. Local commits authorized on the story branch, keeping the Story 1.9 closure `a7bc6a5` as its own commit. Push, the PR and the merge each need a separate Owner approval. The three residual risks above stay visible for the independent GitHub code review, especially the first.
+
+**Completion (2026-11-17):**
+- **PR #24** (`story/5-1-api-skeleton-fail-closed-policies`, commits `a7bc6a5` (Story 1.9 closure), `13a46c6`, `59fdfbc`, `fd7945e`, `4e271f2`, `774f059`): PR run `43743372849` on head `774f05969c6e36d7a3039159d58f04ba9ab27d32`, with all seven jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17) and Dependency audit and public bundle.
+- **Independent review of PR #24 (2026-11-15):** one finding, `routePolicyTable()` returning the guard's own policy records, confirmed by a failing regression test and fixed in `4e271f2` (Review Triage Log row 27). GitHub itself holds no review objects or comments on PR #24; this plan is the record. The three residual risks above were accepted by the Owner and stay documented here, in README "Known limits" and in PR #24.
+- **Merge:** with the Owner's approval on 2026-11-15 (17:56:18 UTC) as merge commit `8bb1e2794b8e70f88cac57d25a96bf2c5d41449f` (parents `8b0338f`, `774f059`; `feat(api): merge fail-closed route policies and problem+json frame (#24)`).
+- **`main`:** the `push` run on `8bb1e27`, `43743891671`, succeeded in all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Re-checked 2026-11-17** with `gh pr view 24`, `gh run view 43743372849` and `gh run view 43743891671`, and `git log -1 --format=%P 8bb1e27`, before the Story 5.2 work.
+- **Owner:** authorized marking Story 5.1 `done` on this evidence (Story 5.2 Owner Decision 1, 2026-11-17), with the closure recorded as its own commit in the Story 5.2 PR under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 

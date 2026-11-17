@@ -12,6 +12,7 @@ import { STATUS_CODES } from "node:http";
 import {
   problemDocumentSchema,
   problemStatus,
+  type FieldError,
   type ProblemCode,
 } from "@portfolio/contracts";
 import type {
@@ -23,6 +24,10 @@ import type {
 import { routePattern } from "./logging.js";
 
 export const PROBLEM_CONTENT_TYPE = "application/problem+json; charset=utf-8";
+
+// The backstop parses error bodies up to this size; larger ones are replaced.
+// The frame's own problems are far smaller, and a 422's errors are cut to fit.
+export const MAX_CHECKED_BODY = 16 * 1024;
 
 /** The serialized problem document for a code. */
 export function problemBody(code: ProblemCode): string {
@@ -42,6 +47,72 @@ export function sendProblem(
     .code(problemStatus(code))
     .type(PROBLEM_CONTENT_TYPE)
     .send(problemBody(code));
+}
+
+/** A validation issue as Zod reports it: where, and what is wrong. */
+export interface ValidationIssue {
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+}
+
+// Bounds for one field error. A segment or message may echo request text (an
+// unknown key's name), and every character may need a six-character JSON
+// escape, so one bounded error stays far below MAX_CHECKED_BODY: at most
+// 32 × ~390 + ~1,550 characters.
+const MAX_PATH_SEGMENTS = 32;
+const MAX_SEGMENT_LENGTH = 64;
+const MAX_MESSAGE_LENGTH = 256;
+
+/** `text` cut to at most `max` code points, ending in "…" when cut. */
+function bounded(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("")}…`;
+}
+
+function toFieldError({ path, message }: ValidationIssue): FieldError {
+  return {
+    // The outermost segments locate the field; deeper ones are dropped.
+    path: path
+      .slice(0, MAX_PATH_SEGMENTS)
+      .map((key) =>
+        typeof key === "number"
+          ? key
+          : bounded(
+              typeof key === "symbol" ? (key.description ?? "") : key,
+              MAX_SEGMENT_LENGTH,
+            ),
+      ),
+    message: bounded(message || "Invalid value.", MAX_MESSAGE_LENGTH),
+  };
+}
+
+/**
+ * The 422 `validation_failed` problem with an `errors` member listing each
+ * issue's `path` and `message`. Each error is bounded, and the list is cut
+ * (never below one error) to fit the size the `onSend` backstop checks, so
+ * the problem always passes it as sent.
+ */
+export function validationProblemBody(
+  issues: readonly ValidationIssue[],
+): string {
+  const head = JSON.parse(problemBody("validation_failed")) as object;
+  let errors = issues.map(toFieldError);
+  let body = JSON.stringify({ ...head, errors });
+  while (body.length > MAX_CHECKED_BODY && errors.length > 1) {
+    errors = errors.slice(0, Math.floor(errors.length / 2));
+    body = JSON.stringify({ ...head, errors });
+  }
+  return body;
+}
+
+export function sendValidationProblem(
+  reply: FastifyReply,
+  issues: readonly ValidationIssue[],
+): FastifyReply {
+  return reply
+    .code(problemStatus("validation_failed"))
+    .type(PROBLEM_CONTENT_TYPE)
+    .send(validationProblemBody(issues));
 }
 
 function numberProperty(error: unknown, key: string): number | undefined {
@@ -180,9 +251,6 @@ const GENERIC_CODES: readonly ProblemCode[] = [
 const CODE_BY_STATUS: ReadonlyMap<number, ProblemCode> = new Map(
   GENERIC_CODES.map((code) => [problemStatus(code), code]),
 );
-// Larger bodies are not parsed; any of ours is far smaller.
-const MAX_CHECKED_BODY = 16 * 1024;
-
 function isProblemMediaType(value: unknown): boolean {
   const header = Array.isArray(value) ? value[0] : value;
   if (typeof header !== "string") return false;

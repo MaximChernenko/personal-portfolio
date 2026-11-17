@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RoutePolicyError } from "./adapters/http/policies.js";
+import { RoutePolicyError } from "#api/adapters/http/policies.js";
 import {
   buildProductionApp,
   ConfigurationError,

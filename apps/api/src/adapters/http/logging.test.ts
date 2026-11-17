@@ -4,8 +4,8 @@
 import { randomUUID } from "node:crypto";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { createDatabase } from "../db/client.js";
-import { buildTestApp, THROWN_SENTINEL } from "../../testing/test-app.js";
+import { createDatabase } from "#api/adapters/db/client.js";
+import { buildTestApp, THROWN_SENTINEL } from "#api/testing/test-app.js";
 import {
   CENSOR,
   isSensitiveKey,

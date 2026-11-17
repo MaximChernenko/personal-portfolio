@@ -41,7 +41,8 @@ Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1�
 - `./…` only for files in the same directory. No `../…` imports in TypeScript.
 - Across directories inside one unit, use that unit's alias:
   - `packages/public-ui`: package.json subpath imports, `#components/<folder>` and `#tokens`. These are used instead of tsconfig `paths` because apps compile its source, and only package.json imports resolve the same way under TypeScript, Turbopack and Node in every consumer.
-  - `apps/*`: the tsconfig alias `@/*`.
+  - `apps/site`, `apps/cms`: the tsconfig alias `@/*`.
+  - `apps/api`: the package.json subpath import `#api/*`, mapping to `src/` for the `types` (TypeScript, ESLint's resolver) and `development` (Vitest) conditions and to `dist/` by default (Node). Write the path from `src/` with its `.js` extension: `#api/adapters/db/client.js`. No tsconfig `paths`, path-rewriting packages, loaders or bundler: `tsc` emits the specifier unchanged and Node resolves it natively. Do not run the built API with `--conditions=development`, which would point Node at `src/`.
   - `e2e`: the tsconfig alias `@e2e/*`.
 - Across workspace packages, import public package exports only (`@portfolio/public-ui`, `@portfolio/public-ui/tokens`), never another package's files by path. Add a `workspace:*` dependency when a unit starts consuming a package.
 - Add an alias only when code needs it. Never use one to bypass the AD-2 import boundaries or `import/no-cycle` in `eslint.config.mjs`.
