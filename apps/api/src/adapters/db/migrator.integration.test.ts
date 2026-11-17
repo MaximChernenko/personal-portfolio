@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -36,6 +36,11 @@ import {
 const CLI = fileURLToPath(
   new URL("../../../dist/adapters/db/migrate.js", import.meta.url),
 );
+
+/** The product migrations, in name order; every fixture sorts after them. */
+const PRODUCT_MIGRATIONS = (await readdir(MIGRATIONS_DIR))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
 
 const databases: TestDatabase[] = [];
 const dirs: string[] = [];
@@ -116,25 +121,30 @@ async function openSession(db: TestDatabase) {
 }
 
 describe("fresh database", () => {
-  it("applies and records the baseline; a rerun is a no-op", async () => {
+  it("applies and records the product migrations; a rerun is a no-op", async () => {
+    expect(PRODUCT_MIGRATIONS[0]).toBe("0001_baseline.sql");
     const db = await freshDatabase();
     const lines: string[] = [];
     await expect(
       run(db, MIGRATIONS_DIR, { log: (line) => lines.push(line) }),
-    ).resolves.toEqual({ applied: ["0001_baseline.sql"] });
-    expect(lines).toEqual([
-      "applying 0001_baseline.sql (transactional)",
-      "applied 0001_baseline.sql",
-    ]);
+    ).resolves.toEqual({ applied: PRODUCT_MIGRATIONS });
+    expect(lines).toEqual(
+      PRODUCT_MIGRATIONS.flatMap((name) => [
+        `applying ${name} (transactional)`,
+        `applied ${name}`,
+      ]),
+    );
 
     const { rows } = await query<{ checksum: string }>(
       db.admin(),
-      "SELECT checksum FROM portfolio_migrations.applied",
+      "SELECT checksum FROM portfolio_migrations.applied ORDER BY name",
     );
-    const baseline = await readFile(
-      path.join(MIGRATIONS_DIR, "0001_baseline.sql"),
-    );
-    expect(rows).toEqual([{ checksum: checksumOf(baseline) }]);
+    const expected = [];
+    for (const name of PRODUCT_MIGRATIONS) {
+      const contents = await readFile(path.join(MIGRATIONS_DIR, name));
+      expected.push({ checksum: checksumOf(contents) });
+    }
+    expect(rows).toEqual(expected);
 
     await expect(run(db, MIGRATIONS_DIR)).resolves.toEqual({ applied: [] });
     await assertRunnerReleased(db);
@@ -171,7 +181,7 @@ describe("held lock", () => {
       await holder.close();
     }
     expect(await ledger(db)).toEqual([
-      "0001_baseline.sql",
+      ...PRODUCT_MIGRATIONS,
       "9001_fixture_item.sql",
     ]);
     await assertRunnerReleased(db);
@@ -193,7 +203,7 @@ describe("long statement", () => {
       file: "9001_sleep_past_timeout.sql",
       sqlState: "57014",
     });
-    expect(await ledger(db)).toEqual(["0001_baseline.sql"]);
+    expect(await ledger(db)).toEqual(PRODUCT_MIGRATIONS);
     await assertRunnerReleased(db);
   });
 
@@ -210,7 +220,7 @@ describe("long statement", () => {
       sqlState: "57014",
     });
     expect(await ledger(db)).toEqual([
-      "0001_baseline.sql",
+      ...PRODUCT_MIGRATIONS,
       "9001_disable_statement_timeout.sql",
     ]);
     await assertRunnerReleased(db);
@@ -232,7 +242,7 @@ describe("SQL error mid-file", () => {
     expect(error.message).toContain("SQLSTATE 42P01");
     expect(await relationExists(db, "fixture_partial")).toBe(false);
     expect(await relationExists(db, "fixture_after_failure")).toBe(false);
-    expect(await ledger(db)).toEqual(["0001_baseline.sql"]);
+    expect(await ledger(db)).toEqual(PRODUCT_MIGRATIONS);
     await assertRunnerReleased(db);
   });
 });
@@ -247,7 +257,7 @@ describe("CONCURRENTLY", () => {
       }),
     ).resolves.toEqual({
       applied: [
-        "0001_baseline.sql",
+        ...PRODUCT_MIGRATIONS,
         "9001_fixture_item.sql",
         "9002_label_index_concurrently.sql",
       ],
@@ -292,7 +302,7 @@ describe("CONCURRENTLY fails", () => {
       "non-transactional: may be partially applied",
     );
     expect(await ledger(db)).toEqual([
-      "0001_baseline.sql",
+      ...PRODUCT_MIGRATIONS,
       "9001_fixture_item.sql",
       "9002_duplicate_labels.sql",
     ]);
@@ -394,7 +404,7 @@ describe("edited applied file", () => {
     expect(error.message).toContain("9001_fixture_item.sql");
     expect(await relationExists(db, "fixture_later")).toBe(false);
     expect(await ledger(db)).toEqual([
-      "0001_baseline.sql",
+      ...PRODUCT_MIGRATIONS,
       "9001_fixture_item.sql",
     ]);
     await assertRunnerReleased(db);
@@ -414,7 +424,7 @@ describe("out of order or missing", () => {
       kind: "out-of-order",
       file: "9002_second.sql",
     });
-    expect(await ledger(db)).toEqual(["0001_baseline.sql", "9003_third.sql"]);
+    expect(await ledger(db)).toEqual([...PRODUCT_MIGRATIONS, "9003_third.sql"]);
     await assertRunnerReleased(db);
   });
 
@@ -430,7 +440,7 @@ describe("out of order or missing", () => {
       file: "9001_fixture_item.sql",
     });
     expect(await ledger(db)).toEqual([
-      "0001_baseline.sql",
+      ...PRODUCT_MIGRATIONS,
       "9001_fixture_item.sql",
     ]);
     await assertRunnerReleased(db);
@@ -486,7 +496,7 @@ describe("concurrent run", () => {
     } finally {
       // Always settle the first run, so a failed assertion leaves nothing behind.
       await expect(first).resolves.toEqual({
-        applied: ["0001_baseline.sql", "9001_sleep.sql"],
+        applied: [...PRODUCT_MIGRATIONS, "9001_sleep.sql"],
       });
     }
     await assertRunnerReleased(db);
@@ -681,8 +691,12 @@ describe("CLI", () => {
     expect(first.stdout).toContain(
       `migrating ${MIGRATOR_ROLE}@${adminAddress().host}/${db.name} (lock_timeout 5s, statement_timeout 5min)`,
     );
-    expect(first.stdout).toContain("applied 0001_baseline.sql");
-    expect(first.stdout).toContain("done: 1 migration(s) applied");
+    for (const name of PRODUCT_MIGRATIONS) {
+      expect(first.stdout).toContain(`applied ${name}`);
+    }
+    expect(first.stdout).toContain(
+      `done: ${PRODUCT_MIGRATIONS.length} migration(s) applied`,
+    );
 
     const second = await cli(env);
     expect(second.code, second.stderr).toBe(0);

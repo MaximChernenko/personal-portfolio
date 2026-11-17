@@ -12,6 +12,7 @@ import { STATUS_CODES } from "node:http";
 import {
   problemDocumentSchema,
   problemStatus,
+  type FieldError,
   type ProblemCode,
 } from "@portfolio/contracts";
 import type {
@@ -23,6 +24,10 @@ import type {
 import { routePattern } from "./logging.js";
 
 export const PROBLEM_CONTENT_TYPE = "application/problem+json; charset=utf-8";
+
+// The backstop parses error bodies up to this size; larger ones are replaced.
+// The frame's own problems are far smaller, and a 422's errors are cut to fit.
+export const MAX_CHECKED_BODY = 16 * 1024;
 
 /** The serialized problem document for a code. */
 export function problemBody(code: ProblemCode): string {
@@ -42,6 +47,48 @@ export function sendProblem(
     .code(problemStatus(code))
     .type(PROBLEM_CONTENT_TYPE)
     .send(problemBody(code));
+}
+
+/** A validation issue as Zod reports it: where, and what is wrong. */
+export interface ValidationIssue {
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+}
+
+function toFieldError({ path, message }: ValidationIssue): FieldError {
+  return {
+    path: path.map((key) =>
+      typeof key === "symbol" ? (key.description ?? "") : key,
+    ),
+    message: message || "Invalid value.",
+  };
+}
+
+/**
+ * The 422 `validation_failed` problem with an `errors` member listing each
+ * issue's `path` and `message`. The errors are cut to fit the size the
+ * `onSend` backstop checks, so the problem always passes it as sent.
+ */
+export function validationProblemBody(
+  issues: readonly ValidationIssue[],
+): string {
+  const head = JSON.parse(problemBody("validation_failed")) as object;
+  let errors = issues.map(toFieldError);
+  for (;;) {
+    const body = JSON.stringify({ ...head, errors });
+    if (body.length <= MAX_CHECKED_BODY || errors.length === 0) return body;
+    errors = errors.slice(0, Math.floor(errors.length / 2));
+  }
+}
+
+export function sendValidationProblem(
+  reply: FastifyReply,
+  issues: readonly ValidationIssue[],
+): FastifyReply {
+  return reply
+    .code(problemStatus("validation_failed"))
+    .type(PROBLEM_CONTENT_TYPE)
+    .send(validationProblemBody(issues));
 }
 
 function numberProperty(error: unknown, key: string): number | undefined {
@@ -180,9 +227,6 @@ const GENERIC_CODES: readonly ProblemCode[] = [
 const CODE_BY_STATUS: ReadonlyMap<number, ProblemCode> = new Map(
   GENERIC_CODES.map((code) => [problemStatus(code), code]),
 );
-// Larger bodies are not parsed; any of ours is far smaller.
-const MAX_CHECKED_BODY = 16 * 1024;
-
 function isProblemMediaType(value: unknown): boolean {
   const header = Array.isArray(value) ? value[0] : value;
   if (typeof header !== "string") return false;

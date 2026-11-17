@@ -42,8 +42,10 @@ const FIXTURE_OVERRIDES: Record<string, string> = {
   "fixture_generated.total_cents": "GeneratedAlways<number>",
 };
 
-/** The same for the product schema; empty until a migration adds a STORED column. */
-const PRODUCT_OVERRIDES: Record<string, string> = {};
+/** The same for the product schema. */
+const PRODUCT_OVERRIDES: Record<string, string> = {
+  "content_item.content_state": "GeneratedAlways<string>",
+};
 
 function overrideArgs(overrides: Record<string, string>): string[] {
   if (Object.keys(overrides).length === 0) return [];
@@ -170,21 +172,27 @@ describe("STORED generated column (Decision 3)", () => {
     ).toEqual([]);
   });
 
-  it("every override names a live STORED generated NOT NULL column", async () => {
-    const db = await migratedDatabase(FIXTURE);
-    for (const key of Object.keys(FIXTURE_OVERRIDES)) {
-      const [table, column] = key.split(".");
-      const { rows } = await query<{ generated: string; notNull: boolean }>(
-        db.admin(),
-        `SELECT attgenerated AS generated, attnotnull AS "notNull"
+  it.each([
+    ["fixture", FIXTURE, FIXTURE_OVERRIDES],
+    ["product", PRODUCT, PRODUCT_OVERRIDES],
+  ] as const)(
+    "every %s override names a live STORED generated NOT NULL column",
+    async (_name, target, overrides) => {
+      const db = await migratedDatabase(target);
+      for (const key of Object.keys(overrides)) {
+        const [table, column] = key.split(".");
+        const { rows } = await query<{ generated: string; notNull: boolean }>(
+          db.admin(),
+          `SELECT attgenerated AS generated, attnotnull AS "notNull"
            FROM pg_attribute
           WHERE attrelid = to_regclass($1) AND attname = $2 AND NOT attisdropped`,
-        [`public.${table}`, column],
-      );
-      // The override type has no `| null`, so the column must be NOT NULL.
-      expect(rows, key).toEqual([{ generated: "s", notNull: true }]);
-    }
-  });
+          [`public.${table}`, column],
+        );
+        // The override type has no `| null`, so the column must be NOT NULL.
+        expect(rows, key).toEqual([{ generated: "s", notNull: true }]);
+      }
+    },
+  );
 
   it("the overrides are still needed: kysely-codegen alone types the column as writable", async () => {
     const db = await migratedDatabase(FIXTURE);

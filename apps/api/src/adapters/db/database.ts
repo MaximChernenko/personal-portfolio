@@ -3,4 +3,53 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { ColumnType, GeneratedAlways } from "kysely";
+
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
+
+export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface ContentItem {
+  content_state: GeneratedAlways<string>;
+  edit_version: Generated<Int8>;
+  first_published_at: Timestamp | null;
+  id: Generated<Int8>;
+  live_revision_id: Int8 | null;
+  type: string;
+  working_body: Json | null;
+  working_governance: Json | null;
+  working_saved_at: Timestamp | null;
+  working_schema_version: number | null;
+}
+
+export interface Project {
+  item_id: Int8;
+  item_type: Generated<string>;
+}
+
+export interface SiteState {
+  db_epoch: Generated<string>;
+  singleton: Generated<boolean>;
+}
+
+export interface DB {
+  content_item: ContentItem;
+  project: Project;
+  site_state: SiteState;
+}

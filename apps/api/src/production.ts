@@ -1,12 +1,14 @@
 // Production composition root (story 5.1): the security frame plus the
-// production routes, which today are only `GET /api/health`. It never imports
-// test code (src/testing/), statically or dynamically.
+// production routes: `GET /api/health` (public) and the Project routes
+// (owner, story 5.2). It never imports test code (src/testing/), statically or
+// dynamically.
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { createDatabase, type Database } from "./adapters/db/client.js";
 import { buildApp } from "./adapters/http/app.js";
 import { healthRoutes } from "./adapters/http/health.js";
 import { serializeError, type LogStream } from "./adapters/http/logging.js";
 import { RoutePolicyError } from "./adapters/http/policies.js";
+import { projectRoutes } from "./adapters/http/projects.js";
 
 export const DATABASE_URL_VARIABLE = "DATABASE_URL";
 
@@ -48,6 +50,7 @@ export function productionRoutes({
   return async (app) => {
     app.addHook("onClose", () => database.destroy());
     await app.register(healthRoutes, { prefix: "/api" });
+    await app.register(projectRoutes({ database }), { prefix: "/api" });
   };
 }
 

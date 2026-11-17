@@ -1,7 +1,11 @@
 // problem+json (story 5.1, AC3): every error row of the plan's matrix answers
 // with its code and no internal detail, and the onSend backstop passes valid
 // problems through byte-identical while normalizing everything else.
-import { problemDocumentSchema, type ProblemCode } from "@portfolio/contracts";
+import {
+  fieldErrorSchema,
+  problemDocumentSchema,
+  type ProblemCode,
+} from "@portfolio/contracts";
 import type { InjectOptions, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database } from "../db/client.js";
@@ -15,9 +19,12 @@ import {
 } from "../../testing/test-app.js";
 import {
   codeForStatus,
+  isValidProblem,
+  MAX_CHECKED_BODY,
   PROBLEM_CONTENT_TYPE,
   problemBody,
   toProblemCode,
+  validationProblemBody,
 } from "./problem.js";
 
 const QUERY_SENTINEL = "query-sentinel-7d1c";
@@ -354,5 +361,59 @@ describe("onSend backstop", () => {
     expect(codeForStatus(412)).toBe("internal_error");
     expect(codeForStatus(400)).toBe("internal_error");
     expect(codeForStatus(502)).toBe("internal_error");
+  });
+});
+
+describe("validation problem (story 5.2)", () => {
+  function parse(body: string) {
+    const document = problemDocumentSchema.parse(JSON.parse(body));
+    return {
+      document,
+      errors: fieldErrorSchema.array().parse(document.errors),
+    };
+  }
+
+  it("is a 422 validation_failed problem listing each issue's path and message", () => {
+    const body = validationProblemBody([
+      { path: ["body", "technologies", 2], message: "Duplicate." },
+      { path: [], message: "Invalid input." },
+    ]);
+    const { document, errors } = parse(body);
+    expect(document).toMatchObject({
+      title: "Unprocessable Entity",
+      status: 422,
+      code: "validation_failed",
+    });
+    expect(errors).toEqual([
+      { path: ["body", "technologies", 2], message: "Duplicate." },
+      { path: [], message: "Invalid input." },
+    ]);
+    expect(isValidProblem(PROBLEM_CONTENT_TYPE, body, 422)).toBe(true);
+  });
+
+  it("names a symbol key by its description and never sends an empty message", () => {
+    const { errors } = parse(
+      validationProblemBody([{ path: [Symbol("key")], message: "" }]),
+    );
+    expect(errors).toEqual([{ path: ["key"], message: "Invalid value." }]);
+  });
+
+  it("cuts the errors to fit what the backstop checks, so it passes as sent", () => {
+    const issues = Array.from({ length: 500 }, (_, index) => ({
+      path: ["body", `field-${index}`],
+      message: "x".repeat(100),
+    }));
+    const body = validationProblemBody(issues);
+    expect(body.length).toBeLessThanOrEqual(MAX_CHECKED_BODY);
+    expect(isValidProblem(PROBLEM_CONTENT_TYPE, body, 422)).toBe(true);
+    const { errors } = parse(body);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.length).toBeLessThan(issues.length);
+    expect(errors[0]).toEqual(issues[0]);
+
+    const huge = validationProblemBody([
+      { path: ["k".repeat(MAX_CHECKED_BODY)], message: "Unknown key." },
+    ]);
+    expect(parse(huge).errors).toEqual([]);
   });
 });

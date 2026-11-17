@@ -7,6 +7,10 @@
 // frame, so the fail-closed guard can be exercised on owner and export routes
 // before any real one exists. There is no authenticator: owner and export
 // probes are unreachable here exactly as in production.
+//
+// It also serves the production Project handlers as `public` routes under
+// `/__test/api/projects` (story 5.2), so tests reach the real create and read
+// paths over HTTP while production keeps them `owner`.
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
@@ -14,6 +18,7 @@ import type { Database } from "../adapters/db/client.js";
 import { buildApp } from "../adapters/http/app.js";
 import type { LogStream } from "../adapters/http/logging.js";
 import { PROBLEM_CONTENT_TYPE, sendProblem } from "../adapters/http/problem.js";
+import { jsonBodiesOnly, projectHandlers } from "../adapters/http/projects.js";
 import { productionRoutes } from "../production.js";
 
 export const TEST_PREFIX = "/__test";
@@ -129,9 +134,21 @@ async function findItem(
   return rows[0];
 }
 
+/** The production Project handlers, as `public` routes. */
+function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
+  return async (app) => {
+    const handlers = projectHandlers({ database });
+    jsonBodiesOnly(app);
+    app.post("/projects", { config: { policy: "public" } }, handlers.create);
+    app.get("/projects/:id", { config: { policy: "public" } }, handlers.read);
+  };
+}
+
 function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
   const { lookups } = options;
   return async (app) => {
+    await app.register(publicProjectRoutes(options), { prefix: "/api" });
+
     // Owner probes inside a child plugin whose own hooks count lookups.
     await app.register(
       async (owner) => {

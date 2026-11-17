@@ -25,6 +25,9 @@ const PRODUCTION_PUBLIC = ["GET /api/health", "HEAD /api/health"];
 
 /** The test root's public probes, on top of production's. */
 const TEST_PUBLIC = [
+  "POST /__test/api/projects",
+  "GET /__test/api/projects/:id",
+  "HEAD /__test/api/projects/:id",
   "GET /__test/public/items/:id",
   "HEAD /__test/public/items/:id",
   "POST /__test/public/validate",
@@ -125,6 +128,15 @@ describe("route enumeration (AC6)", () => {
       env: { DATABASE_URL: UNREACHABLE },
       logStream: silent,
     });
+    expect(
+      routePolicyTable(app)
+        .filter((route) => route.url.startsWith("/api/projects"))
+        .map((route) => `${label(route)} ${route.policy}`),
+    ).toEqual([
+      "POST /api/projects owner",
+      "GET /api/projects/:id owner",
+      "HEAD /api/projects/:id owner",
+    ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
     await app.close();
   });
@@ -155,10 +167,11 @@ describe("route enumeration (AC6)", () => {
     );
     await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
     expect(database.pool.totalCount).toBe(0);
-    // The loop above really covered protected routes.
+    // The loop above really covered protected routes: the five owner and
+    // export probes and the three production Project routes.
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(5);
+    ).toHaveLength(8);
     await app.close();
   });
 });
