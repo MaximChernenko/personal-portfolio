@@ -50,3 +50,6 @@ Work deliberately left out of a story, with the reason and what would bring it b
   summary: The Owner should say whether the CLAUDE.md "Imports" rule (`./…` only for the same directory; an alias across directories), written under "Frontend conventions", applies to `apps/api`, where `types.integration.test.ts` imports `./fixtures/fixture-database.js`.
   evidence: `apps/api` has no `@/*` alias, and the plan's Design Notes say a tsconfig alias does not resolve in `tsc` output run on Node. Resolving it means editing CLAUDE.md (an agent-context file) or adding an `apps/api` alias convention, both Owner decisions.
   resolved: 2026-11-14, Owner (1.7 build review). The import guidance under "Frontend conventions" does not apply to `apps/api`; the Node.js ESM relative import stays.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-tracer-create-and-read-a-draft-project-plan.md`
+  summary: When Save (5.3) grants `portfolio_api` UPDATE on `content_item`, make `edit_version` strictly monotonic (only `+ 1`) in the database and grant only the Working Copy columns and `edit_version`.
+  evidence: The Story 5.2 independent review reproduced that, with UPDATE, the API role could rewind `edit_version` (5 → 1) and recreate an old ETag, defeating If-Match; 5.2 closed it by granting no UPDATE (Review Triage Log row 4).
