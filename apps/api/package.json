@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#api/*": {
+      "types": "./src/*",
+      "development": "./src/*",
+      "default": "./dist/*"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",

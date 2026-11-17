@@ -3,12 +3,12 @@
 // (owner, story 5.2). It never imports test code (src/testing/), statically or
 // dynamically.
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
-import { createDatabase, type Database } from "./adapters/db/client.js";
-import { buildApp } from "./adapters/http/app.js";
-import { healthRoutes } from "./adapters/http/health.js";
-import { serializeError, type LogStream } from "./adapters/http/logging.js";
-import { RoutePolicyError } from "./adapters/http/policies.js";
-import { projectRoutes } from "./adapters/http/projects.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { buildApp } from "#api/adapters/http/app.js";
+import { healthRoutes } from "#api/adapters/http/health.js";
+import { serializeError, type LogStream } from "#api/adapters/http/logging.js";
+import { RoutePolicyError } from "#api/adapters/http/policies.js";
+import { projectRoutes } from "#api/adapters/http/projects.js";
 
 export const DATABASE_URL_VARIABLE = "DATABASE_URL";
 

@@ -23,8 +23,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { createDatabase, type Database } from "../db/client.js";
-import { migrate, MIGRATOR_ROLE } from "../db/migrator.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { migrate, MIGRATOR_ROLE } from "#api/adapters/db/migrator.js";
 import {
   API_ROLE,
   createTestDatabase,
@@ -32,9 +32,9 @@ import {
   query,
   removeDir,
   type TestDatabase,
-} from "../db/test-harness.js";
-import { buildProductionApp } from "../../production.js";
-import { buildTestApp } from "../../testing/test-app.js";
+} from "#api/adapters/db/test-harness.js";
+import { buildProductionApp } from "#api/production.js";
+import { buildTestApp } from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";

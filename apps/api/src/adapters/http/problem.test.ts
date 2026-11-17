@@ -8,7 +8,7 @@ import {
 } from "@portfolio/contracts";
 import type { InjectOptions, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDatabase, type Database } from "../db/client.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import {
   buildTestApp,
   INVALID_PROBLEMS,
@@ -16,7 +16,7 @@ import {
   VALID_PROBLEMS,
   type InvalidProblemKind,
   type ValidProblemKind,
-} from "../../testing/test-app.js";
+} from "#api/testing/test-app.js";
 import {
   codeForStatus,
   isValidProblem,

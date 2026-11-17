@@ -12,7 +12,7 @@ import {
   type ProjectSave,
 } from "@portfolio/contracts";
 import { sql, type Kysely } from "kysely";
-import type { DB, Json } from "../adapters/db/database.js";
+import type { DB, Json } from "#api/adapters/db/database.js";
 
 /** A Project item with the two halves of its ETag, read in one snapshot. */
 export interface ProjectRecord {

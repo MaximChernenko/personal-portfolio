@@ -14,12 +14,18 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
-import type { Database } from "../adapters/db/client.js";
-import { buildApp } from "../adapters/http/app.js";
-import type { LogStream } from "../adapters/http/logging.js";
-import { PROBLEM_CONTENT_TYPE, sendProblem } from "../adapters/http/problem.js";
-import { jsonBodiesOnly, projectHandlers } from "../adapters/http/projects.js";
-import { productionRoutes } from "../production.js";
+import type { Database } from "#api/adapters/db/client.js";
+import { buildApp } from "#api/adapters/http/app.js";
+import type { LogStream } from "#api/adapters/http/logging.js";
+import {
+  PROBLEM_CONTENT_TYPE,
+  sendProblem,
+} from "#api/adapters/http/problem.js";
+import {
+  jsonBodiesOnly,
+  projectHandlers,
+} from "#api/adapters/http/projects.js";
+import { productionRoutes } from "#api/production.js";
 
 export const TEST_PREFIX = "/__test";
 

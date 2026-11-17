@@ -15,7 +15,7 @@ import path from "node:path";
 import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
-import type { DB as FixtureDB } from "./fixtures/fixture-database.js";
+import type { DB as FixtureDB } from "#api/adapters/db/fixtures/fixture-database.js";
 import { migrate, MIGRATOR_ROLE } from "./migrator.js";
 import {
   API_ROLE,

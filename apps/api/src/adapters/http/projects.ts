@@ -21,8 +21,8 @@ import {
   createDraftProject,
   findProject,
   type ProjectRecord,
-} from "../../application/projects.js";
-import type { Database } from "../db/client.js";
+} from "#api/application/projects.js";
+import type { Database } from "#api/adapters/db/client.js";
 import { formatEtag } from "./etag.js";
 import { sendProblem, sendValidationProblem } from "./problem.js";
 

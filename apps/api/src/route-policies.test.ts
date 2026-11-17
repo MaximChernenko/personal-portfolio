@@ -11,11 +11,11 @@
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDatabase, type Database } from "./adapters/db/client.js";
-import { POLICIES, routePolicyTable } from "./adapters/http/policies.js";
-import { problemBody } from "./adapters/http/problem.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { POLICIES, routePolicyTable } from "#api/adapters/http/policies.js";
+import { problemBody } from "#api/adapters/http/problem.js";
 import { buildProductionApp } from "./production.js";
-import { buildTestApp } from "./testing/test-app.js";
+import { buildTestApp } from "#api/testing/test-app.js";
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };

@@ -8,8 +8,8 @@ import Fastify, {
   type RouteHandlerMethod,
 } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDatabase, type Database } from "../db/client.js";
-import { buildTestApp, type Lookups } from "../../testing/test-app.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { buildTestApp, type Lookups } from "#api/testing/test-app.js";
 import { buildApp } from "./app.js";
 import {
   installRoutePolicies,
