@@ -3,7 +3,7 @@ title: 'Tracer: create and read a Draft Project'
 type: 'feature'
 ticket: '2'
 created: '2026-11-17'
-status: 'built'
+status: 'done'
 baseline_revision: 'f9ec807da8a92dda2f7adb29108a1ed2f9535a61'
 route: 'full'
 route_source: 'auto'
@@ -144,6 +144,16 @@ context:
 - **Review patches (2026-11-17, triage rows 2, 4, 7, 8).** `0002`: `REVOKE INSERT, UPDATE, DELETE ON content_item`, `GRANT INSERT (type, working_body, working_governance, working_schema_version, working_saved_at)`, `REVOKE ALL ON SEQUENCE content_item_id_seq`. `content-schema.integration.test.ts`: table, column and sequence privilege checks; `42501` for an API insert of `first_published_at`, `edit_version`, `live_revision_id` or an id (`OVERRIDING SYSTEM VALUE`), any API UPDATE, and `nextval()`; an app-shaped insert still works; writes the API may no longer make (`edit_version` 0, a live revision, every UPDATE check, `content_state` update) run as the table owner in single refused statements. An API insert of `content_state` still fails with `428C9`, not `42501`: PostgreSQL rejects a write to a generated column while rewriting the query, before it checks privileges. `application/projects.ts`: `db_epoch` read in the INSERT's `RETURNING` (scalar subquery); the separate select is gone. `projects.integration.test.ts`: the key-order `JSON.stringify` assertion dropped (test renamed to value equality); a create failing with `23514` whose detail holds `CONTENT_SENTINEL` (temporary migrator `CHECK … NOT VALID`, dropped in `finally`) answers 500 `internal_error` with no new row, before the log test. README roles row and "Product migrations" updated. Scoped runs on the patched tree: `content-schema`, `projects` and `types` integration files passed on PostgreSQL 18.6 and 17.12 (76 tests each). The full gate was rerun on the patched tree (Verification above).
 - **Local commits (2026-11-17, Owner Decision 10),** on top of the Story 5.1 closure `f9ec807`: `27a5462` `feat(contracts): add content state, project item and field error schemas`; `be1a48a` `feat(api): create and read draft projects on content migration 0002`; `190cdb6` `docs: document project routes, migration 0002 and api role grants`; `fa8bce7` `refactor(api): use native #api/* package imports across directories`; then the `docs(bmad)` commit holding this plan, the contribution log and `deferred-work.md`. The feature commit carries the relative imports and the refactor commit converts them, so each commit holds one change; the intermediate tree passed `typecheck`, ESLint, Prettier and the `apps/api`/`packages/contracts` unit tests (817) before committing. Not pushed; no PR.
 - **GitHub review fix (2026-11-17, Review Triage Log row 10), verified on the tree with the fix (uncommitted):** the full CI-order gate with `TEST_DATABASE_ADMIN_URL` on PostgreSQL 18.6, every step exit 0 (unit 1019, integration 129, build tests 6, Playwright 98, `audit:deps` with the known non-blocking `GHSA-g3hv-75wg-m249`); `pnpm test:integration` on PostgreSQL 17.12: 129 passed. The CI result for `b1558b5` does not cover this change; a new commit needs a new run.
+
+**Completion (2026-11-19):**
+- **PR #25** (`story/5-2-tracer-create-read-draft-project`, commits `f9ec807` (Story 5.1 closure), `27a5462`, `be1a48a`, `190cdb6`, `fa8bce7`, `b1558b5`, `6e4ac1f`, `7f18334`): PR run `44120246734` on head `7f18334284f0eb8f27e243a7a675cbd935f1ea32`, with all seven jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17) and Dependency audit and public bundle.
+- **Independent GitHub review of PR #25 (2026-11-17):** one finding, `validationProblemBody()` returning `errors: []` for a single oversized issue, confirmed with failing regression tests and fixed in `6e4ac1f` before merge (Review Triage Log row 10). GitHub itself holds no review objects or comments on PR #25; this plan is the record. The accepted residual risks (Review Triage Log rows 5 and 6) stay documented here. The monotonic `edit_version` requirement for when UPDATE is granted is handed to Story 5.3 (`deferred-work.md`; Owner Decision 9).
+- **Merge:** with the Owner's approval on 2026-11-17 (16:17:59 UTC) as merge commit `227846d378f6e422accd3d256ba7bc9d02817966` (parents `8bb1e27`, `7f18334`; `feat(api): merge create and read draft projects on content migration 0002 (#25)`).
+- **`main`:** the `push` run on `227846d`, `44124170094`, succeeded in all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Re-checked 2026-11-19** with `git fetch`, `gh pr view 25`, `gh run view 44120246734` and `gh run view 44124170094`, and `git log -1 --format=%P 227846d`, before the Story 5.3 work.
+- **Owner:** authorized marking Story 5.2 `done` on this evidence (Story 5.3 Owner Decision 1, 2026-11-19), with the closure recorded as its own commit in the Story 5.3 PR under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
