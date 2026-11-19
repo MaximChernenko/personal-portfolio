@@ -3,7 +3,9 @@
 // problems through byte-identical while normalizing everything else.
 import {
   fieldErrorSchema,
+  PRECONDITION_REASONS,
   problemDocumentSchema,
+  staleWriteProblemSchema,
   type ProblemCode,
 } from "@portfolio/contracts";
 import type { InjectOptions, LightMyRequestResponse } from "fastify";
@@ -23,6 +25,7 @@ import {
   MAX_CHECKED_BODY,
   PROBLEM_CONTENT_TYPE,
   problemBody,
+  staleWriteProblemBody,
   toProblemCode,
   validationProblemBody,
 } from "./problem.js";
@@ -268,6 +271,12 @@ describe("toProblemCode", () => {
       { code: "FST_ERR_CTP_INVALID_MEDIA_TYPE", statusCode: 415 },
       "unsupported_media_type",
     ],
+    [{ code: "55P03" }, "lock_timeout"],
+    [{ code: "40P01" }, "lock_timeout"],
+    [{ code: "55P03", statusCode: 500 }, "lock_timeout"],
+    [{ code: "55000" }, "internal_error"],
+    [{ code: "40001" }, "internal_error"],
+    [{ code: "23514" }, "internal_error"],
     [{ code: "OTHER", statusCode: 400 }, "internal_error"],
     [{ statusCode: 404 }, "internal_error"],
     [new Error("x"), "internal_error"],
@@ -453,4 +462,26 @@ describe("validation problem (story 5.2)", () => {
     );
     expect(errors[0].path[0]).toBe(`${"😀".repeat(63)}…`);
   });
+});
+
+describe("stale-write problem (story 5.3)", () => {
+  it.each(PRECONDITION_REASONS)(
+    "is a valid 412 for reason %s, with savedAt and a null savedFrom",
+    (reason) => {
+      const body = staleWriteProblemBody(reason, "2026-11-19T10:15:30.123Z");
+      expect(JSON.parse(body)).toEqual({
+        title: "Precondition Failed",
+        status: 412,
+        code: "precondition_failed",
+        reason,
+        savedAt: "2026-11-19T10:15:30.123Z",
+        savedFrom: null,
+      });
+      expect(staleWriteProblemSchema.safeParse(JSON.parse(body)).success).toBe(
+        true,
+      );
+      // The onSend backstop passes it through as sent.
+      expect(isValidProblem(PROBLEM_CONTENT_TYPE, body, 412)).toBe(true);
+    },
+  );
 });

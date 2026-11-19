@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { savedAtSchema } from "./content-item.js";
 
 /**
  * The closed set of machine-readable problem codes (architecture, Consistency
@@ -186,6 +187,28 @@ export const problemDocumentSchema = z
   });
 
 export type ProblemDocument = z.infer<typeof problemDocumentSchema>;
+
+/**
+ * The 412 `precondition_failed` problem a stale write answers with (story
+ * 5.3; AD-5). Besides the `reason`, it says when the item's Working Copy was
+ * last saved (`savedAt`, the database clock) and where from (`savedFrom`).
+ * `savedFrom` is `null` until a trustworthy source of save-origin metadata
+ * exists; it never carries a guessed device or identity. Other extension
+ * members pass through untouched, as in `problemDocumentSchema`.
+ */
+export const staleWriteProblemSchema = z.looseObject({
+  type: z.string().optional(),
+  title: z.string().min(1),
+  status: z.literal(412),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+  code: z.literal("precondition_failed"),
+  reason: preconditionReasonSchema,
+  savedAt: savedAtSchema,
+  savedFrom: z.string().nullable(),
+});
+
+export type StaleWriteProblem = z.infer<typeof staleWriteProblemSchema>;
 
 /**
  * One field error of a 422 `validation_failed` problem, carried in its

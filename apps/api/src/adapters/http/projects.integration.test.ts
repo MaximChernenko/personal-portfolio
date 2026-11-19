@@ -171,7 +171,12 @@ describe("create and read (AC1)", () => {
       const response = await post(input);
       const after = await dbNow();
       const item = expectItem(response, 201);
-      expect(item).toEqual({ id: item.id, contentState: "draft", ...input });
+      expect(item).toEqual({
+        id: item.id,
+        contentState: "draft",
+        savedAt: item.savedAt,
+        ...input,
+      });
       expect(response.headers.location).toBe(`${PROJECTS}/${item.id}`);
       expect(response.headers.etag).toBe(`"${await dbEpoch()}.1"`);
 
@@ -197,6 +202,8 @@ describe("create and read (AC1)", () => {
       const savedAt = row.working_saved_at as Date;
       expect(savedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
       expect(savedAt.getTime()).toBeLessThanOrEqual(after.getTime());
+      // savedAt (story 5.3) is the stored database time, RFC 3339 UTC.
+      expect(item.savedAt).toBe(savedAt.toISOString());
 
       // Read returns the same item and the same ETag.
       const read = await app.inject(`${PROJECTS}/${item.id}`);

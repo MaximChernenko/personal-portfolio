@@ -7,6 +7,7 @@ import {
   contentItemIdSchema,
   contentStateSchema,
   projectItemSchema,
+  savedAtSchema,
 } from "./content-item.js";
 import type { ProjectBody, ProjectGovernance } from "./project.js";
 
@@ -61,12 +62,36 @@ describe("contentItemIdSchema", () => {
   });
 });
 
+describe("savedAtSchema", () => {
+  it.each(["2026-11-19T10:15:30.123Z", "2026-01-01T00:00:00.000Z"])(
+    "accepts %s",
+    (value) => {
+      expect(savedAtSchema.parse(value)).toBe(value);
+    },
+  );
+
+  it.each([
+    ["no fraction", "2026-11-19T10:15:30Z"],
+    ["microseconds", "2026-11-19T10:15:30.123456Z"],
+    ["one fractional digit", "2026-11-19T10:15:30.1Z"],
+    ["an offset", "2026-11-19T12:15:30.123+02:00"],
+    ["no zone", "2026-11-19T10:15:30.123"],
+    ["a date only", "2026-11-19"],
+    ["a space separator", "2026-11-19 10:15:30.123Z"],
+    ["a number", 1_763_547_330_123],
+    ["the empty string", ""],
+  ])("rejects %s", (_name, value) => {
+    expect(savedAtSchema.safeParse(value).success).toBe(false);
+  });
+});
+
 describe("projectItemSchema", () => {
   const item = {
     id: "7",
     contentState: "draft",
     body: { title: { en: "Portfolio CMS", uk: "Портфоліо 🚀" } },
     governance: { evidenceLabel: "commercial", ndaSensitive: true },
+    savedAt: "2026-11-19T10:15:30.123Z",
   } as const;
 
   it("accepts an item and returns it unchanged", () => {
@@ -76,6 +101,12 @@ describe("projectItemSchema", () => {
       ProjectItem["governance"]
     >().toEqualTypeOf<ProjectGovernance>();
     expectTypeOf<ProjectItem["id"]>().toEqualTypeOf<string>();
+    expectTypeOf<ProjectItem["savedAt"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("accepts a null savedAt (an item without a Working Copy)", () => {
+    const published = { ...item, savedAt: null };
+    expect(projectItemSchema.parse(published)).toEqual(published);
   });
 
   it("accepts an empty Working Copy", () => {
@@ -90,6 +121,11 @@ describe("projectItemSchema", () => {
     ["a missing governance", { ...item, governance: undefined }],
     ["an unknown member", { ...item, etag: '"x"' }],
     ["an unknown body field", { ...item, body: { slug: "x" } }],
+    ["a missing savedAt", { ...item, savedAt: undefined }],
+    [
+      "a savedAt with an offset",
+      { ...item, savedAt: "2026-11-19T12:15:30.123+02:00" },
+    ],
   ])("rejects %s", (_name, value) => {
     expect(projectItemSchema.safeParse(value).success).toBe(false);
   });

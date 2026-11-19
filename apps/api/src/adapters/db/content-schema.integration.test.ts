@@ -1,11 +1,13 @@
-// Schema invariants of migration 0002 (story 5.2; AD-3, AD-4, AD-5; LC-1..LC-3,
-// R9), on real PostgreSQL. The API role's privileges (column-level INSERT on
-// content_item, nothing on its sequence), the site_state singleton, the
-// STORED Content State that no one can write, the Working Copy and lifecycle
-// checks, and the subtype link. The four Content State branches
-// and LC-2 need a live revision, which the guard forbids until the
-// published-revision story, so they run in a migrator transaction that drops
-// the guard and is rolled back.
+// Schema invariants of migrations 0002 (story 5.2; AD-3, AD-4, AD-5;
+// LC-1..LC-3, R9) and 0003 (story 5.3), on real PostgreSQL. The API role's
+// privileges (column-level INSERT on content_item, column-level UPDATE on the
+// Working Copy and edit_version, nothing on its sequence), the site_state
+// singleton, the STORED Content State that no one can write, the Working Copy
+// and lifecycle checks, the subtype link, and the trigger that lets every
+// UPDATE raise edit_version by exactly 1, for every role. The four Content
+// State branches and LC-2 need a live revision, which the guard forbids until
+// the published-revision story, so they run in a migrator transaction that
+// drops the guard and is rolled back.
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate, MIGRATOR_ROLE } from "./migrator.js";
@@ -40,6 +42,9 @@ afterAll(async () => {
 const W_COLUMNS =
   "working_body, working_governance, working_schema_version, working_saved_at";
 const W_VALUES = `'{}'::jsonb, '{}'::jsonb, 1, now()`;
+/** The bump every UPDATE of content_item must carry (0003). */
+const BUMP = "edit_version = edit_version + 1";
+const STEP_MESSAGE = "edit_version must increase by exactly 1";
 
 function asApi(sql: string, values?: unknown[]) {
   return query(db.as(API_ROLE), sql, values);
@@ -88,7 +93,7 @@ describe("portfolio_api privileges", () => {
     );
   });
 
-  it("content_item: INSERT on the type and Working Copy columns only, UPDATE on none", async () => {
+  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy and edit_version only", async () => {
     const { rows } = await query<{
       column: string;
       insert: boolean;
@@ -111,7 +116,13 @@ describe("portfolio_api privileges", () => {
       "working_saved_at",
       "working_schema_version",
     ]);
-    expect(rows.filter((row) => row.update)).toEqual([]);
+    expect(rows.filter((row) => row.update).map((row) => row.column)).toEqual([
+      "edit_version",
+      "working_body",
+      "working_governance",
+      "working_saved_at",
+      "working_schema_version",
+    ]);
     expect(rows.length).toBeGreaterThan(5);
   });
 
@@ -133,9 +144,11 @@ describe("portfolio_api privileges", () => {
       `INSERT INTO content_item (type, edit_version, ${W_COLUMNS}) VALUES ('project', 5, ${W_VALUES})`,
       `INSERT INTO content_item (type, live_revision_id, ${W_COLUMNS}) VALUES ('project', NULL, ${W_VALUES})`,
       `INSERT INTO content_item (id, type, ${W_COLUMNS}) OVERRIDING SYSTEM VALUE VALUES (9223372036854775807, 'project', ${W_VALUES})`,
-      `UPDATE content_item SET working_saved_at = now() WHERE id = ${id}`,
-      `UPDATE content_item SET edit_version = 1 WHERE id = ${id}`,
-      `UPDATE content_item SET first_published_at = now() WHERE id = ${id}`,
+      // Each UPDATE carries the bump, so the missing privilege, not the
+      // 0003 trigger, is what refuses it.
+      `UPDATE content_item SET first_published_at = now(), ${BUMP} WHERE id = ${id}`,
+      `UPDATE content_item SET type = 'project', ${BUMP} WHERE id = ${id}`,
+      `UPDATE content_item SET live_revision_id = NULL, ${BUMP} WHERE id = ${id}`,
       "SELECT nextval('content_item_id_seq')",
     ];
     for (const sql of refused) {
@@ -267,29 +280,162 @@ describe("content_item", () => {
     ).rejects.toMatchObject({ code: "23514" });
   });
 
+  // Each UPDATE carries the 0003 bump, so the named check, not the trigger,
+  // is what refuses it.
   it.each([
     [
       "clears the Working Copy (LC-1)",
       "working_body = NULL, working_governance = NULL, working_schema_version = NULL, working_saved_at = NULL",
+      "content_item_lc1",
     ],
-    ["clears part of the Working Copy", "working_saved_at = NULL"],
-    ["stores a JSON null body", "working_body = 'null'::jsonb"],
+    [
+      "clears part of the Working Copy",
+      "working_saved_at = NULL",
+      "content_item_working_copy_whole",
+    ],
+    [
+      "stores a JSON null body",
+      "working_body = 'null'::jsonb",
+      "content_item_working_body_check",
+    ],
     [
       "sets a live revision",
       "live_revision_id = 1, first_published_at = now()",
+      "content_item_live_revision_pending",
     ],
-    ["sets edit_version 0", "edit_version = 0"],
   ])(
     "refuses an update that %s, even by the table owner",
-    async (_name, assignments) => {
+    async (_name, assignments, constraint) => {
       const id = await insertDraft();
       await expect(
-        asMigrator(`UPDATE content_item SET ${assignments} WHERE id = $1`, [
-          id,
-        ]),
-      ).rejects.toMatchObject({ code: "23514" });
+        asMigrator(
+          `UPDATE content_item SET ${assignments}, ${BUMP} WHERE id = $1`,
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: "23514", constraint });
     },
   );
+});
+
+describe("edit_version step (0003)", () => {
+  async function version(id: string): Promise<string> {
+    const { rows } = await query(
+      db.admin(),
+      "SELECT edit_version FROM content_item WHERE id = $1",
+      [id],
+    );
+    return rows[0].edit_version as string;
+  }
+
+  it("is a BEFORE UPDATE row trigger, enabled, whose function PUBLIC and portfolio_api cannot execute", async () => {
+    const { rows } = await query(
+      db.admin(),
+      `SELECT t.tgenabled AS enabled,
+              (t.tgtype & 1) = 1 AS "forEachRow",
+              (t.tgtype & 2) = 2 AS before,
+              (t.tgtype & 16) = 16 AS "onUpdate",
+              (t.tgtype & (4 | 8 | 32)) = 0 AS "updateOnly",
+              p.proname AS function,
+              p.prosecdef AS "securityDefiner",
+              has_function_privilege($1, p.oid, 'EXECUTE') AS "apiExecute",
+              has_function_privilege('public', p.oid, 'EXECUTE') AS "publicExecute"
+         FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+        WHERE t.tgrelid = 'public.content_item'::regclass AND NOT t.tgisinternal`,
+      [API_ROLE],
+    );
+    expect(rows).toEqual([
+      {
+        enabled: "O",
+        forEachRow: true,
+        before: true,
+        onUpdate: true,
+        updateOnly: true,
+        function: "content_item_edit_version_step",
+        securityDefiner: false,
+        apiExecute: false,
+        publicExecute: false,
+      },
+    ]);
+    await expect(
+      asApi("SELECT content_item_edit_version_step()"),
+    ).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("portfolio_api: +1 succeeds, with or without Working Copy changes", async () => {
+    const id = await insertDraft();
+    const { rows } = await asApi(
+      `UPDATE content_item SET working_body = '{"title":{"en":"x"}}', working_saved_at = now(), ${BUMP}
+        WHERE id = $1 RETURNING edit_version`,
+      [id],
+    );
+    expect(rows).toEqual([{ edit_version: "2" }]);
+    await asApi(`UPDATE content_item SET ${BUMP} WHERE id = $1`, [id]);
+    await asApi("UPDATE content_item SET edit_version = 4 WHERE id = $1", [id]);
+    expect(await version(id)).toBe("4");
+  });
+
+  it.each([
+    ["rewinds it", "edit_version = 1"],
+    ["rewinds it by one", "edit_version = edit_version - 1"],
+    ["keeps it (+0)", "edit_version = edit_version"],
+    ["skips one (+2)", "edit_version = edit_version + 2"],
+    ["sets it far ahead", "edit_version = 9223372036854775807"],
+    ["sets it to NULL", "edit_version = NULL"],
+    ["leaves it out (Working Copy only)", "working_saved_at = now()"],
+    [
+      "leaves it out (whole Working Copy)",
+      `working_body = '{}', working_governance = '{}', working_schema_version = 1, working_saved_at = now()`,
+    ],
+  ])(
+    "refuses, as portfolio_api, an UPDATE that %s (23514), writing nothing",
+    async (_name, assignments) => {
+      const id = await insertDraft();
+      await asApi(`UPDATE content_item SET ${BUMP} WHERE id = $1`, [id]);
+      await expect(
+        asApi(`UPDATE content_item SET ${assignments} WHERE id = $1`, [id]),
+      ).rejects.toMatchObject({ code: "23514", message: STEP_MESSAGE });
+      expect(await version(id)).toBe("2");
+    },
+  );
+
+  it("refuses the same rewind as the table owner and as a superuser", async () => {
+    const id = await insertDraft();
+    await asApi(`UPDATE content_item SET ${BUMP} WHERE id = $1`, [id]);
+    for (const config of [db.as(MIGRATOR_ROLE), db.admin()]) {
+      await expect(
+        query(
+          config,
+          "UPDATE content_item SET edit_version = 1 WHERE id = $1",
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: "23514", message: STEP_MESSAGE });
+      await expect(
+        query(
+          config,
+          "UPDATE content_item SET working_saved_at = now() WHERE id = $1",
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: "23514", message: STEP_MESSAGE });
+    }
+    expect(await version(id)).toBe("2");
+  });
+
+  it("checks each row of a multi-row UPDATE against its own old value", async () => {
+    const first = await insertDraft();
+    const second = await insertDraft();
+    await asApi(`UPDATE content_item SET ${BUMP} WHERE id = $1`, [second]);
+    // One statement setting both to 2: right for the first, +0 for the second.
+    await expect(
+      asApi("UPDATE content_item SET edit_version = 2 WHERE id = ANY($1)", [
+        [first, second],
+      ]),
+    ).rejects.toMatchObject({ code: "23514", message: STEP_MESSAGE });
+    expect([await version(first), await version(second)]).toEqual(["1", "2"]);
+    await asApi(`UPDATE content_item SET ${BUMP} WHERE id = ANY($1)`, [
+      [first, second],
+    ]);
+    expect([await version(first), await version(second)]).toEqual(["2", "3"]);
+  });
 });
 
 describe("project", () => {
@@ -353,7 +499,7 @@ describe("full Content State expression (migrator, rolled back)", () => {
         `INSERT INTO content_item (type, ${W_COLUMNS}) VALUES ('project', ${W_VALUES}) RETURNING id`,
       );
       const { rows } = await client.query(
-        `UPDATE content_item SET live_revision_id = 1, first_published_at = now()
+        `UPDATE content_item SET live_revision_id = 1, first_published_at = now(), ${BUMP}
           WHERE id = $1 RETURNING content_state`,
         [draft.rows[0].id],
       );

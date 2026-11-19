@@ -9,8 +9,8 @@
 // probes are unreachable here exactly as in production.
 //
 // It also serves the production Project handlers as `public` routes under
-// `/__test/api/projects` (story 5.2), so tests reach the real create and read
-// paths over HTTP while production keeps them `owner`.
+// `/__test/api/projects` (stories 5.2 and 5.3), so tests reach the real
+// create, read and Save paths over HTTP while production keeps them `owner`.
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
@@ -147,6 +147,7 @@ function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "public" } }, handlers.create);
     app.get("/projects/:id", { config: { policy: "public" } }, handlers.read);
+    app.put("/projects/:id", { config: { policy: "public" } }, handlers.save);
   };
 }
 

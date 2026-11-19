@@ -13,7 +13,9 @@ import {
   problemDocumentSchema,
   problemStatus,
   type FieldError,
+  type PreconditionReason,
   type ProblemCode,
+  type StaleWriteProblem,
 } from "@portfolio/contracts";
 import type {
   FastifyInstance,
@@ -115,6 +117,45 @@ export function sendValidationProblem(
     .send(validationProblemBody(issues));
 }
 
+/**
+ * The 412 `precondition_failed` problem of a stale write (story 5.3,
+ * `staleWriteProblemSchema`): the reason, when the stored Working Copy was
+ * saved (database clock, RFC 3339 UTC) and `savedFrom: null`, since no
+ * trustworthy save-origin source exists yet (Owner Decision 2).
+ */
+export function staleWriteProblemBody(
+  reason: PreconditionReason,
+  savedAt: string,
+): string {
+  const problem: StaleWriteProblem = {
+    title: STATUS_CODES[412] ?? "Precondition Failed",
+    status: 412,
+    code: "precondition_failed",
+    reason,
+    savedAt,
+    savedFrom: null,
+  };
+  return JSON.stringify(problem);
+}
+
+export function sendStaleWriteProblem(
+  reply: FastifyReply,
+  reason: PreconditionReason,
+  savedAt: string,
+): FastifyReply {
+  return reply
+    .code(problemStatus("precondition_failed"))
+    .type(PROBLEM_CONTENT_TYPE)
+    .send(staleWriteProblemBody(reason, savedAt));
+}
+
+// PostgreSQL SQLSTATEs of a lock wait that ended without a write: the
+// transaction was rolled back and the request is safe to retry.
+const LOCK_FAILURES = new Set([
+  "55P03", // lock_not_available: lock_timeout expired
+  "40P01", // deadlock_detected: this transaction was the victim
+]);
+
 function numberProperty(error: unknown, key: string): number | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const value: unknown = (error as Record<string, unknown>)[key];
@@ -131,11 +172,14 @@ function stringProperty(error: unknown, key: string): string | undefined {
  * Fastify's request errors map to their codes: schema validation and its
  * other 400s (malformed or empty JSON, bad content length) to
  * `validation_failed`, 413 to `payload_too_large`, 415 to
- * `unsupported_media_type`. Anything else is `internal_error`.
+ * `unsupported_media_type`. A PostgreSQL lock timeout (55P03) or deadlock
+ * (40P01), on any route, is `lock_timeout` (503, retryable). Anything else is
+ * `internal_error`.
  */
 export function toProblemCode(error: unknown): ProblemCode {
   const code = stringProperty(error, "code");
   const status = numberProperty(error, "statusCode");
+  if (code !== undefined && LOCK_FAILURES.has(code)) return "lock_timeout";
   if (code === "FST_ERR_VALIDATION") return "validation_failed";
   if (status === 413) return "payload_too_large";
   if (status === 415) return "unsupported_media_type";
