@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import {
   PRECONDITION_REASONS,
@@ -9,6 +9,8 @@ import {
   problemCodeSchema,
   problemDocumentSchema,
   problemStatus,
+  staleWriteProblemSchema,
+  type StaleWriteProblem,
 } from "./problem.js";
 
 function problem(fields: Record<string, unknown>) {
@@ -121,6 +123,60 @@ describe("problemDocumentSchema", () => {
       problemDocumentSchema.safeParse({ code: "not_found", status: 404 })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("staleWriteProblemSchema (story 5.3)", () => {
+  const stale = {
+    title: "Precondition Failed",
+    status: 412,
+    code: "precondition_failed",
+    reason: "saved_elsewhere",
+    savedAt: "2026-11-19T10:15:30.123Z",
+    savedFrom: null,
+  } as const;
+
+  it("accepts a 412 with reason, savedAt and a null savedFrom", () => {
+    expect(staleWriteProblemSchema.parse(stale)).toEqual(stale);
+    expect(problemDocumentSchema.safeParse(stale).success).toBe(true);
+    expectTypeOf<StaleWriteProblem["savedFrom"]>().toEqualTypeOf<
+      string | null
+    >();
+    expectTypeOf<StaleWriteProblem["savedAt"]>().toEqualTypeOf<string>();
+  });
+
+  it.each(PRECONDITION_REASONS)("accepts reason %s", (reason) => {
+    expect(
+      staleWriteProblemSchema.safeParse({ ...stale, reason }).success,
+    ).toBe(true);
+  });
+
+  it("accepts a string savedFrom", () => {
+    expect(
+      staleWriteProblemSchema.safeParse({ ...stale, savedFrom: "Laptop" })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["a missing reason", { ...stale, reason: undefined }],
+    ["an unknown reason", { ...stale, reason: "other" }],
+    ["a missing savedAt", { ...stale, savedAt: undefined }],
+    ["a null savedAt", { ...stale, savedAt: null }],
+    [
+      "a savedAt without milliseconds",
+      { ...stale, savedAt: "2026-11-19T10:15:30Z" },
+    ],
+    [
+      "a savedAt with an offset",
+      { ...stale, savedAt: "2026-11-19T12:15:30.123+02:00" },
+    ],
+    ["a missing savedFrom", { ...stale, savedFrom: undefined }],
+    ["a numeric savedFrom", { ...stale, savedFrom: 1 }],
+    ["another code", { ...stale, code: "conflict", status: 409 }],
+    ["another status", { ...stale, status: 409 }],
+  ])("rejects %s", (_name, value) => {
+    expect(staleWriteProblemSchema.safeParse(value).success).toBe(false);
   });
 });
 

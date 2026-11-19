@@ -40,15 +40,28 @@ export const contentItemIdSchema = z
   );
 
 /**
- * A Project as the API returns it: its id, its Content State and its Working
- * Copy. The item's version travels in the response's `ETag` header, never in
- * the body, and clients treat that value as opaque.
+ * A database timestamp as the API sends it (story 5.3): RFC 3339 in UTC with
+ * exactly three fractional digits, `2026-11-19T10:15:30.123Z`. The value is
+ * PostgreSQL's clock, never the application's.
+ */
+export const savedAtSchema = z.iso.datetime({ precision: 3 });
+
+/**
+ * A Project as the API returns it: its id, its Content State, its Working
+ * Copy and when that Working Copy was last saved. The item's version travels
+ * in the response's `ETag` header, never in the body, and clients treat that
+ * value as opaque.
+ *
+ * `savedAt` is `null` only when the item has no Working Copy (a Published
+ * item without pending changes, from a later story), never for "unknown".
+ * Every Draft has a Working Copy, so a Draft's `savedAt` is always set.
  */
 export const projectItemSchema = z.strictObject({
   id: contentItemIdSchema,
   contentState: contentStateSchema,
   body: projectBodySchema,
   governance: projectGovernanceSchema,
+  savedAt: savedAtSchema.nullable(),
 });
 
 export type ProjectItem = z.infer<typeof projectItemSchema>;

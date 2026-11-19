@@ -1,7 +1,8 @@
-// Project routes (story 5.2): create and read a Draft Project. Production
-// registers them as `owner` under `/api`, so until authentication exists
-// (epic 7) the guard answers every request with 401 before any lookup. The
-// test root registers the same handlers as `public` under `/__test`.
+// Project routes: create and read a Draft Project (story 5.2) and Save it
+// (story 5.3). Production registers them as `owner` under `/api`, so until
+// authentication exists (epic 7) the guard answers every request with 401
+// before any lookup. The test root registers the same handlers as `public`
+// under `/__test`.
 //
 // Validation runs before any database call: a rejected request opens no
 // connection. Responses carry the item, its Content State from the database
@@ -20,11 +21,16 @@ import type {
 import {
   createDraftProject,
   findProject,
+  saveDraftProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
-import { formatEtag } from "./etag.js";
-import { sendProblem, sendValidationProblem } from "./problem.js";
+import { formatEtag, parseIfMatch } from "./etag.js";
+import {
+  sendProblem,
+  sendStaleWriteProblem,
+  sendValidationProblem,
+} from "./problem.js";
 
 export interface ProjectDeps {
   readonly database: Database;
@@ -35,6 +41,12 @@ export interface ProjectHandlers {
   readonly create: RouteHandlerMethod;
   /** `GET …/projects/:id`: 200, or 404 for a missing or malformed id. */
   readonly read: RouteHandlerMethod;
+  /**
+   * `PUT …/projects/:id` with `If-Match`: 200 with the new ETag, 404, 428
+   * without a usable `If-Match`, 422 with field errors, 412 with a reason
+   * when the item changed, or 503 `lock_timeout` (root error handler).
+   */
+  readonly save: RouteHandlerMethod;
 }
 
 function sendItem(
@@ -47,6 +59,7 @@ function sendItem(
     contentState: record.contentState,
     body: record.body,
     governance: record.governance,
+    savedAt: record.savedAt,
   };
   return reply
     .code(status)
@@ -76,6 +89,37 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
       if (record === undefined) return sendProblem(reply, "not_found");
       return sendItem(reply, 200, record);
     },
+    // Each check below runs before the next and before any connection: id
+    // syntax (404), If-Match syntax (428), save-tier validation (422). Only
+    // then one transaction compares the ETag with the locked row and writes.
+    save: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const expected = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined) {
+        return sendProblem(reply, "precondition_required");
+      }
+      const parsed = projectSaveSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return sendValidationProblem(reply, parsed.error.issues);
+      }
+      const outcome = await saveDraftProject(
+        database.db,
+        id,
+        expected,
+        parsed.data,
+      );
+      switch (outcome.kind) {
+        case "not_found":
+          return sendProblem(reply, "not_found");
+        case "stale":
+          return sendStaleWriteProblem(reply, outcome.reason, outcome.savedAt);
+        case "saved":
+          return sendItem(reply, 200, outcome.record);
+      }
+    },
   };
 }
 
@@ -87,12 +131,16 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
   app.removeContentTypeParser("text/plain");
 }
 
-/** `POST /projects` and `GET /projects/:id` (with `HEAD`), as `owner`. */
+/**
+ * `POST /projects`, `GET /projects/:id` (with `HEAD`) and
+ * `PUT /projects/:id`, as `owner`.
+ */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
   return async (app) => {
     const handlers = projectHandlers(deps);
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "owner" } }, handlers.create);
     app.get("/projects/:id", { config: { policy: "owner" } }, handlers.read);
+    app.put("/projects/:id", { config: { policy: "owner" } }, handlers.save);
   };
 }

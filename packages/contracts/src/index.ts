@@ -6,6 +6,7 @@ export {
   contentItemIdSchema,
   contentStateSchema,
   projectItemSchema,
+  savedAtSchema,
 } from "./content-item.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
 export {
@@ -17,11 +18,13 @@ export {
   type ProblemCode,
   type ProblemCodeInfo,
   type ProblemDocument,
+  type StaleWriteProblem,
   fieldErrorSchema,
   preconditionReasonSchema,
   problemCodeSchema,
   problemDocumentSchema,
   problemStatus,
+  staleWriteProblemSchema,
 } from "./problem.js";
 export {
   EVIDENCE_LABELS,
