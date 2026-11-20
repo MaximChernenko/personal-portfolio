@@ -402,3 +402,10 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 ### 2026-11-20: Completion
 
 - **Owner**: authorized marking Story 5.5 `done`, on the recorded evidence: PR #27 merged as `c29ba34` on 2026-11-20 with all seven CI jobs successful on the PR (run `44794515553`, head `935ffa4`) and on `main` (run `44795399912`); the independent review, done by the Owner through direct GitHub inspection, found nothing blocking (GitHub holds no review objects for it); the residual risks accepted and documented (Owner Decisions 8–10 and plan Review Triage Log rows 5 and 10, with the RESTRICT delete order handed to a future Delete story); the merged branch deleted. The closure rides in the Story 5.6 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
+
+## Story 5.6: Pending changes on Published and Unpublished projects
+
+### 2026-11-20: Plan decisions
+
+- **AI proposed**: in the plan, generalize 5.3's Save transaction to every Content State (same checks, `FOR UPDATE` row lock, rollback and single UPDATE of the Working Copy columns), so a Save on a Published item creates the Working Copy and the generated state becomes Published with Pending Changes; Read falls back to the current live revision with `savedAt: null`; no migration and no new grant. Options for internal-reference machinery, the lock mode, the 412 `savedAt` source without a Working Copy and plan size.
+- **Owner**: decided on 2026-11-20 (planning): (1) the Story 5.5 closure is the first, separate `docs(bmad)` commit of this PR; (2) internal-reference machinery deferred, ticket AC4 and AC6 amended (the v1 body has no internal reference field); (3) keep `FOR UPDATE`; (4) a 412's `savedAt` is `working_saved_at`, else the live revision's `published_at`, never the application clock, and stays non-null; (5) single plan; (6) plan approved (approve and stop).
