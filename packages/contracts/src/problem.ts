@@ -190,8 +190,10 @@ export type ProblemDocument = z.infer<typeof problemDocumentSchema>;
 
 /**
  * The 412 `precondition_failed` problem a stale write answers with (story
- * 5.3; AD-5). Besides the `reason`, it says when the item's Working Copy was
- * last saved (`savedAt`, the database clock) and where from (`savedFrom`).
+ * 5.3; AD-5). Besides the `reason`, it says when the content the item holds
+ * was produced (`savedAt`, the database clock: its Working Copy's save time,
+ * or, for an item without one, its live revision's publish time; story 5.6)
+ * and where from (`savedFrom`).
  * `savedFrom` is `null` until a trustworthy source of save-origin metadata
  * exists; it never carries a guessed device or identity. Other extension
  * members pass through untouched, as in `problemDocumentSchema`.

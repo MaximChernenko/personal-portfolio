@@ -1,8 +1,8 @@
-// Project routes: create and read a Draft Project (story 5.2) and Save it
-// (story 5.3). Production registers them as `owner` under `/api`, so until
-// authentication exists (epic 7) the guard answers every request with 401
-// before any lookup. The test root registers the same handlers as `public`
-// under `/__test`.
+// Project routes: create a Draft Project and read a Project (story 5.2), and
+// Save it (story 5.3) in any Content State (story 5.6). Production registers
+// them as `owner` under `/api`, so until authentication exists (epic 7) the
+// guard answers every request with 401 before any lookup. The test root
+// registers the same handlers as `public` under `/__test`.
 //
 // Validation runs before any database call: a rejected request opens no
 // connection. Responses carry the item, its Content State from the database
@@ -21,7 +21,7 @@ import type {
 import {
   createDraftProject,
   findProject,
-  saveDraftProject,
+  saveProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
@@ -39,12 +39,16 @@ export interface ProjectDeps {
 export interface ProjectHandlers {
   /** `POST …/projects`: 201 with `Location`, or 422 with field errors. */
   readonly create: RouteHandlerMethod;
-  /** `GET …/projects/:id`: 200, or 404 for a missing or malformed id. */
+  /**
+   * `GET …/projects/:id`: 200 with the Working Copy, or the live revision
+   * with `savedAt: null` when there is none; 404 for a missing or malformed id.
+   */
   readonly read: RouteHandlerMethod;
   /**
-   * `PUT …/projects/:id` with `If-Match`: 200 with the new ETag, 404, 428
-   * without a usable `If-Match`, 422 with field errors, 412 with a reason
-   * when the item changed, or 503 `lock_timeout` (root error handler).
+   * `PUT …/projects/:id` with `If-Match`, in any Content State (a Published
+   * item becomes Published with Pending Changes): 200 with the new ETag,
+   * 404, 428 without a usable `If-Match`, 422 with field errors, 412 with a
+   * reason when the item changed, or 503 `lock_timeout` (root error handler).
    */
   readonly save: RouteHandlerMethod;
 }
@@ -105,12 +109,7 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
       if (!parsed.success) {
         return sendValidationProblem(reply, parsed.error.issues);
       }
-      const outcome = await saveDraftProject(
-        database.db,
-        id,
-        expected,
-        parsed.data,
-      );
+      const outcome = await saveProject(database.db, id, expected, parsed.data);
       switch (outcome.kind) {
         case "not_found":
           return sendProblem(reply, "not_found");
