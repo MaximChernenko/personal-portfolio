@@ -750,21 +750,8 @@ describe("application clock skewed by six hours (AC6)", () => {
   });
 });
 
-describe("a non-Draft item", () => {
-  it("is refused with 500 and nothing written (Save of other states is a later story)", async () => {
-    const { id } = await create();
-    await admin(
-      "UPDATE content_item SET first_published_at = now(), edit_version = edit_version + 1 WHERE id = $1",
-      [id],
-    );
-    const before = await stored(id);
-    expect(before.content_state).toBe("unpublished");
-    const response = await save(id, `"${await dbEpoch()}.2"`, FULL);
-    expect(response.statusCode).toBe(500);
-    expect(response.body).toBe(problemBody("internal_error"));
-    expect(await stored(id)).toEqual(before);
-  });
-});
+// Save of Published, Published-with-Pending-Changes and Unpublished items
+// (story 5.6) is covered by project-pending-changes.integration.test.ts.
 
 describe("production wiring", () => {
   it("answers every Save with one identical 401 and no connection, with a Project seeded", async () => {

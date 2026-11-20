@@ -48,13 +48,15 @@ export const savedAtSchema = z.iso.datetime({ precision: 3 });
 
 /**
  * A Project as the API returns it: its id, its Content State, its Working
- * Copy and when that Working Copy was last saved. The item's version travels
- * in the response's `ETag` header, never in the body, and clients treat that
- * value as opaque.
+ * Copy and when that Working Copy was last saved, or, for an item without a
+ * Working Copy, its live revision. The item's version travels in the
+ * response's `ETag` header, never in the body, and clients treat that value
+ * as opaque.
  *
  * `savedAt` is `null` only when the item has no Working Copy (a Published
- * item without pending changes, from a later story), never for "unknown".
- * Every Draft has a Working Copy, so a Draft's `savedAt` is always set.
+ * item without pending changes, whose body and governance are its live
+ * revision's), never for "unknown". Every Draft has a Working Copy, so a
+ * Draft's `savedAt` is always set.
  */
 export const projectItemSchema = z.strictObject({
   id: contentItemIdSchema,

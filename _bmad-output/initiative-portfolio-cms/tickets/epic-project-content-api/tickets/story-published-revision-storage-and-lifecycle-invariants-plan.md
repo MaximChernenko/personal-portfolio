@@ -3,7 +3,7 @@ title: 'Published-revision storage and lifecycle invariants'
 type: 'feature'
 ticket: '5'
 created: '2026-11-20'
-status: 'built'
+status: 'done'
 baseline_revision: 'fea0d67e247e297b5299ef6361a71865f7a5b793'
 route: 'full'
 route_source: 'auto'
@@ -176,6 +176,17 @@ The acceptance criterion's expected grant-only gaps (rows 3, 34/36, 22, 23) all 
 | Target FK made `CASCADE` | 4 fail (both AC4 tests, matrix rows 24–25) |
 | API `UPDATE` revoke removed | 17 fail (six API UPDATE rows, both privilege matrices, five matrix rows) |
 | Helper moved to `src/adapters/db/` | `isolation.test.ts` fails |
+
+**Completion (2026-11-20):**
+- **PR #27** (`story/5-5-published-revision-storage`, commits `fea0d67` (Story 5.3 closure), `c56d5f1`, `edb3162`, `935ffa4`): PR run `44794515553` on head `935ffa4958a0d7ca82dcf818b43468542dbb2f22`, with all seven jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17) and Dependency audit and public bundle.
+- **Independent review of PR #27:** done by the Owner through direct GitHub inspection of head `935ffa4`, approved, with no blocking findings. GitHub holds no review objects or comments for PR #27; this plan is the record. The local build review is the Review Triage Log below. The accepted residual risks stay documented: Owner Decisions 8 (RESTRICT answers `23001` on PostgreSQL 18 and `23503` on 17), 9 (privileged one-statement replacement of the live revision, deferred) and 10 (no `BEFORE TRUNCATE` triggers), and Review Triage Log rows 5 and 10 (RESTRICT delete order, handed to a future Delete story in `deferred-work.md`).
+- **Merge:** with the Owner's approval on 2026-11-20 (18:43:04 UTC) as merge commit `c29ba3465ae551714c069d928fbff95754ab1549` (parents `d90b81fa0a5e94e88afe55cc75d115b8f0fb1d2c`, `935ffa4958a0d7ca82dcf818b43468542dbb2f22`; `feat(api): merge published revision storage and lifecycle invariants (#27)`).
+- **`main`:** the `push` run on `c29ba34`, `44795399912`, succeeded in all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-20** with `git fetch`, `gh pr view 27`, `gh run view 44794515553` and `gh run view 44795399912`, and `git log -1 --format=%P c29ba34`, before the Story 5.6 commits.
+- **Owner:** authorized marking Story 5.5 `done` on this evidence (Story 5.6 Owner Decisions 1 and 9, 2026-11-20), with the closure recorded as its own commit in the Story 5.6 PR under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
