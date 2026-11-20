@@ -1,14 +1,16 @@
 // Schema invariants of migrations 0002 (story 5.2; AD-3, AD-4, AD-5;
-// LC-1..LC-3, R9) and 0003 (story 5.3), on real PostgreSQL. The API role's
-// privileges (column-level INSERT on content_item, column-level UPDATE on the
-// Working Copy and edit_version, nothing on its sequence, SELECT only on the
-// 0004 tables), the site_state singleton, the STORED Content State that no one
-// can write, the Working Copy and lifecycle checks, the subtype link, and the
+// LC-1..LC-3, R9), 0003 (story 5.3) and 0005 (story 5.7), on real
+// PostgreSQL. The API role's privileges (column-level INSERT on content_item,
+// column-level UPDATE on the Working Copy, discarded_at and edit_version,
+// nothing on its sequence, SELECT only on the 0004 tables), the site_state
+// singleton, the STORED Content State that no one can write, the Working Copy
+// and lifecycle checks, the Discard marker's check, the subtype link, and the
 // trigger that lets every UPDATE raise edit_version by exactly 1, for every
 // role. The four Content States, LC-1 and LC-2 with real published revisions,
 // the live pointer and the other 0004 invariants are tested in
 // lifecycle-schema.integration.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedProject } from "#api/testing/lifecycle-seed.js";
 import { migrate, MIGRATOR_ROLE } from "./migrator.js";
 import {
   API_ROLE,
@@ -95,7 +97,7 @@ describe("portfolio_api privileges", () => {
     );
   });
 
-  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy and edit_version only", async () => {
+  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy, discarded_at and edit_version only", async () => {
     const { rows } = await query<{
       column: string;
       insert: boolean;
@@ -119,6 +121,7 @@ describe("portfolio_api privileges", () => {
       "working_schema_version",
     ]);
     expect(rows.filter((row) => row.update).map((row) => row.column)).toEqual([
+      "discarded_at",
       "edit_version",
       "working_body",
       "working_governance",
@@ -427,6 +430,92 @@ describe("edit_version step (0003)", () => {
       [first, second],
     ]);
     expect([await version(first), await version(second)]).toEqual(["2", "3"]);
+  });
+});
+
+describe("Discard marker (0005)", () => {
+  const MARKER_CHECK = "content_item_discarded_without_working_copy";
+  const ROLES = [
+    ["portfolio_api", () => db.as(API_ROLE)],
+    ["the table owner", () => db.as(MIGRATOR_ROLE)],
+    ["a superuser", () => db.admin()],
+  ] as const;
+
+  async function marker(id: string) {
+    const { rows } = await query<{
+      discarded_at: Date | null;
+      edit_version: string;
+    }>(
+      db.admin(),
+      "SELECT discarded_at, edit_version FROM content_item WHERE id = $1",
+      [id],
+    );
+    return rows[0];
+  }
+
+  it.each(ROLES)(
+    "refuses, as %s, a marker beside a Working Copy (23514), writing nothing",
+    async (_name, connection) => {
+      // A Draft holds a Working Copy.
+      const draft = await insertDraft();
+      await expect(
+        query(
+          connection(),
+          `UPDATE content_item SET discarded_at = now(), ${BUMP} WHERE id = $1`,
+          [draft],
+        ),
+      ).rejects.toMatchObject({ code: "23514", constraint: MARKER_CHECK });
+      expect(await marker(draft)).toEqual({
+        discarded_at: null,
+        edit_version: "1",
+      });
+
+      // A Published item with a marker (no Working Copy, so allowed): adding
+      // a Working Copy without clearing the marker is refused.
+      const { id } = await seedProject(db.as(MIGRATOR_ROLE), "published");
+      await asApi(
+        `UPDATE content_item SET discarded_at = now(), ${BUMP} WHERE id = $1`,
+        [id],
+      );
+      const before = await marker(id);
+      expect(before.discarded_at).not.toBeNull();
+      await expect(
+        query(
+          connection(),
+          `UPDATE content_item
+              SET working_body = '{}', working_governance = '{}',
+                  working_schema_version = 1, working_saved_at = now(), ${BUMP}
+            WHERE id = $1`,
+          [id],
+        ),
+      ).rejects.toMatchObject({ code: "23514", constraint: MARKER_CHECK });
+      expect(await marker(id)).toEqual(before);
+    },
+  );
+
+  it("the edit_version step still refuses a marker write without the bump, for every role", async () => {
+    const { id } = await seedProject(db.as(MIGRATOR_ROLE), "published");
+    const before = await marker(id);
+    for (const [name, connection] of ROLES) {
+      for (const sql of [
+        "UPDATE content_item SET discarded_at = now() WHERE id = $1",
+        "UPDATE content_item SET discarded_at = NULL WHERE id = $1",
+      ]) {
+        await expect(
+          query(connection(), sql, [id]),
+          `${name}: ${sql}`,
+        ).rejects.toMatchObject({ code: "23514", message: STEP_MESSAGE });
+      }
+    }
+    expect(await marker(id)).toEqual(before);
+    // Control: the same write with the bump succeeds as portfolio_api.
+    await asApi(
+      `UPDATE content_item SET discarded_at = now(), ${BUMP} WHERE id = $1`,
+      [id],
+    );
+    expect(await marker(id)).toMatchObject({
+      edit_version: String(Number(before.edit_version) + 1),
+    });
   });
 });
 

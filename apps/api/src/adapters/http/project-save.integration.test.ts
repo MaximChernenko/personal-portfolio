@@ -171,18 +171,27 @@ function expectProblem(response: LightMyRequestResponse, code: ProblemCode) {
   const document = problemDocumentSchema.parse(response.json());
   expect(document.code).toBe(code);
   expect(response.statusCode).toBe(document.status);
-  expect(response.headers.etag).toBeUndefined();
+  // Since story 5.7 a 412 carries the item's current ETag; no other problem does.
+  if (code !== "precondition_failed") {
+    expect(response.headers.etag).toBeUndefined();
+  }
   return document;
 }
 
-function expectStale(
+async function expectStale(
   response: LightMyRequestResponse,
   reason: "saved_elsewhere" | "restored",
+  id: string,
 ) {
   expectProblem(response, "precondition_failed");
   const problem = staleWriteProblemSchema.parse(response.json());
   expect(problem.reason).toBe(reason);
   expect(problem.savedFrom).toBeNull();
+  // The item's current ETag, from the stored row: a rejected write changes
+  // nothing, so this is the version the stale ETag was compared against.
+  expect(response.headers.etag).toBe(
+    `"${await dbEpoch()}.${(await stored(id)).edit_version}"`,
+  );
   return problem;
 }
 
@@ -295,7 +304,7 @@ describe("save with the current ETag", () => {
     const next = await save(id, response.headers.etag as string, FIRST);
     expect(expectItem(next, 200).body).toEqual(FIRST.body);
     expect(next.headers.etag).toBe(`"${epoch}.3"`);
-    expectStale(await save(id, etag, FULL), "saved_elsewhere");
+    await expectStale(await save(id, etag, FULL), "saved_elsewhere", id);
     expect((await stored(id)).edit_version).toBe("3");
   });
 
@@ -361,7 +370,7 @@ describe("two clients with the same ETag (AC2)", () => {
 
     const b = await save(id, etag, titled("B"));
     expect(b.statusCode).toBe(412);
-    const problem = expectStale(b, "saved_elsewhere");
+    const problem = await expectStale(b, "saved_elsewhere", id);
     expect(Object.keys(problem).sort()).toEqual([
       "code",
       "reason",
@@ -433,7 +442,7 @@ describe("how the Save transaction ends", () => {
     const { response, control } = await transactionControl(() =>
       save(id, etag, FULL),
     );
-    expectStale(response, "saved_elsewhere");
+    await expectStale(response, "saved_elsewhere", id);
     expect(control).toEqual(["begin", "rollback"]);
   });
 
@@ -443,7 +452,7 @@ describe("how the Save transaction ends", () => {
     const { response, control } = await transactionControl(() =>
       save(id, etag, FULL),
     );
-    expectStale(response, "restored");
+    await expectStale(response, "restored", id);
     expect(control).toEqual(["begin", "rollback"]);
   });
 
@@ -464,7 +473,7 @@ describe("an ETag from before a restore (AC5)", () => {
     await admin("UPDATE site_state SET db_epoch = gen_random_uuid()");
     const response = await save(id, etag, FULL);
     expect(response.statusCode).toBe(412);
-    const problem = expectStale(response, "restored");
+    const problem = await expectStale(response, "restored", id);
     expect(problem.savedAt).toBe(before.working_saved_at.toISOString());
     expect(await stored(id)).toEqual(before);
 
@@ -480,7 +489,7 @@ describe("an ETag from before a restore (AC5)", () => {
     expectItem(read, 200);
     await admin("UPDATE site_state SET db_epoch = gen_random_uuid()");
     const before = await stored(id);
-    expectStale(await save(id, etag, FULL), "restored");
+    await expectStale(await save(id, etag, FULL), "restored", id);
     expect(await stored(id)).toEqual(before);
   });
 });
@@ -706,7 +715,7 @@ describe("competing Saves with one ETag", () => {
     expect(losers).toHaveLength(count - 1);
     const winner = expectItem(winners[0], 200);
     for (const loser of losers) {
-      expect(expectStale(loser, "saved_elsewhere").savedAt).toBe(
+      expect((await expectStale(loser, "saved_elsewhere", id)).savedAt).toBe(
         winner.savedAt,
       );
     }
@@ -742,9 +751,10 @@ describe("application clock skewed by six hours (AC6)", () => {
     // The application clock is hours ahead of the database's.
     expect(Date.now() - savedAt).toBeGreaterThan(SIX_HOURS - 60_000);
 
-    const conflict = expectStale(
+    const conflict = await expectStale(
       await save(id, etag, FIRST),
       "saved_elsewhere",
+      id,
     );
     expect(conflict.savedAt).toBe(saved.savedAt);
   });

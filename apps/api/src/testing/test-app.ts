@@ -148,6 +148,11 @@ function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
     app.post("/projects", { config: { policy: "public" } }, handlers.create);
     app.get("/projects/:id", { config: { policy: "public" } }, handlers.read);
     app.put("/projects/:id", { config: { policy: "public" } }, handlers.save);
+    app.post(
+      "/projects/:id/discard",
+      { config: { policy: "public" } },
+      handlers.discard,
+    );
   };
 }
 

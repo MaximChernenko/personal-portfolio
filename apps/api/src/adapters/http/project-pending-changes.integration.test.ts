@@ -286,18 +286,27 @@ function expectProblem(response: LightMyRequestResponse, code: ProblemCode) {
   const document = problemDocumentSchema.parse(response.json());
   expect(document.code).toBe(code);
   expect(response.statusCode).toBe(document.status);
-  expect(response.headers.etag).toBeUndefined();
+  // Since story 5.7 a 412 carries the item's current ETag; no other problem does.
+  if (code !== "precondition_failed") {
+    expect(response.headers.etag).toBeUndefined();
+  }
   return document;
 }
 
-function expectStale(
+async function expectStale(
   response: LightMyRequestResponse,
   reason: "saved_elsewhere" | "restored",
+  id: string,
 ) {
   expectProblem(response, "precondition_failed");
   const problem = staleWriteProblemSchema.parse(response.json());
   expect(problem.reason).toBe(reason);
   expect(problem.savedFrom).toBeNull();
+  // The item's current ETag, from the stored row: a rejected write changes
+  // nothing, so this is the version the stale ETag was compared against.
+  expect(response.headers.etag).toBe(
+    `"${await dbEpoch()}.${(await stored(id)).edit_version}"`,
+  );
   return problem;
 }
 
@@ -569,7 +578,8 @@ describe("a stale ETag", () => {
     const before = await stored(id);
     const stale = `"${await dbEpoch()}.${Number(editVersion) - 1}"`;
     expect(
-      expectStale(await save(id, stale, EDIT), "saved_elsewhere").savedAt,
+      (await expectStale(await save(id, stale, EDIT), "saved_elsewhere", id))
+        .savedAt,
     ).toBe(first.published_at.toISOString());
     expect(await stored(id)).toEqual(before);
   });
@@ -588,9 +598,10 @@ describe("a stale ETag", () => {
       const live = await liveSnapshot();
       // The previous version's ETag.
       const stale = `"${await dbEpoch()}.${Number(editVersion) - 1}"`;
-      const problem = expectStale(
+      const problem = await expectStale(
         await save(id, stale, EDIT),
         "saved_elsewhere",
+        id,
       );
       // Published has no Working Copy: its content dates from its live revision.
       expect(problem.savedAt).toBe(
@@ -609,7 +620,11 @@ describe("a stale ETag", () => {
     await admin("UPDATE site_state SET db_epoch = gen_random_uuid()");
     const before = await stored(id);
     const live = await liveSnapshot();
-    const problem = expectStale(await save(id, etag, EDIT), "restored");
+    const problem = await expectStale(
+      await save(id, etag, EDIT),
+      "restored",
+      id,
+    );
     expect(problem.savedAt).toBe(
       (await liveRevision(id)).published_at.toISOString(),
     );
@@ -636,7 +651,7 @@ describe("a stale ETag", () => {
     } as typeof original);
     const response = await save(id, `"${await dbEpoch()}.1"`, EDIT);
     vi.restoreAllMocks();
-    expectStale(response, "saved_elsewhere");
+    await expectStale(response, "saved_elsewhere", id);
     const control = statements
       .filter((text) =>
         /^\s*(begin|start transaction|commit|rollback)\b/i.test(text),
@@ -711,7 +726,7 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
     expect(live.published_at.getTime()).toBeGreaterThan(
       first.published_at.getTime(),
     );
-    expect(expectStale(response, "saved_elsewhere").savedAt).toBe(
+    expect((await expectStale(response, "saved_elsewhere", id)).savedAt).toBe(
       live.published_at.toISOString(),
     );
     // Exactly the admin's commit: republished, no Working Copy, one step up.
@@ -760,7 +775,7 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
         [id, revision.rows[0].id],
       );
     });
-    expect(expectStale(response, "saved_elsewhere").savedAt).toBe(
+    expect((await expectStale(response, "saved_elsewhere", id)).savedAt).toBe(
       (await liveRevision(id)).published_at.toISOString(),
     );
     expect(await stored(id)).toMatchObject({
@@ -863,7 +878,7 @@ describe("competing Saves on a Published item with one ETag", () => {
     expect(winner.contentState).toBe("published_with_pending_changes");
     for (const loser of losers) {
       // The winner created the Working Copy: losers see its saved-at.
-      expect(expectStale(loser, "saved_elsewhere").savedAt).toBe(
+      expect((await expectStale(loser, "saved_elsewhere", id)).savedAt).toBe(
         winner.savedAt,
       );
     }

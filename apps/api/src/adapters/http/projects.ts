@@ -1,5 +1,6 @@
-// Project routes: create a Draft Project and read a Project (story 5.2), and
-// Save it (story 5.3) in any Content State (story 5.6). Production registers
+// Project routes: create a Draft Project and read a Project (story 5.2), Save
+// it (story 5.3) in any Content State (story 5.6), and Discard its Pending
+// Changes (story 5.7). Production registers
 // them as `owner` under `/api`, so until authentication exists (epic 7) the
 // guard answers every request with 401 before any lookup. The test root
 // registers the same handlers as `public` under `/__test`.
@@ -20,6 +21,7 @@ import type {
 } from "fastify";
 import {
   createDraftProject,
+  discardProject,
   findProject,
   saveProject,
   type ProjectRecord,
@@ -48,9 +50,19 @@ export interface ProjectHandlers {
    * `PUT …/projects/:id` with `If-Match`, in any Content State (a Published
    * item becomes Published with Pending Changes): 200 with the new ETag,
    * 404, 428 without a usable `If-Match`, 422 with field errors, 412 with a
-   * reason when the item changed, or 503 `lock_timeout` (root error handler).
+   * reason and the current `ETag` when the item changed, or 503
+   * `lock_timeout` (root error handler).
    */
   readonly save: RouteHandlerMethod;
+  /**
+   * `POST …/projects/:id/discard` with `If-Match`, no request body read: 200
+   * with the item's live revision (`savedAt: null`) and the new ETag, 404,
+   * 428 without a usable `If-Match`, 412 with a reason and the current `ETag`
+   * when the item changed, 409 `conflict` when it has no Pending Changes, 500
+   * when its working slot holds references, or 503 `lock_timeout` (root
+   * error handler).
+   */
+  readonly discard: RouteHandlerMethod;
 }
 
 function sendItem(
@@ -114,8 +126,41 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
         case "not_found":
           return sendProblem(reply, "not_found");
         case "stale":
-          return sendStaleWriteProblem(reply, outcome.reason, outcome.savedAt);
+          return sendStaleWriteProblem(
+            reply,
+            outcome.reason,
+            outcome.savedAt,
+            outcome.current,
+          );
         case "saved":
+          return sendItem(reply, 200, outcome.record);
+      }
+    },
+    // Id syntax (404) and If-Match syntax (428) before any connection; then
+    // one transaction: 404, 412, 409, the working-reference check, the write.
+    discard: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const expected = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined) {
+        return sendProblem(reply, "precondition_required");
+      }
+      const outcome = await discardProject(database.db, id, expected);
+      switch (outcome.kind) {
+        case "not_found":
+          return sendProblem(reply, "not_found");
+        case "conflict":
+          return sendProblem(reply, "conflict");
+        case "stale":
+          return sendStaleWriteProblem(
+            reply,
+            outcome.reason,
+            outcome.savedAt,
+            outcome.current,
+          );
+        case "discarded":
           return sendItem(reply, 200, outcome.record);
       }
     },
@@ -131,8 +176,8 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
 }
 
 /**
- * `POST /projects`, `GET /projects/:id` (with `HEAD`) and
- * `PUT /projects/:id`, as `owner`.
+ * `POST /projects`, `GET /projects/:id` (with `HEAD`), `PUT /projects/:id`
+ * and `POST /projects/:id/discard`, as `owner`.
  */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
   return async (app) => {
@@ -141,5 +186,10 @@ export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
     app.post("/projects", { config: { policy: "owner" } }, handlers.create);
     app.get("/projects/:id", { config: { policy: "owner" } }, handlers.read);
     app.put("/projects/:id", { config: { policy: "owner" } }, handlers.save);
+    app.post(
+      "/projects/:id/discard",
+      { config: { policy: "owner" } },
+      handlers.discard,
+    );
   };
 }
