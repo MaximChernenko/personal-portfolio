@@ -3,7 +3,7 @@ title: 'Pending Changes on Published and Unpublished Projects'
 type: 'feature'
 ticket: '6'
 created: '2026-11-20'
-status: 'built'
+status: 'done'
 baseline_revision: 'c29ba3465ae551714c069d928fbff95754ab1549'
 route: 'full'
 route_source: 'auto'
@@ -142,6 +142,18 @@ context:
   - **Round 1:** `quick` and an independent high-risk data review given the code only. One defect (row 1), reproduced by the coordinator on 18.6 and 17.12, sent the work back through bad_plan loop 1.
   - **Round 2**, on the re-derived tree: both lenses found no code defect. The test gap (row 24) and two documentation nits (rows 14, 15) were patched.
   - Rows 6, 9, 12, 20 and 22 are deferred to `deferred-work.md`. Row 5 was settled by Owner Decision 10 (corrected handoff).
+
+**Completion (2026-11-21):**
+- **PR #28** (`story/5-6-pending-changes`; commits `6d5b4af` (Story 5.5 closure), `3e043f3`, `cfde4d5`, `9e62e53`, `3bc175a`): PR run `44807317838` on head `3bc175a02af033f92783246687893e3a220e470a` passed all seven jobs (Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle).
+- **Independent review of PR #28:** the Owner reviewed head `3bc175a` directly on GitHub and approved it with no blocking findings. GitHub holds no review objects or comments for PR #28, so this plan is the record. The local build review is in the Review Triage Log below.
+- **Accepted residual risks** (documented in `deferred-work.md`): Review Triage Log rows 6 (the stale 5.5 handoff wording), 9 (`ACCESS SHARE` on `published_revision` and future migration lock order), 12 (timing-sensitive race and lock-timeout tests under CI load), 20 (a 412's `savedAt` after a future Discard or revert; resolved by Story 5.7's `discarded_at` marker) and 22 (`db_epoch` read from the pre-wait snapshot).
+- **Merge:** approved by the Owner on 2026-11-20 and merged at 20:07:08 UTC as merge commit `b9fb4066d6f9911784bbdffd91c137fe2af2adc3` (parents `c29ba3465ae551714c069d928fbff95754ab1549`, `3bc175a02af033f92783246687893e3a220e470a`; `feat(api): merge save and read of projects in every content state (#28)`). The merge tree is identical to head `3bc175a`.
+- **`main`:** the `push` run `44808431956` on `b9fb406` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub; only `main` remains on the remote.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-21** before the Story 5.7 commits, with `git fetch`, `gh pr view 28`, `gh run view 44807317838` and `gh run view 44808431956`, and `git log -1 --format=%P b9fb406`.
+- **Owner:** authorized marking Story 5.6 `done` on this evidence (Story 5.7 Owner Decision 1, 2026-11-21). The closure is its own commit in the Story 5.7 PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
