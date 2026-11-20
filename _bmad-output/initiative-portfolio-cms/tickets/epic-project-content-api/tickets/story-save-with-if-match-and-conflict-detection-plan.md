@@ -3,7 +3,7 @@ title: 'Save with If-Match and conflict detection'
 type: 'feature'
 ticket: '3'
 created: '2026-11-19'
-status: 'built'
+status: 'done'
 baseline_revision: '3aa6adcb03734bf5dc483ee6587b51a0e41032fc'
 route: 'full'
 route_source: 'auto'
@@ -147,6 +147,17 @@ context:
   - **Trigger documentation** (Owner decision 2): the `0003` header comment and README "Product migrations" now say the table owner or a superuser can drop or disable the trigger (the runtime role cannot), and that BEFORE row triggers fire in name order, so a later migration must not add a `BEFORE UPDATE` trigger writing `edit_version` (an `AFTER ROW` re-check would be needed). Comment and documentation only; no SQL change. The Owner Learning Summary says the same.
 
 - **Verification (2026-11-19, final tree after the rollback regression tests and trigger documentation; orchestrator).** Same containers and CI-order command with `TEST_DATABASE_ADMIN_URL` on PostgreSQL 18.6: every step exit 0 (unit 1094, integration 6 files / 191 tests including all 51 in `project-save.integration.test.ts`, build tests 6, Playwright 98; `audit:deps` with the one known non-blocking `GHSA-g3hv-75wg-m249`). `pnpm test:integration` on PostgreSQL 17.12: 191 passed. **Not verified:** the remote seven-job CI run.
+
+**Completion (2026-11-20):**
+- **PR #26** (`story/5-3-save-if-match-conflict-detection`, commits `3aa6adc` (Story 5.2 closure), `f4b1486`, `8b86ad5`, `04e23e6`): PR run `44546555951` on head `04e23e62fe19cf7296e631f124318f0ae30ab5c0`, with all seven jobs successful: Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17) and Dependency audit and public bundle.
+- **Independent review of PR #26:** done by the Owner through direct GitHub inspection, with no blocking findings. GitHub holds no review objects for PR #26; this plan is the record. The local build review is the Review Triage Log above. The accepted residual risks stay documented: Review Triage Log rows 2 (body-parse errors answer before the 404/428 checks), 6 (pool exhaustion answers 500, deferred in `deferred-work.md`), 7 (a later-named `BEFORE UPDATE` trigger could override the version check) and 10 (timing-sensitive deadlock and clock-skew tests).
+- **Merge:** with the Owner's approval on 2026-11-19 (14:47:11 UTC) as merge commit `d90b81fa0a5e94e88afe55cc75d115b8f0fb1d2c` (parents `227846d378f6e422accd3d256ba7bc9d02817966`, `04e23e62fe19cf7296e631f124318f0ae30ab5c0`; `feat: merge save draft projects with if-match and conflict detection (#26)`).
+- **`main`:** the `push` run on `d90b81f`, `44547530024`, succeeded in all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch was deleted locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-20** with `git fetch`, `gh pr view 26`, `gh run view 44546555951` and `gh run view 44547530024`, and `git log -1 --format=%P d90b81f`, before the Story 5.5 work.
+- **Owner:** authorized marking Story 5.3 `done` on this evidence (Story 5.5 Owner Decision 6, 2026-11-20), with the closure recorded as its own commit in the Story 5.5 PR under the CLAUDE.md Branches rule.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
