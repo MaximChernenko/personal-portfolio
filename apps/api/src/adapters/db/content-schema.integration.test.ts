@@ -1,14 +1,13 @@
 // Schema invariants of migrations 0002 (story 5.2; AD-3, AD-4, AD-5;
 // LC-1..LC-3, R9) and 0003 (story 5.3), on real PostgreSQL. The API role's
 // privileges (column-level INSERT on content_item, column-level UPDATE on the
-// Working Copy and edit_version, nothing on its sequence), the site_state
-// singleton, the STORED Content State that no one can write, the Working Copy
-// and lifecycle checks, the subtype link, and the trigger that lets every
-// UPDATE raise edit_version by exactly 1, for every role. The four Content
-// State branches and LC-2 need a live revision, which the guard forbids until
-// the published-revision story, so they run in a migrator transaction that
-// drops the guard and is rolled back.
-import pg from "pg";
+// Working Copy and edit_version, nothing on its sequence, SELECT only on the
+// 0004 tables), the site_state singleton, the STORED Content State that no one
+// can write, the Working Copy and lifecycle checks, the subtype link, and the
+// trigger that lets every UPDATE raise edit_version by exactly 1, for every
+// role. The four Content States, LC-1 and LC-2 with real published revisions,
+// the live pointer and the other 0004 invariants are tested in
+// lifecycle-schema.integration.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate, MIGRATOR_ROLE } from "./migrator.js";
 import {
@@ -79,6 +78,9 @@ describe("portfolio_api privileges", () => {
     site_state: ["SELECT"],
     content_item: ["SELECT"],
     project: ["SELECT", "INSERT"],
+    published_revision: ["SELECT"],
+    slug_registry: ["SELECT"],
+    content_reference: ["SELECT"],
   };
 
   it.each(Object.entries(EXPECTED))("%s: exactly %j", async (table, held) => {
@@ -260,11 +262,6 @@ describe("content_item", () => {
       `'project', '{}', '{}', 0, now()`,
     ],
     [
-      "a live revision",
-      `type, live_revision_id, first_published_at, ${W_COLUMNS}`,
-      `'project', 1, now(), ${W_VALUES}`,
-    ],
-    [
       "edit_version 0",
       `type, edit_version, ${W_COLUMNS}`,
       `'project', 0, ${W_VALUES}`,
@@ -273,7 +270,7 @@ describe("content_item", () => {
   ])("refuses an insert with %s", async (_name, columns, values) => {
     // Columns the API may not write are tried as the owner, so the check,
     // not the missing privilege, is what refuses them.
-    const apiMayWrite = !/live_revision_id|edit_version/.test(columns);
+    const apiMayWrite = !/edit_version/.test(columns);
     const run = apiMayWrite ? asApi : asMigrator;
     await expect(
       run(`INSERT INTO content_item (${columns}) VALUES (${values})`),
@@ -297,11 +294,6 @@ describe("content_item", () => {
       "stores a JSON null body",
       "working_body = 'null'::jsonb",
       "content_item_working_body_check",
-    ],
-    [
-      "sets a live revision",
-      "live_revision_id = 1, first_published_at = now()",
-      "content_item_live_revision_pending",
     ],
   ])(
     "refuses an update that %s, even by the table owner",
@@ -461,82 +453,5 @@ describe("project", () => {
     await expect(
       asApi("INSERT INTO project (item_id) VALUES ($1)", [id]),
     ).rejects.toMatchObject({ code: "23505" });
-  });
-});
-
-describe("full Content State expression (migrator, rolled back)", () => {
-  it("computes all four states and enforces LC-1 and LC-2 once the guard is gone", async () => {
-    const client = new pg.Client(db.as(MIGRATOR_ROLE));
-    client.on("error", () => undefined);
-    await client.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query(
-        "ALTER TABLE content_item DROP CONSTRAINT content_item_live_revision_pending",
-      );
-      const state = async (columns: string, values: string) => {
-        const { rows } = await client.query(
-          `INSERT INTO content_item (type, ${columns}) VALUES ('project', ${values}) RETURNING content_state`,
-        );
-        return rows[0].content_state as string;
-      };
-      expect(await state(W_COLUMNS, W_VALUES)).toBe("draft");
-      expect(
-        await state(`first_published_at, ${W_COLUMNS}`, `now(), ${W_VALUES}`),
-      ).toBe("unpublished");
-      expect(
-        await state("live_revision_id, first_published_at", "1, now()"),
-      ).toBe("published");
-      expect(
-        await state(
-          `live_revision_id, first_published_at, ${W_COLUMNS}`,
-          `1, now(), ${W_VALUES}`,
-        ),
-      ).toBe("published_with_pending_changes");
-
-      // The state follows the facts on update too.
-      const draft = await client.query(
-        `INSERT INTO content_item (type, ${W_COLUMNS}) VALUES ('project', ${W_VALUES}) RETURNING id`,
-      );
-      const { rows } = await client.query(
-        `UPDATE content_item SET live_revision_id = 1, first_published_at = now(), ${BUMP}
-          WHERE id = $1 RETURNING content_state`,
-        [draft.rows[0].id],
-      );
-      expect(rows).toEqual([
-        { content_state: "published_with_pending_changes" },
-      ]);
-
-      const refused = async (columns: string, values: string) => {
-        await client.query("SAVEPOINT attempt");
-        try {
-          await client.query(
-            `INSERT INTO content_item (type, ${columns}) VALUES ('project', ${values})`,
-          );
-          return undefined;
-        } catch (error) {
-          return { code: (error as { code?: string }).code };
-        } finally {
-          await client.query("ROLLBACK TO SAVEPOINT attempt");
-        }
-      };
-      // LC-2: live implies ever published.
-      expect(await refused("live_revision_id", "1")).toEqual({
-        code: "23514",
-      });
-      // LC-1: neither a live revision nor a Working Copy.
-      expect(await refused("first_published_at", "now()")).toEqual({
-        code: "23514",
-      });
-    } finally {
-      await client.query("ROLLBACK").catch(() => undefined);
-      await client.end();
-    }
-    // The guard is back: nothing of the transaction remains.
-    const { rows } = await query(
-      db.admin(),
-      "SELECT count(*)::int AS count FROM pg_constraint WHERE conname = 'content_item_live_revision_pending'",
-    );
-    expect(rows[0].count).toBe(1);
   });
 });
