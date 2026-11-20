@@ -27,6 +27,7 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface ContentItem {
   content_state: GeneratedAlways<string>;
+  discarded_at: Timestamp | null;
   edit_version: Generated<Int8>;
   first_published_at: Timestamp | null;
   id: Generated<Int8>;

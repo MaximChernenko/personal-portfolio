@@ -23,6 +23,7 @@ import type {
   FastifyRequest,
   RouteHandlerMethod,
 } from "fastify";
+import { formatEtag, type ItemVersion } from "./etag.js";
 import { routePattern } from "./logging.js";
 
 export const PROBLEM_CONTENT_TYPE = "application/problem+json; charset=utf-8";
@@ -119,9 +120,10 @@ export function sendValidationProblem(
 
 /**
  * The 412 `precondition_failed` problem of a stale write (story 5.3,
- * `staleWriteProblemSchema`): the reason, when the stored Working Copy was
- * saved (database clock, RFC 3339 UTC) and `savedFrom: null`, since no
- * trustworthy save-origin source exists yet (Owner Decision 2).
+ * `staleWriteProblemSchema`): the reason, the instant of the item's latest
+ * change (database clock, RFC 3339 UTC; stories 5.6, 5.7) and
+ * `savedFrom: null`, since no trustworthy save-origin source exists yet
+ * (Owner Decision 2).
  */
 export function staleWriteProblemBody(
   reason: PreconditionReason,
@@ -138,13 +140,20 @@ export function staleWriteProblemBody(
   return JSON.stringify(problem);
 }
 
+/**
+ * Sends the 412 with the item's current ETag (story 5.7): the version the
+ * stale ETag was compared against, under the item lock. Conflict metadata,
+ * not an authorization to retry; the body is unchanged.
+ */
 export function sendStaleWriteProblem(
   reply: FastifyReply,
   reason: PreconditionReason,
   savedAt: string,
+  current: ItemVersion,
 ): FastifyReply {
   return reply
     .code(problemStatus("precondition_failed"))
+    .header("etag", formatEtag(current.dbEpoch, current.editVersion))
     .type(PROBLEM_CONTENT_TYPE)
     .send(staleWriteProblemBody(reason, savedAt));
 }

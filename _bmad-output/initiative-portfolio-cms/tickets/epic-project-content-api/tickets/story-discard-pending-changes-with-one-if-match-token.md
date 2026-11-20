@@ -18,10 +18,10 @@ Makes Discard safe across tabs: no stale editor can resurrect a discarded draft.
 
 ## Requirements
 
-1. **Discard returns the item to Published** (R4, R5)
-   **Given** a Published Project with Pending Changes and a current ETag
+1. **Discard returns the item to Published** (R4, R5) — amended 2026-11-21, Owner
+   **Given** a Published Project with Pending Changes, whose current v1 Project body cannot contain an internal content-item reference, and a current ETag
    **When** the Owner Discards
-   **Then** the Working Copy and its working-slot references are removed, Content State is Published, the live revision is byte-identical and edit_version increments
+   **Then** the Working Copy is removed, the item's working-slot reference set is empty, Content State is Published, the live revision is byte-identical and edit_version increments; if the working-slot reference set is unexpectedly non-empty, Discard fails closed with 500 and changes nothing. Deleting a non-empty working-slot reference set is deferred to the first story that adds internal references (deferred-work.md, Story 5.7); not built or tested in this story.
 2. **Discard needs a current If-Match** (R8)
    **Given** a Published Project with Pending Changes
    **When** Discard is sent without If-Match, or with a stale ETag
@@ -61,3 +61,4 @@ Makes Discard safe across tabs: no stale editor can resurrect a discarded draft.
 - Risk: high: resurrecting a discarded draft is silent data corruption.
 - Check beyond the criteria: Property-based test over random Save/Discard interleavings in two tabs.
 - Decision: 2026-11-07, Owner-approved Simplification D (REPLAN by Sofia). Criteria amended minimally; re-approved by the Owner 2026-11-07 after the pre-execution consistency check.
+- Decision: 2026-11-21, Owner (Story 5.7 planning, Owner Decision 3 in the plan). The v1 Project body has no field that can represent an internal content-item reference, so criterion 1 is amended to the empty working-slot case with a fail-closed 500 for a non-empty set. This is an intentional scope correction, not a claim that removing non-empty working references was built or tested. No reference-write grants, row-level security or reference-deletion machinery are added by this story.

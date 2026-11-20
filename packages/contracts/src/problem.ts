@@ -189,14 +189,17 @@ export const problemDocumentSchema = z
 export type ProblemDocument = z.infer<typeof problemDocumentSchema>;
 
 /**
- * The 412 `precondition_failed` problem a stale write answers with (story
- * 5.3; AD-5). Besides the `reason`, it says when the content the item holds
- * was produced (`savedAt`, the database clock: its Working Copy's save time,
- * or, for an item without one, its live revision's publish time; story 5.6)
- * and where from (`savedFrom`).
+ * The 412 `precondition_failed` problem a stale write (Save or Discard)
+ * answers with (story 5.3; AD-5). Besides the `reason`, which names the
+ * item's latest change, it says when that change happened (`savedAt`, the
+ * database clock: its Working Copy's save time; else, after a Discard, the
+ * Discard's time, with reason `discarded` (story 5.7); else its live
+ * revision's publish time; story 5.6) and where from (`savedFrom`).
  * `savedFrom` is `null` until a trustworthy source of save-origin metadata
- * exists; it never carries a guessed device or identity. Other extension
- * members pass through untouched, as in `problemDocumentSchema`.
+ * exists; it never carries a guessed device or identity. The response also
+ * carries the item's current `ETag` header (story 5.7): conflict metadata,
+ * not an authorization to retry. Other extension members pass through
+ * untouched, as in `problemDocumentSchema`.
  */
 export const staleWriteProblemSchema = z.looseObject({
   type: z.string().optional(),
