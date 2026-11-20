@@ -4,6 +4,7 @@
 // dist/. So a test file missing from it is missing at runtime too. A computed
 // import() is invisible here; it is forbidden and checked in review.
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,4 +38,9 @@ it("the production build program holds no test-only file", () => {
       file.includes("fixtures/"),
   );
   expect(testOnly).toEqual([]);
+
+  // Story 5.5: the lifecycle seeding helper exists and stays out of the
+  // program, so the check above is not vacuous for it.
+  expect(existsSync(path.join(SRC, "testing", "lifecycle-seed.ts"))).toBe(true);
+  expect(files).not.toContain("testing/lifecycle-seed.ts");
 });

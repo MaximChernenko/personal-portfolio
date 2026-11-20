@@ -38,9 +38,25 @@ export interface ContentItem {
   working_schema_version: number | null;
 }
 
+export interface ContentReference {
+  slot: string;
+  source_item_id: Int8;
+  target_item_id: Int8;
+}
+
 export interface Project {
   item_id: Int8;
   item_type: Generated<string>;
+}
+
+export interface PublishedRevision {
+  body: Json;
+  governance: Json;
+  id: Generated<Int8>;
+  item_id: Int8;
+  published_at: Generated<Timestamp>;
+  revision_no: number;
+  schema_version: number;
 }
 
 export interface SiteState {
@@ -48,8 +64,17 @@ export interface SiteState {
   singleton: Generated<boolean>;
 }
 
+export interface SlugRegistry {
+  item_id: Int8 | null;
+  slug: string;
+  type: string;
+}
+
 export interface DB {
   content_item: ContentItem;
+  content_reference: ContentReference;
   project: Project;
+  published_revision: PublishedRevision;
   site_state: SiteState;
+  slug_registry: SlugRegistry;
 }
