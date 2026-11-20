@@ -427,3 +427,10 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The residual risks are accepted and documented: plan Review Triage Log rows 6, 9, 12, 20 and 22. Row 20 is resolved by Story 5.7's `discarded_at` marker.
   - The merged branch is deleted.
   - The closure rides in the Story 5.7 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
+
+## Story 5.7: Discard Pending Changes with one If-Match token
+
+### 2026-11-21: Plan decisions
+
+- **AI proposed**: in the plan, `POST …/projects/:id/discard` reusing Save's transaction shape (one READ COMMITTED transaction, `lock_timeout`, the item row `FOR UPDATE`, ETag comparison before the state rule), one UPDATE clearing the Working Copy and raising `edit_version`; options for how a later stale write learns that the latest change was a Discard (Q1), for working-slot references with a v1 body that cannot hold any (Q2), for an `ETag` on every 412 (Q3), and for plan size (Q4).
+- **Owner**: decided on 2026-11-21 (planning): (1) the Story 5.6 closure is the first, separate `docs(bmad)` commit of this branch, written only on an explicit commit request; (2) Q1 A: a nullable `content_item.discarded_at` marker in migration `0005`, set by Discard, cleared by every successful Save, with a CHECK allowing it only without a Working Copy; a stale request after a Discard gets 412 `discarded` with `savedAt = discarded_at`; Publish (9.5) never sets it; (3) Q2 A: ticket criterion 1 amended to the empty working-slot case, with a fail-closed 500 for a non-empty set and no reference grants or deletion machinery; (4) Q3 A: every 412 from Save and Discard carries the current `ETag` from the locking statement, body and contract schemas unchanged; (5) Q4 A: one high-risk plan including the property test; (6) plan finalized as `ready-for-dev`, build only after further approval.

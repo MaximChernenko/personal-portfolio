@@ -109,3 +109,18 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-pending-changes-on-published-and-unpublished-projects-plan.md`
   summary: Save compares the ETag's epoch with `site_state.db_epoch` read in the locking statement's pre-wait snapshot (the `site_state` join is not re-read after a lock wait). An epoch rotated while a Save waits would go unnoticed for that Save.
   evidence: Story 5.6 review triage row 22. Pre-existing since 5.3 and unchanged. It matters only if the epoch rotates while the API serves traffic, which AD-21 (restore runbook) forbids.
+
+## Story 5.7 (Discard Pending Changes with one If-Match token)
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-discard-pending-changes-with-one-if-match-token-plan.md`
+  summary: Publish (9.5) must never set `content_item.discarded_at`, and must classify a stale write on an item without a Working Copy and with a NULL marker as 412 `published` (with the live revision's `published_at`), replacing the 5.6/5.7 `saved_elsewhere` fallback. A previous Discard marker cannot misclassify a later Publish conflict: the `0005` CHECK `content_item_discarded_without_working_copy` allows a marker only without a Working Copy, Save clears it, and Publish always starts from a Working Copy, so the marker is NULL whenever Publish runs. 9.5 adds a real-PostgreSQL test for Discard → Save → Publish → stale write = `published`.
+  evidence: Story 5.7 Owner Decision 2 (2026-11-21, Q1 A, with the Owner's clarification that a successful Save clears the marker). Not built in 5.7: no Publish route exists.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-discard-pending-changes-with-one-if-match-token-plan.md`
+  summary: Unpublish (12.1), when it materializes a Working Copy from the live revision, must set `discarded_at = NULL` in the same UPDATE; the `0005` CHECK refuses the write otherwise (23514).
+  evidence: Story 5.7 Owner Decision 2. Unpublish does not exist yet.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-discard-pending-changes-with-one-if-match-token-plan.md`
+  summary: The first story that adds a content field able to hold an internal content-item reference also owns deleting the `working`-slot references on Discard (AD-4), in the Discard transaction, with the reference-write grant design already handed to it by Story 5.6. Until then Discard fails closed (500, nothing changed) when an item's working-slot set is non-empty.
+  evidence: Story 5.7 Owner Decision 3 (2026-11-21, Q2 A; ticket criterion 1 amended). Intentional scope correction: removing non-empty working references was not built or tested in 5.7.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-discard-pending-changes-with-one-if-match-token-plan.md`
+  summary: Resolves the Story 5.6 handoff "Discard (5.7) … must decide what a 412's `savedAt` reports": after a Discard, a 412 reports `discarded` with `discarded_at`, not the live revision's older `published_at`.
+  evidence: Story 5.7 Owner Decision 2; covered by the planned `project-discard.integration.test.ts` AC4 and marker-lifecycle tests. Existing entries are not edited.
