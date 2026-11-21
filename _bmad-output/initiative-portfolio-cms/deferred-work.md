@@ -142,3 +142,9 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-project-list-with-content-state-plan.md`
   summary: The CMS Projects list story uses `GET /api/projects` as served: already sorted by last saved (items without a Working Copy last, ties by id), with no `ETag` (open the item to get one). A clean Published Project has `savedAt: null`; the List table shows that as no last-save value and never substitutes another date.
   evidence: Story 5.4 Owner Decisions 2 and 4 (2026-11-21). The CMS list UI is out of scope for 5.4.
+
+## Story 5.8 (Publish-readiness check)
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-publish-readiness-check-for-the-publish-tier-plan.md`
+  summary: Publish (9.5) validates with `checkProjectPublishReadiness` from `apps/api/src/domain/publish-readiness.ts` and writes no publish-tier check of its own. Inside the Publish transaction it first compares `If-Match` with the locked row, then calls the check (without the `schema` argument) on the Working Copy read under that lock, and only then applies its further business rules (the NDA/Commercial 409 and the rest of AD-10). On `ready: false` it rolls back and answers `sendValidationProblem(reply, issues)`. `ready: true` is not an NDA clearance.
+  evidence: Story 5.8 Owner Decision 6 (2026-11-21). Not called in 5.8: no Publish route exists. A check on a Working Copy read before the lock could approve content another Save has since replaced.
