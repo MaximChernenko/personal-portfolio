@@ -484,3 +484,10 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The residual risk is accepted and documented: the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249. Nothing was deferred from review.
   - The merged branch is deleted.
   - The closure rides in the Story 5.8 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
+
+## Story 5.8: Publish-readiness check for the publish tier
+
+### 2026-11-21: Plan decisions
+
+- **AI proposed**: one pure, synchronous domain function, `checkProjectPublishReadiness(workingCopy, schema = projectPublishSchema)`, in a new `apps/api/src/domain/publish-readiness.ts`, returning `{ ready: true }` or the schema's own issues for the existing `sendValidationProblem` 422; AC3 proven with two schema fixtures (a stricter one requiring `technologies`, and the save tier) instead of module mocking; a short 9.5 handoff in `deferred-work.md`; the Story 5.4 closure as the first, separate `docs(bmad)` commit.
+- **Owner**: decided on 2026-11-21. At invocation: (1) the Story 5.4 closure is approved as the first, separate `docs(bmad)` commit on this story's branch, written only after an explicit commit authorization; (2) scope: no Publish endpoint, Published Revision, lifecycle transition, NDA authorization or confirmation, CMS UI, migration, infrastructure or new schema rule. At plan review: (3) the optional schema parameter is approved as the minimal test seam, with `projectPublishSchema` as the production default and no validator framework, dependency injection or test-only branching; (4) every publish-tier rule comes from the supplied schema, with no duplicated checks and no HTTP, PostgreSQL or authentication dependency; (5) the two AC3 fixtures are approved; (6) the Epic 9 boundary holds, with the handoff stating version check, then readiness on the locked Working Copy, then further business rules; (7) plan approved as `ready-for-dev`, Build and commits only after separate authorization.
