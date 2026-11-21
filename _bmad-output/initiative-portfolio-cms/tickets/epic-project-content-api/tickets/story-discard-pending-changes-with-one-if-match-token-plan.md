@@ -3,7 +3,7 @@ title: 'Discard Pending Changes with one If-Match token'
 type: 'feature'
 ticket: '7'
 created: '2026-11-21'
-status: 'built'
+status: 'done'
 baseline_revision: 'b9fb4066d6f9911784bbdffd91c137fe2af2adc3'
 route: 'full'
 route_source: 'pinned'
@@ -212,6 +212,18 @@ The Owner authorized the Story 5.6 closure commit, the Story 5.7 planning and im
     - A mutation in which the 412 echoes the stale `If-Match` version (`current: expected`) made 19 of the 76 tests fail; the source was restored byte-identical.
     - `lint`, `format:check` and `typecheck` passed.
   - No new tests and no production code change.
+
+**Completion (2026-11-21):**
+- **PR #29** (`story/5-7-discard-pending-changes`; commits `2e8fa19` (Story 5.6 closure), `405d4bd`, `28c72e4`, `cd5bada`, `1396b53`): PR run `44837750811` on head `1396b532e798dde68e62579e9d3c08ef850705f2` passed all seven jobs (Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle).
+- **Independent review of PR #29:** the Owner reviewed head `1396b53` directly on GitHub with no blocking findings. GitHub holds no review objects or comments for PR #29, so this plan is the record. The local build review is in the Review Triage Log below.
+- **Accepted residual risks** (documented in `deferred-work.md`): Review Triage Log rows 4 (the unreproduced 5.6 test failure), 7 (a client that blindly retries with a 412's `ETag`; the CMS must never auto-retry) and 8 (future write paths on an item without a Working Copy must clear the `discarded_at` marker), and the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249.
+- **Merge:** approved by the Owner and merged on 2026-11-20 at 23:40:09 UTC as merge commit `a02cdf804b284d9e93dd74c3ebc46613470ec949` (parents `b9fb4066d6f9911784bbdffd91c137fe2af2adc3`, `1396b532e798dde68e62579e9d3c08ef850705f2`; `feat(api): merge discard of pending project changes (#29)`). The merge tree is identical to head `1396b53`.
+- **`main`:** the `push` run `44838477564` on `a02cdf8` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-21** before the Story 5.4 commits, with `git fetch`, `gh pr view 29`, `gh run view 44837750811` and `gh run view 44838477564`, and `git log -1 --format=%P a02cdf8`.
+- **Owner:** authorized marking Story 5.7 `done` on this evidence (Story 5.4 Owner Decision 1, 2026-11-21). The closure is its own commit in the Story 5.4 PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 

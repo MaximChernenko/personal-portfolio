@@ -451,3 +451,12 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - (10) the unreproduced 5.6 test failure is non-blocking.
 
   The Owner authorized the Story 5.6 closure commit, the 5.7 commits, the push, the PR and CI. Merge and `done` need separate approval after an independent GitHub review.
+
+### 2026-11-21: Completion
+
+- **Owner**: authorized marking Story 5.7 `done` on the recorded evidence:
+  - PR #29 merged as `a02cdf8` on 2026-11-20, with all seven CI jobs successful on the PR (run `44837750811`, head `1396b53`) and on `main` (run `44838477564`).
+  - The independent review, done by the Owner through direct GitHub inspection, found nothing blocking. GitHub holds no review objects for it.
+  - The residual risks are accepted and documented: plan Review Triage Log rows 4, 7 and 8, and the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249.
+  - The merged branch is deleted.
+  - The closure rides in the Story 5.4 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
