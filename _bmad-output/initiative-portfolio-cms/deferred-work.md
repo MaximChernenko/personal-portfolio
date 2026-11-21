@@ -133,3 +133,12 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-discard-pending-changes-with-one-if-match-token-plan.md`
   summary: The 5.6 test "keeps the live revision row's hash across 20 random Saves" failed once during a Story 5.7 mutation run, and its cause is unknown.
   evidence: Story 5.7 review row 4. 0 failures in 30 isolated runs on PostgreSQL 17.12 (0/37 in total). Duplicate UUID segments explain only about 1 in 1,640 runs. To settle it, keep the output of the next failure. A concurrent second Vitest run against the same cluster (the preflight test briefly creates a foreign database) is one untested explanation.
+
+## Story 5.4 (Project list with Content State)
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-project-list-with-content-state-plan.md`
+  summary: The story that owns the public Work index (see "Work index page" above) orders live Projects by PRD-H1 (FR-24) as the Owner interpreted it: Projects with an Owner-authored period before those without; ongoing Projects (no `end`) first; completed Projects by latest end month, then latest start month; Projects without a period by first-publish date, newest first (never shown); a deterministic final tie-break. Period and first-publish date come from the published content, never the CMS Working Copy.
+  evidence: Story 5.4 Owner Decision 3 (2026-11-21, Q2 A and Q3 A). Not built in 5.4: its ticket criterion 2 was amended to the CMS last-saved order (Decision 2), and no public ordering SQL or test was added.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-project-content-api/tickets/story-project-list-with-content-state-plan.md`
+  summary: The CMS Projects list story uses `GET /api/projects` as served: already sorted by last saved (items without a Working Copy last, ties by id), with no `ETag` (open the item to get one). A clean Published Project has `savedAt: null`; the List table shows that as no last-save value and never substitutes another date.
+  evidence: Story 5.4 Owner Decisions 2 and 4 (2026-11-21). The CMS list UI is out of scope for 5.4.

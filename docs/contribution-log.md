@@ -460,3 +460,10 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The residual risks are accepted and documented: plan Review Triage Log rows 4, 7 and 8, and the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249.
   - The merged branch is deleted.
   - The closure rides in the Story 5.4 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
+
+## Story 5.4: Project list with Content State
+
+### 2026-11-21: Plan decisions
+
+- **AI proposed**: `GET …/projects` as one read-only `SELECT` returning the generated `content_state`, the current content's `title` and `savedAt`, with no migration; ordering by the PRD-H1 period rule, as the ticket's criterion 2 then said, while flagging that UX sorts the CMS List table by last saved (Q1, recommended A: keep PRD-H1); an interpretation of "newest first by period" (Q2) and of dated versus undated Projects (Q3); the Working Copy as the source of the title and period (Q4).
+- **Owner**: decided on 2026-11-21 (planning): (1) the Story 5.7 closure is the first, separate `docs(bmad)` commit of this branch, on an explicit commit request; (2) Q1 B, rejecting the AI's recommendation: PRD-H1 governs the public Work index only, so the CMS list sorts by `working_saved_at DESC NULLS LAST, id DESC`, `savedAt` stays `null` without a Working Copy, and ticket criterion 2 is amended; (3) Q2 A and Q3 A approved as the Work index interpretation, handed off in `deferred-work.md` and not built here; (4) Q4 A: the title comes from the current editorial content; (5) one proportionate plan with the Work index SQL, examples and mutation checks removed; (6) plan finalized as `ready-for-dev`, build only after further approval.
