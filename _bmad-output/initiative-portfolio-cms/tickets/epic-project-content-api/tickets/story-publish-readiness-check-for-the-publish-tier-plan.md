@@ -3,7 +3,7 @@ title: 'Publish-readiness check for the publish tier'
 type: 'feature'
 ticket: '8'
 created: '2026-11-21'
-status: 'built'
+status: 'done'
 baseline_revision: '2403d6cca34302a9a062df9e58f9aefff90a3a46'
 route: 'full'
 route_source: 'auto'
@@ -114,6 +114,18 @@ context:
 - Build orchestrator, independently (2026-11-21): the full gate in CI order on PostgreSQL 18.6 on the pre-patch tree, all 14 steps passed (1128 unit tests in 27 files, 342 integration, 6 build, 98 e2e on three engines; `audit:deps` only the known dev-only `minimatch` GHSA-g3hv-75wg-m249), and `pnpm test:integration` on 17.12 (342 passed). The `schema`-ignored mutation reproduced (2 failing tests) and the domain lint block rejected a temporary `fastify` and adapter import; the source was restored byte for byte. After the review patch (a unit test, `eslint.config.mjs` and docs only, none reaching a served page or the database): `build:contracts`, `format:check`, `lint`, `typecheck` and `test` (1128) passed, and a temporary `./../adapters/…` and `kysely` import gave 2 lint errors. Integration and Playwright were not rerun, under CLAUDE.md "Local verification". Story `built`, not `done`.
 - Owner build review (2026-11-22, Decisions 8–10): accepted the implementation as built, the 19 unit tests, both AC3 fixtures, both mutation checks, the review fixes and the recorded verification (Decision 8); accepted the `boundaries/apps/api/domain` ESLint block as a justified deviation, kept narrow, with the dynamic `import()`/`require()` gap non-blocking and no expansion for hypothetical bypasses (Decision 9); asked for the Story 5.8 plan-decisions entry in `docs/contribution-log.md` to use this plan's decision numbers 1–7, including invocation Decision 2, before commit (Decision 10, done; Review Triage Log row 5 resolved). The dev-only `minimatch` advisory stays non-blocking. Authorized the Story 5.4 closure commit, the Story 5.8 commits, the push, the PR and CI; merge and `done` need separate approval after an independent GitHub review.
 - Commit 1 (Story 5.4 closure) was then committed as `83ab6dec65a6b1b4079ac991050a78deb729c4d8`, the first commit on the branch, with the evidence re-checked first (`git fetch`, `gh pr view 30`, `gh run view 44926106099` and `44928728138`, `git log -1 --format=%P 2403d6c`); only its contribution-log hunk was staged, and the `story-5-4-closure-pending` memory and its `MEMORY.md` line were deleted.
+
+**Completion (2026-11-22):**
+- **PR #31** (`story/5-8-publish-readiness-check`; commits `83ab6de` (Story 5.4 closure), `7156432`, `f93cb8d`, `410412a`): PR run `44955306055` on head `410412a285b1c2eb901af7b9b43f530dbf690517` passed all seven jobs (Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle).
+- **Independent review of PR #31:** the Owner reviewed head `410412a` directly on GitHub and approved it with no blocking findings. GitHub holds no review objects or comments for PR #31, so this plan is the record. The local build review is in the Review Triage Log below.
+- **Accepted residual risks:** the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249, and the domain ESLint rule's dynamic `import()`/`require()` gap (Owner Decision 9). The `deferred-work.md` entry for this story is a handoff to 9.5 (Owner Decision 6), not a residual risk.
+- **Merge:** approved by the Owner and merged on 2026-11-21 at 22:17:03 UTC as merge commit `04e7c16fb750d061ccb264e5c27fccad76b922c3` (parents `2403d6cca34302a9a062df9e58f9aefff90a3a46`, `410412a285b1c2eb901af7b9b43f530dbf690517`; `feat(api): merge publish-readiness check for project working copies (#31)`). The merge tree is identical to head `410412a` (`3ce9f5c`).
+- **`main`:** the `push` run `44955939226` on `04e7c16` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-22** before the Story 5.9 commits, with `git fetch`, `gh pr view 31`, `gh run view 44955306055` and `gh run view 44955939226`, and `git log -1 --format=%P 04e7c16`.
+- **Owner:** authorized marking Story 5.8 `done` on this evidence (Story 5.9 Owner Decision 1, 2026-11-22). The closure is its own commit in the Story 5.9 PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
