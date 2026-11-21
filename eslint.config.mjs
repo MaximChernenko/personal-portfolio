@@ -179,5 +179,30 @@ export default defineConfig([
     },
   },
   ...Object.keys(UNITS).map(boundaryConfig),
+  // The API's domain core is framework-free (architecture layer table): its
+  // source imports only `@portfolio/contracts` and the domain directory
+  // itself; a specifier with a `..` segment is refused. This replaces, and is
+  // stricter than, the apps/api package-name patterns above. It checks static
+  // imports only: dynamic import() and require() are not limited to this set.
+  {
+    name: "boundaries/apps/api/domain",
+    files: [`apps/api/src/domain/${SOURCE_FILES}`],
+    ignores: ["**/*.test.*"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(?!@portfolio/contracts$|\\./|#api/domain/)|(^|/)\\.\\.(/|$)",
+              message:
+                "The domain core imports only @portfolio/contracts and the domain directory.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ]);
