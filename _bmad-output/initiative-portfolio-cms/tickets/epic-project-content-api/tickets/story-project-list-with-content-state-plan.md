@@ -3,7 +3,7 @@ title: 'Project list with Content State'
 type: 'feature'
 ticket: '4'
 created: '2026-11-21'
-status: 'built'
+status: 'done'
 baseline_revision: 'a02cdf804b284d9e93dd74c3ebc46613470ec949'
 route: 'full'
 route_source: 'pinned'
@@ -113,6 +113,18 @@ context:
 - `bmad-build` quick review (2026-11-21): one finding, patched (Review Triage Log); no code finding. Story `built`, not `done`.
 - Owner build review (2026-11-21): accepted the Build report, the verification and the test-count correction; the dev-only `minimatch` advisory stays acknowledged and non-blocking, with no dependency change. Authorized the Story 5.7 closure commit, the Story 5.4 commits, the push, the PR and CI; merge and `done` need separate approval after an independent GitHub review.
 - Commit 1 (Story 5.7 closure) was then committed as `389edff50fd9d342b34c36d70f0469e7217a6e56`, the first commit on the branch, with the evidence re-checked first (`git fetch`, `gh pr view 29`, `gh run view 44837750811` and `44838477564`, `git log -1 --format=%P a02cdf8`); the `story-5-7-closure-pending` memory and its `MEMORY.md` line were deleted.
+
+**Completion (2026-11-21):**
+- **PR #30** (`story/5-4-project-list-with-content-state`; commits `389edff` (Story 5.7 closure), `5cf8c4b`, `1fb943a`, `d9bd18e`, `d615d86`): PR run `44926106099` on head `d615d868ed684653b9a358fed1b939994bbf59cc` passed all seven jobs (Checks, Tokens, Browser and accessibility, Secret scan, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle).
+- **Independent review of PR #30:** the Owner reviewed head `d615d86` directly on GitHub and approved it with no blocking findings. GitHub holds no review objects or comments for PR #30, so this plan is the record. The local build review is in the Review Triage Log below.
+- **Accepted residual risks:** the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249. Nothing was deferred from review; the `deferred-work.md` entries for this story are handoffs (Owner Decisions 2 and 3), not residual risks.
+- **Merge:** approved by the Owner and merged on 2026-11-21 at 17:11:58 UTC as merge commit `2403d6cca34302a9a062df9e58f9aefff90a3a46` (parents `a02cdf804b284d9e93dd74c3ebc46613470ec949`, `d615d868ed684653b9a358fed1b939994bbf59cc`; `feat(api): merge project list with content state (#30)`). The merge tree is identical to head `d615d86`.
+- **`main`:** the `push` run `44928728138` on `2403d6c` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-22** before the Story 5.8 commits, with `git fetch`, `gh pr view 30`, `gh run view 44926106099` and `gh run view 44928728138`, and `git log -1 --format=%P 2403d6c`.
+- **Owner:** authorized marking Story 5.4 `done` on this evidence (Story 5.8 Owner Decision 1, 2026-11-21). The closure is its own commit in the Story 5.8 PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 
