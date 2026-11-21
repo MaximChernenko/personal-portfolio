@@ -4,9 +4,12 @@ import {
   CONTENT_STATES,
   type ContentState,
   type ProjectItem,
+  type ProjectListItem,
   contentItemIdSchema,
   contentStateSchema,
   projectItemSchema,
+  projectListItemSchema,
+  projectListSchema,
   savedAtSchema,
 } from "./content-item.js";
 import type { ProjectBody, ProjectGovernance } from "./project.js";
@@ -128,5 +131,66 @@ describe("projectItemSchema", () => {
     ],
   ])("rejects %s", (_name, value) => {
     expect(projectItemSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("projectListItemSchema", () => {
+  const row = {
+    id: "7",
+    contentState: "published_with_pending_changes",
+    title: { en: "Portfolio CMS", uk: "Портфоліо 🚀" },
+    savedAt: "2026-11-19T10:15:30.123Z",
+  } as const;
+
+  it("accepts a row and returns it unchanged", () => {
+    expect(projectListItemSchema.parse(row)).toEqual(row);
+    expectTypeOf<ProjectListItem["title"]>().toEqualTypeOf<
+      ProjectBody["title"]
+    >();
+    expectTypeOf<ProjectListItem["savedAt"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("accepts a null savedAt (an item without a Working Copy)", () => {
+    const published = { ...row, contentState: "published", savedAt: null };
+    expect(projectListItemSchema.parse(published)).toEqual(published);
+  });
+
+  it("accepts a row without a title (an incomplete Draft)", () => {
+    const untitled = {
+      id: row.id,
+      contentState: "draft",
+      savedAt: row.savedAt,
+    } as const;
+    expect(projectListItemSchema.parse(untitled)).toEqual(untitled);
+  });
+
+  it.each([
+    ["a numeric id", { ...row, id: 7 }],
+    ["an unknown state", { ...row, contentState: "pending" }],
+    ["an unknown member", { ...row, etag: '"x"' }],
+    ["a body", { ...row, body: { title: { en: "x" } } }],
+    ["an unknown locale", { ...row, title: { de: "x" } }],
+    ["an empty title", { ...row, title: { en: "" } }],
+    ["a missing savedAt", { ...row, savedAt: undefined }],
+    [
+      "a savedAt with an offset",
+      { ...row, savedAt: "2026-11-19T12:15:30.123+02:00" },
+    ],
+  ])("rejects %s", (_name, value) => {
+    expect(projectListItemSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("projectListSchema", () => {
+  it("accepts an empty list", () => {
+    expect(projectListSchema.parse({ items: [] })).toEqual({ items: [] });
+  });
+
+  it.each([
+    ["a missing items", {}],
+    ["an unknown member", { items: [], next: null }],
+    ["an invalid row", { items: [{ id: "1" }] }],
+  ])("rejects %s", (_name, value) => {
+    expect(projectListSchema.safeParse(value).success).toBe(false);
   });
 });
