@@ -475,3 +475,12 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `listProjects` in `application/projects.ts`: the plan's single read-only statement over `content_item ⋈ project ⟕ live published_revision`, only the current content's `title` extracted in SQL, ordered `working_saved_at DESC NULLS LAST, id DESC`; rows mapped field by field, `content_state` parsed as stored, `savedAt` from `working_saved_at` or `null`, an unknown schema version a 500 as in Read. `GET /projects` registered as `owner` in production and `public` in the test root; route-policy list and protected count (10 → 12) updated. README "List (owner)" bullet.
   - New `project-list.integration.test.ts` (10 tests, a fresh database per test, every matrix row). Two mutation checks recorded in the plan, each failing matching tests. Full local gate in CI order on PostgreSQL 18.6 and the integration suite on 17.12 passed on the final tree (342 integration tests). Not committed during the build; the Story 5.7 closure (Commit 1) was skipped because no commit was requested. Remote CI runs on the PR. `bmad-build` quick review: one finding (the contract-test count, corrected to 15), no code defect.
 - **Owner**: on 2026-11-21, after the build review, accepted the implementation, the PostgreSQL 18.6 and 17.12 results, the 15 contract and 10 integration tests, both mutation checks, the quick review and the test-count correction; the dev-only `minimatch` advisory stays acknowledged and non-blocking, with no dependency change. Authorized the Story 5.7 closure commit (committed first, as `389edff`), the Story 5.4 commits, the push, the PR and CI. Merge and `done` need separate approval after an independent GitHub review.
+
+### 2026-11-21: Completion
+
+- **Owner**: authorized marking Story 5.4 `done` on the recorded evidence:
+  - PR #30 merged as `2403d6c` on 2026-11-21, with all seven CI jobs successful on the PR (run `44926106099`, head `d615d86`) and on `main` (run `44928728138`).
+  - The independent review, done by the Owner through direct GitHub inspection, approved the PR with no blocking findings. GitHub holds no review objects for it.
+  - The residual risk is accepted and documented: the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249. Nothing was deferred from review.
+  - The merged branch is deleted.
+  - The closure rides in the Story 5.8 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
