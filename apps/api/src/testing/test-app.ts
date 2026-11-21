@@ -146,6 +146,7 @@ function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
     const handlers = projectHandlers({ database });
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "public" } }, handlers.create);
+    app.get("/projects", { config: { policy: "public" } }, handlers.list);
     app.get("/projects/:id", { config: { policy: "public" } }, handlers.read);
     app.put("/projects/:id", { config: { policy: "public" } }, handlers.save);
     app.post(

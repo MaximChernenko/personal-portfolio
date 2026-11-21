@@ -67,3 +67,33 @@ export const projectItemSchema = z.strictObject({
 });
 
 export type ProjectItem = z.infer<typeof projectItemSchema>;
+
+/**
+ * One row of the CMS Project list (story 5.4): the item's id, its Content
+ * State as the database generates it, the title of its current editorial
+ * content (the Working Copy when present, else the live revision, as a Read
+ * returns it; the key is absent when that body has no title) and `savedAt`,
+ * with the same meaning as a Read's: `null` only for an item without a
+ * Working Copy, never a stand-in timestamp. No version travels here: the
+ * editor reads the item for its ETag.
+ */
+export const projectListItemSchema = z.strictObject({
+  id: contentItemIdSchema,
+  contentState: contentStateSchema,
+  title: projectBodySchema.shape.title,
+  savedAt: savedAtSchema.nullable(),
+});
+
+export type ProjectListItem = z.infer<typeof projectListItemSchema>;
+
+/**
+ * Every Project, last saved first: `savedAt` newest first with the items
+ * without a Working Copy (`savedAt: null`) after all others, then the higher
+ * id first (the database orders on microseconds, so two items may show the
+ * same millisecond `savedAt`). No pagination, filter or sorting option.
+ */
+export const projectListSchema = z.strictObject({
+  items: z.array(projectListItemSchema),
+});
+
+export type ProjectList = z.infer<typeof projectListSchema>;

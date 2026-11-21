@@ -1,17 +1,19 @@
 // Project routes: create a Draft Project and read a Project (story 5.2), Save
-// it (story 5.3) in any Content State (story 5.6), and Discard its Pending
-// Changes (story 5.7). Production registers
-// them as `owner` under `/api`, so until authentication exists (epic 7) the
-// guard answers every request with 401 before any lookup. The test root
-// registers the same handlers as `public` under `/__test`.
+// it (story 5.3) in any Content State (story 5.6), Discard its Pending
+// Changes (story 5.7), and list every Project (story 5.4). Production
+// registers them as `owner` under `/api`, so until authentication exists
+// (epic 7) the guard answers every request with 401 before any lookup. The
+// test root registers the same handlers as `public` under `/__test`.
 //
 // Validation runs before any database call: a rejected request opens no
-// connection. Responses carry the item, its Content State from the database
-// and a strong ETag; nothing here logs a body or stored content.
+// connection. Item responses carry the item, its Content State from the
+// database and a strong ETag; the list carries no ETag. Nothing here logs a
+// body or stored content.
 import {
   contentItemIdSchema,
   projectSaveSchema,
   type ProjectItem,
+  type ProjectList,
 } from "@portfolio/contracts";
 import type {
   FastifyInstance,
@@ -23,6 +25,7 @@ import {
   createDraftProject,
   discardProject,
   findProject,
+  listProjects,
   saveProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
@@ -41,6 +44,13 @@ export interface ProjectDeps {
 export interface ProjectHandlers {
   /** `POST …/projects`: 201 with `Location`, or 422 with field errors. */
   readonly create: RouteHandlerMethod;
+  /**
+   * `GET …/projects`: 200 with every Project's id, Content State, current
+   * title and `savedAt`, last saved first (`savedAt: null` last, then the
+   * higher id first); no `ETag`, no query parameters read. 500 when an item's
+   * content has an unknown schema version (root error handler).
+   */
+  readonly list: RouteHandlerMethod;
   /**
    * `GET …/projects/:id`: 200 with the Working Copy, or the live revision
    * with `savedAt: null` when there is none; 404 for a missing or malformed id.
@@ -94,6 +104,10 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
       const record = await createDraftProject(database.db, parsed.data);
       reply.header("location", `${request.routeOptions.url}/${record.id}`);
       return sendItem(reply, 201, record);
+    },
+    list: async (_request, reply) => {
+      const list: ProjectList = { items: await listProjects(database.db) };
+      return reply.code(200).header("cache-control", "no-store").send(list);
     },
     read: async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -176,14 +190,15 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
 }
 
 /**
- * `POST /projects`, `GET /projects/:id` (with `HEAD`), `PUT /projects/:id`
- * and `POST /projects/:id/discard`, as `owner`.
+ * `POST /projects`, `GET /projects` and `GET /projects/:id` (each with
+ * `HEAD`), `PUT /projects/:id` and `POST /projects/:id/discard`, as `owner`.
  */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
   return async (app) => {
     const handlers = projectHandlers(deps);
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "owner" } }, handlers.create);
+    app.get("/projects", { config: { policy: "owner" } }, handlers.list);
     app.get("/projects/:id", { config: { policy: "owner" } }, handlers.read);
     app.put("/projects/:id", { config: { policy: "owner" } }, handlers.save);
     app.post(

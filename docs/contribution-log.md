@@ -451,3 +451,27 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - (10) the unreproduced 5.6 test failure is non-blocking.
 
   The Owner authorized the Story 5.6 closure commit, the 5.7 commits, the push, the PR and CI. Merge and `done` need separate approval after an independent GitHub review.
+
+### 2026-11-21: Completion
+
+- **Owner**: authorized marking Story 5.7 `done` on the recorded evidence:
+  - PR #29 merged as `a02cdf8` on 2026-11-20, with all seven CI jobs successful on the PR (run `44837750811`, head `1396b53`) and on `main` (run `44838477564`).
+  - The independent review, done by the Owner through direct GitHub inspection, found nothing blocking. GitHub holds no review objects for it.
+  - The residual risks are accepted and documented: plan Review Triage Log rows 4, 7 and 8, and the pre-existing dev-only `minimatch` advisory GHSA-g3hv-75wg-m249.
+  - The merged branch is deleted.
+  - The closure rides in the Story 5.4 PR as its own commit, as the CLAUDE.md Branches rule allows. The implementation entry above keeps its recorded status. Owner effort hours: not reported.
+
+## Story 5.4: Project list with Content State
+
+### 2026-11-21: Plan decisions
+
+- **AI proposed**: `GET …/projects` as one read-only `SELECT` returning the generated `content_state`, the current content's `title` and `savedAt`, with no migration; ordering by the PRD-H1 period rule, as the ticket's criterion 2 then said, while flagging that UX sorts the CMS List table by last saved (Q1, recommended A: keep PRD-H1); an interpretation of "newest first by period" (Q2) and of dated versus undated Projects (Q3); the Working Copy as the source of the title and period (Q4).
+- **Owner**: decided on 2026-11-21 (planning): (1) the Story 5.7 closure is the first, separate `docs(bmad)` commit of this branch, on an explicit commit request; (2) Q1 B, rejecting the AI's recommendation: PRD-H1 governs the public Work index only, so the CMS list sorts by `working_saved_at DESC NULLS LAST, id DESC`, `savedAt` stays `null` without a Working Copy, and ticket criterion 2 is amended; (3) Q2 A and Q3 A approved as the Work index interpretation, handed off in `deferred-work.md` and not built here; (4) Q4 A: the title comes from the current editorial content; (5) one proportionate plan with the Work index SQL, examples and mutation checks removed; (6) plan finalized as `ready-for-dev`, build only after further approval.
+
+### 2026-11-21: Project list (implementation)
+
+- **AI proposed**:
+  - `projectListItemSchema` and `projectListSchema` in `packages/contracts` (strict; `title` reuses the body's title schema and is optional; `savedAt` nullable), with 15 contract tests.
+  - `listProjects` in `application/projects.ts`: the plan's single read-only statement over `content_item ⋈ project ⟕ live published_revision`, only the current content's `title` extracted in SQL, ordered `working_saved_at DESC NULLS LAST, id DESC`; rows mapped field by field, `content_state` parsed as stored, `savedAt` from `working_saved_at` or `null`, an unknown schema version a 500 as in Read. `GET /projects` registered as `owner` in production and `public` in the test root; route-policy list and protected count (10 → 12) updated. README "List (owner)" bullet.
+  - New `project-list.integration.test.ts` (10 tests, a fresh database per test, every matrix row). Two mutation checks recorded in the plan, each failing matching tests. Full local gate in CI order on PostgreSQL 18.6 and the integration suite on 17.12 passed on the final tree (342 integration tests). Not committed during the build; the Story 5.7 closure (Commit 1) was skipped because no commit was requested. Remote CI runs on the PR. `bmad-build` quick review: one finding (the contract-test count, corrected to 15), no code defect.
+- **Owner**: on 2026-11-21, after the build review, accepted the implementation, the PostgreSQL 18.6 and 17.12 results, the 15 contract and 10 integration tests, both mutation checks, the quick review and the test-count correction; the dev-only `minimatch` advisory stays acknowledged and non-blocking, with no dependency change. Authorized the Story 5.7 closure commit (committed first, as `389edff`), the Story 5.4 commits, the push, the PR and CI. Merge and `done` need separate approval after an independent GitHub review.

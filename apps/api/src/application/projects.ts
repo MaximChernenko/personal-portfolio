@@ -1,6 +1,6 @@
 // Project create and read (story 5.2), Save (story 5.3; on every Content
-// State since story 5.6) and Discard (story 5.7; AD-3, AD-4, AD-5). Queries
-// run as portfolio_api.
+// State since story 5.6), Discard (story 5.7) and the list (story 5.4; AD-3,
+// AD-4, AD-5). Queries run as portfolio_api.
 // Content State is only ever read from the generated `content_state` column,
 // and stored content is returned as stored, never re-validated: a rule
 // tightened later must not make an existing item unreadable. The live revision
@@ -12,6 +12,7 @@ import {
   contentStateSchema,
   type ContentState,
   type ProjectBody,
+  type ProjectListItem,
   type ProjectGovernance,
   type ProjectSave,
 } from "@portfolio/contracts";
@@ -214,6 +215,75 @@ export async function findProject(
     .where("content_item.id", "=", id)
     .executeTakeFirst();
   return row === undefined ? undefined : toRecord(row);
+}
+
+/** One row of the Project list: `ProjectListItem`, as the API sends it. */
+export type ProjectListRecord = ProjectListItem;
+
+/**
+ * Every Project in one read-only statement (one snapshot, no transaction or
+ * lock), last saved first: `working_saved_at` newest first, the items without
+ * a Working Copy (clean Published items, `savedAt: null`) after all others,
+ * then the higher id first. PostgreSQL orders on microseconds, so the
+ * millisecond `savedAt` of two neighbours may be equal; `id DESC` settles
+ * exact ties.
+ *
+ * Each row carries the generated `content_state` as stored and only the
+ * `title` of its current editorial content (the Working Copy when present,
+ * else the current live revision, as `findProject` reads it); the bodies
+ * themselves never leave the database. A row whose current content has a
+ * schema version this code does not know throws `UnreadableProjectError`, as
+ * a Read does.
+ */
+export async function listProjects(
+  db: Kysely<DB>,
+): Promise<ProjectListRecord[]> {
+  const rows = await db
+    .selectFrom("content_item")
+    .innerJoin("project", "project.item_id", "content_item.id")
+    .leftJoin("published_revision", (join) =>
+      join
+        .onRef("published_revision.id", "=", "content_item.live_revision_id")
+        .onRef("published_revision.item_id", "=", "content_item.id"),
+    )
+    .select((eb) => [
+      "content_item.id",
+      "content_item.content_state",
+      "content_item.working_saved_at",
+      eb
+        .case()
+        .when("content_item.working_body", "is not", null)
+        .then(eb.ref("content_item.working_schema_version"))
+        .else(eb.ref("published_revision.schema_version"))
+        .end()
+        .as("schema_version"),
+      sql<Json | null>`CASE WHEN ${eb.ref("content_item.working_body")} IS NOT NULL
+        THEN ${eb.ref("content_item.working_body")}
+        ELSE ${eb.ref("published_revision.body")} END -> 'title'`.as("title"),
+    ])
+    .orderBy("content_item.working_saved_at", (ob) => ob.desc().nullsLast())
+    .orderBy("content_item.id", "desc")
+    .execute();
+  return rows.map((row) => {
+    if (row.schema_version === null) {
+      // content_item_working_copy_whole: no Working Copy and no live revision.
+      throw new UnreadableProjectError("no Working Copy or live revision");
+    }
+    if (row.schema_version !== PROJECT_BODY_SCHEMA_VERSION) {
+      throw new UnreadableProjectError("unknown schema version");
+    }
+    return {
+      id: row.id,
+      contentState: contentStateSchema.parse(row.content_state),
+      // Stored as validated at save or publish time; deliberately not
+      // re-validated. Absent, not null, when the body has no title.
+      ...(row.title === null
+        ? {}
+        : { title: row.title as ProjectBody["title"] }),
+      savedAt:
+        row.working_saved_at === null ? null : toSavedAt(row.working_saved_at),
+    };
+  });
 }
 
 /** The two halves of an item's ETag. */

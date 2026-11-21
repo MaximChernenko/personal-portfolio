@@ -3,9 +3,13 @@ export {
   CONTENT_STATES,
   type ContentState,
   type ProjectItem,
+  type ProjectList,
+  type ProjectListItem,
   contentItemIdSchema,
   contentStateSchema,
   projectItemSchema,
+  projectListItemSchema,
+  projectListSchema,
   savedAtSchema,
 } from "./content-item.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
