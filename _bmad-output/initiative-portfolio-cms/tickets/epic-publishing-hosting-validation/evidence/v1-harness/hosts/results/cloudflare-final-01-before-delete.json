@@ -1,0 +1,925 @@
+{
+  "label": "cloudflare-final-01-before-delete",
+  "evidenceClass": "pending review",
+  "requests": 56,
+  "mixes": [
+    {
+      "iteration": 0,
+      "host": "<site>",
+      "path": "/en/work/b/",
+      "html": "v1-R2",
+      "version": "v1-R3"
+    }
+  ],
+  "rows": [
+    {
+      "at": "2026-11-25T22:06:29.198Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.311Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.472Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.509Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.555Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.587Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.633Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.671Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.707Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.821Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.932Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:29.973Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.009Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.064Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.101Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.133Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.194Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.308Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.426Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.470Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.506Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.583Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.665Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.710Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.760Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:30.884Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.003Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.052Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.101Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.150Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.185Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.238Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.281Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.365Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.466Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.506Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.551Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.581Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.626Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.663Z",
+      "iteration": 0,
+      "host": "<deploy-R2-REDEPLOY>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.698Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.832Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:31.949Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.002Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.032Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.071Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.099Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/x",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.143Z",
+      "iteration": 0,
+      "host": "<deploy-R3-A>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 302,
+      "headers": {
+        "content-type": "text/html; charset=UTF-8",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "www-authenticate": "Cloudflare-Access"
+      },
+      "location": "<external-host>/…"
+    },
+    {
+      "at": "2026-11-25T22:06:32.225Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "version": {
+        "release": "R3",
+        "contentVersion": 3,
+        "buildId": "v1-R3"
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:32.390Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 704,
+        "sha256": "N7oeV/D9VdNnSTl8XNeqYORhITCrqH7ofryFa0Rnwq0=",
+        "policies": 1,
+        "scriptSrc": true,
+        "hashes": 9,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:32.513Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, s-maxage=604800",
+        "age": "6167",
+        "cf-cache-status": "HIT",
+        "x-robots-tag": "noindex",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:32.679Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, s-maxage=604800",
+        "age": "6167",
+        "cf-cache-status": "HIT",
+        "x-robots-tag": "noindex",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:32.723Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:32.845Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:33.134Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T22:06:33.244Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    }
+  ]
+}

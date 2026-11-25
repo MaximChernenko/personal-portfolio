@@ -1,0 +1,4648 @@
+{
+  "evidenceClass": "LOCAL",
+  "note": "Local static server emulating documented host behaviour; says nothing about host-delivered headers.",
+  "run": "2026-11-24",
+  "versions": {
+    "node": "v26.13.0",
+    "next": "16.4.5",
+    "playwright": "1.65.0"
+  },
+  "hostLimits": {
+    "readDate": "2026-11-24",
+    "cloudflare-pages": {
+      "maxHeaderRules": 100,
+      "maxHeaderLineChars": 2000,
+      "merge": "all matching rules apply; a header applied twice is joined with a comma",
+      "sources": [
+        "https://developers.cloudflare.com/pages/configuration/headers/",
+        "https://developers.cloudflare.com/pages/platform/limits/"
+      ]
+    },
+    "netlify": {
+      "maxHeaderRules": null,
+      "maxHeaderLineChars": null,
+      "merge": "not documented for several matching rules; repeated names within a rule are concatenated into one header",
+      "sources": [
+        "https://docs.netlify.com/manage/routing/headers/"
+      ]
+    }
+  },
+  "options": {
+    "none": {
+      "label": "control: no CSP",
+      "expected": "clean",
+      "generated": {
+        "option": "none",
+        "source": "R1",
+        "delivery": "none",
+        "pages": [
+          {
+            "file": "404.html",
+            "path": null,
+            "inlineScripts": 8,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "404/index.html",
+            "path": "/404/",
+            "inlineScripts": 8,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "_not-found/index.html",
+            "path": "/_not-found/",
+            "inlineScripts": 8,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/index.html",
+            "path": "/en/",
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/work/a/index.html",
+            "path": "/en/work/a/",
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/work/b/index.html",
+            "path": "/en/work/b/",
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "index.html",
+            "path": "/",
+            "inlineScripts": 8,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/index.html",
+            "path": "/uk/",
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          }
+        ],
+        "headersFile": {
+          "bytes": 1044,
+          "rules": 2,
+          "maxLineChars": 60
+        },
+        "limits": {
+          "cloudflare-pages": {
+            "rules": 2,
+            "maxHeaderRules": 100,
+            "rulesWithinLimit": true,
+            "maxLineChars": 60,
+            "maxHeaderLineChars": 2000,
+            "lineWithinLimit": true
+          },
+          "netlify": {
+            "rules": 2,
+            "maxHeaderRules": null,
+            "rulesWithinLimit": "undocumented",
+            "maxLineChars": 60,
+            "maxHeaderLineChars": null,
+            "lineWithinLimit": "undocumented"
+          }
+        }
+      },
+      "engines": {
+        "chromium": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "none",
+              "/en/": "none",
+              "/uk/": "none",
+              "/en/work/a/": "none",
+              "/en/work/b/": "none",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.300000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.300000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.099999997764826,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.199999999254942,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "firefox": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "none",
+              "/en/": "none",
+              "/uk/": "none",
+              "/en/work/a/": "none",
+              "/en/work/b/": "none",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 54,
+              "fcp": 73,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 25,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 25,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 23,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 12,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "webkit": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "none",
+              "/en/": "none",
+              "/uk/": "none",
+              "/en/work/a/": "none",
+              "/en/work/b/": "none",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 16,
+              "fcp": 98,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 14,
+              "fcp": 17,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 0,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        }
+      }
+    },
+    "A": {
+      "label": "per-page hash CSP in headers",
+      "expected": "clean",
+      "generated": {
+        "option": "A",
+        "source": "R1",
+        "delivery": "header-per-page",
+        "pages": [
+          {
+            "file": "404.html",
+            "path": null,
+            "inlineScripts": 8,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "404/index.html",
+            "path": "/404/",
+            "inlineScripts": 8,
+            "scriptPolicy": "header",
+            "policyChars": 626
+          },
+          {
+            "file": "_not-found/index.html",
+            "path": "/_not-found/",
+            "inlineScripts": 8,
+            "scriptPolicy": "header",
+            "policyChars": 626
+          },
+          {
+            "file": "en/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/index.html",
+            "path": "/en/",
+            "inlineScripts": 9,
+            "scriptPolicy": "header",
+            "policyChars": 680
+          },
+          {
+            "file": "en/work/a/index.html",
+            "path": "/en/work/a/",
+            "inlineScripts": 9,
+            "scriptPolicy": "header",
+            "policyChars": 680
+          },
+          {
+            "file": "en/work/b/index.html",
+            "path": "/en/work/b/",
+            "inlineScripts": 9,
+            "scriptPolicy": "header",
+            "policyChars": 680
+          },
+          {
+            "file": "index.html",
+            "path": "/",
+            "inlineScripts": 8,
+            "scriptPolicy": "header",
+            "policyChars": 626
+          },
+          {
+            "file": "uk/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/index.html",
+            "path": "/uk/",
+            "inlineScripts": 9,
+            "scriptPolicy": "header",
+            "policyChars": 680
+          }
+        ],
+        "headersFile": {
+          "bytes": 5951,
+          "rules": 10,
+          "maxLineChars": 705
+        },
+        "limits": {
+          "cloudflare-pages": {
+            "rules": 10,
+            "maxHeaderRules": 100,
+            "rulesWithinLimit": true,
+            "maxLineChars": 705,
+            "maxHeaderLineChars": 2000,
+            "lineWithinLimit": true
+          },
+          "netlify": {
+            "rules": 10,
+            "maxHeaderRules": null,
+            "rulesWithinLimit": "undocumented",
+            "maxLineChars": 705,
+            "maxHeaderLineChars": null,
+            "lineWithinLimit": "undocumented"
+          }
+        }
+      },
+      "engines": {
+        "chromium": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 650,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.199999999254942,
+              "fcp": 16,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.100000001490116,
+              "fcp": 16,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.300000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.400000002235174,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.100000001490116,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.399999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.100000001490116,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.199999999254942,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "firefox": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 650,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 20,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 20,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 19,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 31,
+              "fcp": 45,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 17,
+              "fcp": 27,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "webkit": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 650,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 704,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 11,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 8,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        }
+      }
+    },
+    "B": {
+      "label": "early meta CSP (hashes)",
+      "expected": "clean",
+      "generated": {
+        "option": "B",
+        "source": "R1",
+        "delivery": "meta",
+        "pages": [
+          {
+            "file": "404.html",
+            "path": null,
+            "inlineScripts": 8,
+            "scriptPolicy": "meta",
+            "policyChars": 602
+          },
+          {
+            "file": "404/index.html",
+            "path": "/404/",
+            "inlineScripts": 8,
+            "scriptPolicy": "meta",
+            "policyChars": 602
+          },
+          {
+            "file": "_not-found/index.html",
+            "path": "/_not-found/",
+            "inlineScripts": 8,
+            "scriptPolicy": "meta",
+            "policyChars": 602
+          },
+          {
+            "file": "en/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          },
+          {
+            "file": "en/index.html",
+            "path": "/en/",
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          },
+          {
+            "file": "en/work/a/index.html",
+            "path": "/en/work/a/",
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          },
+          {
+            "file": "en/work/b/index.html",
+            "path": "/en/work/b/",
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          },
+          {
+            "file": "index.html",
+            "path": "/",
+            "inlineScripts": 8,
+            "scriptPolicy": "meta",
+            "policyChars": 602
+          },
+          {
+            "file": "uk/404.html",
+            "path": null,
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          },
+          {
+            "file": "uk/index.html",
+            "path": "/uk/",
+            "inlineScripts": 9,
+            "scriptPolicy": "meta",
+            "policyChars": 656
+          }
+        ],
+        "headersFile": {
+          "bytes": 1095,
+          "rules": 3,
+          "maxLineChars": 60
+        },
+        "limits": {
+          "cloudflare-pages": {
+            "rules": 3,
+            "maxHeaderRules": 100,
+            "rulesWithinLimit": true,
+            "maxLineChars": 60,
+            "maxHeaderLineChars": 2000,
+            "lineWithinLimit": true
+          },
+          "netlify": {
+            "rules": 3,
+            "maxHeaderRules": null,
+            "rulesWithinLimit": "undocumented",
+            "maxLineChars": 60,
+            "maxHeaderLineChars": null,
+            "lineWithinLimit": "undocumented"
+          }
+        }
+      },
+      "engines": {
+        "chromium": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "meta",
+              "/en/": "meta",
+              "/uk/": "meta",
+              "/en/work/a/": "meta",
+              "/en/work/b/": "meta",
+              "/en/x": "meta",
+              "/uk/x": "meta",
+              "/x": "meta"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7.200000002980232,
+              "fcp": 16,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.099999997764826,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.800000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.5,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.199999999254942,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.900000002235174,
+              "fcp": 16,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6.299999997019768,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "firefox": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "meta",
+              "/en/": "meta",
+              "/uk/": "meta",
+              "/en/work/a/": "meta",
+              "/en/work/b/": "meta",
+              "/en/x": "meta",
+              "/uk/x": "meta",
+              "/x": "meta"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 25,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 20,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 19,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 18,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 23,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 12,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "webkit": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "meta",
+              "/en/": "meta",
+              "/uk/": "meta",
+              "/en/work/a/": "meta",
+              "/en/work/b/": "meta",
+              "/en/x": "meta",
+              "/uk/x": "meta",
+              "/x": "meta"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 10,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 656,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 9,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "meta",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 602,
+              "metaBeforeScripts": true,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 8,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        }
+      }
+    },
+    "C": {
+      "label": "externalized head scripts + per-page hash header",
+      "expected": "clean",
+      "generated": {
+        "option": "C",
+        "source": "R1-external",
+        "delivery": "header-per-page",
+        "pages": [
+          {
+            "file": "404.html",
+            "path": null,
+            "inlineScripts": 6,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "404/index.html",
+            "path": "/404/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header",
+            "policyChars": 518
+          },
+          {
+            "file": "_not-found/index.html",
+            "path": "/_not-found/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header",
+            "policyChars": 518
+          },
+          {
+            "file": "en/404.html",
+            "path": null,
+            "inlineScripts": 7,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "en/index.html",
+            "path": "/en/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header",
+            "policyChars": 572
+          },
+          {
+            "file": "en/work/a/index.html",
+            "path": "/en/work/a/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header",
+            "policyChars": 572
+          },
+          {
+            "file": "en/work/b/index.html",
+            "path": "/en/work/b/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header",
+            "policyChars": 572
+          },
+          {
+            "file": "index.html",
+            "path": "/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header",
+            "policyChars": 518
+          },
+          {
+            "file": "uk/404.html",
+            "path": null,
+            "inlineScripts": 7,
+            "scriptPolicy": "none",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/index.html",
+            "path": "/uk/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header",
+            "policyChars": 572
+          }
+        ],
+        "headersFile": {
+          "bytes": 5195,
+          "rules": 10,
+          "maxLineChars": 597
+        },
+        "limits": {
+          "cloudflare-pages": {
+            "rules": 10,
+            "maxHeaderRules": 100,
+            "rulesWithinLimit": true,
+            "maxLineChars": 597,
+            "maxHeaderLineChars": 2000,
+            "lineWithinLimit": true
+          },
+          "netlify": {
+            "rules": 10,
+            "maxHeaderRules": null,
+            "rulesWithinLimit": "undocumented",
+            "maxLineChars": 597,
+            "maxHeaderLineChars": null,
+            "lineWithinLimit": "undocumented"
+          }
+        }
+      },
+      "engines": {
+        "chromium": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 542,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.900000002235174,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.399999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.699999999254942,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.399999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.800000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.400000002235174,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.300000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 5.399999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "firefox": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 542,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 14,
+              "fcp": 27,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 37,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 12,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 26,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 35,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 27,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        },
+        "webkit": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 0,
+            "violatedDirectives": [],
+            "themePrePaint": 8,
+            "hydrated": 8,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "none",
+              "/uk/x": "none",
+              "/x": "none"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": true,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 542,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 23,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 596,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 10,
+              "fcp": 24,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 23,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "none",
+              "headerPolicyChars": 22,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [],
+              "consoleCsp": [],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 22,
+              "localeScriptRan": true,
+              "hydrated": true,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": true,
+              "violations": [],
+              "consoleCsp": []
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [],
+              "consoleCsp": []
+            }
+          ]
+        }
+      }
+    },
+    "C0": {
+      "label": "externalized head scripts, script-src 'self' only",
+      "expected": "violations",
+      "generated": {
+        "option": "C0",
+        "source": "R1-external",
+        "delivery": "header-self-only",
+        "pages": [
+          {
+            "file": "404.html",
+            "path": null,
+            "inlineScripts": 6,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "404/index.html",
+            "path": "/404/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "_not-found/index.html",
+            "path": "/_not-found/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "en/404.html",
+            "path": null,
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "en/index.html",
+            "path": "/en/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "en/work/a/index.html",
+            "path": "/en/work/a/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "en/work/b/index.html",
+            "path": "/en/work/b/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "index.html",
+            "path": "/",
+            "inlineScripts": 6,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/404.html",
+            "path": null,
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          },
+          {
+            "file": "uk/index.html",
+            "path": "/uk/",
+            "inlineScripts": 7,
+            "scriptPolicy": "header-self-only",
+            "policyChars": 0
+          }
+        ],
+        "headersFile": {
+          "bytes": 1268,
+          "rules": 3,
+          "maxLineChars": 219
+        },
+        "limits": {
+          "cloudflare-pages": {
+            "rules": 3,
+            "maxHeaderRules": 100,
+            "rulesWithinLimit": true,
+            "maxLineChars": 219,
+            "maxHeaderLineChars": 2000,
+            "lineWithinLimit": true
+          },
+          "netlify": {
+            "rules": 3,
+            "maxHeaderRules": null,
+            "rulesWithinLimit": "undocumented",
+            "maxLineChars": 219,
+            "maxHeaderLineChars": null,
+            "lineWithinLimit": "undocumented"
+          }
+        }
+      },
+      "engines": {
+        "chromium": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 68,
+            "violatedDirectives": [
+              "script-src-elem"
+            ],
+            "themePrePaint": 8,
+            "hydrated": 0,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "header",
+              "/uk/x": "header",
+              "/x": "header"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": false,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-eopPQ3",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-GE922M",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-5eQiQ0",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-aA7Ri7"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 5.899999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nHQMv9",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KrzYBj",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-bXiPBo",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nzmdl+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-oedTXa"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 5.899999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-RGXJpH",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-8dAvDc",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-1h3+1U",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nzmdl+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-oedTXa"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 6.199999999254942,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-BSz9uc",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-7IQWk+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-clP5GC",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-P1WcIt",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-1zjwN7"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 6.100000001490116,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-Z4fFMU",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KxrpFd",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-TC6MEB",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-P1WcIt",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-XcohXy"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 6.299999997019768,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-PEj1/9",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-VR+5ET",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-BiLJ64",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-P1WcIt",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-PzjaYk"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 5.5,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-4cPMbW",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nqJAhW",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-A5xm2i",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-P1WcIt",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-PzjaYk"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 5.399999998509884,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-dR4VKO",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-vWgC7E",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-DePNGG",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-aA7Ri7"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 5.300000000745058,
+              "fcp": 12,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": false,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nHQMv9",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-KrzYBj",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-bXiPBo",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nzmdl+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-oedTXa",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-BSz9uc",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-7IQWk+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-clP5GC",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-P1WcIt",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-1zjwN7"
+              ]
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-tCjwG8",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-OBTN3R",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-RGXJpH",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-8dAvDc",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-1h3+1U",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-nzmdl+",
+                "Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-oedTXa"
+              ]
+            }
+          ]
+        },
+        "firefox": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 68,
+            "violatedDirectives": [
+              "script-src-elem"
+            ],
+            "themePrePaint": 8,
+            "hydrated": 0,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "header",
+              "/uk/x": "header",
+              "/x": "header"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": false,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 16,
+              "fcp": 34,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 33,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 30,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 13,
+              "fcp": 30,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 15,
+              "fcp": 25,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 11,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 12,
+              "fcp": 29,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 12,
+              "fcp": 21,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": false,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ]
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin",
+                "[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked an inline script (script-src-elem) from being executed because it violates the followin"
+              ]
+            }
+          ]
+        },
+        "webkit": {
+          "summary": {
+            "pages": 8,
+            "statusOk": 8,
+            "violations": 68,
+            "violatedDirectives": [
+              "script-src-elem"
+            ],
+            "themePrePaint": 8,
+            "hydrated": 0,
+            "scriptPolicyCoverage": {
+              "/": "header",
+              "/en/": "header",
+              "/uk/": "header",
+              "/en/work/a/": "header",
+              "/en/work/b/": "header",
+              "/en/x": "header",
+              "/uk/x": "header",
+              "/x": "header"
+            },
+            "metaBeforeScripts": true,
+            "clientNavigation": false,
+            "localeRedirect": true,
+            "fcpReported": true
+          },
+          "rows": [
+            {
+              "check": "page",
+              "path": "/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 16,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/"
+            },
+            {
+              "check": "page",
+              "path": "/en/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 15,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/"
+            },
+            {
+              "check": "page",
+              "path": "/uk/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 8,
+              "fcp": 14,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/uk/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/a/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 13,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/a/"
+            },
+            {
+              "check": "page",
+              "path": "/en/work/b/",
+              "status": 200,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 9,
+              "fcp": 15,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": null,
+              "url": "/en/work/b/"
+            },
+            {
+              "check": "page",
+              "path": "/en/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 13,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "en",
+              "url": "/en/x"
+            },
+            {
+              "check": "page",
+              "path": "/uk/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 6,
+              "fcp": 13,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "uk",
+              "url": "/uk/x"
+            },
+            {
+              "check": "page",
+              "path": "/x",
+              "status": 404,
+              "scriptPolicy": "header",
+              "headerPolicyChars": 194,
+              "metaPolicyChars": 0,
+              "metaBeforeScripts": null,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ],
+              "themePrePaint": true,
+              "themeRanAt": 7,
+              "fcp": 14,
+              "localeScriptRan": true,
+              "hydrated": false,
+              "notFound": "root",
+              "url": "/x"
+            },
+            {
+              "check": "navigation",
+              "path": "/en/ -> /en/work/a/",
+              "url": "/en/work/a/",
+              "clientSide": false,
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ]
+            },
+            {
+              "check": "locale-redirect",
+              "path": "/",
+              "url": "/uk/",
+              "violations": [
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                },
+                {
+                  "directive": "script-src-elem",
+                  "blocked": "inline",
+                  "sample": ""
+                }
+              ],
+              "consoleCsp": [
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy.",
+                "Refused to execute a script because its hash, its nonce, or 'unsafe-inline' does not appear in the script-src directive of the Content Security Policy."
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

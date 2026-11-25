@@ -1,0 +1,19 @@
+# Disposable harness: dependencies, lockfile and every generated output stay local.
+node_modules/
+pnpm-lock.yaml
+.next/
+out/
+public/
+releases/
+csp/variants/
+csp/results/
+deploy/
+hosts/probe-targets.json
+hosts/probe-targets-cloudflare.json
+.env.local
+.env*.local
+hosts/.state/
+.netlify/
+hosts/netlify/.netlify/
+.wrangler/
+hosts/cloudflare/.wrangler/

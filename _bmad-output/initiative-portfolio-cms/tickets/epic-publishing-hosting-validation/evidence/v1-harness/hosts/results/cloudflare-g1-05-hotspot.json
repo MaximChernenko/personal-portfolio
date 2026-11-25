@@ -1,0 +1,2828 @@
+{
+  "label": "cloudflare-g1-05-hotspot",
+  "evidenceClass": "pending review",
+  "requests": 120,
+  "mixes": [],
+  "rows": [
+    {
+      "at": "2026-11-25T20:33:43.034Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:43.403Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:43.626Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:43.905Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:43.975Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:44.189Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:44.434Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:44.583Z",
+      "iteration": 0,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:44.766Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:45.034Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:45.172Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:45.460Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:45.541Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:45.665Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:45.855Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:46.017Z",
+      "iteration": 0,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:46.163Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:46.431Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:46.625Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:46.871Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:46.952Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:47.123Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:47.452Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:47.642Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:47.809Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.055Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.130Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.224Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.324Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.408Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.493Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.583Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.662Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:48.949Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:49.122Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:49.402Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:49.477Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:49.664Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:49.821Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:50.013Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:55.252Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:55.525Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:55.752Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:56.047Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:56.142Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:56.320Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:56.540Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:56.728Z",
+      "iteration": 1,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:56.902Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:57.091Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:57.263Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:57.494Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:57.576Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:57.747Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:58.122Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:58.277Z",
+      "iteration": 1,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:58.436Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:58.656Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:58.845Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:59.168Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:33:59.279Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:59.473Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:59.680Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:33:59.852Z",
+      "iteration": 1,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.018Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.260Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.367Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.462Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.545Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.628Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.719Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.800Z",
+      "iteration": 1,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:00.889Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:01.136Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:01.314Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:01.643Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:34:01.735Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:01.923Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:02.108Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:02.312Z",
+      "iteration": 1,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:07.471Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:07.710Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:07.933Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:08.260Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:34:08.327Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:08.491Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:08.640Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:08.777Z",
+      "iteration": 2,
+      "host": "<alias-preview-r2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:08.962Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:09.169Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:09.355Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:09.653Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:34:09.738Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:09.896Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:10.042Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:10.505Z",
+      "iteration": 2,
+      "host": "<deploy-R2-preview>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:10.667Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:10.857Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:11.011Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:11.326Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:34:11.399Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:11.541Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:11.730Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:11.902Z",
+      "iteration": 2,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.098Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.308Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.373Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.434Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.543Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.608Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.688Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.757Z",
+      "iteration": 2,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "location": null,
+      "html": {
+        "release": null,
+        "buildId": null,
+        "notFound": null,
+        "metaCsp": false
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:12.821Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "version": {
+        "release": "R2",
+        "contentVersion": 2,
+        "buildId": "v1-R2"
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:13.006Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:13.192Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:13.483Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-25T20:34:13.614Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:13.808Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "uk",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:13.996Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/x",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "root",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T20:34:14.195Z",
+      "iteration": 2,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/zz/",
+      "status": 404,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+        "strict-transport-security": "max-age=31536000",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()"
+      },
+      "location": null,
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": "en",
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    }
+  ]
+}

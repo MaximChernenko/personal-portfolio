@@ -1,0 +1,284 @@
+{
+  "evidenceClass": "VERIFIED",
+  "host": "netlify (Free, default hostname <site>)",
+  "run": "2026-11-24",
+  "note": "Host-delivered CSP browser run (csp.spec.ts host mode). themePrePaint=false reflects data-theme lost after React #418 caused by the host-injected <head> comment; themeRanBeforeFcp shows the head script itself ran before paint. scriptPolicy is read from the DOM after hydration, so B shows none although its meta CSP was enforced (badge iframe blocked).",
+  "options": {
+    "A": {
+      "chromium": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      },
+      "firefox": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      },
+      "webkit": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      }
+    },
+    "B": {
+      "chromium": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "none",
+          "/en/": "none",
+          "/uk/": "none",
+          "/en/work/a/": "none",
+          "/en/work/b/": "none",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 2,
+          "/uk/x": 2,
+          "/x": 2
+        }
+      },
+      "firefox": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "none",
+          "/en/": "none",
+          "/uk/": "none",
+          "/en/work/a/": "none",
+          "/en/work/b/": "none",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 2,
+          "/uk/x": 2,
+          "/x": 2
+        }
+      },
+      "webkit": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "none",
+          "/en/": "none",
+          "/uk/": "none",
+          "/en/work/a/": "none",
+          "/en/work/b/": "none",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 2,
+          "/uk/x": 2,
+          "/x": 2
+        }
+      }
+    },
+    "C": {
+      "chromium": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      },
+      "firefox": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 0,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 2,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      },
+      "webkit": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 0,
+        "hydrated": 8,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "scriptPolicyDom": {
+          "/": "header",
+          "/en/": "header",
+          "/uk/": "header",
+          "/en/work/a/": "header",
+          "/en/work/b/": "header",
+          "/en/x": "none",
+          "/uk/x": "none",
+          "/x": "none"
+        },
+        "consoleCspReports": {
+          "/": 2,
+          "/en/": 2,
+          "/uk/": 2,
+          "/en/work/a/": 0,
+          "/en/work/b/": 2,
+          "/en/x": 0,
+          "/uk/x": 0,
+          "/x": 0
+        }
+      }
+    }
+  }
+}

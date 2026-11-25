@@ -1,0 +1,174 @@
+{
+  "label": "local-integrity-selftest",
+  "evidenceClass": "pending review",
+  "release": "R1",
+  "buildId": "v1-R1",
+  "summary": {
+    "compared": 15,
+    "identical": 15,
+    "modified": []
+  },
+  "rows": [
+    {
+      "at": "2026-11-25T19:43:06.909Z",
+      "host": "<site>",
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "index.html",
+      "identical": true,
+      "servedBytes": 6755,
+      "expectedBytes": 6755
+    },
+    {
+      "at": "2026-11-25T19:43:06.930Z",
+      "host": "<site>",
+      "path": "/en/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/index.html",
+      "identical": true,
+      "servedBytes": 7733,
+      "expectedBytes": 7733
+    },
+    {
+      "at": "2026-11-25T19:43:06.931Z",
+      "host": "<site>",
+      "path": "/uk/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/index.html",
+      "identical": true,
+      "servedBytes": 7257,
+      "expectedBytes": 7257
+    },
+    {
+      "at": "2026-11-25T19:43:06.932Z",
+      "host": "<site>",
+      "path": "/en/work/a/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/a/index.html",
+      "identical": true,
+      "servedBytes": 9064,
+      "expectedBytes": 9064
+    },
+    {
+      "at": "2026-11-25T19:43:06.933Z",
+      "host": "<site>",
+      "path": "/en/work/b/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/b/index.html",
+      "identical": true,
+      "servedBytes": 8261,
+      "expectedBytes": 8261
+    },
+    {
+      "at": "2026-11-25T19:43:06.933Z",
+      "host": "<site>",
+      "path": "/en/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/404.html",
+      "identical": true,
+      "servedBytes": 7561,
+      "expectedBytes": 7561
+    },
+    {
+      "at": "2026-11-25T19:43:06.934Z",
+      "host": "<site>",
+      "path": "/uk/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/404.html",
+      "identical": true,
+      "servedBytes": 7677,
+      "expectedBytes": 7677
+    },
+    {
+      "at": "2026-11-25T19:43:06.935Z",
+      "host": "<site>",
+      "path": "/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "404.html",
+      "identical": true,
+      "servedBytes": 6860,
+      "expectedBytes": 6860
+    },
+    {
+      "at": "2026-11-25T19:43:06.936Z",
+      "host": "<site>",
+      "path": "/version.json",
+      "status": 200,
+      "contentType": "application/json",
+      "expectedFile": "version.json",
+      "identical": true,
+      "servedBytes": 76,
+      "expectedBytes": 76
+    },
+    {
+      "at": "2026-11-25T19:43:06.936Z",
+      "host": "<site>",
+      "path": "/en/index.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "en/index.txt",
+      "identical": true,
+      "servedBytes": 4344,
+      "expectedBytes": 4344
+    },
+    {
+      "at": "2026-11-25T19:43:06.937Z",
+      "host": "<site>",
+      "path": "/sitemap.xml",
+      "status": 200,
+      "contentType": "application/xml",
+      "expectedFile": "sitemap.xml",
+      "identical": true,
+      "servedBytes": 332,
+      "expectedBytes": 332
+    },
+    {
+      "at": "2026-11-25T19:43:06.937Z",
+      "host": "<site>",
+      "path": "/robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "robots.txt",
+      "identical": true,
+      "servedBytes": 27,
+      "expectedBytes": 27
+    },
+    {
+      "at": "2026-11-25T19:43:06.938Z",
+      "host": "<site>",
+      "path": "/og/project-a.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "og/project-a.png",
+      "identical": true,
+      "servedBytes": 197,
+      "expectedBytes": 197
+    },
+    {
+      "at": "2026-11-25T19:43:06.938Z",
+      "host": "<site>",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "media/project-b-640.png",
+      "identical": true,
+      "servedBytes": 134,
+      "expectedBytes": 134
+    },
+    {
+      "at": "2026-11-25T19:43:06.939Z",
+      "host": "<site>",
+      "path": "<first /en/ script chunk>",
+      "status": 200,
+      "identical": true
+    }
+  ]
+}

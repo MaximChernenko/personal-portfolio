@@ -1,0 +1,15 @@
+{
+  "hosts": {
+    "<site>": "http://127.0.0.1:3299"
+  },
+  "requests": [
+    { "host": "<site>", "path": "/version.json" },
+    { "host": "<site>", "path": "/en/" },
+    { "host": "<site>", "path": "/en/work/b/" },
+    { "host": "<site>", "path": "/media/project-b-640.png" },
+    { "host": "<site>", "path": "/en/x" },
+    { "host": "<site>", "path": "/uk/x" },
+    { "host": "<site>", "path": "/x" },
+    { "host": "<site>", "path": "/en/work/a" }
+  ]
+}

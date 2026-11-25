@@ -67,4 +67,10 @@ The Owner knows, from recorded evidence on real hosts, whether a host can carry 
 - Decision: 2026-11-07, Sofia (proposed for Owner review). V2 runs on a throwaway prototype on the V1-passing host so the OQ-2 direction is known before epic 9 builds `site-sync`; epic 9's staging verification (9.13) re-runs the same scenario scripts against the product pipeline as its permanent regression suite and is the only place R52 is verified. The scripts are reused, not rewritten, to avoid duplicate verification.
 - Decision: 2026-11-07, Sofia (proposed for Owner review). V1 waits on story 1.1 because its CSP comparison needs real Next.js inline scripts; account creation can start earlier.
 - Waits on epic-platform-baseline because: the minimal workspace with an apps/site static-export skeleton (1.1), for V1, V2 and V3.
-- Gates: V1; V2; V3; host decision record (none has run; see architecture Validation Gates).
+- Decision: 2026-11-26, Owner (V1 verdict, Spike 2.1). Static host selected: **Cloudflare Pages (classic, Direct Upload) with Cloudflare Zero Trust Free**. Netlify Free (default hostname) rejected (host-injected `<head>` comment breaks hydration).
+  - VERIFIED on Cloudflare: historical deployment URLs deletable and Access-protected (including historical production); whole-site and path takedown through Access; unmodified HTML; per-locale 404; security headers.
+  - **FAILED and accepted:** removal by deployment. Edge asset retention keeps removed files public for up to about 7 days on `pages.dev`, with no purge. This is a recorded deviation from AD-12/AD-23 (initiative Notes).
+  - Required safeguards: delete deployments containing revoked content; keep "Restrict previews" on; NDA-safe removal is a mandatory follow-up (9.20, 9.11, epic 16).
+  - Deferred: rollback (9.19), CSP option B on the host (4.4, 6.3), step 9 costs (2.11), Neon (11.7), API host (2.9, 2.11).
+  - Evidence: `evidence/v1-host-capabilities.md`.
+- Gates: V1 run 2026-11-24 to 2026-11-26, Owner verdict 2026-11-26 (static host selected with accepted deviations; full stack not validated; ticket `gate_status` still pending, set by the Owner or Sofia); V2; V3; host decision record (not run; see architecture Validation Gates).

@@ -3,7 +3,7 @@ title: 'Refactor sweep'
 type: 'chore'
 ticket: '9'
 created: '2026-11-22'
-status: 'built'
+status: 'done'
 baseline_revision: '04e7c16fb750d061ccb264e5c27fccad76b922c3'
 route: 'full'
 route_source: 'pinned'
@@ -165,6 +165,21 @@ No new tests, mutation or stress runs: nothing executable changes. Review: the `
   - Commit 2 (approved plan, `ready-for-dev` state, with the plan-decisions entry): `6d1d5487ff3a2564e58272b3065b7cc44fd5a7ed`.
   - Commit 3 (README): `f0ffb0ed5a71f388d1d2b708427b6613683fe47a`.
   - Commit 4 (this build, review and Owner record) follows.
+
+**Completion (2026-11-26):**
+- **PR #32** (`story/5-9-refactor-sweep`; commits `881ac58` (Story 5.8 closure), `6d1d548`, `f0ffb0e`, `c0f526e`): PR run `44959889320` on head `c0f526eed816ab296316e4172fea1064f222d034` passed all seven jobs.
+- **Independent review of PR #32:** the Owner reviewed head `c0f526e` directly on GitHub and approved it with no blocking findings. GitHub holds no review objects for PR #32, so this plan is the record. The local build review is in the Review Triage Log.
+- **Accepted residual risks and deferrals:**
+  - the pre-existing dev-only `minimatch` advisory, acknowledged and non-blocking;
+  - the accepted findings R8, R9 and R11, and the 14 intentionally deferred findings, each with its owner or revisit trigger (Owner Decisions 7 and 8);
+  - the pg-pool acquire limit as documented.
+- **Merge:** merged on 2026-11-21 at 23:08:54 UTC as merge commit `fd7a74e5c51ef715ed53594e0aad6d6875713df5` (parents `04e7c16fb750d061ccb264e5c27fccad76b922c3`, `c0f526eed816ab296316e4172fea1064f222d034`). The merge tree equals the head tree (`0a0197c`).
+- **`main`:** the `push` run `44960335549` on `fd7a74e` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-26** before the Story 2.1 commits, with `gh pr view 32`, `gh run view 44959889320` and `gh run view 44960335549`, and `git log -1 --format=%P fd7a74e`.
+- **Owner:** authorized this closure on 2026-11-26 (the Story 2.1 post-review instruction). The closure is its own `docs(bmad)` commit, the first in the Story 2.1 PR, as the CLAUDE.md Branches rule allows. Epic 5's status is not changed here: Epic 5 is implementation-complete, staging verification is still pending, and its recording stays a separate Owner decision.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 

@@ -1,0 +1,155 @@
+{
+  "label": "cloudflare-final-02-after-project-delete",
+  "evidenceClass": "pending review",
+  "started": "2026-11-25T22:06:54.618Z",
+  "rows": [
+    {
+      "host": "<alias-preview-r2>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<alias-preview-r2>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<alias-preview-r2>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<alias-preview-r2>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-preview>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-preview>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-preview>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-preview>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R1>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R1>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R1>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R1>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-REDEPLOY>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-REDEPLOY>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-REDEPLOY>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R2-REDEPLOY>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R3-A>",
+      "path": "/en/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R3-A>",
+      "path": "/en/work/b/",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R3-A>",
+      "path": "/media/project-b-640.png",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<deploy-R3-A>",
+      "path": "/version.json",
+      "error": "ERR_SSL_SSL/TLS_ALERT_HANDSHAKE_FAILURE"
+    },
+    {
+      "host": "<site>",
+      "path": "/en/",
+      "status": 530,
+      "fixture": false,
+      "cache": null
+    },
+    {
+      "host": "<site>",
+      "path": "/en/work/b/",
+      "status": 522,
+      "fixture": false,
+      "cache": null
+    },
+    {
+      "host": "<site>",
+      "path": "/media/project-b-640.png",
+      "status": 530,
+      "fixture": false,
+      "cache": null
+    },
+    {
+      "host": "<site>",
+      "path": "/version.json",
+      "status": 522,
+      "fixture": false,
+      "cache": null
+    }
+  ]
+}

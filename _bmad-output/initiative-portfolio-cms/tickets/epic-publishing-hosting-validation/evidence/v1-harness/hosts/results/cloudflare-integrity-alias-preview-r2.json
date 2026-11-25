@@ -1,0 +1,174 @@
+{
+  "label": "cloudflare-integrity-alias-preview-r2",
+  "evidenceClass": "pending review",
+  "release": "R2",
+  "buildId": "v1-R2",
+  "summary": {
+    "compared": 15,
+    "identical": 15,
+    "modified": []
+  },
+  "rows": [
+    {
+      "at": "2026-11-25T20:24:14.275Z",
+      "host": "<alias-preview-r2>",
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "index.html",
+      "identical": true,
+      "servedBytes": 6755,
+      "expectedBytes": 6755
+    },
+    {
+      "at": "2026-11-25T20:24:14.410Z",
+      "host": "<alias-preview-r2>",
+      "path": "/en/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/index.html",
+      "identical": true,
+      "servedBytes": 7733,
+      "expectedBytes": 7733
+    },
+    {
+      "at": "2026-11-25T20:24:14.465Z",
+      "host": "<alias-preview-r2>",
+      "path": "/uk/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/index.html",
+      "identical": true,
+      "servedBytes": 7257,
+      "expectedBytes": 7257
+    },
+    {
+      "at": "2026-11-25T20:24:14.519Z",
+      "host": "<alias-preview-r2>",
+      "path": "/en/work/a/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/a/index.html",
+      "identical": true,
+      "servedBytes": 9064,
+      "expectedBytes": 9064
+    },
+    {
+      "at": "2026-11-25T20:24:14.592Z",
+      "host": "<alias-preview-r2>",
+      "path": "/en/work/b/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/b/index.html",
+      "identical": true,
+      "servedBytes": 8261,
+      "expectedBytes": 8261
+    },
+    {
+      "at": "2026-11-25T20:24:14.667Z",
+      "host": "<alias-preview-r2>",
+      "path": "/en/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/404.html",
+      "identical": true,
+      "servedBytes": 7561,
+      "expectedBytes": 7561
+    },
+    {
+      "at": "2026-11-25T20:24:14.750Z",
+      "host": "<alias-preview-r2>",
+      "path": "/uk/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/404.html",
+      "identical": true,
+      "servedBytes": 7677,
+      "expectedBytes": 7677
+    },
+    {
+      "at": "2026-11-25T20:24:14.793Z",
+      "host": "<alias-preview-r2>",
+      "path": "/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "404.html",
+      "identical": true,
+      "servedBytes": 6860,
+      "expectedBytes": 6860
+    },
+    {
+      "at": "2026-11-25T20:24:14.850Z",
+      "host": "<alias-preview-r2>",
+      "path": "/version.json",
+      "status": 200,
+      "contentType": "application/json",
+      "expectedFile": "version.json",
+      "identical": true,
+      "servedBytes": 76,
+      "expectedBytes": 76
+    },
+    {
+      "at": "2026-11-25T20:24:14.884Z",
+      "host": "<alias-preview-r2>",
+      "path": "/en/index.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "en/index.txt",
+      "identical": true,
+      "servedBytes": 4344,
+      "expectedBytes": 4344
+    },
+    {
+      "at": "2026-11-25T20:24:14.927Z",
+      "host": "<alias-preview-r2>",
+      "path": "/sitemap.xml",
+      "status": 200,
+      "contentType": "application/xml",
+      "expectedFile": "sitemap.xml",
+      "identical": true,
+      "servedBytes": 332,
+      "expectedBytes": 332
+    },
+    {
+      "at": "2026-11-25T20:24:14.976Z",
+      "host": "<alias-preview-r2>",
+      "path": "/robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "robots.txt",
+      "identical": true,
+      "servedBytes": 27,
+      "expectedBytes": 27
+    },
+    {
+      "at": "2026-11-25T20:24:15.009Z",
+      "host": "<alias-preview-r2>",
+      "path": "/og/project-a.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "og/project-a.png",
+      "identical": true,
+      "servedBytes": 197,
+      "expectedBytes": 197
+    },
+    {
+      "at": "2026-11-25T20:24:15.126Z",
+      "host": "<alias-preview-r2>",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "media/project-b-640.png",
+      "identical": true,
+      "servedBytes": 135,
+      "expectedBytes": 135
+    },
+    {
+      "at": "2026-11-25T20:24:15.233Z",
+      "host": "<alias-preview-r2>",
+      "path": "<first /en/ script chunk>",
+      "status": 200,
+      "identical": true
+    }
+  ]
+}

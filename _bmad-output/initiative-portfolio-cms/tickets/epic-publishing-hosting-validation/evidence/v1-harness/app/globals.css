@@ -1,0 +1,24 @@
+:root {
+  --bg: #111;
+  --fg: #eee;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #fff;
+    --fg: #111;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111;
+  --fg: #eee;
+}
+:root[data-theme="light"] {
+  --bg: #fff;
+  --fg: #111;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+}
