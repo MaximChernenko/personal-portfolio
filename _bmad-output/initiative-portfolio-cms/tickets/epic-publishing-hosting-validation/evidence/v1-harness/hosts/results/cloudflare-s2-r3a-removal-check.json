@@ -1,0 +1,163 @@
+{
+  "label": "cloudflare-s2-r3a-removal-check",
+  "evidenceClass": "pending review",
+  "requests": 5,
+  "mixes": [
+    {
+      "iteration": 0,
+      "host": "<site>",
+      "path": "/en/work/b/",
+      "html": "v1-R2",
+      "version": "v1-R3"
+    }
+  ],
+  "rows": [
+    {
+      "at": "2026-11-25T21:53:42.213Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "version": {
+        "release": "R3",
+        "contentVersion": 3,
+        "buildId": "v1-R3"
+      }
+    },
+    {
+      "at": "2026-11-25T21:53:42.338Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 704,
+        "sha256": "N7oeV/D9VdNnSTl8XNeqYORhITCrqH7ofryFa0Rnwq0=",
+        "policies": 1,
+        "scriptSrc": true,
+        "hashes": 9,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T21:53:42.533Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/a/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=0, must-revalidate",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 704,
+        "sha256": "7+JBJoQyCoIxfQqvTByh49NgKi3jP8CY7Nu9Tsw/CBc=",
+        "policies": 1,
+        "scriptSrc": true,
+        "hashes": 9,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R3",
+        "buildId": "v1-R3",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T21:53:42.719Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, s-maxage=604800",
+        "age": "5397",
+        "cf-cache-status": "HIT",
+        "x-robots-tag": "noindex",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      },
+      "html": {
+        "release": "R2",
+        "buildId": "v1-R2",
+        "notFound": null,
+        "metaCsp": false,
+        "chunkStatus": 200
+      }
+    },
+    {
+      "at": "2026-11-25T21:53:42.820Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "headers": {
+        "content-type": "image/png",
+        "cache-control": "public, s-maxage=604800",
+        "age": "5397",
+        "cf-cache-status": "HIT",
+        "x-robots-tag": "noindex",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin"
+      },
+      "location": null,
+      "csp": {
+        "chars": 22,
+        "sha256": "9DXqAbOD8RvreLNxitfXmsBVIQ+g+dyvWWAv1koZCkk=",
+        "policies": 0,
+        "scriptSrc": false,
+        "hashes": 0,
+        "frameAncestors": true
+      }
+    }
+  ]
+}

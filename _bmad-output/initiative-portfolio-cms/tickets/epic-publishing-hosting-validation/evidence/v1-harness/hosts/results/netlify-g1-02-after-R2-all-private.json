@@ -1,0 +1,295 @@
+{
+  "label": "netlify-g1-02-after-R2-all-private",
+  "evidenceClass": "pending review",
+  "requests": 21,
+  "mixes": [],
+  "rows": [
+    {
+      "at": "2026-11-24T22:26:59.699Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:26:59.897Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:26:59.933Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:26:59.970Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.006Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.045Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.082Z",
+      "iteration": 0,
+      "host": "<deploy-R1>",
+      "method": "GET",
+      "path": "/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.119Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.355Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.391Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.427Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.463Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.499Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.536Z",
+      "iteration": 0,
+      "host": "<deploy-R2>",
+      "method": "GET",
+      "path": "/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.573Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/version.json",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.752Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.788Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/work/b/",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.825Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/media/project-b-640.png",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.862Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/en/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.896Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/uk/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    },
+    {
+      "at": "2026-11-24T22:27:00.934Z",
+      "iteration": 0,
+      "host": "<site>",
+      "method": "GET",
+      "path": "/x",
+      "status": 401,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload"
+      },
+      "location": null
+    }
+  ]
+}

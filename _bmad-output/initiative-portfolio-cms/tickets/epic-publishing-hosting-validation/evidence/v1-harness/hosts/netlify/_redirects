@@ -1,0 +1,4 @@
+# Per-locale 404 (AD-12, step 7). Netlify serves these only for paths with no
+# matching file (shadowing); unknown locale-less paths fall back to /404.html.
+/en/*  /en/404.html  404
+/uk/*  /uk/404.html  404

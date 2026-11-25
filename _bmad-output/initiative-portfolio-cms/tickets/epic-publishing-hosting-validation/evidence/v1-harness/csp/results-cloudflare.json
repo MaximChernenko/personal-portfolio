@@ -1,0 +1,58 @@
+{
+  "evidenceClass": "VERIFIED",
+  "host": "cloudflare-pages (Free, classic Pages created in the dashboard, Direct Upload, default hostname <site>)",
+  "run": "2026-11-25",
+  "note": "HTML-integrity regression check (Owner Decision 4), csp.spec.ts host mode with option none (no CSP) against production <site> serving R2. reactErrors counts React hydration errors (console and page errors).",
+  "options": {
+    "none": {
+      "chromium": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 8,
+        "hydrated": 8,
+        "reactErrors": 0,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "notFound": {
+          "/en/x": "en",
+          "/uk/x": "uk",
+          "/x": "root"
+        }
+      },
+      "firefox": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 8,
+        "hydrated": 8,
+        "reactErrors": 0,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "notFound": {
+          "/en/x": "en",
+          "/uk/x": "uk",
+          "/x": "root"
+        }
+      },
+      "webkit": {
+        "pages": 8,
+        "statusOk": 8,
+        "violationEvents": 0,
+        "themeRanBeforeFcp": 8,
+        "themePrePaint": 8,
+        "hydrated": 8,
+        "reactErrors": 0,
+        "clientNavigation": true,
+        "localeRedirect": true,
+        "notFound": {
+          "/en/x": "en",
+          "/uk/x": "uk",
+          "/x": "root"
+        }
+      }
+    }
+  }
+}

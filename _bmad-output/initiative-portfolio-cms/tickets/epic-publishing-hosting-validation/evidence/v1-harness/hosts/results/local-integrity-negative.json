@@ -1,0 +1,247 @@
+{
+  "label": "local-integrity-negative",
+  "evidenceClass": "pending review",
+  "release": "R1",
+  "buildId": "v1-R1",
+  "summary": {
+    "compared": 15,
+    "identical": 7,
+    "modified": [
+      "/",
+      "/en/",
+      "/uk/",
+      "/en/work/a/",
+      "/en/work/b/",
+      "/en/x",
+      "/uk/x",
+      "/x"
+    ]
+  },
+  "rows": [
+    {
+      "at": "2026-11-25T19:43:06.972Z",
+      "host": "<injected>",
+      "path": "/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "index.html",
+      "identical": false,
+      "servedBytes": 6785,
+      "expectedBytes": 6755,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.989Z",
+      "host": "<injected>",
+      "path": "/en/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/index.html",
+      "identical": false,
+      "servedBytes": 7763,
+      "expectedBytes": 7733,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.990Z",
+      "host": "<injected>",
+      "path": "/uk/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/index.html",
+      "identical": false,
+      "servedBytes": 7287,
+      "expectedBytes": 7257,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.991Z",
+      "host": "<injected>",
+      "path": "/en/work/a/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/a/index.html",
+      "identical": false,
+      "servedBytes": 9094,
+      "expectedBytes": 9064,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.992Z",
+      "host": "<injected>",
+      "path": "/en/work/b/",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/work/b/index.html",
+      "identical": false,
+      "servedBytes": 8291,
+      "expectedBytes": 8261,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.993Z",
+      "host": "<injected>",
+      "path": "/en/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "en/404.html",
+      "identical": false,
+      "servedBytes": 7591,
+      "expectedBytes": 7561,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.994Z",
+      "host": "<injected>",
+      "path": "/uk/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "uk/404.html",
+      "identical": false,
+      "servedBytes": 7707,
+      "expectedBytes": 7677,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.995Z",
+      "host": "<injected>",
+      "path": "/x",
+      "status": 404,
+      "contentType": "text/html; charset=utf-8",
+      "expectedFile": "404.html",
+      "identical": false,
+      "servedBytes": 6890,
+      "expectedBytes": 6860,
+      "diff": {
+        "firstDiffAt": 61,
+        "insertedBytes": 30,
+        "removedBytes": 0,
+        "inserted": "!-- injected by host test --><",
+        "removed": "",
+        "contextBefore": "lang=\"en\"><head><meta charSet=\"utf-8\"/><"
+      }
+    },
+    {
+      "at": "2026-11-25T19:43:06.995Z",
+      "host": "<injected>",
+      "path": "/version.json",
+      "status": 200,
+      "contentType": "application/json",
+      "expectedFile": "version.json",
+      "identical": true,
+      "servedBytes": 76,
+      "expectedBytes": 76
+    },
+    {
+      "at": "2026-11-25T19:43:06.997Z",
+      "host": "<injected>",
+      "path": "/en/index.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "en/index.txt",
+      "identical": true,
+      "servedBytes": 4344,
+      "expectedBytes": 4344
+    },
+    {
+      "at": "2026-11-25T19:43:06.998Z",
+      "host": "<injected>",
+      "path": "/sitemap.xml",
+      "status": 200,
+      "contentType": "application/xml",
+      "expectedFile": "sitemap.xml",
+      "identical": true,
+      "servedBytes": 332,
+      "expectedBytes": 332
+    },
+    {
+      "at": "2026-11-25T19:43:06.998Z",
+      "host": "<injected>",
+      "path": "/robots.txt",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "expectedFile": "robots.txt",
+      "identical": true,
+      "servedBytes": 27,
+      "expectedBytes": 27
+    },
+    {
+      "at": "2026-11-25T19:43:06.999Z",
+      "host": "<injected>",
+      "path": "/og/project-a.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "og/project-a.png",
+      "identical": true,
+      "servedBytes": 197,
+      "expectedBytes": 197
+    },
+    {
+      "at": "2026-11-25T19:43:07.000Z",
+      "host": "<injected>",
+      "path": "/media/project-b-640.png",
+      "status": 200,
+      "contentType": "image/png",
+      "expectedFile": "media/project-b-640.png",
+      "identical": true,
+      "servedBytes": 134,
+      "expectedBytes": 134
+    },
+    {
+      "at": "2026-11-25T19:43:07.001Z",
+      "host": "<injected>",
+      "path": "<first /en/ script chunk>",
+      "status": 200,
+      "identical": true
+    }
+  ]
+}

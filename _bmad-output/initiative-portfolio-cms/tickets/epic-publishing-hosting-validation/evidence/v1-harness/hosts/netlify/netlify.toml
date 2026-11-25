@@ -1,0 +1,6 @@
+# Disposable V1 fixture. The site is built locally and deployed prebuilt with
+# the Netlify CLI from this folder (`netlify deploy --dir <deploy dir>`), so no
+# build runs on Netlify. Headers and redirects come from the _headers and
+# _redirects files inside the deploy dir, not from this file.
+[build]
+  command = ""

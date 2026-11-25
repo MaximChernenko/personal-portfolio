@@ -533,3 +533,40 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - The residual risks and deferrals are accepted and documented: the dev-only `minimatch` advisory, the accepted findings R8, R9 and R11, and the 14 deferred findings with their owners or revisit triggers (Decisions 7 and 8).
   - The merged branch is deleted.
   - The closure rides in the Story 2.1 PR as its own first commit, as the CLAUDE.md Branches rule allows. Epic 5's status is unchanged; its recording stays a separate Owner decision. Owner effort hours: not reported.
+
+## Spike 2.1: V1 host capabilities
+
+### 2026-11-24: Plan decisions
+
+- **AI proposed**: 2.1 V1 as the next ticket. It is the only ready ticket on the critical path to staging (V1 → V2 and V3 → 2.11 → epic 4), with 9.5 and 3.1 as alternatives. A plan that keeps the ticket's ACs, Rules and 12 h cap. A disposable Next.js 16.4.5 fixture site in `evidence/v1-harness/` (the SP-F4a precedent; a top-level `spikes/` folder would fail CI lint and format). Elimination per static host with the rejection steps first: no-account CSP work, then Netlify Free, then Cloudflare Pages, then steps 3–7 on survivors only, then Neon step 8, then step 9 per stack. VERIFIED, DOC and NOT RUN evidence labels, with redaction of every account, site and deployment identifier. Provider research (read 2026-11-24, documentation only): no V1 check needs Render Starter; Cloud Run needs a billing account even on its free tier; Cloudflare Zero Trust may ask for a card (unconfirmed); Neon Free keeps 6 h of point-in-time history. Four open questions on payment methods, Render, Cloud Run and the Cloudflare product.
+- **Owner**: decided on 2026-11-24. Selected Spike 2.1 V1 as the next task. At plan review: (plan size) keep one plan of about 2,900 tokens, no split; (Q1) no payment method, billing account, subscription or usage-based spend; a provider that asks for one stops at that step pending a separate Owner Decision, and no paid service is substituted; (Q2) Render is documentation-only in V1, its experiments belong to V3; (Q3) Cloud Run is documentation-only, with no billing account and no deployment; (Q4) Cloudflare Pages first, with Workers Static Assets only if Pages fails the historical-URL or removal gate and a documented normal Workers capability addresses that exact failure, inside the cap, inheriting no Pages result. Clarifications: Netlify private visibility counts only when the real permanent deploy URLs are refused unauthenticated; Neon's actual retention, recovery and any NFR-REL-3 gap are recorded, and neither the 6 h window nor a daily dump is assumed sufficient without evidence, with no backup system built; the static-host verdict stays separate from the host-stack verdict, untested API-host requirements are never verified, and the V3 requirements are listed; documentation, local harness and real-provider results stay distinct, and a local CSP pass is not a host-delivered pass. Risk stays `high` and HITL unchanged. Plan approved as `ready-for-dev`. The spike, provider contact, accounts, commits, push and PR need separate authorization; `gate_status` stays pending.
+
+### 2026-11-24 to 2026-11-26: Spike run, verdict and cleanup
+
+- **AI proposed**:
+  - Harness and phases: the disposable harness (fixture, CSP generator and 3-engine spec, Netlify and Cloudflare drivers, redacted probe, 1 s watcher, HTML byte comparison), and each provider phase announced before it ran. Every result is labelled VERIFIED, LOCAL, DOC or NOT RUN.
+  - Netlify: passed steps 1–7 with caveats, but injects a `<head>` comment that breaks React hydration (#418) and the pre-paint theme.
+  - Cloudflare Pages:
+    - wrangler now delegates project creation to Workers;
+    - old deployment URLs stay public until deleted, and API deletion makes them 404 (two networks);
+    - "Restrict previews" puts every deployment URL, including historical production, behind Access;
+    - whole-site and path restriction work by adding destinations to that application;
+    - HTML is served unmodified.
+    - **Removal by deployment fails:** edge "Asset retention" keeps removed files public for up to a week, with no `pages.dev` purge. The run stopped under the elimination rules and presented the options without a workaround.
+  - Option B (early meta CSP) proposed. An acceptance-criteria reconciliation with follow-ups mapped to existing tickets. A cleanup scope.
+- **Owner**: decided:
+  - (1) Netlify's missing single-path dashboard restriction is an accepted limitation.
+  - (2–3) Netlify steps 3–7 approved.
+  - (4) Netlify Free on the default hostname rejected for the host HTML modification; no workaround.
+  - (5) Cloudflare's classic Pages project created in the dashboard instead of through the hidden `--force`.
+  - (6) Cloudflare step 1 accepted as passed by deletion, with deletion as a mandatory publishing step.
+  - (7) A scoped exception to Q1: a payment method added for Zero Trust Free ($0) only. Then authorized Access experiments A–D one at a time, each confirmed before any save and restored after.
+  - (8–9) Stopped the provider comparison and selected Cloudflare Pages with Zero Trust Free despite the VERIFIED removal failure: asset retention accepted for ordinary content, the failure kept as FAILED, the AD-12/AD-23 deviation recorded explicitly, and NDA-safe removal a mandatory follow-up.
+  - Rollback, the host CSP, Neon backup and restore, and the API host deferred to existing tickets, not passed or selected.
+  - Authorized cleanup:
+    - the Pages project deleted through the API, and the old token rejected with 401;
+    - no test Access application or token remains;
+    - account and Zero Trust Free kept.
+  - Dated the V1 verdict on 2026-11-26.
+  - After the BMAD Review (10 findings: documentation and harness patches, no loopback), authorized the post-review Git flow: the Story 5.9 closure as its own first commit (`5b9f843`), then this spike's commit, push, PR and CI. Story 2.1 stays `built` and `gate_status` stays `pending` until merge and post-merge verification; merge and `done` need separate approval.
+  - Owner effort hours: not reported.

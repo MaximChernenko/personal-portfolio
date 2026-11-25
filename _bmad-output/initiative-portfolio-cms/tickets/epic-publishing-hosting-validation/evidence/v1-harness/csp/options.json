@@ -1,0 +1,7 @@
+{
+  "none": { "port": 3201, "expect": "clean", "label": "control: no CSP" },
+  "A": { "port": 3202, "expect": "clean", "label": "per-page hash CSP in headers" },
+  "B": { "port": 3203, "expect": "clean", "label": "early meta CSP (hashes)" },
+  "C": { "port": 3204, "expect": "clean", "label": "externalized head scripts + per-page hash header" },
+  "C0": { "port": 3205, "expect": "violations", "label": "externalized head scripts, script-src 'self' only" }
+}

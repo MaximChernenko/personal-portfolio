@@ -199,3 +199,11 @@ Each line carries its milestone and MoSCoW from the PRD. "VALIDATE" marks a targ
 - Decision: 2026-11-07, Owner. The ≈1,000 h whole-project forecast (Baseline v2) is a warning about scope, not a commitment. The target stays 300–400 h. Scope and productivity are reassessed after the first working increments; no further planning cycle now. Planning closed.
 - Decision: 2026-11-07, Owner. Stories 1.3 and 1.10 marked done: their criteria are satisfied by the approved PRD and UX Updates.
 - Decision: 2026-11-10, Owner (REPLAN by Sofia). Epic 6's font decisions are split out of SP-F3 (6.3) into the font verdict spike (6.11), which does not wait on 6.1, V1 or the CSP work; 6.10 waits on 6.11 and 6.4. SP-F3's 6 h cap is split into SP-F3 4 h and font verdict 2 h, so the spike caps still total 54 h.
+- Decision: 2026-11-26, Owner (V1 verdict, Spike 2.1). Cloudflare Pages with Cloudflare Zero Trust Free is the selected static host; no further static-host comparisons. **Recorded deviation from AD-12 and AD-23**, with the original requirements unchanged:
+  - Cloudflare failed immediate removal by deployment (VERIFIED: edge asset retention up to about 7 days on `pages.dev`, no purge) and is selected anyway.
+  - Asset retention is accepted for ordinary public content.
+  - Deletion of obsolete deployments and Access protection of every per-deployment URL are required publishing safeguards.
+  - Safe removal of NDA-sensitive content is a mandatory follow-up before the publishing workflow is production-ready (9.20, 9.11, epic 16).
+  - Rollback, the host CSP option, the step 9 cost and inactivity checks, Neon backup and restore, and the API host are deferred (9.19, 4.4, 6.3, 2.11, 11.7, 2.9) and not passed.
+  - A Zero Trust Free payment method is on file (scoped exception to Q1, Owner Decision 7).
+  - Evidence: `tickets/epic-publishing-hosting-validation/evidence/v1-host-capabilities.md`.
