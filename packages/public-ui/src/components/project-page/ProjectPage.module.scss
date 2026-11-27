@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/layout";
+@use "../../styles/type";
 
 .main {
   flex: 1 0 auto;
@@ -8,38 +9,37 @@
 
 .column {
   @include layout.content-column;
-
-  padding-block-start: var(--space-8);
-
-  @media (min-width: breakpoints.$bp-medium) {
-    padding-block-start: var(--space-12);
-  }
-}
-
-// display-title, uppercase (DESIGN.md: page H1). `anywhere` is the last
-// resort against horizontal scroll for a long word.
-.title {
-  font-family: var(--type-display-title-font-family);
-  font-size: var(--type-display-title-fluid);
-  font-weight: var(--type-display-title-font-weight);
-  line-height: var(--type-display-title-line-height);
-  letter-spacing: var(--type-display-title-letter-spacing);
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 
 .section {
-  max-width: var(--space-measure);
   margin-block-start: var(--space-8);
 
   @media (min-width: breakpoints.$bp-medium) {
-    margin-block-start: var(--space-12);
+    margin-block-start: var(--space-14);
   }
+}
+
+// V2 section header (`.sec-h`): the §NN key in label-mono, the H2 in
+// heading-section and a tick scale filling the rest of the row, aligned on
+// their bottom edges.
+.sectionHead {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3_5);
+  margin-block-end: var(--space-5);
+}
+
+.sectionKey {
+  @include type.label-mono;
+
+  flex: none;
+  padding-block-end: var(--space-0_5);
+  color: var(--color-ink-muted);
 }
 
 // heading-section, uppercase (DESIGN.md: section headings).
 .heading {
-  margin-block-end: var(--space-4);
+  min-width: 0;
   font-family: var(--type-heading-section-font-family);
   font-size: var(--type-heading-section-fluid);
   font-weight: var(--type-heading-section-font-weight);
@@ -49,8 +49,15 @@
   overflow-wrap: anywhere;
 }
 
-// body-long at the 68ch reading measure.
+.sectionScale {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-block-end: var(--space-0_5);
+}
+
+// body-long at the 68ch reading measure, measured in its own font.
 .paragraph {
+  max-width: var(--space-measure);
   color: var(--color-ink);
   font-family: var(--type-body-long-font-family);
   font-size: var(--type-body-long-fluid);

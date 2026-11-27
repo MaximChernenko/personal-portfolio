@@ -65,6 +65,12 @@ export const labels = {
     role: "Role",
     keyOutcomes: "Key outcomes",
   },
+  /** Level nav (story 6.5): landmark name, decorative key, Home cell. */
+  levelNav: {
+    label: "Breadcrumb",
+    levelKey: "Level",
+    home: "Home",
+  },
 } as const;
 
 export const HOME_HREF = "/";

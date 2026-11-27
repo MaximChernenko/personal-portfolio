@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import type { Export } from "@portfolio/contracts";
+import { type Export, PROJECT_LIMITS } from "@portfolio/contracts";
 import { readSiteExport, siteExportFile } from "./site-export";
 
 const FIXTURE = path.join(__dirname, "../fixtures/site-export.json");
@@ -49,12 +49,20 @@ describe("readSiteExport", () => {
     expect(data.exportSchemaVersion).toBe(1);
     expect(data.projects.map((p) => p.slug)).toEqual([
       "fixture-tracer-project",
+      "fixture-complete-project",
     ]);
-    const [only] = data.projects;
-    expect(only.availableLocales).toEqual(["en"]);
-    expect(only.locales.uk).toMatchObject({ lang: "en", fallback: true });
-    expect(only.technologies.length).toBeGreaterThan(0);
-    expect(only.period?.end).toBeUndefined();
+    const [tracer, complete] = data.projects;
+    for (const project of [tracer, complete]) {
+      expect(project.availableLocales).toEqual(["en"]);
+      expect(project.locales.uk).toMatchObject({ lang: "en", fallback: true });
+      expect(project.technologies.length).toBeGreaterThan(0);
+    }
+    expect(tracer.period?.end).toBeUndefined();
+    // Story 6.5: every field filled, an end-dated period, a title at the limit.
+    expect(complete.period?.end).toBeDefined();
+    expect([...complete.locales.en.title]).toHaveLength(
+      PROJECT_LIMITS.titleMaxLength,
+    );
   });
 
   it("keeps an empty paragraph (rendering skips it)", () => {

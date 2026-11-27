@@ -3,7 +3,7 @@ title: 'V1: which candidate host stack has every required host capability?'
 type: 'chore'
 ticket: '1'
 created: '2026-11-24'
-status: 'built'
+status: 'done'
 baseline_revision: 'fd7a74e5c51ef715ed53594e0aad6d6875713df5'
 route: 'full'
 route_source: 'auto'
@@ -256,6 +256,22 @@ context:
   - Commit 1 (Story 5.9 closure): `5b9f8439dcc9a3be4f42ef94c3de68134e3bb6c9`. Only the 5.9 plan and the 5.9 Completion hunk of `docs/contribution-log.md` were staged, through an intermediate file, `git hash-object -w` and `git update-index --cacheinfo`. The `story-5-9-closure-pending` memory was then deleted.
   - Commit 2 (this spike: evidence, harness, plan, decisions, review fixes, contribution log) follows.
   - Story 2.1 stays `built` and `gate_status` stays `pending` until the PR is merged and the post-merge verification is complete.
+
+**Completion (2026-11-26):**
+- **PR #33** (`story/2-1-v1-host-capabilities`; commits `5b9f843` (Story 5.9 closure), `a37d3b1`): PR run `45715024108` on head `a37d3b1aac023b57df7e82d3e14f98b41d9c2baa` passed all seven jobs.
+- **Review:** the BMAD Review (quick lens; 10 findings patched, none blocking, no loopback) is in the Review Triage Log. The Owner accepted it and approved the merge after reviewing the final checkpoint. GitHub holds no review objects for PR #33, so this plan is the record.
+- **Merge:** approved by the Owner and merged on 2026-11-25 at 22:43:43 UTC as merge commit `f9adece847f70f82aff277980afb44aaadf49726` (parents `fd7a74e5c51ef715ed53594e0aad6d6875713df5`, `a37d3b1aac023b57df7e82d3e14f98b41d9c2baa`; `docs(bmad): merge spike 2.1 v1 host verdict and evidence (#33)`). The merge tree equals the head tree (`1dc3d14`).
+- **`main`:** the `push` run `45715684947` on `f9adece` passed all seven jobs.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Spike status:** `done` here means the spike's work and the Owner's dated verdict are complete. **The V1 `gate_status` stays `pending`.** The full hosting stack is not validated, and the following are preserved as recorded:
+  - the dated Cloudflare Pages selection (Zero Trust Free);
+  - the accepted AD-12/AD-23 deviation (removal by deployment FAILED);
+  - the mandatory NDA-safe publishing follow-ups (9.20, 9.11, epic 16);
+  - the deferrals (9.19, 4.4, 6.3, 2.11, 11.7, 2.9).
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-26** with `gh pr view 33`, `gh run view 45715024108` and `gh run view 45715684947`, and `git log -1 --format=%P f9adece`.
+- **Owner:** authorized marking Story 2.1 `done` on this evidence (2026-11-26). The closure is reserved for the first separate `docs(bmad)` commit of the next authorized story PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Plan Change Log
 

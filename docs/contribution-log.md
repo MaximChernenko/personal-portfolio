@@ -570,3 +570,38 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Dated the V1 verdict on 2026-11-26.
   - After the BMAD Review (10 findings: documentation and harness patches, no loopback), authorized the post-review Git flow: the Story 5.9 closure as its own first commit (`5b9f843`), then this spike's commit, push, PR and CI. Story 2.1 stays `built` and `gate_status` stays `pending` until merge and post-merge verification; merge and `done` need separate approval.
   - Owner effort hours: not reported.
+
+### 2026-11-26: Completion
+
+- **Owner**: authorized marking Spike 2.1 `done` on the recorded evidence:
+  - PR #33 merged as `f9adece` on 2026-11-25, with all seven CI jobs successful on the PR (run `45715024108`, head `a37d3b1`) and on `main` (run `45715684947`).
+  - The BMAD Review (quick lens, 10 findings patched, none blocking) was accepted by the Owner, who approved the merge after reviewing the final checkpoint. GitHub holds no review objects for it.
+  - The V1 `gate_status` stays `pending`: the full hosting stack is not validated. Preserved:
+    - the dated Cloudflare Pages with Zero Trust Free selection;
+    - the accepted AD-12/AD-23 deviation (removal by deployment FAILED);
+    - the mandatory NDA-safe publishing follow-ups;
+    - the deferrals to existing tickets.
+  - The merged branch is deleted.
+  - The closure rides in the next authorized story PR as its own first commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 6.5: Complete Project page composition
+
+### 2026-11-27: Plan decisions
+
+- **AI proposed**: a plan for the complete Engineered Megastructure V2 Project page in `packages/public-ui`: header › level nav › slim title band with the H1 › summary › role › key outcomes as V2 sections › footer. Internal links come only from an app-supplied addressing function applied to `RouteRef`s (AD-24). A second fixture Project fills every field and carries hostile rich text, to prove order, safety, canonical links and accessibility. One `react/no-danger` ESLint rule guards the public units. The plan raised open questions on the route to related content, the field set, links in rich text and the plan size.
+- **Owner**: decided on 2026-11-27:
+  - (1, 1A) The level nav is "L0 Home › L2 ‹title›" now; the deferred Work index story adds the Work cell. Home resolves through the site's addressing function to `/` until 6.6 serves `/en/`, the one recorded interim exception, which 6.6 removes.
+  - (2, 2A) "Every field" means the EXPERIENCE.md MVP field set: title, summary, role and key outcomes. Evidence Label, technologies and period stay Launch (FR-8, FR-9).
+  - (3, 3A) The MVP schema has no link nodes (AD-18 R5), so criterion 2 means link-like text never becomes a link. The render-time scheme recheck lands with the story that adds link nodes, recorded in `deferred-work.md`; no helper is added now.
+  - (4) The plan stays whole, above the 1600-token guideline.
+  - (5) 6.5 delivers the complete V2 page language (level nav, slim band, V2 section headers and reading measure), focused, with no unnecessary abstractions or tooling, not a repeat of the tracer.
+
+### 2026-11-27: Complete Project page composition (implementation)
+
+- **AI proposed**:
+  - `LevelNav` in `packages/public-ui` (breadcrumb `nav` › `ol`, `aria-current="page"`, decorative L-codes, key, "‹" and five-cell scale `aria-hidden`, compact form below `bp-medium`, no truncation), a `slim` `TitleBand` variant with the H1 in `display-title`, and `ProjectPage` composed as level nav › slim band › §01–§03 V2 sections at the reading measure.
+  - `siteRouteHref` in `apps/site/app/site-addressing.ts`: `routePath` for every kind, `/` for `home` (Decision 1 interim), with a unit test over every route kind; the level-nav labels in `site-identity.ts`.
+  - The fixture `fixture-complete-project` (every field, end-dated period, 200-code-point title with a long word, empty paragraphs, the matrix's hostile strings).
+  - `react/no-danger` for `PUBLIC_UNITS` with `customComponentNames: ["*"]`: the default options did not fire on the polymorphic `<Text>` in `TitleBand` (probe verified, then reverted).
+  - E2E over both Projects (order, breadcrumb semantics, hrefs, inert and escaped hostile text, keyboard focus ring, reflow at 320 and 640, JavaScript disabled); the reflow and Tab helpers moved to `e2e/support/`; three `deferred-work.md` entries.
+- **Owner**: on 2026-11-27, approved the shipped-build visuals (criterion 5). The Owner reviewed the Chromium and WebKit screenshots against the V2 reference frames, including the mobile, zoom and stress-test cases, and required no visual changes. The Owner also authorized two separate commits, the Story 2.1 closure first and then Story 6.5, and asked to stop before push and PR. Owner effort hours: not reported.

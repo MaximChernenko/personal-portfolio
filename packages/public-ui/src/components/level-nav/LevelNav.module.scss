@@ -1,0 +1,160 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+// The strip (V2 `.lvl`): label-mono on surface, a line bottom edge and a row
+// of minor ticks every 8px rising from it. Mobile first: the compact
+// "‹ parent | current" form with the decorative five-level scale (V2
+// `.lvl.m`); the desktop form from bp-medium. Above the band that follows it,
+// so a focus ring is never painted over.
+.levelNav {
+  @include layout.content-inset(var(--space-gutter-mobile));
+  @include type.label-mono;
+  @include geometry.tick-scale(
+    var(--color-line),
+    var(--color-line),
+    $minor-height: var(--space-tick-h-compact),
+    $major-height: var(--space-tick-h-compact),
+    $edge: bottom
+  );
+
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  min-height: var(--space-level-strip);
+  background-color: var(--color-surface);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+  color: var(--color-ink-muted);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    @include layout.content-inset(var(--space-gutter-desktop));
+  }
+}
+
+.key {
+  display: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding-inline-end: var(--space-4);
+  }
+}
+
+.list {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex: 1 1 auto;
+  }
+}
+
+// Compact: no separator before the parent; desktop: every cell starts with a
+// line-strong separator.
+.cell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline-end: var(--space-2_5);
+  white-space: nowrap;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    // One level slot of five (L0–L4) at least, as on the V2 scale.
+    min-width: 20%;
+    padding-inline: var(--space-2_5) var(--space-3_5);
+    border-inline-start: var(--border-width-hairline) solid
+      var(--color-line-strong);
+  }
+}
+
+// Ancestors above the parent appear on the desktop form only.
+.distant {
+  display: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: flex;
+  }
+}
+
+// The current level: ink 600, and the only label that may wrap. A 3px
+// level-marker bar on the desktop form; the compact form marks the level on
+// its scale instead.
+.current {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: var(--space-2);
+  padding-inline-start: var(--space-2_5);
+  border-inline-start: var(--border-width-hairline) solid
+    var(--color-line-strong);
+  color: var(--color-ink);
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex: 1 1 0;
+    min-width: 0;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(-1 * var(--space-0_5));
+      width: var(--border-width-indicator);
+      background-color: var(--color-level-marker);
+    }
+  }
+}
+
+// Ancestors are ink links with a line-strong underline, filling the strip's
+// height as their target.
+.link {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+// The compact form's "‹" before the parent.
+.back {
+  @media (min-width: breakpoints.$bp-medium) {
+    display: none;
+  }
+}
+
+// Decorative five-level scale of the compact form: one cell per IA level, the
+// current one marked in level-marker. It takes only the space the labels
+// leave, so it shrinks first and vanishes before a label is squeezed.
+.scale {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 0;
+  margin-inline-start: var(--space-1);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: none;
+  }
+}
+
+// Inset shadows, not borders: a cell squeezed to zero width paints nothing.
+.scaleCell {
+  box-shadow: inset var(--border-width-hairline) 0 var(--color-line-strong);
+}
+
+.scaleCurrent {
+  box-shadow: inset var(--border-width-indicator) 0 var(--color-level-marker);
+}
