@@ -11,6 +11,13 @@ export {
   type SiteHeaderNavItem,
   type SiteHeaderProps,
 } from "#components/site-header";
+export {
+  LevelNav,
+  type LevelNavAncestor,
+  type LevelNavCurrent,
+  type LevelNavProps,
+  type RouteHref,
+} from "#components/level-nav";
 export { TickScale, type TickScaleProps } from "#components/tick-scale";
 export { TitleBand, type TitleBandProps } from "#components/title-band";
 export {
@@ -28,5 +35,6 @@ export {
 export {
   ProjectPage,
   type ProjectPageLabels,
+  type ProjectPageLevelNav,
   type ProjectPageProps,
 } from "#components/project-page";

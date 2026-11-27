@@ -57,13 +57,35 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
   }
 }
 
-.text {
+// Slim (Project): room for the display-title H1 above the band ticks.
+.slimBand {
+  padding-block: var(--space-6) var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-block: var(--space-8) var(--space-12);
+  }
+}
+
+.statement {
   min-width: 0;
   font-family: var(--type-heading-band-font-family);
   font-size: var(--type-heading-band-fluid);
   font-weight: var(--type-heading-band-font-weight);
   line-height: var(--type-heading-band-line-height);
   letter-spacing: var(--type-heading-band-letter-spacing);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+// The page H1 in display-title, uppercase (DESIGN.md Title band, slim).
+// `anywhere` is the last resort against horizontal scroll for a long word.
+.title {
+  min-width: 0;
+  font-family: var(--type-display-title-font-family);
+  font-size: var(--type-display-title-fluid);
+  font-weight: var(--type-display-title-font-weight);
+  line-height: var(--type-display-title-line-height);
+  letter-spacing: var(--type-display-title-letter-spacing);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }

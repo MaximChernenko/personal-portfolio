@@ -1,75 +1,12 @@
 // Persistent header, navigation and static Homepage (story 6.4: R1, R9, R10,
 // R11, FR-1). Runs on site-chromium, site-firefox and site-webkit.
-import { expect, test, type Page } from "@playwright/test";
-import { tokens } from "@portfolio/public-ui/tokens";
-import { OWNER, PAGES } from "./pages";
+import { expect, test } from "@playwright/test";
+import { tabKey } from "@e2e/support/keyboard";
+import { reflowProblems } from "@e2e/support/reflow";
+import { FOCUS_COLOR, OWNER, PAGES } from "./pages";
 
 // In 6.4 the Primary nav holds only real destinations: Contact (Decision 1).
 const NAV_LINKS = ["Contact"];
-
-// WebKit on macOS follows Safari's default and skips links on Tab; Alt+Tab
-// moves through every control. Linux (CI) WebKit tabs to links.
-function tabKey(browserName: string): string {
-  return browserName === "webkit" && process.platform === "darwin"
-    ? "Alt+Tab"
-    : "Tab";
-}
-
-function rgb(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return `rgb(${r}, ${g}, ${b})`;
-}
-const FOCUS_COLOR = rgb(tokens.colors["dark-focus"]);
-
-// Every problem that would lose content at a narrow width: horizontal page
-// scroll, text outside the viewport, or a box that clips its own content.
-// Visually hidden elements (the unfocused skip link) are hidden on purpose.
-async function reflowProblems(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const problems: string[] = [];
-    const root = document.documentElement;
-    const width = root.clientWidth;
-    if (root.scrollWidth > width) {
-      problems.push(
-        `page scrolls horizontally: ${root.scrollWidth} > ${width}`,
-      );
-    }
-    const name = (el: Element) =>
-      `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(" ")[0]}` : ""}`;
-    for (const el of document.body.querySelectorAll("*")) {
-      const box = el.getBoundingClientRect();
-      if (box.width <= 1 && box.height <= 1) continue;
-      const style = getComputedStyle(el);
-      const clips = (value: string) => value === "hidden" || value === "clip";
-      if (
-        (clips(style.overflowX) && el.scrollWidth > el.clientWidth + 1) ||
-        (clips(style.overflowY) && el.scrollHeight > el.clientHeight + 1)
-      ) {
-        problems.push(`${name(el)} clips its content`);
-      }
-    }
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    const range = document.createRange();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim()) continue;
-      const parent = node.parentElement;
-      if (!parent || parent.closest("script, style, [hidden]")) continue;
-      const box = parent.getBoundingClientRect();
-      if (box.width <= 1 && box.height <= 1) continue;
-      range.selectNodeContents(node);
-      for (const rect of range.getClientRects()) {
-        if (rect.right > width + 0.5 || rect.left < -0.5) {
-          problems.push(`"${node.textContent.trim()}" leaves the viewport`);
-          break;
-        }
-      }
-    }
-    return problems;
-  });
-}
 
 for (const { path } of PAGES) {
   test.describe(`header on ${path}`, () => {

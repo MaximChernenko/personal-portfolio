@@ -1,24 +1,38 @@
 import type { ReactNode } from "react";
+import { clsx } from "clsx";
 import styles from "./TitleBand.module.scss";
 
 export interface TitleBandProps {
   /**
    * The text element: `p` under the Homepage hero name, `h1` for the slim
-   * Project variant (story 6.5).
+   * Project variant.
    */
   as?: "p" | "h1" | "h2";
+  /**
+   * `statement`: the Homepage band statement in heading-band. `slim`: the
+   * Project page band, its H1 in display-title.
+   */
+  variant?: "statement" | "slim";
   children: ReactNode;
 }
 
 /**
- * Full-bleed title band (DESIGN.md Title band): band surface, band-ink
- * statement in heading-band uppercase, bottom-right lg chamfer and band ticks
- * along the bottom. No lit edge (Launch). Holds nothing focusable.
+ * Full-bleed title band (DESIGN.md Title band): band surface, band-ink text in
+ * uppercase, bottom-right lg chamfer and band ticks along the bottom. No lit
+ * edge (Launch). The slim variant (Project pages) is the same band at lower
+ * intensity, holding the page H1. Holds nothing focusable.
  */
-export function TitleBand({ as: Text = "p", children }: TitleBandProps) {
+export function TitleBand({
+  as: Text = "p",
+  variant = "statement",
+  children,
+}: TitleBandProps) {
+  const slim = variant === "slim";
   return (
-    <div className={styles.band}>
-      <Text className={styles.text}>{children}</Text>
+    <div className={clsx(styles.band, slim && styles.slimBand)}>
+      <Text className={clsx(slim ? styles.title : styles.statement)}>
+        {children}
+      </Text>
     </div>
   );
 }

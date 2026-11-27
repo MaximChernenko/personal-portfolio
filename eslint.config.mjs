@@ -149,6 +149,15 @@ export default defineConfig([
   ]),
   tseslint.configs.recommended,
   ...nextConfigs,
+  // Public pages render content as React text nodes only (AD-18, story 6.5):
+  // no raw HTML injection anywhere on the public surface, on DOM elements and
+  // on components alike (`<Text>` in TitleBand is a DOM tag at run time). The
+  // react plugin comes from eslint-config-next above.
+  {
+    name: "public/no-danger",
+    files: PUBLIC_UNITS.map((unit) => `${unit}/${SOURCE_FILES}`),
+    rules: { "react/no-danger": ["error", { customComponentNames: ["*"] }] },
+  },
   {
     name: "next/settings",
     settings: {
