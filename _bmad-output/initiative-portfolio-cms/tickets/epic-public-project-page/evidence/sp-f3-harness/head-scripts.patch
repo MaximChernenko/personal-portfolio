@@ -1,0 +1,80 @@
+diff --git a/apps/site/app/layout.tsx b/apps/site/app/layout.tsx
+index bf8bc7a..e6cac18 100644
+--- a/apps/site/app/layout.tsx
++++ b/apps/site/app/layout.tsx
+@@ -4,6 +4,7 @@ import "@portfolio/public-ui/tokens.css";
+ import "@portfolio/public-ui/base.css";
+ import { SiteFooter, SiteHeader, SkipLink } from "@portfolio/public-ui";
+ import { displayFont, monoFont, textFont } from "./brand-fonts";
++import { SpikeHydrationMarker } from "./spike-head";
+ import {
+   HOME_HREF,
+   footerContact,
+@@ -14,6 +15,27 @@ import {
+   siteTitle,
+ } from "./site-identity";
+ 
++// SP-F3 spike patch (disposable, never merged): the pre-paint theme and
++// locale head scripts in the inline form 6.6 and epic 17 would use. One
++// localStorage key each, allowlisted values only, every storage access in
++// try/catch. `window.__spf3` is spike instrumentation only.
++const spikeThemeScript =
++  "(function(){var w=window.__spf3||(window.__spf3={});try{var s=null,e=null;" +
++  "try{s=window.localStorage.getItem('theme')}catch(x){e=String(x&&x.name||x)}" +
++  "var t=s==='light'||s==='dark'?s:null,src=t?'stored':'system';" +
++  "if(!t){var m=null;try{m=window.matchMedia('(prefers-color-scheme: light)')}catch(x){}t=m&&m.matches?'light':'dark'}" +
++  "document.documentElement.setAttribute('data-theme',t);" +
++  "w.theme={ranAt:performance.now(),bodyWasNull:document.body===null,value:t,source:src,stored:s,lang:document.documentElement.lang,error:e}" +
++  "}catch(x){w.theme={failed:String(x)}}})();";
++
++const spikeLocaleScript =
++  "(function(){var w=window.__spf3||(window.__spf3={});try{var s=null,e=null,r=false;" +
++  "try{s=window.localStorage.getItem('locale')}catch(x){e=String(x&&x.name||x)}" +
++  "var l=s==='en'||s==='uk'?s:null,p=location.pathname;" +
++  "if(l==='uk'&&(p==='/'||p==='/index.html')){r=true;location.replace('/uk/'+location.search+location.hash)}" +
++  "w.locale={ranAt:performance.now(),bodyWasNull:document.body===null,value:l,stored:s,redirect:r,error:e}" +
++  "}catch(x){w.locale={failed:String(x)}}})();";
++
+ export const metadata: Metadata = {
+   title: siteTitle,
+   description: siteDescription,
+@@ -31,8 +53,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
+         textFont.variable,
+         monoFont.variable,
+       )}
++      suppressHydrationWarning
+     >
++      <head>
++        <script
++          id="spf3-theme"
++          dangerouslySetInnerHTML={{ __html: spikeThemeScript }}
++        />
++        <script
++          id="spf3-locale"
++          dangerouslySetInnerHTML={{ __html: spikeLocaleScript }}
++        />
++      </head>
+       <body>
++        <SpikeHydrationMarker />
+         <SkipLink label={labels.skipLink} />
+         <SiteHeader
+           name={identity.name}
+diff --git a/apps/site/app/spike-head.tsx b/apps/site/app/spike-head.tsx
+new file mode 100644
+index 0000000..d9d213e
+--- /dev/null
++++ b/apps/site/app/spike-head.tsx
+@@ -0,0 +1,13 @@
++"use client";
++
++import { useEffect } from "react";
++
++// SP-F3 spike patch (disposable, never merged). Proves Next's inline
++// bootstrap and flight scripts ran under the CSP under test: the effect only
++// runs once the page has hydrated.
++export function SpikeHydrationMarker() {
++  useEffect(() => {
++    document.documentElement.dataset.hydrated = "1";
++  }, []);
++  return null;
++}
