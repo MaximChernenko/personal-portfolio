@@ -570,3 +570,16 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Dated the V1 verdict on 2026-11-26.
   - After the BMAD Review (10 findings: documentation and harness patches, no loopback), authorized the post-review Git flow: the Story 5.9 closure as its own first commit (`5b9f843`), then this spike's commit, push, PR and CI. Story 2.1 stays `built` and `gate_status` stays `pending` until merge and post-merge verification; merge and `done` need separate approval.
   - Owner effort hours: not reported.
+
+### 2026-11-26: Completion
+
+- **Owner**: authorized marking Spike 2.1 `done` on the recorded evidence:
+  - PR #33 merged as `f9adece` on 2026-11-25, with all seven CI jobs successful on the PR (run `45715024108`, head `a37d3b1`) and on `main` (run `45715684947`).
+  - The BMAD Review (quick lens, 10 findings patched, none blocking) was accepted by the Owner, who approved the merge after reviewing the final checkpoint. GitHub holds no review objects for it.
+  - The V1 `gate_status` stays `pending`: the full hosting stack is not validated. Preserved:
+    - the dated Cloudflare Pages with Zero Trust Free selection;
+    - the accepted AD-12/AD-23 deviation (removal by deployment FAILED);
+    - the mandatory NDA-safe publishing follow-ups;
+    - the deferrals to existing tickets.
+  - The merged branch is deleted.
+  - The closure rides in the next authorized story PR as its own first commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
