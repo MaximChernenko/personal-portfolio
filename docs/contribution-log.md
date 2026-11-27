@@ -605,3 +605,13 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `react/no-danger` for `PUBLIC_UNITS` with `customComponentNames: ["*"]`: the default options did not fire on the polymorphic `<Text>` in `TitleBand` (probe verified, then reverted).
   - E2E over both Projects (order, breadcrumb semantics, hrefs, inert and escaped hostile text, keyboard focus ring, reflow at 320 and 640, JavaScript disabled); the reflow and Tab helpers moved to `e2e/support/`; three `deferred-work.md` entries.
 - **Owner**: on 2026-11-27, approved the shipped-build visuals (criterion 5). The Owner reviewed the Chromium and WebKit screenshots against the V2 reference frames, including the mobile, zoom and stress-test cases, and required no visual changes. The Owner also authorized two separate commits, the Story 2.1 closure first and then Story 6.5, and asked to stop before push and PR. Owner effort hours: not reported.
+
+### 2026-11-27: Completion
+
+- **Owner**: authorized marking Story 6.5 `done` on the recorded evidence:
+  - The Owner gave visual approval (criterion 5) on 2026-11-27, before any Git stage.
+  - PR #34 merged as `b596dc8` on 2026-11-27, with all seven CI jobs successful on the PR (run `46059365854`, head `b695d28`) and on `main` (run `46060421725`).
+  - The bmad-build review (quick lens, 4 findings: 3 patched, 1 rejected, no loopback) is recorded in the plan. GitHub holds no review objects for it.
+  - `main` has no branch protection available on the repository's current plan, so no protection property is claimed.
+  - The merged branch is deleted.
+  - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

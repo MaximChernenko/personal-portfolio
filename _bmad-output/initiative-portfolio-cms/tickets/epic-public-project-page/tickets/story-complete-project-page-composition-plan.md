@@ -3,7 +3,7 @@ title: 'Complete Project page composition'
 type: 'feature'
 ticket: '5'
 created: '2026-11-27'
-status: 'built'
+status: 'done'
 baseline_revision: 'f9adece847f70f82aff277980afb44aaadf49726'
 route: 'full'
 route_source: 'auto'
@@ -173,6 +173,18 @@ Status: *built*. Criteria 1–4 pass locally on the final tree. Criterion 5 was 
 - After the review patches, the gate was rerun in CI order on the patched tree and passed: `build:contracts`, `format:check`, `lint`, `lint:motion`, `typecheck`, `test` (1142), `test:build` (6), `build`, `tokens:check`, `check:workflows`, `audit:deps`, `check:bundle`, `test:e2e` (173, three engines, axe included) and `tokens:drift`. `test:integration` was not rerun because nothing reaches `apps/api`; the result above is reused.
 
 **Not done here:** CI on the PR, and the story's `done` closure. The Story 6.5 contribution-log section (DoD 7) follows the Story 2.1 closure in `docs/contribution-log.md`, and the two go in separate commits.
+
+**Completion (2026-11-27):**
+- **PR #34** (`story/6-5-complete-project-page-composition`; commits `7fd58d1` (Spike 2.1 closure), `b695d28`): PR run `46059365854` on head `b695d28c7629cf79c1426c2acce31a12e44fbe81` passed all seven jobs.
+- **Review:** the bmad-build review (quick lens; 4 findings: 3 patched, 1 rejected; no loopback) is in the Review Triage Log. GitHub holds no review objects for PR #34, so this plan is the record.
+- **Criterion 5:** the Owner gave visual approval on 2026-11-27, before any Git stage. The Owner reviewed the Chromium and WebKit shipped-build screenshots against V2 04a, 05b, 05e and 02, including the mobile, zoom and stress-test cases, and required no visual changes.
+- **Merge:** the Owner approved it. Before merging, the head `b695d28`, the mergeability (`CLEAN`) and all seven PR checks were reconfirmed, and the merge was pinned to that head. It merged on 2026-11-27 at 19:58:46 UTC as merge commit `b596dc877095b83401cd4c4b08cdd667337cdb1a` (parents `f9adece847f70f82aff277980afb44aaadf49726`, `b695d28c7629cf79c1426c2acce31a12e44fbe81`; `feat: merge complete project page composition with level nav (#34)`). The merge tree equals the head tree (`670eeae`).
+- **Branch protection:** `main` has no branch protection or rulesets. GitHub refuses them for this private repository on its current plan (HTTP 403, `protected: false`), so GitHub enforced no required checks or reviews, and nothing was bypassed. No branch-protection property is claimed as verified.
+- **`main`:** the `push` run `46060421725` on `b596dc8` passed all seven jobs. Local `main` equals `origin/main`.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Re-checked 2026-11-27** with `gh pr view 34`, `gh run view 46059365854`, `gh run view 46060421725` and `git log -1 --format=%P b596dc8`.
+- **Owner:** authorized marking Story 6.5 `done` on this evidence (2026-11-27). The closure is reserved for the first separate `docs(bmad)` commit of the next authorized story PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 

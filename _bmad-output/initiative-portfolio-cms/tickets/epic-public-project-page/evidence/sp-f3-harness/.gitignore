@@ -1,0 +1,3 @@
+# Disposable harness output: only results.json, the patch and the sources are committed.
+variants/
+results/
