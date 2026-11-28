@@ -92,15 +92,18 @@ The public site self-hosts the brand faces of the font verdict: Fira Sans Extra 
 
 `packages/public-ui` holds the public site's components as React Server Components with SCSS Modules on the token custom properties. Each lives in `src/components/<folder>/` with an `index.ts`. They ship no client JavaScript, take every label as a prop, and are exported from `@portfolio/public-ui` (conventions: `CLAUDE.md`, "Frontend conventions"):
 
-| Component     | What it renders                                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `SkipLink`    | First focusable element; hidden until focused, then a secondary button that moves to `main` (`MAIN_CONTENT_ID`).                   |
-| `SiteHeader`  | `banner` with the identity link (monogram + name, as text) and a Primary `nav` of page cells and actions. One 72px row from 720px. |
-| `TickScale`   | Decorative measurement scale (`aria-hidden`): full-bleed rule with majors inset to the content column, or inline beside a label.   |
-| `TitleBand`   | Full-bleed band with the statement in `heading-band`; renders a `p`, or an `h1` for the slim Project variant.                      |
-| `SiteFooter`  | `contentinfo` with the contact group the header's Contact link jumps to.                                                           |
-| `HomePage`    | The static Homepage: tick rule, H1 name, title band with the professional title, lede and Contact plate.                           |
-| `ProjectPage` | The tracer Project page: H1 title, then Summary, Role and Key outcomes sections from one Locale of a Project render model.         |
+| Component                       | What it renders                                                                                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SkipLink`                      | First focusable element; hidden until focused, then a secondary button that moves to `main` (`MAIN_CONTENT_ID`).                                                  |
+| `SiteHeader`                    | `banner` with the identity link (monogram + name, as text), a Primary `nav` of page cells and actions, and the optional Language Switch. One 72px row from 720px. |
+| `TickScale`                     | Decorative measurement scale (`aria-hidden`): full-bleed rule with majors inset to the content column, or inline beside a label.                                  |
+| `TitleBand`                     | Full-bleed band with the statement in `heading-band`; renders a `p`, or an `h1` for the slim Project variant.                                                     |
+| `SiteFooter`                    | `contentinfo` with the contact group the header's Contact link jumps to.                                                                                          |
+| `HomePage`                      | The static Homepage: tick rule, H1 name, title band with the professional title, lede and Contact plate.                                                          |
+| `ProjectPage`                   | The tracer Project page: H1 title, the optional English Fallback notice, then Summary, Role and Key outcomes sections from one Locale of a Project render model.  |
+| `LanguageAvailabilityIndicator` | The whole-item English Fallback notice: a `note` with a decorative language plate and the notice text.                                                            |
+
+The public site's only client JavaScript besides Next's runtime is `apps/site/app/locale-choice.tsx` (story 6.7): an island that renders nothing and records a plain activation of the Language Switch (`a[data-language-switch]`) in `localStorage.locale`, which the `/` head script reads.
 
 `@portfolio/public-ui/base.css` is the shared floor (reset, page ground, focus ring, `.visually-hidden`); `apps/site` imports it once after `tokens.css`. Shared Sass mixins live in `packages/public-ui/src/styles/`: `_geometry.scss` (chamfers drawn with `clip-path` on pseudo-elements only, so focus rings are never clipped; tick scales), `_layout.scss` and `_type.scss`.
 
@@ -262,7 +265,7 @@ The workflow-hardening check fails any workflow that uses an action not pinned t
 - on site pages, a CSP check (`e2e/support/csp.ts`): the emulated meta CSP is present, and no `securitypolicyviolation` event or CSP console message occurs, with no exception;
 - for not-found URLs, `expectHealthyNotFound` (`e2e/support/page-health.ts`): status 404, the Locale's not-found body and `lang`, no CSP violation or page error, and the URL kept after hydration. The only console message it ignores is the browser's log of the document's own 404 status (SP-F3 D2).
 
-The site also has `e2e/site/locale-routing.spec.ts`, the permanent SP-7 locale-routing suite (stored-preference redirect of `/`, Back/Forward, explicit URLs, browser language, invalid and unavailable storage, no JavaScript, paint probe with its positive control), and `e2e/site/not-found.spec.ts` (localized 404s, plus the export's no-inline-style and no-`'unsafe-inline'` checks).
+The site also has `e2e/site/locale-routing.spec.ts`, the permanent SP-7 locale-routing suite (stored-preference redirect of `/`, Back/Forward, explicit URLs, browser language, invalid and unavailable storage, no JavaScript, paint probe with its positive control), and `e2e/site/not-found.spec.ts` (localized 404s, plus the export's no-inline-style and no-`'unsafe-inline'` checks). Story 6.7 adds the Language Switch rows to the SP-7 suite (remembered choice, switch back, keyboard Enter, modified click, unavailable storage, no JavaScript) and `e2e/site/language-switch.spec.ts` (targets, names, `hreflang`/`lang`, focus ring and placement on every page and not-found body).
 
 The `axe-gate` project (Chromium) checks the axe helper itself on fixed fixtures.
 

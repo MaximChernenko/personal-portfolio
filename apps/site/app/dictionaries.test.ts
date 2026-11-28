@@ -1,11 +1,13 @@
 // Story 6.6 Owner Decision 3: both Locales have every UI string, the
 // Ukrainian copy is the approved copy, and the English copy is unchanged
-// from stories 6.4 and 6.5.
+// from stories 6.4 and 6.5. Story 6.7 Decision 6: the Language Switch names
+// and the English Fallback notice, which only Ukrainian has.
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "@portfolio/contracts";
 import {
   DICTIONARIES,
   type Dictionary,
+  dictionary,
   documentTitle,
   siteTitle,
 } from "./dictionaries";
@@ -23,8 +25,27 @@ function leaves(value: unknown, path = ""): [string, unknown][] {
 describe("DICTIONARIES", () => {
   it("has one dictionary per Locale with the same keys", () => {
     expect(Object.keys(DICTIONARIES).sort()).toEqual([...LOCALES].sort());
-    const keys = (d: Dictionary) => leaves(d).map(([path]) => path);
+    // The English Fallback notice is the one key only some Locales need.
+    const keys = (d: Dictionary) =>
+      leaves(d)
+        .map(([path]) => path)
+        .filter((path) => path !== "englishFallbackNotice");
     expect(keys(DICTIONARIES.uk)).toEqual(keys(DICTIONARIES.en));
+  });
+
+  it("starts every Language Switch name with its visible token", () => {
+    for (const locale of LOCALES) {
+      const { token, name } = DICTIONARIES[locale].languageSwitch;
+      expect(name.startsWith(`${token} `), locale).toBe(true);
+    }
+  });
+
+  it("has an English Fallback notice in every Locale but English", () => {
+    for (const locale of LOCALES) {
+      const notice = dictionary(locale).englishFallbackNotice;
+      if (locale === "en") expect(notice).toBeUndefined();
+      else expect(notice, locale).toBeDefined();
+    }
   });
 
   it("holds no empty or padded string", () => {
@@ -57,10 +78,11 @@ describe("DICTIONARIES", () => {
         line: "This page does not exist or is not available.",
         homeLink: "Back to homepage",
       },
+      languageSwitch: { token: "EN", name: "EN — English version" },
     });
   });
 
-  it("uses the Owner-approved Ukrainian copy (Decision 3)", () => {
+  it("uses the Owner-approved Ukrainian copy (6.6 Decision 3, 6.7 Decision 6)", () => {
     expect(DICTIONARIES.uk).toEqual({
       name: "Максим Черненко",
       professionalTitle: "Senior Frontend Engineer",
@@ -88,6 +110,9 @@ describe("DICTIONARIES", () => {
         line: "Такої сторінки немає або вона недоступна.",
         homeLink: "На головну",
       },
+      languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+      englishFallbackNotice:
+        "Український переклад ще не готовий — сторінку показано англійською.",
     });
   });
 });

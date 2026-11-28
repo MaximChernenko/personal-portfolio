@@ -12,6 +12,7 @@ import { reflowProblems } from "@e2e/support/reflow";
 import {
   BILINGUAL_PROJECT,
   COMPLETE_PROJECT,
+  ENGLISH_FALLBACK_NOTICE,
   FOCUS_COLOR,
   OWNER,
   PROJECTS,
@@ -331,9 +332,8 @@ test("only the fixture's slugs have pages, in both Locales (6.1 criterion 3)", a
   }
 });
 
-// I/O matrix "English content on /uk/" (Owner Decision 2): the document keeps
-// the route's Locale, the content carries the render model's `lang`, and no
-// notice is shown (the English Fallback notice arrives in 6.7).
+// I/O matrix "English content on /uk/" (6.6 Owner Decision 2): the document
+// keeps the route's Locale and the content carries the render model's `lang`.
 test.describe("the content language follows the render model", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -364,11 +364,6 @@ test.describe("the content language follows the render model", () => {
         await expect(page.locator("main h2").first()).toHaveText(
           UI[locale].sections[0],
         );
-        // Only the content's own text: no fallback notice in 6.6.
-        const mainText = (await page.locator("main").innerText())
-          .replace(/\s+/g, " ")
-          .trim();
-        expect(mainText).not.toMatch(/переклад|translation/i);
       });
     }
 
@@ -383,4 +378,114 @@ test.describe("the content language follows the render model", () => {
     );
     await expect(page).toHaveTitle(`${PAGE.title} — ${UI.uk.name}`);
   });
+});
+
+// Story 6.7 (R5, Owner Decision 4): the whole-item English Fallback notice, if
+// and only if the render model marks the page `fallback`, directly under the
+// title band and first in the content column; and no fallback page renders an
+// empty or placeholder element.
+test.describe("the English Fallback notice", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const locale of LOCALES)
+    for (const project of PROJECTS) {
+      const PAGE = project.locales[locale];
+      const PATH = routePath(PAGE.route);
+
+      test(`${PATH}: ${PAGE.fallback ? "shown" : "absent"}`, async ({
+        page,
+      }) => {
+        await page.goto(PATH);
+        const notes = page.getByRole("note");
+        if (!PAGE.fallback) {
+          await expect(notes).toHaveCount(0);
+          await expect(
+            page.getByText(ENGLISH_FALLBACK_NOTICE.text),
+          ).toHaveCount(0);
+          return;
+        }
+        await expect(notes).toHaveCount(1);
+        const note = notes.first();
+        await expect(note).toBeVisible();
+        await expect(note.locator("p")).toHaveText(
+          ENGLISH_FALLBACK_NOTICE.text,
+        );
+        // The plate is decorative; the note reads as the notice alone.
+        const plate = note.locator('[aria-hidden="true"]');
+        await expect(plate).toHaveText(ENGLISH_FALLBACK_NOTICE.plate);
+        const facts = await note.evaluate((el) => {
+          const main = el.closest("main")!;
+          const h1 = main.querySelector("h1")!;
+          const firstH2 = main.querySelector("h2")!;
+          return {
+            // In the page's Locale, not the English content's.
+            lang: el.closest("[lang]")?.getAttribute("lang"),
+            ownLang: el.getAttribute("lang"),
+            firstInColumn: el.previousElementSibling === null,
+            // The column directly follows the band that holds the H1.
+            columnAfterBand:
+              el.parentElement?.previousElementSibling?.contains(h1) ?? false,
+            beforeSections:
+              (el.compareDocumentPosition(firstH2) &
+                Node.DOCUMENT_POSITION_FOLLOWING) !==
+              0,
+          };
+        });
+        expect(facts).toEqual({
+          lang: locale,
+          ownLang: null,
+          firstInColumn: true,
+          columnAfterBand: true,
+          beforeSections: true,
+        });
+        // Below the H1, at the reading measure, inside the content column.
+        const [noteBox, h1Box] = await Promise.all([
+          note.boundingBox(),
+          page.getByRole("heading", { level: 1 }).boundingBox(),
+        ]);
+        expect(noteBox!.y).toBeGreaterThan(h1Box!.y + h1Box!.height);
+        const layout = await note.evaluate((el) => {
+          // --space-measure resolved in the note's own font.
+          const probe = document.createElement("div");
+          probe.style.width = "var(--space-measure)";
+          el.append(probe);
+          const measure = probe.getBoundingClientRect().width;
+          probe.remove();
+          const box = el.getBoundingClientRect();
+          const column = el.parentElement!;
+          const style = getComputedStyle(column);
+          const inner = column.getBoundingClientRect();
+          return {
+            width: box.width,
+            measure,
+            left: box.left,
+            right: box.right,
+            columnLeft: inner.left + parseFloat(style.paddingLeft),
+            columnRight: inner.right - parseFloat(style.paddingRight),
+          };
+        });
+        expect(layout.measure).toBeGreaterThan(0);
+        expect(layout.width).toBeLessThanOrEqual(layout.measure + 0.5);
+        expect(layout.left).toBeGreaterThanOrEqual(layout.columnLeft - 0.5);
+        expect(layout.right).toBeLessThanOrEqual(layout.columnRight + 0.5);
+      });
+
+      test(`${PATH}: no empty element or placeholder text`, async ({
+        page,
+      }) => {
+        await page.goto(PATH);
+        const empty = await page
+          .locator("main h1, main h2, main section, main p, [role=note]")
+          .evaluateAll((els) =>
+            els
+              .filter((el) => (el.textContent ?? "").trim() === "")
+              .map((el) => el.outerHTML.slice(0, 80)),
+          );
+        expect(empty, "empty headings, sections or paragraphs").toEqual([]);
+        const text = await page.locator("body").innerText();
+        expect(text).not.toMatch(
+          /\bundefined\b|\bnull\b|englishFallbackNotice|languageSwitch|\[object Object\]/,
+        );
+      });
+    }
 });

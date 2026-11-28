@@ -1,4 +1,5 @@
 import type { RichText } from "@portfolio/contracts";
+import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
 import {
   LevelNav,
   type LevelNavAncestor,
@@ -25,6 +26,13 @@ export interface ProjectPageLevelNav {
   ancestors: readonly LevelNavAncestor[];
 }
 
+export interface ProjectPageLanguageNotice {
+  /** The content language's token, e.g. "EN"; decorative. */
+  plate: string;
+  /** The notice in the page's Locale. */
+  text: string;
+}
+
 export interface ProjectPageProps {
   /**
    * The content's language (the render model's `lang`), set on the title, the
@@ -42,6 +50,11 @@ export interface ProjectPageProps {
   levelNav: ProjectPageLevelNav;
   /** The app's addressing function: the only source of internal hrefs. */
   routeHref: RouteHref;
+  /**
+   * The whole-item English Fallback notice, given only when the render model
+   * marks the page `fallback`; shown first in the content column.
+   */
+  languageNotice?: ProjectPageLanguageNotice;
 }
 
 // A Project sits at IA level L2 (Home L0 › Work L1 › Project L2).
@@ -64,11 +77,12 @@ function RichTextBody({ doc, lang }: { doc: RichText; lang: string }) {
 
 /**
  * The MVP Project page in the Engineered Megastructure V2 composition: level
- * nav › slim title band with the H1 › §01 Summary › §02 Role › §03 Key
- * outcomes, each under a V2 section header with its body at the reading
- * measure. Rendered between the persistent header and footer of the app
- * layout, from one Locale of a Project render model. No Evidence Label,
- * technologies, period or related records (Launch).
+ * nav › slim title band with the H1 › the English Fallback notice (only on a
+ * fallback page) › §01 Summary › §02 Role › §03 Key outcomes, each under a V2
+ * section header with its body at the reading measure. Rendered after the
+ * page's header and before the layout's footer, from one Locale of a Project
+ * render model. No Evidence Label, technologies, period or related records
+ * (Launch).
  */
 export function ProjectPage({
   lang,
@@ -79,6 +93,7 @@ export function ProjectPage({
   labels,
   levelNav,
   routeHref,
+  languageNotice,
 }: ProjectPageProps) {
   const sections = [
     { id: "project-summary", heading: labels.summary, body: summary },
@@ -104,6 +119,13 @@ export function ProjectPage({
           {title}
         </TitleBand>
         <div className={styles.column}>
+          {languageNotice !== undefined && (
+            <LanguageAvailabilityIndicator
+              plate={languageNotice.plate}
+              text={languageNotice.text}
+              className={styles.notice}
+            />
+          )}
           {sections.map(({ id, heading, body }, index) => (
             <section
               key={id}

@@ -715,3 +715,56 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Required the SP-7 evidence to keep the Paint Timing limitations, including paint entries that may go unreported before unload (done).
   - Authorized the Spike 6.3 closure commit, this commit, the push, the PR and CI verification, and asked to stop before merge.
   - Story 6.6 stays `built`. Owner effort hours: not reported.
+
+### 2026-11-28: Completion
+
+- **Owner**: authorized marking Story 6.6 `done` on the recorded evidence:
+  - The Owner gave visual approval (criterion 3) on 2026-11-28, before any Git stage. An independent external technical review found no blocking defects.
+  - PR #36 merged as `87a884d` on 2026-11-28, pinned to head `2a1f116`. All seven CI jobs were successful on the PR (run `46086447108`) and on `main` (run `46087098594`).
+  - The bmad-build review (quick lens, 7 findings: 3 patched, 1 deferred, 1 rejected, 2 accepted by the Owner, no loopback) is recorded in the plan. GitHub holds no review objects for it.
+  - `main` has no branch protection available on the repository's current plan, so no protection property is claimed.
+  - The merged branch is deleted.
+  - Per Owner Decision 6, one narrow `bmad-architecture` reference update recorded AD-19 Results notes: SP-F3's AD-19 part and SP-7's LOCAL result, with their evidence limits. It also synchronized the SP-7 gate row and the status lines. There was no rule change and no broad review, and AD-17 is unchanged.
+  - Preserved:
+    - LOCAL evidence only;
+    - the Paint Timing limits;
+    - the Firefox no-JS limitation;
+    - option B as a candidate;
+    - the V1 `gate_status` pending.
+  - The closure and the architecture update ride in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 6.7: Language Switch and English Fallback
+
+### 2026-11-28: Plan decisions
+
+- **AI proposed**: a plan for a header Language Switch to the same item in the other Locale, persistence of an explicit choice in the SP-F3/6.6 `locale` key, and DESIGN's whole-item English Fallback notice on fallback Project pages, with open questions on persistence, not-found targets, mobile placement, notice placement, the VoiceOver check, copy, header structure and plan size.
+- **Owner**: decided on 2026-11-28 (plan Owner Decisions):
+  - (1) Persistence through an `apps/site` client island that renders nothing, with one delegated `click` listener; public-ui stays Server Components only and the bundle allowlist is unchanged.
+  - (2) On not-found pages the switch links to the other Locale's Homepage.
+  - (3) Mobile placement at the end of header row 2; the visual review looks closely at that row while Work, Profile and Theme are absent.
+  - (4) The notice directly under the slim title band, first in the content column, at the reading measure.
+  - (5) The Owner runs a five-step VoiceOver and Safari script that Claude provides; Claude records the observations.
+  - (6) Copy approved: the notice, the tokens EN and УКР, and the names "УКР — Українська версія" and "EN — English version".
+  - (7) `SiteHeader` stays the single header; pages pass only the switch target through one app wrapper, with no client-side route detection.
+  - (8) The plan stays whole.
+
+### 2026-11-28: Language Switch and English Fallback (implementation)
+
+- **AI proposed**:
+  - **Header in pages:** `apps/site/app/site-header.tsx` (`SitePageHeader`) is the one wrapper around `SiteHeader`, rendered first by each page with its `RouteRef` target; `SiteDocument` keeps the skip link, footer, `lang` and fonts and mounts the island.
+  - **Targets:** Projects use the render model's `locales[other].route` (checked like the page's own route); the Homepages, `/` and the not-found bodies use the other Locale's Homepage. `otherLocale` is in `route-locale.ts`.
+  - **public-ui:** an optional `languageSwitch` on `SiteHeader` (a native link with `hreflang`, `lang`, the visible token and a visually hidden name suffix, `data-language-switch`), at the end of mobile row 2 and 8px after Contact from `bp-medium`; a new `LanguageAvailabilityIndicator` (whole-item notice form only) and an optional `languageNotice` on `ProjectPage`.
+  - **Island:** `locale-choice.tsx` with a pure `isPlainActivation` check and a guarded write of `en`/`uk` from `hreflang`; it imports only React, the storage-key constant and the type-only `Locale`.
+  - **Strings:** `languageSwitch` per Locale and the uk-only `englishFallbackNotice`; a fallback page in a Locale without a notice string throws at build time.
+  - **Tests:** dictionary and `isPlainActivation` unit tests; the new `language-switch.spec.ts`; SP-7 rows in `locale-routing.spec.ts` (remembered, switch back, keyboard Enter, modified click with a positive control, unavailable storage, JS disabled); the notice and never-empty checks in `project-page.spec.ts`, replacing the 6.6 "no notice" assertion. Specs wait for the island through a probe click whose navigation is cancelled, so no row races hydration.
+  - **bmad-build review:** quick lens, 7 findings.
+    - Patched: the `ProjectPage` doc comment, and the notice's reading-measure and column assertions.
+    - Rejected: five, two of them the pending Owner checkpoints. Three were raised with the Owner: closure staging, a latent overlap between the switch and page cells in mobile row 2, and the Chromium regression differences below 720px.
+  - **Regression check:** English `main` and footers match an `87a884d` build at 1280px. Footers match everywhere. Below 720px the new 48px header row moves `main`; Chromium matches once that shift is offset.
+- **Owner**: `accepted`, on 2026-11-28:
+  - Granted visual approval before any Git stage.
+  - Ran the Safari VoiceOver check and reported that content, the switch links and the fallback notice are generally announced correctly, with Ukrainian and English speech switching appropriately. "GitHub" and "LinkedIn" are spoken with the Ukrainian voice on Ukrainian pages; this was accepted as non-blocking, with no change.
+  - An independent technical and visual review found no blocking defects.
+  - Accepted the mobile header composition, the expected 48px mobile content displacement and all documented limitations. No further code or design changes.
+  - Authorized the Story 6.6 closure commit, this commit, the push, the PR and CI verification, and asked to stop before merge.
+  - Story 6.7 stays `built`. Owner effort hours: not reported.

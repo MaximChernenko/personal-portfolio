@@ -1,0 +1,53 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// Component-intrinsic plate height (V2 frame 07a `.lai .gl`).
+$plate-height: 26px;
+
+// DESIGN.md language-availability-indicator: surface-raised plate, line-strong
+// edge, md chamfer; the plate and the notice side by side, at the reading
+// measure (in the notice's own font).
+.indicator {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised),
+    $width: var(--border-width-hairline)
+  );
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3_5);
+  max-width: var(--space-measure);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  color: var(--color-ink);
+  font-family: var(--type-heading-item-font-family);
+  font-size: var(--type-heading-item-font-size);
+  font-weight: var(--type-heading-item-font-weight);
+  line-height: var(--type-heading-item-line-height);
+  letter-spacing: var(--type-heading-item-letter-spacing);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+// The boxed language plate: an ink hairline box in label-mono 600.
+.plate {
+  @include type.label-mono;
+
+  display: grid;
+  place-items: center;
+  min-height: $plate-height;
+  padding-inline: var(--space-2);
+  border: var(--border-width-hairline) solid var(--color-ink);
+  font-weight: 600;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

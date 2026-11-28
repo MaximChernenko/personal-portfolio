@@ -8,6 +8,10 @@
 // - explicit locale URLs, the browser language, invalid and unavailable
 //   storage never redirect; with JavaScript off `/` is the crawler's English
 //   page.
+// Story 6.7 adds the Language Switch rows: a plain activation (click or
+// keyboard Enter) stores the target Locale, which `/` then follows; switching
+// back stores `en`; a modified click, unavailable storage and disabled
+// JavaScript store nothing, and the switch still navigates.
 // Paint evidence (Owner Decision 7): the SP-F3 `pagehide` Paint Timing probe
 // with its positive control. "No paint entry for `/`" means no reported
 // first paint or first contentful paint on Chromium, and no reported first
@@ -22,10 +26,18 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { captureCsp } from "@e2e/support/csp";
 import { hydrated } from "@e2e/support/page-health";
-import { COMPLETE_PROJECT, UI } from "./pages";
+import { tabKey } from "@e2e/support/keyboard";
+import {
+  COMPLETE_PROJECT,
+  LANGUAGE_SWITCH,
+  UI,
+  storedLocale,
+  switchListening,
+} from "./pages";
 
 const OUT = path.resolve(__dirname, "../../apps/site/out");
 const WORK = `/en/work/${COMPLETE_PROJECT.slug}/`;
+const WORK_UK = `/uk/work/${COMPLETE_PROJECT.slug}/`;
 const PAGEHIDE_KEY = "__localeRoutingPagehide";
 
 type Storage = Record<string, string>;
@@ -358,4 +370,148 @@ test("only the locale-less index.html carries the locale script, before <body>",
   expect(inline[0].text).toContain(marker);
   expect(inline[0].at).toBeLessThan(html.indexOf("</head>"));
   expect(html.slice(inline[0].at, inline[0].at + 8)).toBe("<script>");
+});
+
+// Story 6.7: the Language Switch writes the preference the `/` script reads.
+test.describe("the Language Switch", () => {
+  test("remembered: УКР stores uk and / then opens /uk/", async ({ page }) => {
+    const csp = await captureCsp(page);
+    const pageErrors = errorsOf(page);
+    await page.goto(WORK, { waitUntil: "load" });
+    await switchListening(page);
+    expect(await storedLocale(page)).toBeNull();
+    await page.locator(LANGUAGE_SWITCH).click();
+    await page.waitForURL((url) => url.pathname === WORK_UK);
+    expect(await storedLocale(page)).toBe("uk");
+
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForURL((url) => url.pathname === "/uk/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+    expect(await csp.violations(), "CSP violations").toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test.describe("switch back", () => {
+    withStored({ locale: "uk" });
+
+    test("EN stores en and / then stays English", async ({ page }) => {
+      await page.goto(WORK_UK, { waitUntil: "load" });
+      await switchListening(page);
+      await page.locator(LANGUAGE_SWITCH).click();
+      await page.waitForURL((url) => url.pathname === WORK);
+      expect(await storedLocale(page)).toBe("en");
+
+      await page.goto("/", { waitUntil: "load" });
+      await hydrated(page);
+      await expectEnglishInPlace(page, "/");
+    });
+  });
+
+  test("keyboard Enter stores the choice like a click", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/en/", { waitUntil: "load" });
+    await switchListening(page);
+    const link = page.locator(LANGUAGE_SWITCH);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press(tabKey(browserName));
+      if (await link.evaluate((el) => el === document.activeElement)) break;
+    }
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.pathname === "/uk/");
+    expect(await storedLocale(page)).toBe("uk");
+  });
+
+  test("a modified click or another button stores nothing", async ({
+    page,
+  }) => {
+    await page.goto("/en/", { waitUntil: "load" });
+    await switchListening(page);
+    const results = await page.evaluate((selector) => {
+      const link = document.querySelector(selector)!;
+      // Cancel each navigation after the island's listener has run.
+      const cancel = (event: Event) => event.preventDefault();
+      window.addEventListener("click", cancel);
+      const outcome = (init: MouseEventInit) => {
+        localStorage.removeItem("locale");
+        link.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+        );
+        return localStorage.getItem("locale");
+      };
+      const rows = {
+        ctrl: outcome({ ctrlKey: true }),
+        meta: outcome({ metaKey: true }),
+        shift: outcome({ shiftKey: true }),
+        alt: outcome({ altKey: true }),
+        middle: outcome({ button: 1 }),
+        // Positive control: the same dispatch without a modifier stores.
+        plain: outcome({}),
+      };
+      window.removeEventListener("click", cancel);
+      return rows;
+    }, LANGUAGE_SWITCH);
+    expect(results).toEqual({
+      ctrl: null,
+      meta: null,
+      shift: null,
+      alt: null,
+      middle: null,
+      plain: "uk",
+    });
+  });
+
+  test("unavailable storage: navigates, stores nothing, no page error", async ({
+    page,
+  }) => {
+    // Every write throws, as in a blocked or full storage; writes are counted.
+    await page.addInitScript(() => {
+      const counted = window as { __localeWrites?: number };
+      counted.__localeWrites = 0;
+      Storage.prototype.setItem = function () {
+        counted.__localeWrites! += 1;
+        throw new DOMException(
+          "The quota has been exceeded.",
+          "QuotaExceededError",
+        );
+      };
+    });
+    const pageErrors = errorsOf(page);
+    await page.goto(WORK, { waitUntil: "load" });
+    await hydrated(page);
+    // The island tries (and fails) to write on a probe click.
+    await page.waitForFunction((selector) => {
+      const cancel = (event: Event) => event.preventDefault();
+      window.addEventListener("click", cancel);
+      document
+        .querySelector(selector)!
+        .dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
+      window.removeEventListener("click", cancel);
+      return ((window as { __localeWrites?: number }).__localeWrites ?? 0) > 0;
+    }, LANGUAGE_SWITCH);
+    await page.locator(LANGUAGE_SWITCH).click();
+    await page.waitForURL((url) => url.pathname === WORK_UK);
+    expect(await storedLocale(page)).toBeNull();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test.describe("with JavaScript disabled (PRD-H8)", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("the switch navigates and stores nothing", async ({
+      page,
+      context,
+    }) => {
+      await page.goto(WORK, { waitUntil: "load" });
+      await page.locator(LANGUAGE_SWITCH).click();
+      await page.waitForURL((url) => url.pathname === WORK_UK);
+      await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+      const { origins } = await context.storageState();
+      expect(origins.flatMap((o) => o.localStorage)).toEqual([]);
+    });
+  });
 });

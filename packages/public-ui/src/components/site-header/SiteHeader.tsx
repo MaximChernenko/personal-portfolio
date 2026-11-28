@@ -15,6 +15,20 @@ export interface SiteHeaderNavItem {
   current?: "page" | "true";
 }
 
+export interface SiteHeaderLanguageSwitch {
+  /** The same item in the other Locale (from the app's addressing function). */
+  href: string;
+  /** The target Locale; also the link's `lang`. */
+  hreflang: string;
+  /** The visible token in the target language, e.g. "УКР" or "EN". */
+  token: string;
+  /**
+   * The accessible name in the target language, starting with `token`, e.g.
+   * "УКР — Українська версія". The text after the token is visually hidden.
+   */
+  name: string;
+}
+
 export interface SiteHeaderProps {
   /** The Owner's display name; text, never an image. */
   name: string;
@@ -26,13 +40,17 @@ export interface SiteHeaderProps {
   navLabel: string;
   /** Only items with real destinations; the nav is omitted when empty. */
   items: readonly SiteHeaderNavItem[];
+  /** The Language Switch to the other Locale, after the nav. */
+  languageSwitch?: SiteHeaderLanguageSwitch;
 }
 
 /**
- * The persistent full header (DESIGN.md Header): identity link, then a
- * Primary nav of page cells and header actions. One 72px row from bp-medium;
- * below it row 1 holds identity and actions, and a second row appears only
- * when page cells exist. Static, no client JavaScript.
+ * The persistent full header (DESIGN.md Header): identity link, a Primary nav
+ * of page cells and header actions, then the Language Switch. One 72px row
+ * from bp-medium, the switch 8px after Contact; below it row 1 holds identity
+ * and actions, and a second row appears only when page cells or the switch
+ * exist, the switch at its end. Static, no client JavaScript: the app records
+ * an explicit switch through the `data-language-switch` hook.
  */
 export function SiteHeader({
   name,
@@ -40,13 +58,18 @@ export function SiteHeader({
   homeHref,
   navLabel,
   items,
+  languageSwitch,
 }: SiteHeaderProps) {
   const cells = items.filter((item) => item.kind === "page");
   const actions = items.filter((item) => item.kind === "action");
 
   return (
     <header
-      className={clsx(styles.header, cells.length > 0 && styles.hasCells)}
+      className={clsx(
+        styles.header,
+        cells.length > 0 && styles.hasCells,
+        (cells.length > 0 || languageSwitch !== undefined) && styles.hasRow2,
+      )}
     >
       <a className={styles.identity} href={homeHref}>
         <span className={styles.monogram} aria-hidden="true">
@@ -83,6 +106,22 @@ export function SiteHeader({
             </ul>
           )}
         </nav>
+      )}
+      {languageSwitch !== undefined && (
+        <div className={styles.tools}>
+          <a
+            className={styles.languageSwitch}
+            href={languageSwitch.href}
+            hrefLang={languageSwitch.hreflang}
+            lang={languageSwitch.hreflang}
+            data-language-switch=""
+          >
+            {languageSwitch.token}
+            <span className="visually-hidden">
+              {languageSwitch.name.slice(languageSwitch.token.length)}
+            </span>
+          </a>
+        </div>
       )}
     </header>
   );

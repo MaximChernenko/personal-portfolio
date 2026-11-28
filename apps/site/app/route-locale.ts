@@ -13,3 +13,17 @@ export function routeLocale(value: string): Locale {
   if (!locale) notFound();
   return locale;
 }
+
+/**
+ * The Locale the Language Switch leads to (story 6.7): the one Locale that is
+ * not `locale`. The switch is a single link, so it needs exactly two Locales.
+ */
+export function otherLocale(locale: Locale): Locale {
+  const [other, ...rest] = LOCALES.filter((l) => l !== locale);
+  if (other === undefined || rest.length > 0) {
+    throw new Error(
+      `The Language Switch needs exactly two Locales, not ${LOCALES.length}.`,
+    );
+  }
+  return other;
+}

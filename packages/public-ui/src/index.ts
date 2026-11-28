@@ -8,6 +8,7 @@ export {
 } from "#components/skip-link";
 export {
   SiteHeader,
+  type SiteHeaderLanguageSwitch,
   type SiteHeaderNavItem,
   type SiteHeaderProps,
 } from "#components/site-header";
@@ -18,6 +19,10 @@ export {
   type LevelNavProps,
   type RouteHref,
 } from "#components/level-nav";
+export {
+  LanguageAvailabilityIndicator,
+  type LanguageAvailabilityIndicatorProps,
+} from "#components/language-availability-indicator";
 export { TickScale, type TickScaleProps } from "#components/tick-scale";
 export { TitleBand, type TitleBandProps } from "#components/title-band";
 export {
@@ -40,6 +45,7 @@ export {
 export {
   ProjectPage,
   type ProjectPageLabels,
+  type ProjectPageLanguageNotice,
   type ProjectPageLevelNav,
   type ProjectPageProps,
 } from "#components/project-page";
