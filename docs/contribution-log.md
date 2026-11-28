@@ -789,3 +789,64 @@ Entries marked _pending review_ were written by the AI during implementation. Th
     - the latent row-2 overlap with future page cells.
   - No architecture change.
   - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Spike 6.8: SP-F2 initial JS and lab metrics
+
+### 2026-11-28: Plan decisions
+
+- **AI proposed**: a LOCAL lab spike on the real `apps/site` export, served by the unchanged option-B static host behind a disposable gzip proxy. It measures initial JS in three separate size classes, attributes it approximately to the framework, the application and `LocaleChoice` through Next's analyzer, reports font loading, and proposes a Launch JS budget for the Owner's dated verdict.
+- **Owner**: decided on 2026-11-28 (plan Owner Decisions 1–7):
+  - (1) A disposable Node-only gzip proxy that preserves status, headers and host rules.
+  - (2) gzip level 6 on the wire and for the budget; KB means KiB; gzip-9 and brotli-11 shown offline.
+  - (3) The framework baseline is the framework share of the real export, with no empty-app build.
+  - (4) 5 URLs × 5 cold runs.
+  - (5) `pnpm dlx lighthouse@13.6.0` driving Playwright's `chromium-1254`, with no repo dependency.
+  - (6) One cohesive plan.
+  - (7) Size classes never mixed, attribution approximate, the budget a proposal, every run cold, the full setup recorded, scores and fonts reported only.
+  - Approved the plan and stopped before Build.
+
+### 2026-11-28: Spike run, verdict and merge
+
+- **AI proposed**:
+  - The harness (`proxy.mjs`, `run.mjs`, `report.mjs`) and the trimmed `results.json`.
+  - The run: 25/25 clean cold runs, proxy fidelity pass, NFR-PERF-1 medians within target, NFR-PERF-3 pass.
+    - Initial external JS: 137,532 B transferred, 135,668 B estimated gzip-6.
+    - ≈ 99.5 % framework (approximate); `LocaleChoice` 433 B.
+  - Findings: the `/favicon.ico` 404 console error and intermittent font-swap CLS below 0.1.
+  - After the BMAD Review (quick lens: 9 findings triaged as 10 rows, 7 patched, 2 rejected, 1 intent gap on the NFR-PERF-1 lab profile), proposed accepting the result with limitations.
+  - The Launch budget as the plan's transferred derivation, ≤ 162,389 B transferred, with ≤ 160,835 B offline gzip-6 as an alternative.
+  - A two-commit split: the Story 6.7 closure (`ee9033c`) first, then this spike (`dd73083`).
+- **Owner**: decided on 2026-11-28:
+  - Accepted the verdict with the documented limitations, as LOCAL lab evidence only. No real-host or field verification is claimed.
+  - **Changed the budget basis.** The Owner approved the alternative: Launch-only ≤ 160,835 B, offline gzip-6 (framework baseline 135,235 B + 25 KiB; headroom 25,167 B).
+    - It explicitly supersedes the transferred-byte method.
+    - Transferred, brotli and inline sizes are reported separately.
+    - Attribution limits are documented.
+    - The baseline is reviewed after Next.js or React upgrades.
+    - No CI gate now.
+  - Resolved the intent gap: the Lighthouse mobile profile is recorded as the proposed NFR-PERF-1 / OQ-3 lab profile. OQ-3 stays open, and no real-device equivalence is claimed.
+  - Assigned the favicon fix to Story 6.9 Refactor sweep, following the existing MC visual identity.
+  - Before finalizing, required the FCP and main-thread breakdown from the existing data and a reconciled review count, with no rerun.
+  - Kept AD-17, option B and V1 unchanged at the verdict. No font, framework, dependency or production change.
+  - Approved the commits, push, PR #38 and its merge. Deferred this contribution-log entry, the Completion block, the epic Notes update and the AD-17 reference update to the `done` closure.
+  - Owner effort hours: not reported.
+
+### 2026-11-28: Completion
+
+- **Owner**: authorized marking Spike 6.8 `done` on the recorded evidence:
+  - PR #38 merged as `85844ac` on 2026-11-28, pinned to head `dd73083`. All seven CI jobs were successful on the PR (run `46191275942`) and on `main` (run `46192042859`).
+  - The BMAD Review is recorded in the plan. GitHub holds no review objects for it.
+  - Applied at Done:
+    - the epic Notes Decision line and Gates line;
+    - the narrow AD-17 / SP-F2 architecture reference update: an AD-17 Results note, the SP-F2 gate row, the Deferred row and the memlog. The AD-17 Rule and status are unchanged, and no architecture workflow was started.
+  - Preserved:
+    - the accepted LOCAL lab verdict and every measurement limitation;
+    - the approved Launch-only budget and its framework-upgrade review;
+    - no performance CI gate;
+    - OQ-3 open;
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - the favicon follow-up in Story 6.9.
+  - `main` has no branch protection, so no protection property is claimed.
+  - The merged branch is deleted.
+  - The closure rides in the Story 6.9 PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

@@ -3,7 +3,7 @@ title: 'SP-F2: what are the initial JS and lab metrics of the MVP public pages?'
 type: 'chore'
 ticket: '8'
 created: '2026-11-28'
-status: 'built'
+status: 'done'
 baseline_revision: 'cbd53e5a6156b32685f46ab3486813d73cd4013a'
 route: 'full'
 route_source: 'auto'
@@ -132,7 +132,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] **Git** -- check the closure diff fingerprint, create the branch from `main`, and commit the two 6.7 closure files first as `docs(bmad)`, on the Owner's request -- CLAUDE.md Branches rule.
+- [x] **Git** -- check the closure diff fingerprint, create the branch from `main`, and commit the two 6.7 closure files first as `docs(bmad)`, on the Owner's request -- CLAUDE.md Branches rule.
 - [x] `evidence/sp-f2-harness/proxy.mjs` -- a minimal gzip-6 reverse proxy implementing Owner Decision 1 -- realistic transfer without changing the host.
 - [x] `evidence/sp-f2-harness/run.mjs`, `.gitignore` -- the run harness -- reproducible cold runs:
   - assert the pinned versions;
@@ -235,6 +235,36 @@ context:
   - **Main-thread data:** the main-thread breakdown in the evidence gained the parse-HTML, paint/composite and garbage-collection groups, and Limitations gained a metric-availability statement. Both come from the existing `results.json`, with no rerun. Raw results and the Run history are unchanged.
   - **Still unchanged:** AD-17 (the approved budget is recorded for a narrow architecture reference update), Option B as a candidate, V1 `gate_status` pending, and the epic and ticket files. The `docs(bmad)` 6.7 closure commit and the `done` status still wait for the Owner.
 
+- **Completion (2026-11-28):**
+  - **PR #38** (`story/6-8-sp-f2-initial-js-and-lab-metrics`): two commits.
+    - `ee9033c6957790d8050e5f87023f7b9fb263d448` is the Story 6.7 closure. Its staged and committed diff both hash to SHA-256 `dd91aeda067f66d30c920a5a6ab255dd6ceeafe00cc0a11dfafb36d29635c990`, with blobs `0220d60` and `ceb5196`.
+    - `dd73083e26ac5894b6d0ba25b2e909927c1d8f96` is this spike: the plan, the evidence, the harness and `results.json`.
+    - Both commits passed the gitleaks pre-commit scan. A gitleaks scan over both found no leaks.
+    - No production, dependency, fixture or CI file and no raw report was committed.
+    - The PR run `46191275942` (`pull_request`, head `dd73083`) passed all seven jobs: Checks, Tokens, Browser and accessibility, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle, and Secret scan.
+  - **Review:** the bmad-build review is in the Review Triage Log: quick lens, 9 reported findings triaged as 10 rows (7 patched, 2 rejected, 1 intent gap resolved by the Owner), no loopback. GitHub holds no review objects for PR #38, so this plan is the record.
+  - **Merge:** the Owner approved it.
+    - Before merging, the head `dd73083`, all seven PR checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head.
+    - It merged on 2026-11-28 at 21:31:41 UTC as merge commit `85844ac7f626d8d9b35b0f578cbbfd4756a2269a`, with subject `docs(bmad): merge spike 6.8 sp-f2 js baseline and lab metrics (#38)`.
+    - Its parents are `cbd53e5a6156b32685f46ab3486813d73cd4013a` and `dd73083e26ac5894b6d0ba25b2e909927c1d8f96`. The merge tree equals the head tree (`378d792`).
+  - **`main`:** the `push` run `46192042859` on `85844ac` passed all seven jobs. Local `main` equals `origin/main`.
+  - **Branch protection:** `main` reports `protected: false`, so no protection property is claimed.
+  - **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+  - **Applied at Done (Owner):**
+    - the epic Notes Decision line and Gates line;
+    - the narrow AD-17 / SP-F2 architecture reference update: an AD-17 Results note, the SP-F2 gate row, the gates intro, the Finalization Status line, the Deferred "JS budget number" row and the memlog. The AD-17 Rule and status are unchanged, and no architecture workflow was started.
+  - **Spike status:** `done` means the spike's work and the Owner's dated verdict are complete. Preserved as recorded:
+    - the accepted LOCAL lab verdict and every measurement limitation: no host or field verification; simulated CPU on fast hardware; approximate attribution; Launch pages and Light theme not measured;
+    - the approved Launch-only budget: ≤ 160,835 B offline gzip-6 (framework baseline 135,235 B + 25 KiB), with the framework-upgrade baseline review and no performance CI gate;
+    - OQ-3 open, with the profile proposed only;
+    - option B as a candidate only: host delivery NOT RUN (4.4, 9.17, 9.13), approval in 2.11;
+    - the **V1 `gate_status` stays `pending`**;
+    - the favicon follow-up in Story 6.9.
+  - **Owner Learning Summary:** present below.
+  - **Re-checked 2026-11-28** with `gh pr view 38`, `gh run view 46191275942`, `gh run view 46192042859`, `gh api …/branches/main` and `git log -1 --format='%P %T' 85844ac`.
+  - **Owner:** authorized marking Spike 6.8 `done` on this evidence (2026-11-28). This closure is reserved for the first separate `docs(bmad)` commit of the Story 6.9 PR, as the CLAUDE.md Branches rule allows.
+  - **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
 ## Review Triage Log
 
 Quick lens, 2026-11-28, on the spike-run tree. Every claim was checked against the evidence, `results.json` and the harness.
@@ -264,41 +294,30 @@ Quick lens, 2026-11-28, on the spike-run tree. Every claim was checked against t
 
 *AI-generated learning material (definition-of-done.md). It is not Owner-authored and does not block `done`.*
 
-1. **What was done.** No product code. A disposable harness in `evidence/sp-f2-harness/` plus the evidence record `evidence/sp-f2-js-baseline.md`:
-   - **`proxy.mjs`:** a gzip-6 reverse proxy (Node built-ins) in front of the unchanged option-B static host, so Lighthouse sees compressed bytes without changing the host.
-   - **`run.mjs`:**
-     - asserts the pinned versions and that the product paths equal `cbd53e5`;
-     - checks proxy fidelity on 21 paths;
-     - runs 25 cold Lighthouse runs into the gitignored `runs/`.
-   - **`report.mjs`:** trims the raw reports into the committed `results.json`, with the metrics, the JS inventory in three size classes, the offline compression table, the attribution and the fonts.
-2. **How it works.**
-   - **Lighthouse `simulate` (Lantern):** it loads the page once, unthrottled, records the network and the main-thread trace, then replays them in a model with 150 ms RTT, ~1.6 Mbit/s and a 4× slower CPU. FCP, LCP, Speed Index, TTI and TBT come from that model. CLS and request timings are observed. Main-thread time is the observed time × 4.
-   - **Cold runs:** chrome-launcher starts a fresh Chrome with a new temporary profile per run. Every request having a non-zero wire transfer, and `/` never redirecting to `/uk/`, prove there was no cache and no stored `locale`.
-   - **Attribution:** Next's Turbopack analyzer lists every browser chunk and the modules (with raw sizes) inside it. The repo's `moduleOrigin()` turns a module path into an origin (`next`, `apps/site/`, …). A chunk's bytes on the wire are then split by its origins' raw share.
-3. **Why this approach.**
-   - **A proxy, not a changed host:** the host stays the same code the e2e suite uses. The proxy only adds compression, and the fidelity check proves it changes nothing else (status, CSP, `cache-control`, `content-type`, `location`, body).
-   - **Three size classes:** raw, wire and offline-compressed bytes answer different questions. Mixing them, for example adding gzip-6 estimates to wire bytes, would make the budget meaningless.
-   - **Framework baseline from the real export, not an empty app:** it measures what this site actually ships (Owner Decision 3).
-   - **The approved budget uses offline gzip-6** (160,835 B) rather than the Design Notes transferred basis (162,389 B). The Owner chose it on 2026-11-28 because it is a reproducible build-artifact measurement that does not depend on HTTP headers or host compression. A later CI gate could compute it from the build alone, with no browser or host.
-4. **Important details and pitfalls.**
-   - **Compression is not additive.** Per-module compressed sizes do not sum to a chunk's compressed size. That is why attribution is per chunk and labelled approximate.
-   - **`noModule`:** HTML lists 7 scripts but Chromium loads 6. The 7th is a legacy polyfill that modern browsers skip. Any budget must exclude `noModule` or it will count ~39 KiB (estimated gzip-6) that no modern visitor downloads.
-   - **Analyzer vs export:** the analyzer builds the app again and names chunks differently. Mapping by content and size works today only because no chunk mixes framework and app code.
-   - **The framework is ≈ 99.5 % of JS (approximate).** A Next or React upgrade moves the baseline more than any feature. Re-derive the baseline on upgrades.
-   - **Harness pitfall:** a synchronous `spawnSync` of Lighthouse froze the in-process proxy, because both share one event loop. Long-running children next to an in-process server must be spawned asynchronously.
-   - **Findings reported to the Owner** (favicon assigned to Story 6.9 on 2026-11-28; font CLS: no change):
-     - `/favicon.ico` 404 console error. It falls outside SP-F3's D2 exemption.
-     - Intermittent font-swap CLS ≤ 0.0574, mainly on the Project page. Preloading Fira Sans would add no bytes on these pages, because all 4 faces already load. Its cost is priority contention.
-5. **Verification and what remains unverified.**
-   - **Verified (LOCAL lab):**
-     - 25/25 clean runs and proxy fidelity pass;
-     - NFR-PERF-1 medians within target on `/`, `/en/`, `/uk/` and both Project pages;
-     - NFR-PERF-3 pass (`pnpm check:bundle`);
-     - product-path `git status` empty;
-     - `pnpm format:check` and `pnpm lint` pass.
-   - **Unverified:**
-     - host-delivered compression, HTTP version and CSP (4.4, 9.17, 9.13);
-     - real mid-range devices;
-     - Case Study, Public ADR and Light theme (Launch scope);
-     - other engines.
-   - **Owner verdict (2026-11-28):** accepted with the documented limitations. Launch JS budget approved at ≤ 160,835 B offline gzip-6. Lab profile recorded as proposed (OQ-3 open). Favicon assigned to Story 6.9. Effort not reported.
+1. **JavaScript attribution.**
+   - Next's analyzer lists each browser chunk with the raw size of every module in it, and the repo's `moduleOrigin()` names each module's origin (`next`, `apps/site/`, …).
+   - Here ≈ 99.5 % of the initial JS is framework (Next/React). Application code is one 640 B listener (`LocaleChoice`).
+   - **Why it's approximate:**
+     - compression is not additive, so a mixed chunk's compressed bytes can only be split by raw share;
+     - the analyzer's own build names its chunks differently from the export, so the chunks were matched by content and size.
+   - It is still tight only because no chunk mixes framework and app code.
+   - **Lesson:** the budget's real driver is the framework version, so every Next or React upgrade needs a baseline review.
+2. **Compression methodology.** Three size classes answer different questions and are never added together:
+   - **measured:** raw bytes on disk (parse and compile cost);
+   - **transferred:** what the browser saw on the wire, including headers, and dependent on the host;
+   - **estimated:** offline `zlib` gzip-6 / gzip-9 / brotli-11 of a file (reproducible from the build alone).
+   - The approved budget uses offline gzip-6, so it doesn't depend on headers or host compression and a later CI check can compute it with no browser. Brotli would save about 15 %, but the host's real encoding is unknown.
+   - **Watch for `noModule`:** a 7th script tag (a legacy polyfill) that modern browsers never download must stay out of the count.
+3. **Lab versus field.**
+   - **Lab tests prove less than they appear to.** Lighthouse `simulate` loads once, unthrottled, then models a slow network and a 4× slower CPU. On an M4 Max, that understates a real mid-range phone. FCP, LCP, TBT, Speed Index and TTI are modelled; CLS is observed.
+   - **What lab data is good for:** reproducible comparison with a pinned version and profile, cold runs, medians with spread, and `benchmarkIndex` recorded.
+   - **What it can't do:** replace real-host delivery (4.4, 9.17, 9.13) or real-user data (NFR-PERF-2 has no source). That is why the profile is only *proposed* for NFR-PERF-1 and OQ-3 stays open.
+4. **Font costs.**
+   - **Fonts outweigh the JavaScript.** The four faces are 169.9 KiB transferred, more than the 134.3 KiB of JS, and every page needs all four.
+   - **Swap protects LCP but can shift layout.** `font-display: swap` with metric-adjusted fallbacks kept LCP unaffected, but the three non-preloaded faces still cause small, intermittent layout shifts (CLS ≤ 0.0574, below 0.1).
+   - **Preloading doesn't add bytes here.** All faces already load, so preloading only changes priority and can compete with the CSS. Fixes are chosen from measurements, not done by reflex.
+5. **Performance budgets.**
+   - **The budget is derived, not guessed:** a measured framework baseline plus an explicit application allowance (25 KiB), with headroom tracked (25,167 B today).
+   - **It records its own terms:** basis, unit (KiB), scope (external initial JS, inline reported separately), attribution limits and a re-baseline trigger, so later checks stay comparable.
+   - **It is Launch-only and not yet enforced in CI:** the MVP is not gated on it, and enforcement belongs to NFR-CI-2.
+   - **A budget never outranks accessibility or interaction quality** (AD-17).
