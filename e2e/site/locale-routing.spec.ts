@@ -1,5 +1,7 @@
 // SP-7, the permanent L1 locale-routing suite (story 6.6, R3, AD-19, Owner
-// Decision 10). Runs on site-chromium, site-firefox and site-webkit against
+// Decision 10). Every browser row runs on site-chromium, site-firefox and
+// site-webkit (tagged CROSS_ENGINE); the two browser-free rows (the crawler
+// request and the built files) run once, on Chromium (story 6.9). Against
 // the export under the static host's option-B CSP emulation (LOCAL only:
 // never host verification). It covers the I/O matrix rows of the plan:
 // - `/` with no or an `en` preference is English in place, `/en/` canonical;
@@ -29,6 +31,7 @@ import { hydrated } from "@e2e/support/page-health";
 import { tabKey } from "@e2e/support/keyboard";
 import {
   COMPLETE_PROJECT,
+  CROSS_ENGINE,
   LANGUAGE_SWITCH,
   UI,
   storedLocale,
@@ -131,7 +134,7 @@ async function expectEnglishInPlace(page: Page, url: string): Promise<void> {
   expect(pathWithQuery(page), "no redirect").toBe(url);
 }
 
-test.describe("no stored preference", () => {
+test.describe("no stored preference", CROSS_ENGINE, () => {
   test("/ is English in place with the /en/ canonical", async ({ page }) => {
     const csp = await captureCsp(page);
     const pageErrors = errorsOf(page);
@@ -176,7 +179,7 @@ test.describe("no stored preference", () => {
   });
 });
 
-test.describe("stored en", () => {
+test.describe("stored en", CROSS_ENGINE, () => {
   withStored({ locale: "en" });
 
   test("/ is English in place", async ({ page }) => {
@@ -186,7 +189,7 @@ test.describe("stored en", () => {
   });
 });
 
-test.describe("stored uk", () => {
+test.describe("stored uk", CROSS_ENGINE, () => {
   withStored({ locale: "uk" });
 
   test("/?q=1#f is replaced by /uk/?q=1#f with no paint entry for /", async ({
@@ -296,7 +299,7 @@ test.describe("stored uk", () => {
   });
 });
 
-test.describe("stored invalid value", () => {
+test.describe("stored invalid value", CROSS_ENGINE, () => {
   withStored({ locale: "fr" });
 
   test("/ is English in place, with no page error", async ({ page }) => {
@@ -308,26 +311,27 @@ test.describe("stored invalid value", () => {
   });
 });
 
-test("a preference stored in an earlier session redirects /", async ({
-  browser,
-  baseURL,
-}) => {
-  // Session 1 stores the choice (as 6.7's Language Switch will); session 2
-  // starts a new context from the saved state.
-  const first = await browser.newContext({ baseURL });
-  const firstPage = await first.newPage();
-  await firstPage.goto("/en/");
-  await firstPage.evaluate(() => localStorage.setItem("locale", "uk"));
-  const saved = await first.storageState();
-  await first.close();
+test(
+  "a preference stored in an earlier session redirects /",
+  CROSS_ENGINE,
+  async ({ browser, baseURL }) => {
+    // Session 1 stores the choice (as 6.7's Language Switch will); session 2
+    // starts a new context from the saved state.
+    const first = await browser.newContext({ baseURL });
+    const firstPage = await first.newPage();
+    await firstPage.goto("/en/");
+    await firstPage.evaluate(() => localStorage.setItem("locale", "uk"));
+    const saved = await first.storageState();
+    await first.close();
 
-  const second = await browser.newContext({ baseURL, storageState: saved });
-  const page = await second.newPage();
-  await page.goto("/", { waitUntil: "load" });
-  await page.waitForURL((url) => url.pathname === "/uk/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "uk");
-  await second.close();
-});
+    const second = await browser.newContext({ baseURL, storageState: saved });
+    const page = await second.newPage();
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForURL((url) => url.pathname === "/uk/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+    await second.close();
+  },
+);
 
 test("the crawler gets / as English with the /en/ canonical", async ({
   request,
@@ -373,7 +377,7 @@ test("only the locale-less index.html carries the locale script, before <body>",
 });
 
 // Story 6.7: the Language Switch writes the preference the `/` script reads.
-test.describe("the Language Switch", () => {
+test.describe("the Language Switch", CROSS_ENGINE, () => {
   test("remembered: УКР stores uk and / then opens /uk/", async ({ page }) => {
     const csp = await captureCsp(page);
     const pageErrors = errorsOf(page);

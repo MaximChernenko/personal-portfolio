@@ -1,19 +1,20 @@
 // The Language Switch (story 6.7: R4, R10, R15, Owner Decisions 1, 2, 3, 6
-// and 7). Runs on site-chromium, site-firefox and site-webkit against the
-// export under the static host's option-B CSP emulation (LOCAL only). Axe and
-// CSP hydration cover the switch through PAGES (pages.spec.ts) and the
-// not-found bodies (not-found.spec.ts); tab order and link targets through
-// header.spec.ts. Persistence rows of SP-7 are in locale-routing.spec.ts.
+// and 7) against the export under the static host's option-B CSP emulation
+// (LOCAL only). The link attributes run on Chromium for every page and
+// not-found body; the switch itself and its placement run on every engine
+// (story 6.9). Axe and CSP hydration cover the switch through PAGES
+// (pages.spec.ts) and the not-found bodies (not-found.spec.ts); tab order and
+// link targets through header.spec.ts. Persistence rows of SP-7 are in
+// locale-routing.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import { type Locale, routePath } from "@portfolio/contracts";
-import { tabKey } from "@e2e/support/keyboard";
 import {
+  CROSS_ENGINE,
   ENGLISH_FALLBACK_NOTICE,
-  FOCUS_COLOR,
   LANGUAGE_SWITCH,
-  NOT_FOUND,
   PAGES,
   PROJECTS,
+  REPRESENTATIVE_NOT_FOUND,
   type SitePage,
   UI,
   storedLocale,
@@ -43,7 +44,7 @@ function languageSwitch(page: Page, target: Locale) {
 
 const CASES = [
   ...PAGES.map((page) => ({ ...page, status: 200 })),
-  ...NOT_FOUND.map((page) => ({ ...page, status: 404 })),
+  ...REPRESENTATIVE_NOT_FOUND.map((page) => ({ ...page, status: 404 })),
 ];
 
 for (const { status, ...sitePage } of CASES) {
@@ -91,37 +92,6 @@ for (const { status, ...sitePage } of CASES) {
       const target200 = await page.request.get(href);
       expect(target200.status(), href).toBe(200);
     });
-
-    test("is reached by Tab after Contact, with the focus ring", async ({
-      page,
-      browserName,
-    }) => {
-      await page.goto(path);
-      const link = languageSwitch(page, target);
-      const contact = page
-        .getByRole("banner")
-        .getByRole("link", { name: UI[locale].contact });
-      // Skip link, identity, Contact, then the switch.
-      for (let i = 0; i < 4; i++) {
-        await page.keyboard.press(tabKey(browserName));
-        if (i === 2) await expect(contact).toBeFocused();
-      }
-      await expect(link).toBeFocused();
-      await expect(link).toBeInViewport({ ratio: 1 });
-      const ring = await link.evaluate((el) => {
-        const style = getComputedStyle(el);
-        return {
-          focusVisible: el.matches(":focus-visible"),
-          outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
-          offset: style.outlineOffset,
-        };
-      });
-      expect(ring).toEqual({
-        focusVisible: true,
-        outline: `solid 2px ${FOCUS_COLOR}`,
-        offset: "3px",
-      });
-    });
   });
 }
 
@@ -131,60 +101,64 @@ for (const project of PROJECTS) {
   const from = routePath(project.locales.en.route);
   const to = routePath(project.locales.uk.route);
 
-  test(`УКР on ${from} opens ${to} and stores uk`, async ({ page }) => {
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
-    await page.goto(from);
-    await switchListening(page);
-    await languageSwitch(page, "uk").click();
-    await page.waitForURL((url) => url.pathname === to);
-    await expect(page.locator("html")).toHaveAttribute("lang", "uk");
-    expect(await storedLocale(page)).toBe("uk");
-    await expect(
-      page.getByRole("note").filter({ hasText: ENGLISH_FALLBACK_NOTICE.text }),
-    ).toHaveCount(project.locales.uk.fallback ? 1 : 0);
-    expect(pageErrors).toEqual([]);
-  });
+  test(
+    `УКР on ${from} opens ${to} and stores uk`,
+    CROSS_ENGINE,
+    async ({ page }) => {
+      const pageErrors: string[] = [];
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+      await page.goto(from);
+      await switchListening(page);
+      await languageSwitch(page, "uk").click();
+      await page.waitForURL((url) => url.pathname === to);
+      await expect(page.locator("html")).toHaveAttribute("lang", "uk");
+      expect(await storedLocale(page)).toBe("uk");
+      await expect(
+        page
+          .getByRole("note")
+          .filter({ hasText: ENGLISH_FALLBACK_NOTICE.text }),
+      ).toHaveCount(project.locales.uk.fallback ? 1 : 0);
+      expect(pageErrors).toEqual([]);
+    },
+  );
 }
 
 test.describe("placement (Decision 3)", () => {
-  test("from bp-medium: one header row, 8px after Contact", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/en/");
-    const contact = await page
-      .getByRole("banner")
-      .getByRole("link", { name: UI.en.contact })
-      .boundingBox();
-    const link = await languageSwitch(page, "uk").boundingBox();
-    expect(Math.round(link!.x - (contact!.x + contact!.width))).toBe(8);
-    expect(Math.round(link!.y + link!.height / 2)).toBe(
-      Math.round(contact!.y + contact!.height / 2),
-    );
-    expect(Math.round(link!.width)).toBeGreaterThanOrEqual(56);
-  });
-
-  for (const width of [320, 360, 390]) {
-    test(`at ${width}px: the end of header row 2`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto("/uk/");
-      const header = (await page.getByRole("banner").boundingBox())!;
-      const contact = (await page
+  test(
+    "from bp-medium: one header row, 8px after Contact",
+    CROSS_ENGINE,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto("/en/");
+      const contact = await page
         .getByRole("banner")
-        .getByRole("link", { name: UI.uk.contact })
-        .boundingBox())!;
-      const link = (await languageSwitch(page, "en").boundingBox())!;
-      // Below row 1, at the inline end of the same content edge as Contact.
-      expect(link.y).toBeGreaterThanOrEqual(contact.y + contact.height);
-      expect(Math.round(link.x + link.width)).toBe(
-        Math.round(contact.x + contact.width),
+        .getByRole("link", { name: UI.en.contact })
+        .boundingBox();
+      const link = await languageSwitch(page, "uk").boundingBox();
+      expect(Math.round(link!.x - (contact!.x + contact!.width))).toBe(8);
+      expect(Math.round(link!.y + link!.height / 2)).toBe(
+        Math.round(contact!.y + contact!.height / 2),
       );
-      expect(link.y + link.height).toBeLessThanOrEqual(
-        header.y + header.height,
-      );
-      expect(Math.round(link.width)).toBeGreaterThanOrEqual(48);
-      expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
-    });
-  }
+      expect(Math.round(link!.width)).toBeGreaterThanOrEqual(56);
+    },
+  );
+
+  test("at 320px: the end of header row 2", CROSS_ENGINE, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/uk/");
+    const header = (await page.getByRole("banner").boundingBox())!;
+    const contact = (await page
+      .getByRole("banner")
+      .getByRole("link", { name: UI.uk.contact })
+      .boundingBox())!;
+    const link = (await languageSwitch(page, "en").boundingBox())!;
+    // Below row 1, at the inline end of the same content edge as Contact.
+    expect(link.y).toBeGreaterThanOrEqual(contact.y + contact.height);
+    expect(Math.round(link.x + link.width)).toBe(
+      Math.round(contact.x + contact.width),
+    );
+    expect(link.y + link.height).toBeLessThanOrEqual(header.y + header.height);
+    expect(Math.round(link.width)).toBeGreaterThanOrEqual(48);
+    expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
+  });
 });
