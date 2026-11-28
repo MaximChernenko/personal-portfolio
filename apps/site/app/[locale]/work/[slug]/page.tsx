@@ -1,0 +1,82 @@
+// The Project page of one Locale, statically generated from the validated
+// site export (story 6.1, AD-12, AD-24) in its complete composition (story
+// 6.5), for every Project in both Locales (story 6.6, Owner Decision 2). The
+// page shows the render model's pre-resolved `locales[locale]`: on an English
+// Fallback the document keeps the route's `lang` and the content carries the
+// model's `lang="en"`. Only the export's slugs are built; any other slug has
+// no page.
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { type Locale, routePath } from "@portfolio/contracts";
+import { ProjectPage } from "@portfolio/public-ui";
+import { dictionary, documentTitle } from "@/app/dictionaries";
+import { routeLocale } from "@/app/route-locale";
+import { siteRouteHref } from "@/app/site-addressing";
+import { siteExport } from "@/app/site-export";
+
+export const dynamicParams = false;
+
+export function generateStaticParams(): { slug: string }[] {
+  return siteExport().projects.map(({ slug }) => ({ slug }));
+}
+
+/** The Project's page in `locale`, checked against this route's path. */
+function localePage(locale: Locale, slug: string) {
+  const project = siteExport().projects.find((p) => p.slug === slug);
+  if (!project) notFound();
+  const page = project.locales[locale];
+  const expected = `/${locale}/work/${slug}/`;
+  const actual = routePath(page.route);
+  if (actual !== expected) {
+    throw new Error(
+      `Project "${slug}": its "${locale}" route is ${actual}, not ${expected}.`,
+    );
+  }
+  return page;
+}
+
+async function pageParams(
+  params: PageProps<"/[locale]/work/[slug]">["params"],
+) {
+  const { locale, slug } = await params;
+  return { locale: routeLocale(locale), slug };
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/[locale]/work/[slug]">): Promise<Metadata> {
+  const { locale, slug } = await pageParams(params);
+  return { title: documentTitle(locale, localePage(locale, slug).title) };
+}
+
+export default async function Page({
+  params,
+}: PageProps<"/[locale]/work/[slug]">) {
+  const { locale, slug } = await pageParams(params);
+  const page = localePage(locale, slug);
+  const labels = dictionary(locale);
+  return (
+    <ProjectPage
+      lang={page.lang}
+      title={page.title}
+      summary={page.summary}
+      role={page.role}
+      keyOutcomes={page.keyOutcomes}
+      labels={labels.project}
+      levelNav={{
+        label: labels.levelNav.label,
+        levelKey: labels.levelNav.levelKey,
+        // Home (L0) only: the Work cell (L1) arrives with the Work index
+        // story (story 6.5, Owner Decision 1).
+        ancestors: [
+          {
+            ref: { kind: "home", locale },
+            label: labels.levelNav.home,
+            level: 0,
+          },
+        ],
+      }}
+      routeHref={siteRouteHref}
+    />
+  );
+}

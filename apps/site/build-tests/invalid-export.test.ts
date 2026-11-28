@@ -76,3 +76,22 @@ describe("build:export with an invalid export", () => {
     expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
   });
 });
+
+describe("finalize-export", () => {
+  it("fails on a missing <locale>/404/index.html and leaves no out/", () => {
+    // A finished export without the Ukrainian not-found route.
+    const out = path.join(dir, "finalize-out");
+    mkdirSync(path.join(out, "en", "404"), { recursive: true });
+    writeFileSync(path.join(out, "en", "404", "index.html"), "<!doctype html>");
+    writeFileSync(path.join(out, "404.html"), "<!doctype html>");
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(SITE_DIR, "scripts/finalize-export.mjs"), out],
+      { encoding: "utf8" },
+    );
+    expect(result.status, result.stderr).not.toBe(0);
+    expect(result.stderr).toMatch(/uk\/404\/index\.html is missing/);
+    expect(existsSync(out), "out/ after a failed finalize").toBe(false);
+  });
+});

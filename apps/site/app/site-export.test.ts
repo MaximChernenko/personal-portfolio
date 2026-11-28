@@ -50,8 +50,9 @@ describe("readSiteExport", () => {
     expect(data.projects.map((p) => p.slug)).toEqual([
       "fixture-tracer-project",
       "fixture-complete-project",
+      "fixture-bilingual-project",
     ]);
-    const [tracer, complete] = data.projects;
+    const [tracer, complete, bilingual] = data.projects;
     for (const project of [tracer, complete]) {
       expect(project.availableLocales).toEqual(["en"]);
       expect(project.locales.uk).toMatchObject({ lang: "en", fallback: true });
@@ -63,6 +64,15 @@ describe("readSiteExport", () => {
     expect([...complete.locales.en.title]).toHaveLength(
       PROJECT_LIMITS.titleMaxLength,
     );
+    // Story 6.6: real Ukrainian content, with the letters and signs the
+    // Ukrainian fonts and line breaking must handle.
+    expect(bilingual.availableLocales).toEqual(["en", "uk"]);
+    expect(bilingual.locales.uk).toMatchObject({ lang: "uk", fallback: false });
+    const ukText = JSON.stringify(bilingual.locales.uk);
+    for (const sign of ["ґ", "є", "і", "ї", "ʼ", "₴"]) {
+      expect(ukText).toContain(sign);
+    }
+    expect(ukText).toMatch(/[а-яґєії]{30,}/);
   });
 
   it("keeps an empty paragraph (rendering skips it)", () => {

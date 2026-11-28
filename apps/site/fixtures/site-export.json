@@ -381,6 +381,155 @@
           }
         }
       }
+    },
+    {
+      "kind": "project",
+      "slug": "fixture-bilingual-project",
+      "availableLocales": ["en", "uk"],
+      "evidenceLabel": "personal",
+      "technologies": ["Synthetic Tech F"],
+      "period": {
+        "start": {
+          "year": 2025,
+          "month": 6
+        }
+      },
+      "locales": {
+        "en": {
+          "lang": "en",
+          "fallback": false,
+          "route": {
+            "kind": "project",
+            "locale": "en",
+            "slug": "fixture-bilingual-project"
+          },
+          "title": "Fixture Bilingual Project with its own Ukrainian page",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "A synthetic Project with its own Ukrainian content, to prove the Ukrainian route."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Its content is test data, not a real engagement."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic role: sole builder of both Locales of the page."
+                  }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic outcome: each Locale renders its own content."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "uk": {
+          "lang": "uk",
+          "fallback": false,
+          "route": {
+            "kind": "project",
+            "locale": "uk",
+            "slug": "fixture-bilingual-project"
+          },
+          "title": "Двомовний тестовий проєкт про дихлордифенілтрихлорметилметан",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Синтетичний проєкт із власним українським вмістом: ґанок, єнот, їжак і обʼєкт."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph"
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Умовний бюджет — 1 500 ₴; це тестові дані, а не реальна співпраця."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Синтетична роль: єдиний розробник обох мовних версій сторінки."
+                  }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Синтетичний результат: український текст відображається у фірмових шрифтах без переповнення."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Довге слово переноситься лише в крайньому разі: дихлордифенілтрихлорметилметан."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

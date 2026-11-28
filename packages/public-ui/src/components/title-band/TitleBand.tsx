@@ -13,6 +13,8 @@ export interface TitleBandProps {
    * Project page band, its H1 in display-title.
    */
   variant?: "statement" | "slim";
+  /** The text's language when it may differ from the page's. */
+  lang?: string;
   children: ReactNode;
 }
 
@@ -25,12 +27,16 @@ export interface TitleBandProps {
 export function TitleBand({
   as: Text = "p",
   variant = "statement",
+  lang,
   children,
 }: TitleBandProps) {
   const slim = variant === "slim";
   return (
     <div className={clsx(styles.band, slim && styles.slimBand)}>
-      <Text className={clsx(slim ? styles.title : styles.statement)}>
+      <Text
+        className={clsx(slim ? styles.title : styles.statement)}
+        lang={lang}
+      >
         {children}
       </Text>
     </div>

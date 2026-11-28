@@ -3,6 +3,11 @@
 // Chromium, Firefox and WebKit builds bundled with @playwright/test. These are
 // the tested engines; .browserslistrc declares the supported browsers.
 // Run `pnpm build` first.
+//
+// The site is served by e2e/support/static-host.mjs (story 6.6, Owner
+// Decision 5): an option-B CSP copy of the export with V1's host rules
+// (slash 301, nearest-locale 404). That is LOCAL emulation, never host
+// verification (4.4, 9.17, 9.13).
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
@@ -11,13 +16,15 @@ const CI = Boolean(process.env.CI);
 const SITE_URL = "http://127.0.0.1:3100";
 const CMS_URL = "http://127.0.0.1:3101";
 const SITE_OUT = "apps/site/out";
+// Gitignored: the option-B copy the static host serves.
+const SITE_HOST_DIR = "e2e/.static-host/site";
 
 // The static server would answer 404 for a missing export and the run would
 // time out, so a missing build fails here with the fix named.
-if (!existsSync(path.join(__dirname, SITE_OUT, "index.html"))) {
-  throw new Error(
-    `${SITE_OUT}/index.html not found: run \`pnpm build\` first.`,
-  );
+for (const file of ["index.html", "en/404.html", "uk/404.html"]) {
+  if (!existsSync(path.join(__dirname, SITE_OUT, file))) {
+    throw new Error(`${SITE_OUT}/${file} not found: run \`pnpm build\` first.`);
+  }
 }
 
 const ENGINES = [
@@ -66,15 +73,10 @@ export default defineConfig({
   webServer: [
     {
       name: "site",
-      // Python's standard-library server, as `python3 -m http.server` but with
-      // a listen backlog of 128 instead of 5: parallel workers overflowed the
-      // backlog, and macOS resets the overflow, so a page could load without
-      // its stylesheet.
-      command: `python3 -c "import functools, http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.ThreadingHTTPServer(('127.0.0.1', 3100), functools.partial(h.SimpleHTTPRequestHandler, directory='${SITE_OUT}')).serve_forever()"`,
+      // Node's listen backlog (511) holds every parallel worker's requests.
+      command: `node e2e/support/static-host.mjs --src ${SITE_OUT} --dir ${SITE_HOST_DIR} --port 3100`,
       port: 3100,
       reuseExistingServer: false,
-      // Python logs every request to stderr; keep the test log readable.
-      stderr: "ignore",
     },
     {
       name: "cms",

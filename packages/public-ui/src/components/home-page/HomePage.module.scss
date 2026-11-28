@@ -24,8 +24,9 @@ $key-column: 6rem;
   }
 }
 
-// display-hero, fitted with the per-locale fluid sizes: two stacked lines
-// below bp-medium, one line from it. Never nowrap: under zoom, text spacing or
+// display-hero, fitted with the per-locale fluid sizes (the page's `lang`
+// picks the Ukrainian ones): two stacked lines below bp-medium, one line
+// from it. Never nowrap: under zoom, text spacing or
 // fallback fonts it breaks onto more lines; `anywhere` is the last resort
 // against horizontal scroll.
 .name {
@@ -41,8 +42,16 @@ $key-column: 6rem;
     display: block;
   }
 
+  &:lang(uk) {
+    font-size: var(--type-display-hero-fluid-stacked-uk);
+  }
+
   @media (min-width: breakpoints.$bp-medium) {
     font-size: var(--type-display-hero-fluid-one-line-en);
+
+    &:lang(uk) {
+      font-size: var(--type-display-hero-fluid-one-line-uk);
+    }
 
     span {
       display: inline;
