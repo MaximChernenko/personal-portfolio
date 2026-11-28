@@ -768,3 +768,24 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Accepted the mobile header composition, the expected 48px mobile content displacement and all documented limitations. No further code or design changes.
   - Authorized the Story 6.6 closure commit, this commit, the push, the PR and CI verification, and asked to stop before merge.
   - Story 6.7 stays `built`. Owner effort hours: not reported.
+
+### 2026-11-28: Completion
+
+- **Owner**: authorized marking Story 6.7 `done` on the recorded evidence:
+  - The Owner gave visual approval (criterion 4) on 2026-11-28, before any Git stage. It accepted the mobile header composition, the expected 48px mobile content displacement and all documented limitations.
+  - The Owner ran the Safari VoiceOver check (criterion 3) on 2026-11-28. Content, the switch links and the fallback notice are generally announced correctly, with Ukrainian and English speech switching appropriately. "GitHub" and "LinkedIn" are spoken with the Ukrainian voice on Ukrainian pages; this was accepted as non-blocking, with no change. Only this qualitative report is recorded.
+  - An independent technical and visual review found no blocking defects.
+  - PR #37 merged as `cbd53e5` on 2026-11-28, pinned to head `2baffb0`. It carried the Story 6.6 closure (`fb2cb85`, byte-identical to the approved snapshot) and the story (`2baffb0`). All seven CI jobs were successful on the PR (run `46184112230`) and on `main` (run `46185280495`).
+  - The bmad-build review (quick lens, 7 findings: 2 patched, 5 rejected with three raised with the Owner, no loopback) is recorded in the plan. GitHub holds no review objects for it.
+  - `main` has no branch protection, so no protection property is claimed.
+  - The merged branch is deleted.
+  - Preserved:
+    - LOCAL evidence only (4.4, 9.17, 9.13);
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - no visual no-flash claim;
+    - the PRD-H8 no-JavaScript limitation;
+    - the regression record as measured;
+    - the latent row-2 overlap with future page cells.
+  - No architecture change.
+  - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

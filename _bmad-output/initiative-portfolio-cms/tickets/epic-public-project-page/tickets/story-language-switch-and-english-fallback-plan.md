@@ -3,7 +3,7 @@ title: 'Language Switch and English Fallback'
 type: 'feature'
 ticket: '7'
 created: '2026-11-28'
-status: 'built'
+status: 'done'
 baseline_revision: '87a884dcd103ecbdf64a3597d3eca86875417f2e'
 route: 'full'
 route_source: 'auto'
@@ -147,7 +147,7 @@ context:
 
 ## Implementation Notes
 
-Status: plan status `built`; it is not `done`. The CI-verifiable criteria pass locally on the final tree. On 2026-11-28 the Owner granted visual approval (criterion 4) before any Git stage, and reported the manual VoiceOver check (criterion 3; record below). Host behaviour is not verified; that is tracked in 4.4, 9.17 and 9.13.
+**Status: `done` (2026-11-28, Owner-authorized; see Completion).** The Owner granted visual approval (criterion 4) on 2026-11-28 before any Git stage, and reported the manual VoiceOver check (criterion 3; record below). Host behaviour is not verified; that is tracked separately in 4.4, 9.17 and 9.13.
 
 **What changed**
 - `apps/site/app/site-header.tsx` (new): `SitePageHeader({ locale, switchTo })`, the one wrapper around `SiteHeader`. It throws when the target is in the page's Locale, or when the target Locale's switch name does not start with its token.
@@ -215,15 +215,76 @@ Documented manual checks, done 2026-11-28:
 
 **Closure commit check:** the staged Story 6.6 closure diff was byte-identical to the original approved `closure.patch` snapshot (SHA-256 `082441f11d917139d320d04f9e4dae4b567742f468fb8d3b246dbbf69f156eeb`), and the staged blobs equalled the snapshot blobs. The contribution log was staged as its 734-line prefix, blob `dbf35a5`.
 
+**Completion (2026-11-28):**
+- **PR #37** (`story/6-7-language-switch-and-english-fallback`): two commits.
+  - `fb2cb858df912adc29665d61ffcedc5c49f6b941` is the Story 6.6 closure. Its committed diff is byte-identical to the approved snapshot (SHA-256 `082441f11d917139d320d04f9e4dae4b567742f468fb8d3b246dbbf69f156eeb`).
+  - `2baffb06ac9dfc1d186c952549857d9659fab9ce` is this story.
+  - The PR run `46184112230` (`pull_request`, head `2baffb0`) passed all seven jobs: Checks, Tokens, Browser and accessibility, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle, and Secret scan.
+- **Review:** the bmad-build review is in the Review Triage Log (quick lens, 7 findings, no loopback).
+  - 2 were patched.
+  - 5 were rejected, two of them the pending Owner checkpoints; three of the rejected were raised with the Owner and accepted.
+  - An independent external technical and visual review of the review package found no blocking defects. GitHub holds no review objects for PR #37, so this plan is the record.
+- **Criterion 4 (visual):** the Owner approved on 2026-11-28, before any Git stage:
+  - the shipped-build screenshots, Chromium and WebKit at 1280, 390, 360 and 320 px, clean and highlighted;
+  - the pages on the local review server.
+
+  The Owner also accepted:
+  - the mobile header composition: row 2 holds only the switch while Work, Profile and Theme are absent;
+  - the expected 48 px mobile content displacement;
+  - all documented limitations.
+- **Criterion 3 (VoiceOver):** the Owner ran the check in Safari on 2026-11-28 and reported a qualitative result (record above).
+  - Content, the switch links and the notice are generally announced correctly, with Ukrainian and English speech switching appropriately.
+  - "GitHub" and "LinkedIn" are spoken with the Ukrainian voice on Ukrainian pages. This was accepted as non-blocking, with no change.
+  - No transcripts, OS or browser versions, or per-step results are recorded.
+- **Merge:** the Owner approved it.
+  - Before merging, the head `2baffb0`, all seven PR checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head.
+  - It merged on 2026-11-28 at 20:13:43 UTC as merge commit `cbd53e5a6156b32685f46ab3486813d73cd4013a`, with subject `feat: merge language switch and english fallback notice (#37)`.
+  - Its parents are `87a884dcd103ecbdf64a3597d3eca86875417f2e` and `2baffb06ac9dfc1d186c952549857d9659fab9ce`.
+  - The merge tree equals the head tree (`205b47c`).
+- **`main`:** the `push` run `46185280495` on `cbd53e5` passed all seven jobs. Local `main` equals `origin/main`.
+- **Branch protection:** `main` reports `protected: false`. No required checks or reviews were enforced, and no protection property is claimed.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Preserved:**
+  - the evidence class: LOCAL emulation only, never host verification (4.4, 9.17, 9.13);
+  - option B as a candidate (approval in 2.11);
+  - the **V1 `gate_status` stays `pending`**;
+  - no visual no-flash claim;
+  - the SP-F3/SP-7 limitations;
+  - the regression record as measured: 0 px at 1280 px and for all footers, while Chromium below 720 px differs by 22–86 px raw because of the intended 48 px row-2 shift, and gives 0 px once it is offset;
+  - the PRD-H8 class of limitation: before hydration or without JavaScript the switch navigates but the choice is not remembered;
+  - the latent mobile row-2 overlap with future page cells, for the story that adds them.
+
+  No architecture change was made.
+- **Re-checked 2026-11-28** with `gh pr view 37`, `gh run view 46184112230`, `gh run view 46185280495`, `gh api …/branches/main`, `git log -1 --format=%P cbd53e5` and `git ls-remote --heads`.
+- **Owner:** authorized marking Story 6.7 `done` on this evidence (2026-11-28). This closure is reserved for the first separate `docs(bmad)` commit of the next story PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
 ## Owner Learning Summary
 
-*AI-generated learning material (definition-of-done.md). The Owner does not need to rewrite or approve it.*
+*AI-generated learning material (definition of done). It is not Owner-authored and never blocks `done`.*
 
-1. **What was implemented.** Every page header now has a Language Switch: a plain link to the same page in the other Locale (Projects) or to the other Homepage (Homepages, not-found bodies). Clicking it remembers the choice in `localStorage.locale`, so the `/` head script from 6.6 sends a returning visitor to `/uk/`. A Ukrainian Project page without its own translation shows a calm note that the page is shown in English. Modules: `SitePageHeader` (app wrapper), `LocaleChoice` (client island), dictionaries, and in public-ui `SiteHeader`, `LanguageAvailabilityIndicator` and `ProjectPage`.
-2. **How it works.** A Next layout never receives its child route's params, so the header moved out of the shared layout into each page, which knows its own route and passes a `RouteRef` target to `SitePageHeader`; `siteRouteHref` turns it into the href. The header stays a Server Component and only adds `data-language-switch`. A separate client component in the layout renders `null` and adds one `click` listener on `document` (event delegation): when a click on that link is a plain activation (primary button, no modifier keys, not already prevented), it writes the link's `hreflang`. Keyboard Enter on a link dispatches a `click` with `button` 0, so the same listener covers it. The listener runs before the browser follows the link, and `localStorage.setItem` is synchronous, so the value is stored before navigation. The fallback note appears only when the render model says `fallback: true`; the app picks the Ukrainian text and the "EN" plate and passes them as props.
-3. **Why this approach.** A delegated listener in the app keeps public-ui free of client code and adds no inline script, so the CSP hashes and the head script stay identical. It imports no `@portfolio/contracts` runtime code, so zod stays out of the browser bundle (the bundle check would fail otherwise). A real `<a href>` keeps the switch working without JavaScript; the trade-off is that without JavaScript, or before hydration, the choice is not remembered (PRD-H8). The accessible name is real DOM text in the target language with `lang` and `hreflang` on the link, rather than an `aria-label`, so screen readers can switch voice and translation tools see the text.
-4. **Important details.** Modified clicks (new tab or window, download) are deliberately not recorded, because the visitor did not switch this tab. Storage errors are swallowed: the link still navigates. Visiting `/uk/…` directly never writes a preference; only the switch does. A fallback page in a Locale without a notice string fails the build, so a missing translation can never render an empty note. The e2e suite waits for the listener with a probe click, because "hydrated" (React attached to the DOM) happens before React runs effects.
-5. **Verification.** Unit tests for the dictionaries and `isPlainActivation`; three-engine Playwright for the switch on every page and 404, persistence rows (remembered, switch back, keyboard Enter, modified click with a positive control, unavailable storage, no JavaScript), and the notice's presence, position, `role` and `lang`; axe and CSP checks over every page; the full CI-order gate passed locally. The Owner approved the visuals and reported a qualitative VoiceOver result on 2026-11-28; one non-blocking pronunciation issue was accepted. Host behaviour (real CSP, real 404 routing) remains LOCAL emulation only, verified in 4.4, 9.17 and 9.13.
+1. **What was implemented.**
+   - **Language Switch:** every page header has one, a plain link to the same item in the other Locale. Homepages and not-found pages link to the other Homepage.
+   - **Remembered choice:** an explicit switch is stored in `localStorage.locale`, which the 6.6 head script on `/` already reads.
+   - **English Fallback notice:** a Ukrainian Project page without its own translation shows a calm notice that the page is shown in English.
+2. **Server-rendered UI, client-side persistence.**
+   - **The UI stays on the server.** The header, the switch and the notice are Server Components in public-ui, rendered into static HTML from props. Each page computes its switch target from the render model and passes it to the one `SitePageHeader` wrapper. A Next layout can't see its child route, so there is no client-side route detection.
+   - **Only the preference is client-side.** `LocaleChoice` is a tiny `apps/site` island that renders nothing and listens for clicks on `a[data-language-switch]`, found through a data attribute.
+   - **Why the split matters:** public-ui keeps no client JavaScript, the bundle allowlist and CSP hashes are unchanged, and no zod or contracts runtime code reaches the browser.
+3. **Progressive enhancement.**
+   - **The switch is a real `<a href>`,** so it navigates with no JavaScript, before hydration, and in any browser.
+   - **JavaScript only adds memory.** The island writes the preference on a plain activation (primary button or Enter, no modifier) and never prevents or changes navigation.
+   - **Failures are silent.** Storage errors are ignored, and a new-tab click or a direct URL visit writes nothing.
+   - **The accepted trade-off:** without JavaScript, the choice is not remembered (PRD-H8).
+4. **Accessibility.**
+   - **The name is real DOM text, not `aria-label`.** The visible token (EN or УКР) plus a visually hidden suffix form a name in the target language, and `lang` and `hreflang` on the link let screen readers switch voice.
+   - **The notice** is a `role="note"` with a decorative `aria-hidden` plate, and the English content keeps `lang="en"` inside a `lang="uk"` document.
+   - **Target and focus:** a 44 px target, the shared focus ring, and DOM order unchanged.
+   - **VoiceOver confirmed the voice switching.** One limit shows up: Latin brand names on Ukrainian pages ("GitHub", "LinkedIn") follow the page language, which the Owner accepted.
+5. **Key safeguards.**
+   - **The notice is driven by the render model's `fallback`.** A fallback page without notice copy fails the build, so a missing translation cannot render an empty notice.
+   - **The e2e suite waits for the island** with a probe click, because React marks the page hydrated before its effects attach listeners.
+   - **Evidence class:** LOCAL only. Host behaviour is verified later (4.4, 9.17, 9.13).
 
 ## Plan Change Log
 
