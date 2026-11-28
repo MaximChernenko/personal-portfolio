@@ -615,3 +615,53 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `main` has no branch protection available on the repository's current plan, so no protection property is claimed.
   - The merged branch is deleted.
   - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Spike 6.3: SP-F3 theme and locale head scripts
+
+### 2026-11-27: Plan decisions
+
+- **AI proposed**: a LOCAL spike on the real `apps/site` export, through a disposable head-script patch kept in the harness, served by V1's policy builder and local server. Playwright runs it on Chromium, Firefox and WebKit, under option B and a no-CSP control. A missing FCP is never a pass, and `apps/` and `packages/` stay unchanged. The matrix covers:
+  - stored and system theme;
+  - invalid and unavailable storage;
+  - the stored-`uk` redirect from `/`, with a paint-probe positive control;
+  - explicit locale URLs and the 404 body.
+- **Owner**: decided on 2026-11-27 (plan Owner Decisions):
+  - (1) Option B plus a no-CSP control; A and C not re-run. B stays a candidate, approval belongs to 2.11, and real-host verification (4.4, 9.17, 9.13) and the full V1 gate stay pending.
+  - (2) Preference storage: `localStorage`, one theme key and one locale key, allowlisted values only, no cookie unless L2 is triggered.
+  - (3) The target is the real export through a disposable patch; product code unchanged.
+  - (4) AC 1 is measured by Paint Timing FCP and script timestamps, plus the `/` document's paint entries at `pagehide`. A "hard reload" is a fresh context with a stored `storageState`, then `page.reload()`. No traces or video.
+  - (5) The plan stays whole.
+
+### 2026-11-27: Spike run, verdict and closure
+
+- **AI proposed**:
+  - The harness: `head-scripts.patch`, `prepare.mjs`, the 3-engine spec and `report.mjs`. The run: 60 rows, 55 pass, 5 fail, 0 inconclusive; both scripts ran before FCP on 66 of 66 loads, and the stored-`uk` redirect showed no paint entry for `/`.
+  - Two deviations on the `/x` 404 body, recorded as FAILED:
+    - D1: Next's default not-found page has inline styles that B's `style-src 'self'` blocks;
+    - D2: Chromium and WebKit log the document's own 404 status as a console error.
+  - After the BMAD Review (quick lens: 5 findings, 3 patched with a full rerun, 2 rejected, no loopback), proposed accepting the verdict, the storage decision and B as a candidate.
+  - A FP/FCP distinction in the evidence. A two-commit split: the Story 6.5 closure (`c0d2435`) first, then this spike (`428740c`).
+- **Owner**: decided on 2026-11-27:
+  - Required the evidence to separate first paint from FCP before the verdict was recorded. Execution before FCP is shown on all three engines. Execution before FP and the absence of a visual flash are not established, and no FP criterion is claimed where FP is unavailable.
+  - Accepted the verdict with the documented evidence limitations.
+  - D1 approved: 6.6's localized not-found pages use no inline styles, and the CSP is not weakened for Next's default 404 page.
+  - D2 approved: permanent tests may exclude only the browser console message tied to the main document's intentional HTTP 404, in that test scenario. Resource-loading errors, CSP violations, hydration errors and other runtime errors remain failures.
+  - Preference storage approved as proposed.
+  - B stays a candidate, the V1 gate stays pending, and AD-17 and AD-19 are unchanged for now, with no architecture workflow started.
+  - Approved the commits, push, PR #35 and its merge. Deferred this contribution-log entry to the `done` closure.
+  - Owner effort hours: not reported.
+
+### 2026-11-27: Completion
+
+- **Owner**: authorized marking Spike 6.3 `done` on the recorded evidence:
+  - PR #35 merged as `4897da1` on 2026-11-27, pinned to head `428740c`. All seven CI jobs were successful on the PR (run `46071579898`) and on `main` (run `46072271505`).
+  - The BMAD Review is recorded in the plan. GitHub holds no review objects for it.
+  - Preserved:
+    - the accepted verdict and every evidence limitation (LOCAL only; before FP and no visual flash not established);
+    - D1 and D2;
+    - the `localStorage` decision;
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - AD-17 and AD-19 unchanged.
+  - The merged branch is deleted.
+  - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

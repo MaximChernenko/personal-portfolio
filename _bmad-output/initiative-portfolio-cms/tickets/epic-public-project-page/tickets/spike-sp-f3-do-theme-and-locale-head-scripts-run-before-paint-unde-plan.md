@@ -3,7 +3,7 @@ title: 'SP-F3: do theme and locale head scripts run before paint under the chose
 type: 'chore'
 ticket: '3'
 created: '2026-11-27'
-status: 'built'
+status: 'done'
 baseline_revision: 'b596dc877095b83401cd4c4b08cdd667337cdb1a'
 route: 'full'
 route_source: 'auto'
@@ -150,6 +150,64 @@ Each row runs on Chromium, Firefox and WebKit, under option B and the control. E
   - D1, D2 and `localStorage` storage approved. The evidence and the epic Notes record them.
   - AD-17 and AD-19 stay unchanged for now. B stays a candidate, and the V1 gate stays pending.
   - The 6.3 contribution-log entry is deferred to the formal `done` closure, with merge and CI evidence. Status stays `built`.
+
+**Completion (2026-11-27):**
+- **PR #35** (`story/6-3-sp-f3-theme-locale-head-scripts`; commits `c0d2435` (Story 6.5 closure), `428740c`): PR run `46071579898` on head `428740cc09331b2e70458e1aa941ddf8bcc7b598` passed all seven jobs.
+- **Review:** the bmad-build review (quick lens; 5 findings: 3 patched, 2 rejected; no loopback) is in the Review Triage Log. The Owner accepted the verdict and approved the merge. GitHub holds no review objects for PR #35, so this plan is the record.
+- **Merge:**
+  - The Owner approved it. Before merging, the head, all seven PR checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head.
+  - It merged on 2026-11-27 at 21:44:48 UTC as merge commit `4897da1e729d7550d127de0a766f47f722c23804` (parents `b596dc877095b83401cd4c4b08cdd667337cdb1a`, `428740cc09331b2e70458e1aa941ddf8bcc7b598`; `docs(bmad): merge spike 6.3 sp-f3 head scripts verdict and evidence (#35)`).
+  - The merge tree equals the head tree (`5673838`).
+- **`main`:** the `push` run `46072271505` on `4897da1` passed all seven jobs. Local `main` equals `origin/main`.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Spike status:** `done` here means the spike's work and the Owner's dated verdict are complete. Preserved as recorded:
+  - the accepted verdict and every evidence limitation: LOCAL only; execution before FCP shown on 3 engines; execution before FP and the absence of a visual flash not established;
+  - D1 and D2;
+  - the `localStorage` preference-storage decision;
+  - option B as a candidate only: host delivery NOT RUN (4.4, 9.17, 9.13), approval in 2.11;
+  - the **V1 `gate_status` stays `pending`**;
+  - AD-17 and AD-19 are unchanged.
+- **Owner Learning Summary:** present below.
+- **Re-checked 2026-11-27** with `gh pr view 35`, `gh run view 46071579898`, `gh run view 46072271505` and `git log -1 --format=%P 4897da1`.
+- **Owner:** authorized marking Spike 6.3 `done` on this evidence (2026-11-27). The closure is reserved for the first separate `docs(bmad)` commit of the next authorized story PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
+## Owner Learning Summary
+
+*AI-generated learning material (definition-of-done.md). It is not Owner-authored and does not block `done`.*
+
+1. **What was implemented.** No product code. A disposable harness in `evidence/sp-f3-harness/`:
+   - **`head-scripts.patch`:** adds two inline scripts in `<head>` (theme, locale), `suppressHydrationWarning` on `<html>`, and a client marker that proves hydration.
+   - **`prepare.mjs`:** builds a no-CSP variant and an option-B variant of the real export, reusing V1's policy builder.
+   - **A 3-engine Playwright matrix:** its rows are merged into the committed `results.json`.
+   - **Records:** the evidence record and the epic Notes carry the Owner's decisions.
+2. **How it works.** A classic inline `<script>` in `<head>` blocks the HTML parser. The browser cannot build `<body>`, so it cannot paint content, until the script finishes.
+   - **Theme script:** reads `localStorage.theme` in `try/catch`, accepts only `light`/`dark`, otherwise falls back to `prefers-color-scheme`, then sets `data-theme` on `<html>`.
+   - **Locale script:** on the locale-less `/` only, and only with `locale=uk` stored, it calls `location.replace('/uk/' + search + hash)`. `replace` leaves no history entry for `/`.
+   - **Option B:** an early `<meta http-equiv="Content-Security-Policy">` placed directly after the charset meta. It lists a SHA-256 hash for each inline script, so the policy is active before any script is parsed.
+   - **Measurement:** Paint Timing gives `first-contentful-paint`. A `pagehide` listener saves the paint entries a document had when it unloaded, which shows the redirected `/` never painted. A positive control proves that probe sees a paint.
+3. **Why this approach.**
+   - **Inline `<script>`, not `next/script` `beforeInteractive`:** the App Router does not guarantee that `beforeInteractive` runs before paint.
+   - **`localStorage`, not a cookie:** it is readable synchronously before paint. On a static host no server reads a cookie (L1), and it never leaves the browser (AD-17, NFR-PRIV).
+   - **Meta CSP with hashes, not `unsafe-inline`:** the policy stays strict without host support. Host delivery is still to be proven (4.4, 9.17, 9.13).
+   - **Real export, not a fixture:** this caught what V1's fixture could not, namely Next's default 404 page and its inline styles (D1).
+4. **Important details for downstream work.**
+   - **FCP is not FP.** The scripts ran before FCP on every load, but FP is not exposed on Firefox and WebKit, and Chromium FP times exist for 2 loads only. A background-only flash before the scripts is unlikely, since `<body>` does not exist yet, but it is not excluded. **Epic 17** must prove "no flash" visually once Light tokens exist.
+   - **Hydration blind spot.** Production React stays silent about attribute-only mismatches on `<html>`. Keep `suppressHydrationWarning` there, and in **6.6's** permanent tests assert that `data-theme` and `lang` are written exactly once by the head script and never by React.
+   - **CSP hashes change whenever an inline script changes**, including Next's own bootstrap scripts. The policy must be generated at build time per HTML file, never hand-maintained.
+   - **D1:** any inline `<style>` or `style` attribute is blocked under `style-src 'self'`. **6.6's** localized not-found pages, and every future public page, use CSS Modules only. The CSP is not weakened.
+   - **D2:** Chromium and WebKit log a console error for a document's own intended 404 status. **6.6's** tests may exclude exactly that message in the 404 scenario, and nothing else.
+   - **Storage contract:**
+     - keys `theme` (`light`/`dark`) and `locale` (`en`/`uk`);
+     - every access in `try/catch`;
+     - an invalid or unavailable value means the system theme and no redirect.
+     - **6.7** writes `locale` only on an explicit choice, and **epic 17** writes `theme`.
+   - **Redirect scope:** only the locale-less `/`; an explicit `/en/…` URL never redirects. **SP-7** still owns Back/Forward, no-JS and the crawler view.
+5. **Verification.**
+   - 60 rows on 3 engines × 2 variants: 55 pass, 5 fail, 0 inconclusive. All failures are the 404 body (D1, D2) and are recorded as FAILED, not hidden.
+   - FCP was reported on 66 of 66 loads.
+   - The product tree was unchanged throughout. PR CI and post-merge CI passed.
+   - **Unverified:** option B delivered by a real host; FP on Firefox and WebKit; slow networks; mobile and branded browsers.
 
 ## Plan Change Log
 

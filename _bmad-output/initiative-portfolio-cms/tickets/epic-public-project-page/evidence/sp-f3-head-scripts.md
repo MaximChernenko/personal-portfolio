@@ -259,4 +259,4 @@ Cap: 4 h of Owner effort. **Owner effort used: not reported.** Only hours the Ow
   - AD-17 and AD-19 are not edited; see the proposed architecture notes above.
 - **No further work:** no additional experiments, dependencies or infrastructure are required.
 - **Epic Notes line recorded:** yes, 2026-11-27.
-- **Spike status:** not `done`. Closure follows definition-of-done item 9, with the Owner's authorization.
+- **Spike status:** `done` on 2026-11-27, with the Owner's authorization (definition-of-done item 9). PR #35 merged as `4897da1`, and CI passed on the PR and on `main`; the plan's Completion block holds the evidence. The verdict, limitations and decisions above are unchanged.
