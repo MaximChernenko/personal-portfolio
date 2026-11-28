@@ -850,3 +850,34 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `main` has no branch protection, so no protection property is claimed.
   - The merged branch is deleted.
   - The closure rides in the Story 6.9 PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 6.9: Refactor sweep
+
+### 2026-11-29: Plan decisions
+
+- **AI proposed**: a refactor-sweep plan whose primary objective is to cut unnecessary E2E executions and CI duration (764 Playwright executions, a 6.9–9.7 min browser job on 1 worker), plus a docs-only skip for the browser job, the `/favicon.ico` fix, CSS-identical public-UI cleanups and a record of every Epic 6 deferred finding.
+- **Owner**: decided on 2026-11-29 (plan Owner Decisions):
+  - (D1) A lean, Chromium-primary coverage matrix: the whole SP-7 suite, the security and browser-specific checks and axe on representative pages stay on all three engines; browser support and WCAG 2.2 AA unchanged; historical acceptance criteria are not rewritten.
+  - (D2) Two CI workers, no retries; a concurrency failure is investigated before any fallback to 1.
+  - (D3) A fail-closed docs-only classifier inside the existing job; `main` always runs the full suite.
+  - (D4) All listed UI cleanups, with byte-identical compiled CSS for the SCSS refactors.
+  - (D5) `favicon.ico` only, approved visually at 16 and 32 px.
+  - (D6) The Work index (F2) is a new-story candidate for the PO, not implemented.
+  - (D7) One story, separate commits per deliverable; the ~270 executions and 3–3.5 min job are goals, not thresholds.
+  - (D8) No standalone docs-only PR; the first natural one is deferred live evidence.
+
+### 2026-11-29: Refactor sweep (implementation)
+
+- **AI proposed**:
+  - **Coverage matrix:** `site-firefox` and `site-webkit` `grep` the `@cross-engine` tag; `cms-firefox` and `cms-webkit` are removed; `workers: CI ? 2 : undefined`, `retries: 0`. `e2e/site/pages.ts` gains `CROSS_ENGINE`, `onEngines`, `REPRESENTATIVE_PAGES` and `REPRESENTATIVE_NOT_FOUND`. Listed executions 764 → 275 (Chromium 252 → 135, Firefox and WebKit 252 → 68 each, CMS 6 → 2, axe-gate 2). The removed / consolidated / retained summary is in the plan's Implementation Notes.
+  - **Docs-only classifier:** `tooling/ci-scope.mjs` (Node built-ins only, a pure `classify` plus a CLI that diffs the merge commit against its first parent with `--no-renames -z`) and 14 Vitest cases; the browser job checks out with `fetch-depth: 2` and gates its pnpm, install, build, browser and test steps on `steps.scope.outputs.run != 'false'`.
+  - **Favicon:** a 16/32/48 px PNG-in-ICO MC signal plate rendered once in Playwright Chromium from the self-hosted FSEC 800 WOFF2 by a scratch script (not committed), placed as Next's top-level `apps/site/app/favicon.ico`. Because Next serves it as a route with no browser JavaScript, `tooling/check-public-bundle.mjs` gained `FILE_ROUTES = ["/favicon.ico"]` (not in the Code Map); every other route without browser output still fails closed.
+  - **UI cleanup:** `role`, `reading-body` and `page-main` mixins; the unused `band` branch of `chamfer-frame`; `targetId`, the `"h2"` option and the root `tokens` re-export dropped; stale comments fixed; `finalize-export.mjs` reads `LOCALES` from `@portfolio/contracts`. Compiled CSS stayed byte-identical after each SCSS refactor; dropping the duplicate `LevelNav` `min-width` removes exactly that redundant declaration from the CSS.
+  - **Docs:** DoD item 2, README (matrix, adding a page, the docs-only skip), the CLAUDE.md CI line, the `deferred-work.md` Story 6.9 section (F1–F16 and the D8 evidence slot).
+- **Owner**: reviewed on 2026-11-29 and accepted the 764 → 274 reduction and the local timings. Decisions:
+  - the 12-byte `LevelNav` CSS difference is an explicit exception to byte-identical CSS, and the original acceptance criterion is unchanged;
+  - representative-page font own-origin and privacy coverage, the other coverage reductions, and the `FILE_ROUTES` favicon exception (every other route stays fail-closed) are accepted;
+  - the 320px reflow check is restored on Chromium for one English Project page, `/en/work/fixture-complete-project/` (275 executions), not the full page matrix;
+  - the unused `#tokens` alias stays for now.
+
+  Final approval on 2026-11-29: the favicon is approved at 16 and 32 px (light and dark tab backgrounds), the F4 and F5 wording and the 275-execution suite are accepted, and the commit split and PR are authorized. Merge waits for a separate Owner approval; the story stays `built`. Owner effort hours: not reported.

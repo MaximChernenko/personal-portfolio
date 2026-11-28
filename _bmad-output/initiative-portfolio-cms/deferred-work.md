@@ -187,3 +187,33 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-locale-routing-l1-and-localized-not-found-pages-plan.md`
   summary: On the real host, check that `/404`, `/en/404`, `/uk/404` (extensionless and with a trailing slash) and `/en/404.html`, `/uk/404.html` never answer 200 with a not-found body, and decide whether the not-found bodies carry `noindex` (epic 18).
   evidence: Unverified (Story 6.6 review finding 7). The local static host serves only exact files and directory indexes, but Cloudflare Pages may serve `en/404.html` at the extensionless `/en/404` with 200. Only a real-host request in 4.4, 9.17 or 9.13 settles it. No 404 body contains `noindex` today.
+
+## Story 6.9 (Refactor sweep)
+
+Every Epic 6 deferred finding (F1–F16), with its disposition and owner (Story 6.9 Design Notes, Owner Decision D6). Existing entries above are not edited.
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
+  summary: Disposition of the Epic 6 deferred findings.
+  - **F1 `/favicon.ico` 404** (SP-F2 finding, Spike 6.8): **fixed** in 6.9. `apps/site/app/favicon.ico` is the MC signal plate (16, 32 and 48 px PNG-in-ICO); the export serves it with `image/x-icon`, every page links it, and a `@cross-engine` e2e test checks it under the emulated CSP. Owner visual approval at 16 and 32 px is a documented manual check in the 6.9 plan.
+  - **F2 Work index** (Story 6.4 Decision Q1, entry "Work index page" above): **new-story candidate for the PO**, not implemented in 6.9 (D6). R1's Work navigation stays open until it lands.
+  - **F3 Work cell** (Story 6.5 entry above: the level nav's L1 Work cell; Story 6.4: the header Work nav cell): goes into the F2 story.
+  - **F4 order** (entry "Work index page" above: Projects newest first): goes into the F2 story.
+  - **F5 header row 2** (Story 6.7 Owner review: mobile row 2 holds only the Language Switch while Work, Profile and Theme are absent; review note on a latent overlap between the switch and page cells in that row): goes into the F2 story, which adds the first page cell to row 2.
+  - **F6 zero-Projects export** (Story 6.1 entry above): epic 9 (9.15, with 9.17's empty-live-set preflight), unchanged.
+  - **F7 Story 6.1 criterion 1 wording** (entry above): resolved 2026-11-13 by the Owner.
+  - **F8 the `home` interim in `siteRouteHref`** (Story 6.5 entry above): resolved by Story 6.6 (Story 6.6 entry above).
+  - **F9 link-scheme recheck** (Story 6.5 entry above): the future story that adds link nodes to the rich-text schema, unchanged.
+  - **F10 absolute canonical link** (Story 6.6 entry above): epic 18, once the production origin exists.
+  - **F11 real-host 404 status and `noindex`** (Story 6.6 entry above): the real-host checks in 4.4, 9.17 and 9.13; `noindex` is epic 18.
+  - **F12 intermittent font-swap CLS below 0.1** (SP-F2, Spike 6.8): accepted by the Owner on 2026-11-28, no change.
+  - **F13 VoiceOver language** ("GitHub" and "LinkedIn" spoken with the Ukrainian voice on Ukrainian pages, Story 6.7 VoiceOver record): accepted by the Owner on 2026-11-28 as non-blocking, no change.
+  - **F14 Firefox no-JS row without stored `uk`** (Story 6.6 Decision and review row 4): Playwright's Firefox hangs when seeding `localStorage` into a JavaScript-disabled context, so that one SP-7 row runs without stored `uk` on Firefox; with no script running, the stored value cannot change the result. Accepted by the Owner on 2026-11-28 (Story 6.6 plan, review row 4), no workaround.
+  - **F15 rejected low review findings** (the Review Triage Logs of the Epic 6 story and spike plans): kept as rejected with their original reasons; nothing reopened.
+  - **F16 theme head script and visual no-flash check** (SP-F3 downstream note, Story 6.6 Decision 1): epic 17.
+  evidence: Story 6.9 plan, Design Notes "Deferred findings" and Owner Decisions D5 and D6 (2026-11-29).
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
+  summary: Live CI evidence for the docs-only skip of the Browser and accessibility job (D3) is deferred (Owner Decision D8). No standalone docs-only PR is created to demonstrate it; `tooling/ci-scope.test.mjs` verifies the classifier. The first naturally occurring docs-only PR after 6.9 merges records its CI run ID here: the Browser and accessibility job green with its setup and test steps skipped and the reason in the job summary, and the other six jobs run as usual.
+  evidence: Story 6.9 Owner Decision D8 (2026-11-29). This never blocks 6.9 `done`. Run ID: not yet recorded.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
+  summary: Remove the now-unused `#tokens` subpath import from `packages/public-ui/package.json` and its mention in the CLAUDE.md "Imports" rule, or keep it with a stated reason.
+  evidence: Story 6.9 review finding 7. Dropping the root `tokens` re-export from `packages/public-ui/src/index.ts` removed its only importer; `git grep "#tokens"` now finds only `package.json:15`, CLAUDE.md and history. The fix edits CLAUDE.md (agent context), so it is deferred, not patched.
