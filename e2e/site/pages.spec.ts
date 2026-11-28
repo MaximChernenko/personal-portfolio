@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import { captureCsp } from "@e2e/support/csp";
 import { expectHealthyPage, hydrated } from "@e2e/support/page-health";
-import { PAGES, isRepresentative, onEngines } from "./pages";
+import { CROSS_ENGINE, PAGES, isRepresentative, onEngines } from "./pages";
 
 for (const { path, locale } of PAGES) {
   const engines = onEngines(isRepresentative(path));
@@ -42,3 +42,35 @@ for (const { path, locale } of PAGES) {
     );
   });
 }
+
+// SP-F2 finding (story 6.9, F1): the export ships /favicon.ico, the head links
+// it, and the browser decodes it under the emulated CSP (`img-src 'self'`).
+test(
+  "the favicon is served, linked and decoded with no CSP violation",
+  CROSS_ENGINE,
+  async ({ page }) => {
+    const csp = await captureCsp(page);
+    const consoleErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+    await page.goto("/");
+    const icon = page.locator('head link[rel="icon"]');
+    await expect(icon).toHaveCount(1);
+    const href = await icon.evaluate((link) => (link as HTMLLinkElement).href);
+    expect(new URL(href).pathname).toBe("/favicon.ico");
+
+    const response = await page.request.get(href);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/x-icon");
+    const width = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image.naturalWidth;
+    }, href);
+    expect(width, "decoded icon width").toBeGreaterThanOrEqual(16);
+    expect(await csp.violations(), "CSP violations").toEqual([]);
+    expect(consoleErrors, "console errors").toEqual([]);
+  },
+);

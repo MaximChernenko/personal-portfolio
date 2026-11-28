@@ -12,7 +12,7 @@
 // `[client-fs]` part, or reachable from those through module dependencies
 // (production builds merge some modules into others, so outputs alone miss
 // them). Fails closed on a build error, a missing or unexpected graph, or a
-// route without browser output.
+// route without browser output (other than the file routes in FILE_ROUTES).
 //
 // Usage: node tooling/check-public-bundle.mjs [appDir] (default apps/site).
 import { spawnSync } from "node:child_process";
@@ -35,6 +35,14 @@ export const ALLOWED_PACKAGES = [
 ];
 /** Workspace path origins allowed in the public browser bundle. */
 export const ALLOWED_WORKSPACE_PATHS = ["apps/site/", "packages/public-ui/"];
+
+/**
+ * Routes that serve a static file and never ship browser JavaScript: Next's
+ * static metadata file routes (the favicon, story 6.9). Every other route
+ * without browser output still fails closed; a listed route that does have
+ * browser output is checked like any other.
+ */
+export const FILE_ROUTES = ["/favicon.ico"];
 
 /** Origins that are never allowed, whatever the allowlist says. */
 export const DENIED = [
@@ -219,7 +227,7 @@ export function checkGraph(records) {
       }
     }
     if (!roots.size && !partSources.size) {
-      noOutput.push(route);
+      if (!FILE_ROUTES.includes(route)) noOutput.push(route);
       continue;
     }
 
