@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { tokens } from "@portfolio/public-ui/tokens";
-import { PAGES } from "./pages";
+import { HOMEPAGES, PAGES } from "./pages";
 
 const FONTS_DIR = path.resolve(__dirname, "../../apps/site/app/fonts");
 const PRELOADED_FILE = "fira-sans-extra-condensed-800.woff2";
@@ -82,9 +82,10 @@ for (const { path: pagePath } of PAGES) {
   });
 }
 
-// Decision 2: no Ukrainian page exists before 6.6, so the specimen is built in
-// the browser at test time on a built page (its shipped tokens.css and
-// next/font CSS); nothing is added to the source or the export.
+// Decision 2 (story 6.10): the specimen is built in the browser at test time
+// on a built page (its shipped tokens.css and next/font CSS), so every role
+// is checked with every Ukrainian letter and sign; the real Ukrainian pages
+// of 6.6 run the other font checks through PAGES.
 const SPECIMEN = "ҐґЄєІіЇї ДдТтВвЖжКкЛл ʼ «Привіт» № 5 ₴";
 const ROLES = [
   {
@@ -230,33 +231,36 @@ test("font tokens fall back to the family stacks without the next/font variables
 });
 
 // DESIGN.md display-hero: two whole-word lines below bp-medium, one line from
-// it, never a word split at default text spacing.
+// it, never a word split at default text spacing, with each Locale's fitted
+// sizes (story 6.6: the Ukrainian name on /uk/).
 const HERO_WIDTHS = [320, 360, 390, BP_MEDIUM - 1, BP_MEDIUM, 1024, 1280, 1440];
 
-test("the hero name fits in whole words in the brand face", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await brandFontsLoaded(page);
-  for (const width of HERO_WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
-    const fit = await page.evaluate(() => {
-      const tops = new Set<number>();
-      const split: string[] = [];
-      for (const span of document.querySelectorAll("h1 span")) {
-        const text = span.firstChild!;
-        const range = document.createRange();
-        range.setStart(text, 0);
-        range.setEnd(text, text.textContent!.trimEnd().length);
-        const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-        if (rects.length > 1) split.push(text.textContent!.trim());
-        for (const rect of rects) tops.add(Math.round(rect.top));
-      }
-      return { lines: tops.size, split };
-    });
-    expect(fit.split, `words split at ${width}px`).toEqual([]);
-    expect(fit.lines, `hero lines at ${width}px`).toBe(
-      width < BP_MEDIUM ? 2 : 1,
-    );
-  }
-});
+for (const { path: homePath } of HOMEPAGES) {
+  test(`${homePath}: the hero name fits in whole words in the brand face`, async ({
+    page,
+  }) => {
+    await page.goto(homePath);
+    await brandFontsLoaded(page);
+    for (const width of HERO_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const fit = await page.evaluate(() => {
+        const tops = new Set<number>();
+        const split: string[] = [];
+        for (const span of document.querySelectorAll("h1 span")) {
+          const text = span.firstChild!;
+          const range = document.createRange();
+          range.setStart(text, 0);
+          range.setEnd(text, text.textContent!.trimEnd().length);
+          const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+          if (rects.length > 1) split.push(text.textContent!.trim());
+          for (const rect of rects) tops.add(Math.round(rect.top));
+        }
+        return { lines: tops.size, split };
+      });
+      expect(fit.split, `words split at ${width}px`).toEqual([]);
+      expect(fit.lines, `hero lines at ${width}px`).toBe(
+        width < BP_MEDIUM ? 2 : 1,
+      );
+    }
+  });
+}

@@ -146,6 +146,8 @@ export default defineConfig([
     "apps/site/build-tests/fixtures/",
     "test-results/",
     "playwright-report/",
+    // The site specs' option-B copy of the export (e2e/support/static-host.mjs).
+    "e2e/.static-host/",
   ]),
   tseslint.configs.recommended,
   ...nextConfigs,

@@ -615,3 +615,103 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - `main` has no branch protection available on the repository's current plan, so no protection property is claimed.
   - The merged branch is deleted.
   - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Spike 6.3: SP-F3 theme and locale head scripts
+
+### 2026-11-27: Plan decisions
+
+- **AI proposed**: a LOCAL spike on the real `apps/site` export, through a disposable head-script patch kept in the harness, served by V1's policy builder and local server. Playwright runs it on Chromium, Firefox and WebKit, under option B and a no-CSP control. A missing FCP is never a pass, and `apps/` and `packages/` stay unchanged. The matrix covers:
+  - stored and system theme;
+  - invalid and unavailable storage;
+  - the stored-`uk` redirect from `/`, with a paint-probe positive control;
+  - explicit locale URLs and the 404 body.
+- **Owner**: decided on 2026-11-27 (plan Owner Decisions):
+  - (1) Option B plus a no-CSP control; A and C not re-run. B stays a candidate, approval belongs to 2.11, and real-host verification (4.4, 9.17, 9.13) and the full V1 gate stay pending.
+  - (2) Preference storage: `localStorage`, one theme key and one locale key, allowlisted values only, no cookie unless L2 is triggered.
+  - (3) The target is the real export through a disposable patch; product code unchanged.
+  - (4) AC 1 is measured by Paint Timing FCP and script timestamps, plus the `/` document's paint entries at `pagehide`. A "hard reload" is a fresh context with a stored `storageState`, then `page.reload()`. No traces or video.
+  - (5) The plan stays whole.
+
+### 2026-11-27: Spike run, verdict and closure
+
+- **AI proposed**:
+  - The harness: `head-scripts.patch`, `prepare.mjs`, the 3-engine spec and `report.mjs`. The run: 60 rows, 55 pass, 5 fail, 0 inconclusive; both scripts ran before FCP on 66 of 66 loads, and the stored-`uk` redirect showed no paint entry for `/`.
+  - Two deviations on the `/x` 404 body, recorded as FAILED:
+    - D1: Next's default not-found page has inline styles that B's `style-src 'self'` blocks;
+    - D2: Chromium and WebKit log the document's own 404 status as a console error.
+  - After the BMAD Review (quick lens: 5 findings, 3 patched with a full rerun, 2 rejected, no loopback), proposed accepting the verdict, the storage decision and B as a candidate.
+  - A FP/FCP distinction in the evidence. A two-commit split: the Story 6.5 closure (`c0d2435`) first, then this spike (`428740c`).
+- **Owner**: decided on 2026-11-27:
+  - Required the evidence to separate first paint from FCP before the verdict was recorded. Execution before FCP is shown on all three engines. Execution before FP and the absence of a visual flash are not established, and no FP criterion is claimed where FP is unavailable.
+  - Accepted the verdict with the documented evidence limitations.
+  - D1 approved: 6.6's localized not-found pages use no inline styles, and the CSP is not weakened for Next's default 404 page.
+  - D2 approved: permanent tests may exclude only the browser console message tied to the main document's intentional HTTP 404, in that test scenario. Resource-loading errors, CSP violations, hydration errors and other runtime errors remain failures.
+  - Preference storage approved as proposed.
+  - B stays a candidate, the V1 gate stays pending, and AD-17 and AD-19 are unchanged for now, with no architecture workflow started.
+  - Approved the commits, push, PR #35 and its merge. Deferred this contribution-log entry to the `done` closure.
+  - Owner effort hours: not reported.
+
+### 2026-11-27: Completion
+
+- **Owner**: authorized marking Spike 6.3 `done` on the recorded evidence:
+  - PR #35 merged as `4897da1` on 2026-11-27, pinned to head `428740c`. All seven CI jobs were successful on the PR (run `46071579898`) and on `main` (run `46072271505`).
+  - The BMAD Review is recorded in the plan. GitHub holds no review objects for it.
+  - Preserved:
+    - the accepted verdict and every evidence limitation (LOCAL only; before FP and no visual flash not established);
+    - D1 and D2;
+    - the `localStorage` decision;
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - AD-17 and AD-19 unchanged.
+  - The merged branch is deleted.
+  - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 6.6: Locale routing L1 and localized not-found pages
+
+### 2026-11-28: Plan decisions
+
+- **AI proposed**: a plan with these parts:
+  - locale-prefixed static routes under an `app/[locale]/` root layout, with per-page `lang` and typed per-locale dictionaries (no i18n library);
+  - a separate locale-less root for `/`, which serves English, declares `/en/` canonical and carries SP-F3's locale head script;
+  - per-locale not-found bodies, moved to `404.html`, `en/404.html` and `uk/404.html` after the build;
+  - the permanent SP-7 suite on three engines, run against the export under local host-rule and option-B CSP emulation;
+  - open questions on the theme script, Ukrainian Project routes, Ukrainian copy, locale-less URLs, test serving, architecture updates, paint evidence, plan size, the layout spike and the default `/` behaviour.
+- **Owner**: decided on 2026-11-28 (plan Owner Decisions):
+  - (1) The theme head script is deferred to epic 17.
+  - (2) Every Project is built in both locales from `locales[locale]`; English content on `/uk/` carries `lang="en"`, and the Fallback notice stays in 6.7.
+  - (3) The Ukrainian copy was approved as listed in the plan.
+  - (4) Locale-less URLs: `/` only; every other locale-less path gets the root English 404.
+  - (5) One minimal test-only Node server over an option-B copy of `out/`.
+  - (6) No spine edit during implementation. One narrow `bmad-architecture` reference update at closure.
+  - (7) The SP-F3 `pagehide` Paint Timing probe with its positive control is the paint evidence; no trace files.
+  - (8) The plan stays whole.
+  - (9) The two-root layout is validated first on Next 16.4.5, with no experimental flag, upgrade or spike without approval.
+  - (10) Option A: `/` renders English in place; only a valid stored `uk` redirects early to `/uk/`.
+
+### 2026-11-28: Locale routing and localized not-found pages (implementation)
+
+- **AI proposed**:
+  - **Layout check:** the two-root layout (`app/[locale]/`, `app/(locale-less)/`, no `app/layout.tsx`), validated to export on Next 16.4.5 with no flag.
+  - **Shared shell and strings:** `site-document.tsx`, `route-locale.ts` and `dictionaries.ts`. `site-identity.ts` keeps only locale-independent identity. The 6.5 `home → /` interim is removed.
+  - **Locale script:** the constant `locale-head-script.ts`, with a `node:vm` matrix test. It is the first inline script in `<head>` of `/`, after Next's own tags, the order SP-F3 tested.
+  - **Not-found bodies:** `scripts/finalize-export.mjs` moves them into place and deletes Next's default 404 routes.
+  - **public-ui:** a new `NotFoundPage`; a content `lang` on `ProjectPage`, `TitleBand` and `LevelNav`; the existing `-uk` hero tokens under `:lang(uk)`.
+  - **Fixture:** `fixture-bilingual-project` with real Ukrainian content.
+  - **Test server:** `e2e/support/static-host.mjs` and `csp-emulation.mjs` port V1's logic and replace the Python server.
+  - **New tests:** CSP-violation capture and a not-found health check that ignores only the D2 message. The SP-7 suite (`locale-routing.spec.ts`) and `not-found.spec.ts` are new.
+  - **Two test adaptations:** the text-spacing test uses `bypassCSP`, and the Firefox no-JS row runs without stored `uk` because Playwright hangs when seeding storage into a JS-disabled Firefox context.
+  - **bmad-build review:** quick lens, 7 findings.
+    - Patched: the README, the `SiteDocument` comment, and `finalize-export.mjs`, which now deletes `out/` on failure and has a new build test.
+    - Deferred: real-host 404 behaviour (4.4, 9.17, 9.13).
+    - Rejected: one finding.
+    - Taken to the Owner: three findings, including this log entry.
+  - **Regression check:** English pages are pixel-identical to `main` on Chromium and WebKit.
+- **Owner**: on 2026-11-28:
+  - Granted visual approval (criterion 3) for the Ukrainian pages and responsive layouts as implemented, with no typography, design or word-wrapping change, before any Git stage.
+  - An independent technical review found no blocking defects.
+  - Accepted the head-script position and asked that the code comments match the actual placement and the pre-content execution requirement (done).
+  - Accepted the Firefox no-JS storage-seeding limitation, with no workaround.
+  - Kept the existing hydration test helper.
+  - Required the SP-7 evidence to keep the Paint Timing limitations, including paint entries that may go unreported before unload (done).
+  - Authorized the Spike 6.3 closure commit, this commit, the push, the PR and CI verification, and asked to stop before merge.
+  - Story 6.6 stays `built`. Owner effort hours: not reported.

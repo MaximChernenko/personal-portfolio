@@ -21,6 +21,8 @@ export interface LevelNavAncestor {
 export interface LevelNavCurrent {
   /** The current page's label, e.g. the Project title. Never truncated. */
   label: string;
+  /** The label's language when it may differ from the page's. */
+  lang?: string;
   level: number;
 }
 
@@ -84,7 +86,7 @@ export function LevelNav({
         <li className={clsx(styles.cell, styles.current)}>
           <span aria-current="page">
             <span aria-hidden="true">L{current.level} </span>
-            {current.label}
+            <span lang={current.lang}>{current.label}</span>
           </span>
         </li>
       </ol>

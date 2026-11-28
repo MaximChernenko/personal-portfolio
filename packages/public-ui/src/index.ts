@@ -33,6 +33,11 @@ export {
   type HomePageProps,
 } from "#components/home-page";
 export {
+  NotFoundPage,
+  type NotFoundPageLink,
+  type NotFoundPageProps,
+} from "#components/not-found-page";
+export {
   ProjectPage,
   type ProjectPageLabels,
   type ProjectPageLevelNav,

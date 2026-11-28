@@ -26,6 +26,13 @@ export interface ProjectPageLevelNav {
 }
 
 export interface ProjectPageProps {
+  /**
+   * The content's language (the render model's `lang`), set on the title, the
+   * current breadcrumb label and the section bodies. On an English Fallback
+   * page it is `"en"` while the document and the UI labels keep the page's
+   * Locale.
+   */
+  lang: string;
   /** The Project title: the page's H1 and the current breadcrumb label. */
   title: string;
   summary: RichText;
@@ -45,10 +52,10 @@ const PROJECT_LEVEL = 2;
  * an empty paragraph (`{ "type": "paragraph" }`) renders nothing. Text is
  * never parsed as HTML and never becomes a link (AD-18).
  */
-function RichTextBody({ doc }: { doc: RichText }) {
+function RichTextBody({ doc, lang }: { doc: RichText; lang: string }) {
   return doc.content.map((paragraph, index) =>
     paragraph.content ? (
-      <p key={index} className={styles.paragraph}>
+      <p key={index} className={styles.paragraph} lang={lang}>
         {paragraph.content.map((node) => node.text).join("")}
       </p>
     ) : null,
@@ -64,6 +71,7 @@ function RichTextBody({ doc }: { doc: RichText }) {
  * technologies, period or related records (Launch).
  */
 export function ProjectPage({
+  lang,
   title,
   summary,
   role,
@@ -88,11 +96,11 @@ export function ProjectPage({
         label={levelNav.label}
         levelKey={levelNav.levelKey}
         ancestors={levelNav.ancestors}
-        current={{ label: title, level: PROJECT_LEVEL }}
+        current={{ label: title, lang, level: PROJECT_LEVEL }}
         routeHref={routeHref}
       />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
-        <TitleBand as="h1" variant="slim">
+        <TitleBand as="h1" variant="slim" lang={lang}>
           {title}
         </TitleBand>
         <div className={styles.column}>
@@ -111,7 +119,7 @@ export function ProjectPage({
                 </h2>
                 <TickScale variant="inline" className={styles.sectionScale} />
               </div>
-              <RichTextBody doc={body} />
+              <RichTextBody doc={body} lang={lang} />
             </section>
           ))}
         </div>

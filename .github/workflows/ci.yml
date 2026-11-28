@@ -139,6 +139,10 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
+      # Includes the permanent SP-7 locale-routing suite (story 6.6,
+      # e2e/site/locale-routing.spec.ts) and the not-found suite, under the
+      # static host's option-B CSP emulation: LOCAL evidence, never host
+      # verification. Do not skip or narrow them.
       - name: Browser and accessibility tests
         run: pnpm test:e2e
 

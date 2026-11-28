@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "SITE_EXPORT_FILE=fixtures/site-export.json next dev",
     "build": "SITE_EXPORT_FILE=fixtures/site-export.json pnpm run build:export",
-    "build:export": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\" && next build",
+    "build:export": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\" && next build && node scripts/finalize-export.mjs",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

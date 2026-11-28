@@ -1,0 +1,53 @@
+// Moves the per-locale not-found bodies into place after `next build` (story
+// 6.6, R15, AD-12), the shape V1 proved on the host:
+// - out/<locale>/404/index.html -> out/<locale>/404.html, then the whole
+//   out/<locale>/404/ directory (with its RSC payloads) is deleted, so the
+//   /<locale>/404/ route never answers 200;
+// - out/en/404.html is copied over out/404.html, the root not-found body for
+//   locale-less paths, replacing Next's default one (whose inline styles the
+//   CSP blocks: SP-F3 D1); Next's own /404/ and /_not-found/ routes go too.
+// The host serves the nearest 404.html with a 404 status; whether the real
+// host does so for this build is verified in 4.4, 9.17 and 9.13.
+// Any failure (a missing file, a failed rename or copy) deletes the whole
+// out/ and exits non-zero, so a failed `build:export` never leaves a
+// half-finalized export behind (story 6.1 rule).
+//
+//   node scripts/finalize-export.mjs [out dir]   (default: ./out)
+import fs from "node:fs";
+import path from "node:path";
+
+const LOCALES = ["en", "uk"];
+const out = path.resolve(process.argv[2] ?? "out");
+
+function must(file) {
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    throw new Error(
+      `finalize-export: ${path.relative(process.cwd(), file)} is missing`,
+    );
+  }
+  return file;
+}
+
+try {
+  for (const locale of LOCALES) {
+    const routeDir = path.join(out, locale, "404");
+    fs.renameSync(
+      must(path.join(routeDir, "index.html")),
+      path.join(out, locale, "404.html"),
+    );
+    fs.rmSync(routeDir, { recursive: true });
+  }
+  fs.copyFileSync(
+    must(path.join(out, "en", "404.html")),
+    path.join(out, "404.html"),
+  );
+  for (const nextRoute of ["404", "_not-found"]) {
+    fs.rmSync(path.join(out, nextRoute), { recursive: true, force: true });
+  }
+} catch (error) {
+  fs.rmSync(out, { recursive: true, force: true });
+  console.error(error instanceof Error ? error.message : String(error));
+  console.error("finalize-export: failed; out/ deleted");
+  process.exit(1);
+}
+console.log("finalize-export: 404.html, en/404.html and uk/404.html in place");

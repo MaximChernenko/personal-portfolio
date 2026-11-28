@@ -175,3 +175,15 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-complete-project-page-composition-plan.md`
   summary: The story that adds link nodes to the rich-text schema also adds the render-time link-scheme recheck (only allowed schemes become an `href`; anything else renders as text), with hostile-scheme fixtures and tests. Until then rich text has no link nodes (AD-18 R5), and link-like text such as `javascript:alert(1)` renders as plain text, never as a link.
   evidence: Story 6.5 Owner Decision 3 (2026-11-27, 3A): no URL helper or link renderer is added in 6.5; criterion 2 is proved as "link-like text never becomes a link" on `fixture-complete-project`.
+
+## Story 6.6 (Locale routing L1 and localized not-found pages)
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-locale-routing-l1-and-localized-not-found-pages-plan.md`
+  summary: The locale-less `/` declares its canonical URL as the relative `<link rel="canonical" href="/en/">` (`apps/site/app/(locale-less)/layout.tsx`). Once the production origin exists, epic 18 (SEO metadata: absolute canonicals, hreflang, sitemaps) makes it absolute, for example through `metadataBase`, together with the other SEO metadata.
+  evidence: Story 6.6 Boundaries: "SEO metadata beyond the required canonical, sitemaps, hreflang (epic 18)" is out of scope, and no production origin is decided yet (host decision record, 2.11).
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-locale-routing-l1-and-localized-not-found-pages-plan.md`
+  summary: The Story 6.5 entries above name files 6.6 moved or changed. The `home` interim is removed (`siteRouteHref` is `routePath` for every kind, `site-addressing.test.ts` and the e2e ancestors resolve Home to `/en/` and `/uk/`). The Project route now lives at `apps/site/app/[locale]/work/[slug]/page.tsx`: the Work index story adds the Work cell (L1) there, labelled from `apps/site/app/dictionaries.ts` in both Locales.
+  evidence: Story 6.6 Code Map and Tasks ("remove the interim"; "Delete `app/layout.tsx`, `app/page.tsx`, `app/en/`").
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-locale-routing-l1-and-localized-not-found-pages-plan.md`
+  summary: On the real host, check that `/404`, `/en/404`, `/uk/404` (extensionless and with a trailing slash) and `/en/404.html`, `/uk/404.html` never answer 200 with a not-found body, and decide whether the not-found bodies carry `noindex` (epic 18).
+  evidence: Unverified (Story 6.6 review finding 7). The local static host serves only exact files and directory indexes, but Cloudflare Pages may serve `en/404.html` at the extensionless `/en/404` with 200. Only a real-host request in 4.4, 9.17 or 9.13 settles it. No 404 body contains `noindex` today.

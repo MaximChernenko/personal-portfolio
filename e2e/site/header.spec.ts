@@ -1,14 +1,17 @@
 // Persistent header, navigation and static Homepage (story 6.4: R1, R9, R10,
-// R11, FR-1). Runs on site-chromium, site-firefox and site-webkit.
+// R11, FR-1), in both Locales (story 6.6). Runs on site-chromium,
+// site-firefox and site-webkit.
 import { expect, test } from "@playwright/test";
+import { routePath } from "@portfolio/contracts";
 import { tabKey } from "@e2e/support/keyboard";
 import { reflowProblems } from "@e2e/support/reflow";
-import { FOCUS_COLOR, OWNER, PAGES } from "./pages";
+import { FOCUS_COLOR, HOMEPAGES, OWNER, PAGES, UI } from "./pages";
 
-// In 6.4 the Primary nav holds only real destinations: Contact (Decision 1).
-const NAV_LINKS = ["Contact"];
+for (const { path, locale } of PAGES) {
+  const ui = UI[locale];
+  // The main nav holds only real destinations: Contact (6.4 Decision 1).
+  const NAV_LINKS = [ui.contact];
 
-for (const { path } of PAGES) {
   test.describe(`header on ${path}`, () => {
     test("identity and navigation are text with enhancements blocked (R1)", async ({
       page,
@@ -28,10 +31,13 @@ for (const { path } of PAGES) {
       await page.goto(path);
 
       const banner = page.getByRole("banner");
-      await expect(
-        banner.getByRole("link", { name: OWNER.name, exact: true }),
-      ).toBeVisible();
-      const nav = banner.getByRole("navigation", { name: "Primary" });
+      const identity = banner.getByRole("link", { name: ui.name, exact: true });
+      await expect(identity).toBeVisible();
+      await expect(identity).toHaveAttribute(
+        "href",
+        routePath({ kind: "home", locale }),
+      );
+      const nav = banner.getByRole("navigation", { name: ui.primaryNav });
       await expect(nav.getByRole("link")).toHaveText(NAV_LINKS);
 
       const order = await page.evaluate(() => {
@@ -151,7 +157,7 @@ for (const { path } of PAGES) {
 
         if (i === 0) {
           // The skip link comes first and shows while focused.
-          const skip = page.getByRole("link", { name: "Skip to content" });
+          const skip = page.getByRole("link", { name: ui.skipLink });
           await expect(skip).toBeFocused();
           await expect(skip).toBeInViewport({ ratio: 1 });
           const box = await skip.boundingBox();
@@ -168,85 +174,94 @@ for (const { path } of PAGES) {
       expect(await reflowProblems(page)).toEqual([]);
     });
 
-    test("keeps content under WCAG 1.4.12 text spacing at 320 CSS px", async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 320, height: 640 });
-      await page.goto(path);
-      await page.addStyleTag({
-        content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+    test.describe(() => {
+      // The text-spacing override stands in for a reader's user stylesheet,
+      // which the page's CSP does not govern; the site's own CSP is unchanged.
+      test.use({ bypassCSP: true });
+
+      test("keeps content under WCAG 1.4.12 text spacing at 320 CSS px", async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto(path);
+        await page.addStyleTag({
+          content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
           word-spacing: 0.16em !important; }
           p { margin-block-end: 2em !important; }`,
+        });
+        expect(await reflowProblems(page)).toEqual([]);
       });
-      expect(await reflowProblems(page)).toEqual([]);
     });
   });
 }
 
-test.describe("Homepage", () => {
-  test("shows the name and professional title in the first 360px viewport (FR-1)", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto("/");
-    await expect(
-      page.getByRole("heading", { level: 1, name: OWNER.name }),
-    ).toBeInViewport({ ratio: 1 });
-    await expect(
-      page.getByText(OWNER.professionalTitle, { exact: true }),
-    ).toBeInViewport({ ratio: 1 });
-  });
+for (const { path, locale } of HOMEPAGES) {
+  const ui = UI[locale];
+  const homeHref = routePath({ kind: "home", locale });
 
-  test.describe("with JavaScript disabled (R9)", () => {
-    test.use({ javaScriptEnabled: false });
-
-    test("identity, navigation and contact links are present and usable", async ({
+  test.describe(`Homepage ${path}`, () => {
+    test("shows the name and professional title in the first 360px viewport (FR-1)", async ({
       page,
     }) => {
-      await page.goto("/");
-      const banner = page.getByRole("banner");
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.goto(path);
       await expect(
-        banner.getByRole("link", { name: OWNER.name, exact: true }),
-      ).toHaveAttribute("href", "/");
-
-      const contact = banner
-        .getByRole("navigation", { name: "Primary" })
-        .getByRole("link", { name: "Contact" });
-      await expect(contact).toHaveAttribute("href", "#contact");
-      await contact.click();
-      await expect(page).toHaveURL(/#contact$/);
-      await expect(page.locator("#contact")).toBeInViewport();
-
-      const footer = page.getByRole("contentinfo");
-      for (const [name, href] of [
-        ["Email", OWNER.email],
-        ["GitHub", OWNER.github],
-        ["LinkedIn", OWNER.linkedin],
-      ]) {
-        await expect(
-          footer.getByRole("link", { name, exact: true }),
-        ).toHaveAttribute("href", href);
-      }
-
-      const plate = page.getByRole("region", { name: "Contact" });
-      await expect(plate.getByRole("link")).toHaveText([
-        "chernenko.maxim.14@gmail.com",
-        "github.com/MaximChernenko",
-        "linkedin.com/in/maksym-chernenko",
-      ]);
+        page.getByRole("heading", { level: 1, name: ui.name }),
+      ).toBeInViewport({ ratio: 1 });
       await expect(
-        plate.getByRole("link", { name: "github.com/MaximChernenko" }),
-      ).toHaveAttribute("href", OWNER.github);
+        page.getByText(OWNER.professionalTitle, { exact: true }),
+      ).toBeInViewport({ ratio: 1 });
     });
 
-    test("the skip link moves to main", async ({ page, browserName }) => {
-      await page.goto("/");
-      await page.keyboard.press(tabKey(browserName));
-      const skip = page.getByRole("link", { name: "Skip to content" });
-      await expect(skip).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/#main$/);
-      await expect(page.getByRole("main")).toBeFocused();
+    test.describe("with JavaScript disabled (R9)", () => {
+      test.use({ javaScriptEnabled: false });
+
+      test("identity, navigation and contact links are present and usable", async ({
+        page,
+      }) => {
+        await page.goto(path);
+        const banner = page.getByRole("banner");
+        await expect(
+          banner.getByRole("link", { name: ui.name, exact: true }),
+        ).toHaveAttribute("href", homeHref);
+
+        const contact = banner
+          .getByRole("navigation", { name: ui.primaryNav })
+          .getByRole("link", { name: ui.contact });
+        await expect(contact).toHaveAttribute("href", "#contact");
+        await contact.click();
+        await expect(page).toHaveURL(/#contact$/);
+        await expect(page.locator("#contact")).toBeInViewport();
+
+        const footer = page.getByRole("contentinfo");
+        const hrefs = [OWNER.email, OWNER.github, OWNER.linkedin];
+        for (const [index, name] of ui.channels.entries()) {
+          const href = hrefs[index];
+          await expect(
+            footer.getByRole("link", { name, exact: true }),
+          ).toHaveAttribute("href", href);
+        }
+
+        const plate = page.getByRole("region", { name: ui.contact });
+        await expect(plate.getByRole("link")).toHaveText([
+          "chernenko.maxim.14@gmail.com",
+          "github.com/MaximChernenko",
+          "linkedin.com/in/maksym-chernenko",
+        ]);
+        await expect(
+          plate.getByRole("link", { name: "github.com/MaximChernenko" }),
+        ).toHaveAttribute("href", OWNER.github);
+      });
+
+      test("the skip link moves to main", async ({ page, browserName }) => {
+        await page.goto(path);
+        await page.keyboard.press(tabKey(browserName));
+        const skip = page.getByRole("link", { name: ui.skipLink });
+        await expect(skip).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/#main$/);
+        await expect(page.getByRole("main")).toBeFocused();
+      });
     });
   });
-});
+}
