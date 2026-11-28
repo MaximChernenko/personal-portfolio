@@ -3,16 +3,23 @@
 // 6.5), for every Project in both Locales (story 6.6, Owner Decision 2). The
 // page shows the render model's pre-resolved `locales[locale]`: on an English
 // Fallback the document keeps the route's `lang` and the content carries the
-// model's `lang="en"`. Only the export's slugs are built; any other slug has
-// no page.
+// model's `lang="en"`, under the whole-item English Fallback notice (story
+// 6.7, R5). The Language Switch leads to the same Project in the other
+// Locale, through the render model's route. Only the export's slugs are
+// built; any other slug has no page.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { type Locale, routePath } from "@portfolio/contracts";
+import {
+  type Locale,
+  type ProjectRenderLocale,
+  routePath,
+} from "@portfolio/contracts";
 import { ProjectPage } from "@portfolio/public-ui";
 import { dictionary, documentTitle } from "@/app/dictionaries";
-import { routeLocale } from "@/app/route-locale";
+import { otherLocale, routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
 import { siteExport } from "@/app/site-export";
+import { SitePageHeader } from "@/app/site-header";
 
 export const dynamicParams = false;
 
@@ -33,6 +40,27 @@ function localePage(locale: Locale, slug: string) {
     );
   }
   return page;
+}
+
+/**
+ * The English Fallback notice of a fallback page, from the render model's
+ * `fallback`; a fallback page in a Locale without a notice string fails the
+ * build.
+ */
+function languageNotice(
+  locale: Locale,
+  slug: string,
+  page: ProjectRenderLocale,
+) {
+  if (!page.fallback) return undefined;
+  const text = dictionary(locale).englishFallbackNotice;
+  if (text === undefined) {
+    throw new Error(
+      `Project "${slug}": its "${locale}" page is an English Fallback, but "${locale}" has no englishFallbackNotice.`,
+    );
+  }
+  // The plate names the content's language, as that language's switch token.
+  return { plate: dictionary(page.lang).languageSwitch.token, text };
 }
 
 async function pageParams(
@@ -56,27 +84,34 @@ export default async function Page({
   const page = localePage(locale, slug);
   const labels = dictionary(locale);
   return (
-    <ProjectPage
-      lang={page.lang}
-      title={page.title}
-      summary={page.summary}
-      role={page.role}
-      keyOutcomes={page.keyOutcomes}
-      labels={labels.project}
-      levelNav={{
-        label: labels.levelNav.label,
-        levelKey: labels.levelNav.levelKey,
-        // Home (L0) only: the Work cell (L1) arrives with the Work index
-        // story (story 6.5, Owner Decision 1).
-        ancestors: [
-          {
-            ref: { kind: "home", locale },
-            label: labels.levelNav.home,
-            level: 0,
-          },
-        ],
-      }}
-      routeHref={siteRouteHref}
-    />
+    <>
+      <SitePageHeader
+        locale={locale}
+        switchTo={localePage(otherLocale(locale), slug).route}
+      />
+      <ProjectPage
+        lang={page.lang}
+        title={page.title}
+        summary={page.summary}
+        role={page.role}
+        keyOutcomes={page.keyOutcomes}
+        labels={labels.project}
+        levelNav={{
+          label: labels.levelNav.label,
+          levelKey: labels.levelNav.levelKey,
+          // Home (L0) only: the Work cell (L1) arrives with the Work index
+          // story (story 6.5, Owner Decision 1).
+          ancestors: [
+            {
+              ref: { kind: "home", locale },
+              label: labels.levelNav.home,
+              level: 0,
+            },
+          ],
+        }}
+        routeHref={siteRouteHref}
+        languageNotice={languageNotice(locale, slug, page)}
+      />
+    </>
   );
 }

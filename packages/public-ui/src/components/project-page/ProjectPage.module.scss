@@ -11,6 +11,12 @@
   @include layout.content-column;
 }
 
+// The English Fallback notice: directly under the title band, first in the
+// column; the first section keeps its own top margin below it.
+.notice {
+  margin-block-start: var(--space-6);
+}
+
 .section {
   margin-block-start: var(--space-8);
 

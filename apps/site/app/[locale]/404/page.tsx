@@ -2,12 +2,15 @@
 // /<locale>/404/ and moved by scripts/finalize-export.mjs to
 // <locale>/404.html (and the English one to the root 404.html), so the host
 // serves it with a 404 status for unknown paths; the /<locale>/404/ route
-// itself is removed and never answers 200. No inline style (SP-F3 D1).
+// itself is removed and never answers 200. No inline style (SP-F3 D1). A
+// shared not-found body has no "same item", so its Language Switch leads to
+// the other Locale's Homepage (story 6.7, Owner Decision 2).
 import type { Metadata } from "next";
 import { NotFoundPage } from "@portfolio/public-ui";
 import { dictionary, documentTitle } from "@/app/dictionaries";
-import { routeLocale } from "@/app/route-locale";
+import { otherLocale, routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
+import { SitePageHeader } from "@/app/site-header";
 
 export async function generateMetadata({
   params,
@@ -22,14 +25,20 @@ export default async function NotFound({ params }: PageProps<"/[locale]/404">) {
   const locale = routeLocale((await params).locale);
   const { notFound } = dictionary(locale);
   return (
-    <NotFoundPage
-      heading={notFound.heading}
-      line={notFound.line}
-      // The Homepage only: the Work index does not exist yet.
-      homeLink={{
-        label: notFound.homeLink,
-        href: siteRouteHref({ kind: "home", locale }),
-      }}
-    />
+    <>
+      <SitePageHeader
+        locale={locale}
+        switchTo={{ kind: "home", locale: otherLocale(locale) }}
+      />
+      <NotFoundPage
+        heading={notFound.heading}
+        line={notFound.line}
+        // The Homepage only: the Work index does not exist yet.
+        homeLink={{
+          label: notFound.homeLink,
+          href: siteRouteHref({ kind: "home", locale }),
+        }}
+      />
+    </>
   );
 }

@@ -25,6 +25,18 @@ export interface Dictionary {
   levelNav: { label: string; levelKey: string; home: string };
   /** The not-found page: H1, its one line and the back link. */
   notFound: { heading: string; line: string; homeLink: string };
+  /**
+   * How this Locale names itself on the Language Switch of the other Locale
+   * (story 6.7, Owner Decision 6): the visible token, and the accessible name,
+   * which starts with the token; the rest of the name is visually hidden.
+   */
+  languageSwitch: { token: string; name: string };
+  /**
+   * The whole-item English Fallback notice of a Project page (story 6.7, R5).
+   * Only a Locale whose pages can fall back to English has one; a fallback
+   * page in a Locale without it fails the build.
+   */
+  englishFallbackNotice?: string;
 }
 
 export const DICTIONARIES = {
@@ -47,6 +59,7 @@ export const DICTIONARIES = {
       line: "This page does not exist or is not available.",
       homeLink: "Back to homepage",
     },
+    languageSwitch: { token: "EN", name: "EN — English version" },
   },
   uk: {
     name: "Максим Черненко",
@@ -75,6 +88,9 @@ export const DICTIONARIES = {
       line: "Такої сторінки немає або вона недоступна.",
       homeLink: "На головну",
     },
+    languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    englishFallbackNotice:
+      "Український переклад ще не готовий — сторінку показано англійською.",
   },
 } as const satisfies Record<Locale, Dictionary>;
 
