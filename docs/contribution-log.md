@@ -715,3 +715,20 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - Required the SP-7 evidence to keep the Paint Timing limitations, including paint entries that may go unreported before unload (done).
   - Authorized the Spike 6.3 closure commit, this commit, the push, the PR and CI verification, and asked to stop before merge.
   - Story 6.6 stays `built`. Owner effort hours: not reported.
+
+### 2026-11-28: Completion
+
+- **Owner**: authorized marking Story 6.6 `done` on the recorded evidence:
+  - The Owner gave visual approval (criterion 3) on 2026-11-28, before any Git stage. An independent external technical review found no blocking defects.
+  - PR #36 merged as `87a884d` on 2026-11-28, pinned to head `2a1f116`. All seven CI jobs were successful on the PR (run `46086447108`) and on `main` (run `46087098594`).
+  - The bmad-build review (quick lens, 7 findings: 3 patched, 1 deferred, 1 rejected, 2 accepted by the Owner, no loopback) is recorded in the plan. GitHub holds no review objects for it.
+  - `main` has no branch protection available on the repository's current plan, so no protection property is claimed.
+  - The merged branch is deleted.
+  - Per Owner Decision 6, one narrow `bmad-architecture` reference update recorded AD-19 Results notes: SP-F3's AD-19 part and SP-7's LOCAL result, with their evidence limits. It also synchronized the SP-7 gate row and the status lines. There was no rule change and no broad review, and AD-17 is unchanged.
+  - Preserved:
+    - LOCAL evidence only;
+    - the Paint Timing limits;
+    - the Firefox no-JS limitation;
+    - option B as a candidate;
+    - the V1 `gate_status` pending.
+  - The closure and the architecture update ride in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

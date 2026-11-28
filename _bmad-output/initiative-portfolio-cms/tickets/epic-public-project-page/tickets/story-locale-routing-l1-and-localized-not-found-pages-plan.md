@@ -3,7 +3,7 @@ title: 'Locale routing L1 and localized not-found pages'
 type: 'feature'
 ticket: '6'
 created: '2026-11-28'
-status: 'built'
+status: 'done'
 baseline_revision: '4897da1e729d7550d127de0a766f47f722c23804'
 route: 'full'
 route_source: 'auto'
@@ -126,7 +126,7 @@ context:
 
 ## Implementation Notes
 
-**Status: implemented, plan status `built`.** The Owner granted visual approval on 2026-11-28 (acceptance criterion 3). Host behaviour is not verified (4.4, 9.17, 9.13). The story is not `done`.
+**Status: `done` (2026-11-28, Owner-authorized; see Completion).** The Owner granted visual approval on 2026-11-28 (acceptance criterion 3). Host behaviour is not verified; that is tracked separately in 4.4, 9.17 and 9.13.
 
 **Owner review (2026-11-28):**
 - Visual approval granted: the Ukrainian pages and responsive layouts are accepted as implemented, with no typography or design change. That includes the current word-wrapping, such as the mid-word break of "ДВОМОВНИЙ" at 320 px.
@@ -159,37 +159,75 @@ context:
 - Matrix audit: every I/O row is covered by a test that ran. `locale-routing.spec.ts` has 15 tests on each of the three engines, `not-found.spec.ts` has 13, and the Vitest script matrix ran.
 - English regression: English pages were compared pixel by pixel against a `main` build (`4897da1`) in Chromium and WebKit at 1280, 390 and 320. The pages were the old `/` against the new `/` and `/en/`, plus both existing Projects. Every comparison had 0 differing pixels. A positive control (`/` against `/uk/`) differed by 59,486 px.
 - The closure-files diff is byte-identical to the pre-branch diff (SHA-256 `294f286b…`).
-- Owner-review screenshots come from the shipped build, in Chromium and WebKit at 1280, 390, 360 and 320. They cover `/uk/`, `/uk/work/fixture-bilingual-project/` and `/uk/x`, with `/en/`, the complete Project and `/en/x` for comparison. Every capture has the expected status and `lang`, and 0 px horizontal overflow. They are not yet approved.
+- Owner-review screenshots come from the shipped build, in Chromium and WebKit at 1280, 390, 360 and 320. They cover `/uk/`, `/uk/work/fixture-bilingual-project/` and `/uk/x`, with `/en/`, the complete Project and `/en/x` for comparison. Every capture has the expected status and `lang`, and 0 px horizontal overflow. The Owner approved them on 2026-11-28.
+
+**Completion (2026-11-28):**
+- **PR #36** (`story/6-6-locale-routing-l1-and-localized-not-found-pages`): two commits.
+  - `a27387b` is the Spike 6.3 closure, byte-identical to the agreed snapshot (SHA-256 `294f286b…`).
+  - `2a1f116` is this story.
+  - The PR run `46086447108` on head `2a1f116fcb405cb123e18a3f0b2e332f96cecd14` passed all seven jobs.
+- **Review:** the bmad-build review (quick lens, 7 findings, no loopback) is in the Review Triage Log:
+  - 3 were patched: the README, the `SiteDocument` comment, and `finalize-export.mjs` cleanup with a build test;
+  - 1 was deferred (real-host 404 behaviour, `deferred-work.md`);
+  - 1 was rejected;
+  - 2 went to the Owner and were accepted.
+  An independent external technical review of the review package found no blocking defects. GitHub holds no review objects for PR #36, so this plan is the record.
+- **Criterion 3:** the Owner gave visual approval on 2026-11-28, before any Git stage, for:
+  - the Ukrainian Homepage, the bilingual Project and the Ukrainian 404;
+  - Chromium and WebKit at 1280, 390, 360 and 320 px;
+  - manual inspection on the local review server.
+  No typography, design or word-wrapping change was required.
+- **Merge:** the Owner approved it.
+  - Before merging, the head `2a1f116`, all seven PR checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head.
+  - It merged on 2026-11-28 at 00:17:32 UTC as merge commit `87a884dcd103ecbdf64a3597d3eca86875417f2e`, with subject `feat: merge locale routing l1 and localized not-found pages (#36)`.
+  - Its parents are `4897da1e729d7550d127de0a766f47f722c23804` and `2a1f116fcb405cb123e18a3f0b2e332f96cecd14`.
+  - The merge tree equals the head tree (`3ac1c7d`).
+- **Branch protection:** `main` reports `protected: false`. GitHub refuses branch protection and rulesets for this private repository on its current plan (HTTP 403). No required checks or reviews were enforced, and no protection property is claimed.
+- **`main`:** the `push` run `46087098594` on `87a884d` passed all seven jobs. Local `main` equals `origin/main`.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Architecture:** per Owner Decision 6, one narrow `bmad-architecture` reference update.
+  - AD-19 Results notes were added: SP-F3's AD-19 part and SP-7's LOCAL result, with their evidence limits.
+  - The SP-7 gate row, the gates intro and the Finalization Status line were synchronized.
+  - The AD-19 Rule and status are unchanged, and AD-17 is untouched. It was lint only, with no broad review.
+- **Preserved:**
+  - the evidence class: LOCAL emulation only, never host verification (4.4, 9.17, 9.13);
+  - the Paint Timing limits: only reported entries; a paint queued but unreported at unload would be missed; no visual no-flash claim;
+  - the Firefox no-JS limitation;
+  - option B as a candidate (approval in 2.11);
+  - the **V1 `gate_status` stays `pending`**;
+  - AD-17 unchanged.
+- **Re-checked 2026-11-28** with `gh pr view 36`, `gh run view 46086447108`, `gh run view 46087098594`, `gh api …/branches/main` and `git log -1 --format=%P 87a884d`.
+- **Owner:** authorized marking Story 6.6 `done` on this evidence (2026-11-28). The closure and the architecture reference update are reserved for the first separate `docs(bmad)` commit of the next authorized story PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
 
 ## Owner Learning Summary
 
-*AI-generated learning material (definition-of-done); not Owner-approved and never blocking `done`.*
+*AI-generated learning material (definition of done). It is not Owner-authored and never blocks `done`.*
 
 1. **What was implemented.**
-   - Locale-prefixed static routes (`/en/`, `/uk/`, `/<locale>/work/<slug>/`) under an `app/[locale]` root layout.
+   - Static locale routes (`/en/`, `/uk/`, `/<locale>/work/<slug>/`) under an `app/[locale]` root layout.
    - A separate locale-less root for `/`.
-   - Typed per-Locale dictionaries.
-   - Localized not-found bodies, moved into place after the build.
+   - Typed per-locale dictionaries.
+   - Localized not-found bodies.
    - A test-only static host that emulates option-B CSP and V1's host rules.
-   - The SP-7 suite.
+   - The permanent SP-7 suite.
 2. **How it works.**
-   - Because `[locale]` is a root layout, each document gets its own `<html lang>`.
-   - `/` has its own root, which renders English, links `/en/` as canonical and carries one inline script. When `localStorage.locale === 'uk'`, the script calls `location.replace('/uk/' + search + hash)` while `<body>` does not exist yet. `replace` means `/` leaves no Back entry.
-   - Not-found pages are ordinary routes (`/<locale>/404/`). After the build they are renamed to `<locale>/404.html`, so a static host serves them with status 404.
-3. **Why this approach.**
-   - A static host has no server code that could read a cookie or `Accept-Language`, so the only pre-paint signal is client storage. AD-19 and PRD-H8 forbid guessing from the browser language.
-   - With JavaScript off, crawlers and readers get English with a canonical link.
-   - Moving the 404 files reuses the shape V1 proved on Cloudflare.
-4. **Important details.**
-   - Next's default 404 body carries inline styles that `style-src 'self'` blocks (SP-F3 D1), so it is deleted, never shipped.
-   - The CSP exists only in the test copy. Option B is still a candidate.
-   - The script's text is hashed, so changing even one character changes the CSP hash a host must deliver.
-   - Paint evidence comes from Paint Timing, not pixels. It shows no *reported* first paint on Chromium only; on Firefox and WebKit it shows no reported first contentful paint only.
-   - The `pagehide` probe reads only the entries dispatched by then. A paint queued but not yet reported when `/` unloads would be missed. That gap is narrowed, not closed, by `/` never having a `<body>` and by the positive control.
+   - **Per-page `lang`:** because `[locale]` is itself a root layout, each document renders its own `<html lang>`.
+   - **The `/` root:** it serves English, links `/en/` as canonical, and carries one constant inline script. With `localStorage.locale === 'uk'`, the script calls `location.replace('/uk/' + search + hash)` before `<body>` exists, so `/` renders no content and leaves no Back entry.
+   - **Not-found bodies:** they are built as `/<locale>/404/` routes. `finalize-export.mjs` renames them to `<locale>/404.html`, and the host's nearest-404 rule serves them with status 404. A failed finalize deletes `out/`.
+3. **Key decisions.**
+   - **The redirect is client-side and preference-only.** A static host runs no code that could read a cookie or `Accept-Language`, and AD-19 and PRD-H8 forbid inferring language from the browser. With JavaScript off, English with a canonical link is the approved behaviour.
+   - **Not-found pages use no inline styles.** Next's default 404 page is deleted because its inline styles break `style-src 'self'` (SP-F3 D1). The CSP is never relaxed.
+   - **Head-script position.** The script is the first *inline* script, after Next's own tags, because App Router places those first. It still runs before any body content, the order SP-F3 measured.
+4. **Implementation findings.**
+   - Changing the inline script's text by one character changes the CSP hash a host must deliver.
+   - The test CSP gets its own copy of the export, so the shipped `out/` never carries a CSP.
+   - Paint Timing shows only *reported* entries: no FP or FCP on Chromium, and only no FCP on Firefox and WebKit. A paint queued but unreported at unload would be missed, so "no flash" is supported, not established visually.
+   - Playwright's Firefox hangs when seeding storage into a JS-disabled context, so that one row runs without stored `uk`.
+   - A pixel comparison against `main`, with a positive control, is a cheap way to prove an English no-regression claim.
 5. **Verification.**
-   - CI-verifiable checks: unit, e2e on 3 engines, axe, and export file checks. All pass locally.
-   - The Owner's screenshot approval was recorded on 2026-11-28.
-   - Still unverified: host-delivered 404 routing, CSP and the redirect (4.4, 9.17, 9.13).
+   - Done: the local full gate, the three-engine e2e, the axe checks, CI 7/7 on the PR and on `main`, and the Owner's visual approval.
+   - Unverified: host-delivered 404 routing, CSP and the redirect (4.4, 9.17, 9.13).
 
 ## Plan Change Log
 

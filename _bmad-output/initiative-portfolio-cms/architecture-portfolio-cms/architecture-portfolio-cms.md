@@ -7,7 +7,7 @@ paradigm: 'Ports-and-adapters API core with a static publication pipeline (trans
 scope: 'Portfolio CMS initiative: public static site, single-owner CMS, API, data, publishing, auth, media, hosting/ops'
 status: final
 created: '2026-11-06'
-updated: '2026-11-12'
+updated: '2026-11-28'
 binds: [FR-1..FR-43, NFR-PERF-1..NFR-PERF-4, NFR-PE-1..NFR-PE-2, NFR-PUB-1, NFR-REL-1..NFR-REL-4, NFR-OPS-1, NFR-COMPAT-1..NFR-COMPAT-2, NFR-A11Y-1..NFR-A11Y-3, NFR-SEC-1..NFR-SEC-5, NFR-CI-1..NFR-CI-2, NFR-PRIV-1..NFR-PRIV-4, LR-1..LR-5]
 sources:
   - prd-portfolio-cms/prd-portfolio-cms.md
@@ -43,7 +43,7 @@ sources:
 
 This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. Nothing in this document is evidence that a gate has passed.
 
-- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending.
+- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending. SP-F3 (AD-19 part, accepted 2026-11-27) and SP-7 (2026-11-28) have LOCAL results recorded under AD-19. They are not host-verified, so both stay pending.
 - **OQ-2 is unresolved:** the ~1-minute NFR-PUB-1 target is approved as a target only, pending V2 measurement and tracked as PRD-H6 (AD-10).
 - **FR-35 conflict:** AD-9's conservative NDA gate conflicts with FR-35's literal wording and awaits formal reconciliation via PRD-H7.
 - **Hosting providers are not selected** (V1; Deferred).
@@ -396,6 +396,32 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Content fallback and Language Availability logic live in the render-model builder, never in components.
   - `lang` attributes are set per page and per English-fallback section.
   - The CMS interface is English-only.
+- **Results (reference notes; the Rule above is unchanged):**
+  - **SP-F3, AD-19 part.** Owner-accepted 2026-11-27, LOCAL only. Evidence: `../tickets/epic-public-project-page/evidence/sp-f3-head-scripts.md`.
+    - The L1 early redirect works as specified: `/?q=1#f` → `location.replace('/uk/?q=1#f')`, read from a guarded `localStorage` key `locale` (`en`/`uk`).
+    - No paint entry was recorded for `/`: no first paint (FP) or first contentful paint (FCP) on Chromium, and no FCP on Firefox and WebKit, which do not expose FP.
+    - Explicit locale URLs never redirect.
+    - Storage is decided: `localStorage`, no cookie unless L2 is triggered.
+    - SP-F3's AD-17 notes are not applied here.
+  - **SP-7, LOCAL result.** Story 6.6, PR #36, merged 2026-11-28 as `87a884d`. Plan: `../tickets/epic-public-project-page/tickets/story-locale-routing-l1-and-localized-not-found-pages-plan.md`.
+    - L1 is implemented: an `app/[locale]` root layout, a separate locale-less `/` that carries the only head script, and localized `404.html`, `en/404.html` and `uk/404.html`.
+    - The permanent suite (`e2e/site/locale-routing.spec.ts` with `not-found.spec.ts`) passes on Chromium, Firefox and WebKit under a local option-B CSP and host-rule emulation. It covers:
+      - Back/Forward with no loop;
+      - query and fragment kept;
+      - no JS;
+      - a preference from a previous session;
+      - the crawler view;
+      - browser language never used;
+      - invalid or unavailable storage;
+      - localized 404s;
+      - zero CSP violations and no serious or critical axe violation.
+    - L2 is not triggered.
+  - **Limits on these results:**
+    - LOCAL only, not host-verified (4.4, 9.17, 9.13). The test CSP is option B, which stays a candidate (approval in 2.11). The V1 gate stays pending.
+    - Paint Timing shows only *reported* entries; a paint queued but not yet reported when `/` unloads would be missed. "No visible language flash" is therefore supported, not established visually.
+    - On Firefox, the no-JS row runs without a stored `uk`, because of a Playwright limitation accepted by the Owner.
+    - Whether the host answers 200 for an extensionless `/en/404` is unverified (`deferred-work.md`).
+    - SP-F3 and SP-7 stay pending in the gate list.
 
 ### AD-20 — Environments, packaging and delivery
 
@@ -684,7 +710,7 @@ packages/
 
 ## Validation Gates
 
-SP-F4a has run and was accepted by the Owner on 2026-11-12; no other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
+SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) and SP-7 have LOCAL results recorded under AD-19 but stay pending until host-verified. No other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
 
 | Gate | Proves | Gates | Milestone: blocks / can proceed | On failure |
 | --- | --- | --- | --- | --- |
@@ -699,7 +725,7 @@ SP-F4a has run and was accepted by the Owner on 2026-11-12; no other gate below 
 | SP-F4 editor PoC | Tiptap ↔ schema round-trip, paste, unsupported nodes, keyboard accessibility, Preview and revision compatibility | AD-18 | Launch | Select another editor; schema unchanged |
 | SP-5 Open Graph images | OG images under static export incl. Ukrainian glyphs | AD-19 | Launch (FR-16) | Pre-generation fallback |
 | SP-6 Preview parity | DOM + visual + functional parity harness runs in CI | AD-13, AD-24 | MVP permanent test | Reopen AD-13 / AD-24 |
-| SP-7 locale routing L1 | No flash, Back, no-JS, crawler view | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
+| SP-7 locale routing L1 | No flash, Back, no-JS, crawler view. **LOCAL result 2026-11-28** (story 6.6, `87a884d`): the permanent suite passes on 3 engines under local option-B emulation. Not host-verified, and no visual no-flash claim (AD-19 Results) | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
 | SP-M1 upload path | Proxy size/time limits, streaming | AD-16 | Launch | Presigned `incoming/` fallback |
 | SP-M2 processing | Memory/CPU per upload at 40 MP, WebP quality, AVIF affordability | AD-16 | Launch | Lower limits; adjust widths/quality |
 | SP-M3 release size | Release size and file count with realistic media; host upload limits; publish→visible latency impact | AD-16, AD-10 | Launch | Move media to a public media bucket with a separate exposure review |
