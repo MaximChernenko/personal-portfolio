@@ -108,17 +108,23 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm tokens:drift
 
-  # Smoke and axe tests on the built site and CMS in the Chromium, Firefox and
-  # WebKit builds bundled with @playwright/test (story 1.8). Browsers are
+  # Smoke and axe tests on the built site and CMS (story 1.8): Chromium runs
+  # every test, Firefox and WebKit the `@cross-engine` ones (story 6.9,
+  # playwright.config.ts), on 2 workers with no retries. Browsers are
   # downloaded on every run (no cache); failures go to the log and annotations.
+  # A pull request that changes only allowlisted Markdown skips the setup and
+  # test steps and still ends green (tooling/ci-scope.mjs); it fails closed,
+  # and a push to main always runs the full job.
   browser-a11y:
     name: Browser and accessibility
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # Depth 2: the pull request merge commit and both its parents.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Node.js
@@ -127,23 +133,51 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      # `run=false` only for a docs-only pull request; any other output, an
+      # error or an empty output runs every step below.
+      - name: Classify the change
+        id: scope
+        if: github.event_name == 'pull_request'
+        run: |
+          out="$(node tooling/ci-scope.mjs)" || out="full"
+          verdict="$(printf '%s\n' "$out" | head -n 1)"
+          if [ "$verdict" = "docs-only" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "Browser and accessibility tests skipped: docs-only change ($(printf '%s\n' "$out" | sed -n 2p))."
+              echo
+              printf '%s\n' "$out" | tail -n +3 | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Browser and accessibility tests run in full: $(printf '%s\n' "$out" | sed -n 2p)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '%s\n' "$out"
+
       - name: Install pnpm
+        if: steps.scope.outputs.run != 'false'
         run: npm install -g pnpm@12.18.0
 
       - name: Install dependencies
+        if: steps.scope.outputs.run != 'false'
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        if: steps.scope.outputs.run != 'false'
         run: pnpm build
 
       - name: Install Playwright browsers
+        if: steps.scope.outputs.run != 'false'
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       # Includes the permanent SP-7 locale-routing suite (story 6.6,
-      # e2e/site/locale-routing.spec.ts) and the not-found suite, under the
-      # static host's option-B CSP emulation: LOCAL evidence, never host
-      # verification. Do not skip or narrow them.
+      # e2e/site/locale-routing.spec.ts) and the not-found suite (every URL
+      # and the export checks on Chromium, one URL per not-found body on
+      # Firefox and WebKit), under the static host's option-B CSP emulation:
+      # LOCAL evidence, never host verification. Do not skip or narrow the
+      # SP-7 browser rows, which run on all three engines.
       - name: Browser and accessibility tests
+        if: steps.scope.outputs.run != 'false'
         run: pnpm test:e2e
 
   # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,

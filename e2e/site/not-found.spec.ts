@@ -1,15 +1,23 @@
-// Localized not-found pages (story 6.6, R15, AD-12, SP-F3 D1 and D2). Runs on
-// site-chromium, site-firefox and site-webkit against the export under the
-// static host's option-B CSP emulation and its nearest-locale 404 rule
-// (LOCAL only: whether the real host serves the nearest 404.html for this
-// build is verified in 4.4, 9.17 and 9.13).
+// Localized not-found pages (story 6.6, R15, AD-12, SP-F3 D1 and D2) against
+// the export under the static host's option-B CSP emulation and its
+// nearest-locale 404 rule (LOCAL only: whether the real host serves the
+// nearest 404.html for this build is verified in 4.4, 9.17 and 9.13).
+// Chromium runs every URL and the export checks; Firefox and WebKit run one
+// URL per not-found body, with axe on each (story 6.9).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { routePath } from "@portfolio/contracts";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import { expectHealthyNotFound } from "@e2e/support/page-health";
-import { NOT_FOUND, UI } from "./pages";
+import {
+  CROSS_ENGINE,
+  NOT_FOUND,
+  REPRESENTATIVE_NOT_FOUND,
+  UI,
+  isRepresentative,
+  onEngines,
+} from "./pages";
 
 const OUT = path.resolve(__dirname, "../../apps/site/out");
 
@@ -26,33 +34,42 @@ for (const { path: url, locale } of NOT_FOUND) {
   const ui = UI[locale];
 
   test.describe(`not found ${url}`, () => {
-    test(`answers 404 with the ${locale} body, kept after hydration`, async ({
-      page,
-    }) => {
-      // Status, lang, no CSP violation, no console error besides the own
-      // 404 log (D2), URL unchanged after hydration.
-      await expectHealthyNotFound(page, url, locale);
-      await expect(page).toHaveTitle(ui.notFound.title);
-      const main = page.getByRole("main");
-      await expect(main.getByRole("heading", { level: 1 })).toHaveText(
-        ui.notFound.heading,
-      );
-      await expect(main.getByText(ui.notFound.line)).toBeVisible();
-      await expect(main.getByRole("link")).toHaveCount(1);
-      await expect(
-        main.getByRole("link", { name: ui.notFound.homeLink }),
-      ).toHaveAttribute("href", routePath({ kind: "home", locale }));
-      await expect(
-        page.getByRole("banner").getByRole("link", { name: ui.name }),
-      ).toBeVisible();
-    });
+    test(
+      `answers 404 with the ${locale} body, kept after hydration`,
+      onEngines(isRepresentative(url, REPRESENTATIVE_NOT_FOUND)),
+      async ({ page }) => {
+        // Status, lang, no CSP violation, no console error besides the own
+        // 404 log (D2), URL unchanged after hydration.
+        await expectHealthyNotFound(page, url, locale);
+        await expect(page).toHaveTitle(ui.notFound.title);
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+          ui.notFound.heading,
+        );
+        await expect(main.getByText(ui.notFound.line)).toBeVisible();
+        await expect(main.getByRole("link")).toHaveCount(1);
+        await expect(
+          main.getByRole("link", { name: ui.notFound.homeLink }),
+        ).toHaveAttribute("href", routePath({ kind: "home", locale }));
+        await expect(
+          page.getByRole("banner").getByRole("link", { name: ui.name }),
+        ).toBeVisible();
+      },
+    );
+  });
+}
 
-    test("has no serious or critical axe violations", async ({ page }) => {
+// Axe on each distinct not-found body.
+for (const { path: url } of REPRESENTATIVE_NOT_FOUND) {
+  test(
+    `not found ${url} has no serious or critical axe violations`,
+    CROSS_ENGINE,
+    async ({ page }) => {
       const response = await page.goto(url);
       expect(response?.status()).toBe(404);
       await expectNoBlockingViolations(page);
-    });
-  });
+    },
+  );
 }
 
 test.describe("the built export", () => {

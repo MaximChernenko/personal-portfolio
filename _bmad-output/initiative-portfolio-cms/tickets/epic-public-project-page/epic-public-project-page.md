@@ -67,7 +67,7 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
 - Assumption: locale and theme preference storage (cookie vs localStorage) is decided together inside the SP-F3 spike story (architecture Deferred).
 - Waits on epic-platform-baseline because: Project render-model v1 and path functions.
 - Waits on epic-publishing-hosting-validation because: the V1 CSP result (2.1), for head scripts only; components proceed.
-- Gates: SP-7 (permanent); SP-F2 (measurement); SP-F3 (6.3) run 2026-11-27, LOCAL only, Owner verdict accepted 2026-11-27 with the documented evidence limitations, spike `done` 2026-11-27 (merged in PR #35 as `4897da1`); the font verdict (11) accepted 2026-11-10 (see architecture Validation Gates).
+- Gates: SP-7 (permanent); SP-F2 (6.8) run 2026-11-28, LOCAL lab only, Owner verdict accepted 2026-11-28 with the documented limitations, spike `done` 2026-11-28 (merged in PR #38 as `85844ac`); SP-F3 (6.3) run 2026-11-27, LOCAL only, Owner verdict accepted 2026-11-27 with the documented evidence limitations, spike `done` 2026-11-27 (merged in PR #35 as `4897da1`); the font verdict (11) accepted 2026-11-10 (see architecture Validation Gates).
 - Decision: 2026-11-07, Owner. Tracer bullet is entry 1 (Project page from a fixture bundle), proving the static-export-from-bundle path before styling and locales.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Tracer 6.1 builds from a fixture export validated by Zod and its export schema version instead of a digest-checked bundle (criteria back to `refined: false`); SP-F3 (6.3) waits on V1 (2.1) instead of SP-F1.
 - Decision: 2026-11-10, Owner (REPLAN by Sofia). The font decisions (approved families, weights and styles, licences, self-hosting format, Unicode coverage, delivery shape, bytes, preloading) are split out of SP-F3 (6.3) into the font verdict spike (11), which needs no CSP, hosting or 6.1 result because self-hosted fonts are same-origin; SP-F3 keeps the head scripts, CSP and preference storage and its prerequisites 6.1 and V1 (2.1). 6.10 waits on 11 and 6.4. SP-F3's 6 h cap is split 4 h / 2 h, so the initiative's spike total is unchanged. Intended order: 6.4, 11, 10, then the Homepage typography and visual fidelity revisited with the production fonts.
@@ -88,3 +88,20 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
   - Downstream: 6.6 ships the production head scripts, the `locale` key, D1 and D2; 6.7 writes `locale` on an explicit choice; epic 17 writes `theme` and owns the visual no-flash check; SP-7 still gates L1 routing (Back/Forward, no-JS, crawler view).
   - The AD-17 and AD-19 notes are proposed in the evidence and not applied; they go to the architecture spine through a `bmad-architecture` reference update.
   - Evidence: `evidence/sp-f3-head-scripts.md`.
+- Decision: 2026-11-28, Owner (SP-F2 verdict, Spike 6.8). Accepted with the documented limitations, as LOCAL lab evidence only; no real-host or field performance verification is claimed.
+  - LOCAL lab: 25/25 clean cold runs (Lighthouse 13.6.0 mobile, simulated throttling). NFR-PERF-1 medians within target on `/`, `/en/`, `/uk/` and both Project pages (LCP ≈ 0.90 s, TBT ≤ 8 ms, CLS ≤ 0.0574); NFR-PERF-3 passes.
+  - Initial external JS: 135,668 B estimated gzip-6 (137,532 B transferred), ≈ 99.5 % framework (approximate); `LocaleChoice` 433 B estimated gzip-6 (approximate).
+  - **Launch JS budget approved:** Launch-only initial external JS ≤ 160,835 B, measured offline with gzip-6 over the build artifacts (framework baseline 135,235 B + 25 KiB).
+    - It supersedes the transferred-byte method.
+    - Transferred, brotli and inline sizes are reported separately.
+    - Attribution limits are documented.
+    - The baseline is reviewed after any Next.js or React upgrade.
+    - No performance CI gate yet.
+  - The Lighthouse mobile profile is recorded as the proposed NFR-PERF-1 lab profile. OQ-3 stays open, and no real-device equivalence is claimed.
+  - **Findings:**
+    - the `/favicon.ico` 404 console error goes to 6.9 (Refactor sweep), following the existing MC visual identity, with no separate story;
+    - intermittent font-swap CLS below 0.1: no change.
+  - No font, framework, dependency or other production change.
+  - Option B stays a candidate (host delivery NOT RUN: 4.4, 9.17, 9.13; approval in 2.11). The V1 gate stays pending.
+  - The SP-F2 result and the approved budget are recorded as AD-17 reference notes in the architecture spine. The AD-17 Rule and status are unchanged, and no architecture workflow was started.
+  - Evidence: `evidence/sp-f2-js-baseline.md`.

@@ -29,3 +29,11 @@
     padding-inline: var(--space-gutter-desktop);
   }
 }
+
+// A page composition's <main>: it grows to fill the body's flex column
+// (base.css `body`), so the footer sits at the bottom of a short page, and
+// keeps the space above the footer.
+@mixin page-main {
+  flex: 1 0 auto;
+  padding-block-end: var(--space-12);
+}

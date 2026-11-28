@@ -1,4 +1,4 @@
-// CMS pages: smoke and axe checks on every engine project (cms-*).
+// CMS pages: smoke and axe checks on Chromium (cms-chromium).
 // Under the DoD only public pages and critical CMS flows need all three
 // engines; other CMS screens need one engine plus axe.
 import { expect, test } from "@playwright/test";

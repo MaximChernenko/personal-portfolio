@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Page, TestDetails } from "@playwright/test";
 import {
   LOCALES,
   type Locale,
@@ -55,8 +55,10 @@ export const HOMEPAGES: readonly SitePage[] = [
 ];
 
 // Every built public page with its Locale; the document `lang` is the
-// Locale. The site specs (pages, header, fonts, motion) run over this list:
-// add each new page here. Not-found bodies are listed in NOT_FOUND.
+// Locale. The site specs run over this list on Chromium: add each new page
+// here. Not-found bodies are listed in NOT_FOUND. A page that adds something
+// engine-sensitive (a new layout, script or font use) also goes in
+// REPRESENTATIVE_PAGES, so Firefox and WebKit check it (story 6.9).
 export const PAGES: readonly SitePage[] = [
   ...HOMEPAGES,
   ...LOCALES.flatMap((locale) =>
@@ -75,6 +77,50 @@ export const NOT_FOUND: readonly SitePage[] = [
   { path: "/en/work/not-in-fixture/", locale: "en" },
   { path: "/uk/work/not-in-fixture/", locale: "uk" },
 ];
+
+// Firefox and WebKit run only tests tagged CROSS_ENGINE (their projects grep
+// it, story 6.9); Chromium runs everything. Untagged tests are Chromium-only.
+export const CROSS_ENGINE = { tag: "@cross-engine" } satisfies TestDetails;
+
+/** CROSS_ENGINE when `crossEngine` holds; Chromium only otherwise. */
+export function onEngines(crossEngine: boolean): TestDetails {
+  return crossEngine ? CROSS_ENGINE : {};
+}
+
+function pick(list: readonly SitePage[], paths: readonly string[]) {
+  return paths.map((path) => {
+    const page = list.find((p) => p.path === path);
+    if (!page) throw new Error(`${path} is not a listed page.`);
+    return page;
+  });
+}
+
+/**
+ * The pages the per-page checks run on in every engine: the locale-less
+ * Homepage, the Ukrainian Homepage, the English Fallback page with the long
+ * title and hostile text, and the Cyrillic Project page.
+ */
+export const REPRESENTATIVE_PAGES = pick(PAGES, [
+  "/",
+  "/uk/",
+  routePath(COMPLETE_PROJECT.locales.uk.route),
+  routePath(BILINGUAL_PROJECT.locales.uk.route),
+]);
+
+/** One URL per not-found body: the root, `en/` and `uk/` 404.html. */
+export const REPRESENTATIVE_NOT_FOUND = pick(NOT_FOUND, [
+  "/x",
+  "/en/work/not-in-fixture/",
+  "/uk/work/not-in-fixture/",
+]);
+
+/** Whether `path` is in the given representative list. */
+export function isRepresentative(
+  path: string,
+  list: readonly SitePage[] = REPRESENTATIVE_PAGES,
+): boolean {
+  return list.some((page) => page.path === path);
+}
 
 // The shipped UI strings per Locale (story 6.6, Owner Decision 3), written
 // out here so the specs assert the real copy rather than reuse the app's.

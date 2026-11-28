@@ -20,7 +20,7 @@ Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1â
 - **Visual iteration:** screenshot one engine at the one or two viewports the change affects, and batch all shots into one browser launch. Take the full viewport set the story names once, for the Owner review, from the shipped build.
 - **No repeat setup:** run `pnpm install` only after `package.json` or `pnpm-lock.yaml` changes. Run `playwright install` only when a browser is reported missing. Don't re-read files or re-explore the repo when their contents are already in context.
 - **Record verification once:** list the final commands and their results on the final tree, not a log of every run.
-- CI runs every job on every PR and push to `main`, and the gitleaks pre-commit hook runs on every commit. Local scoping never replaces or weakens either.
+- CI runs every job on every PR and push to `main`, and the gitleaks pre-commit hook runs on every commit. The one exception: on a PR whose changes are all allowlisted Markdown, the Browser and accessibility job skips its setup and test steps and ends green (`tooling/ci-scope.mjs`, fail-closed). A push to `main` always runs the full suite. Local scoping never replaces or weakens either.
 
 ## BMAD stories
 

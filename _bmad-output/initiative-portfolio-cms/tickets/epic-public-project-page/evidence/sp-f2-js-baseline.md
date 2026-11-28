@@ -1,7 +1,7 @@
 ---
 spike: 6.8
 title: "SP-F2: what are the initial JS and lab metrics of the MVP public pages?"
-status: run complete, verdict recorded
+status: done (2026-11-28)
 run: 2026-11-28 (LOCAL lab only)
 verdict: accepted with the documented limitations (Owner, 2026-11-28)
 ---
@@ -326,9 +326,9 @@ Options presented to the Owner (outcome: option 2 approved, with option 3's upgr
   - FCP, LCP, Speed Index, TTI and TBT are simulated (Lantern); CLS is observed on the unthrottled load.
   - `benchmarkIndex` must be recorded with every run so results from different machines can be compared.
 
-## Architecture reference note and epic Notes line (not applied)
+## Architecture reference note and epic Notes line (applied 2026-11-28, at Done)
 
-AD-17 stays unchanged for now (Owner, 2026-11-28), and the epic and the ticket files are not edited by this spike (plan "Never"). The approved budget is recorded here for the appropriate narrow architecture reference update, through `bmad-architecture`, when the Owner schedules it:
+On the Owner's Done approval (2026-11-28), the AD-17 note below was applied to the architecture spine as a narrow reference update. It is an AD-17 Results note plus a synced SP-F2 gate row, gates intro, Finalization Status line, Deferred row and memlog. The AD-17 Rule and status are unchanged, and no architecture workflow was started. The epic Notes line was applied to `../epic-public-project-page.md`, with the Gates line updated. The ticket files are not edited. The text as drafted at the verdict:
 
 - **AD-17 (JS budget) reference note:**
   - SP-F2 LOCAL lab (2026-11-28; Lighthouse 13.6.0, mobile, simulated throttling, 5 cold runs × 5 URLs) measured the MVP public pages at 135,668 B estimated gzip-6 of initial external JS (137,532 B transferred on a local gzip-6 wire): ≈ 99.5 % framework (approximate; Next 16.4.5 / React 19.3.1) and 433 B estimated gzip-6 of application JS (approximate; `LocaleChoice`).
@@ -342,7 +342,7 @@ AD-17 stays unchanged for now (Owner, 2026-11-28), and the epic and the ticket f
 |---|---|
 | Launch JS budget enforcement and multi-run performance-regression checks | NFR-CI-2 / epic 19's performance gate (Launch). No CI gate now (Owner, 2026-11-28); a later gate uses the approved offline gzip-6 method |
 | Framework baseline review | Required with any Next.js or React upgrade, before the budget is applied again |
-| Narrow architecture reference update recording the approved budget | AD-17 reference note above, through `bmad-architecture`, when the Owner schedules it; AD-17 itself unchanged for now |
+| Narrow architecture reference update recording the approved budget | Applied 2026-11-28 at Done: AD-17 Results note, SP-F2 gate row and Deferred row; the AD-17 Rule and status unchanged |
 | NFR-PERF-1 lab profile | Proposed above; OQ-3 stays open until the Owner closes it |
 | NFR-PERF-1 on Case Study, Public ADR, Light theme | Launch measurement (R46, R73) |
 | Theme toggle JS within the budget | Epic 17 |
@@ -382,5 +382,9 @@ Cap: 4 h of Owner effort. **Owner effort used: not reported.** Only hours the Ow
   4. **Favicon.** The missing favicon is assigned to Story 6.9 Refactor sweep. It follows the existing MC visual identity and needs no separate story.
   5. **Effort.** Not reported.
 - **No production change required:** no font optimization, framework change, dependency change or other production modification.
-- **Unchanged:** AD-17 stays unchanged for now (the approved budget is recorded above for a narrow architecture reference update). Option B stays a candidate (host delivery NOT RUN; approval in 2.11). V1 `gate_status` stays pending. The epic and the ticket files are not edited by this spike.
+- **Unchanged at the verdict:** AD-17 stayed unchanged (the approved budget was recorded above for a narrow architecture reference update, applied at Done; see below). Option B stays a candidate (host delivery NOT RUN; approval in 2.11). V1 `gate_status` stays pending. The epic and the ticket files are not edited by this spike.
 - **Preserved:** `results.json` and the Run history above are unchanged by the verdict.
+- **Spike status:** `done` on 2026-11-28, with the Owner's authorization (definition-of-done item 9).
+  - PR #38 merged as `85844ac`, and CI passed on the PR (run `46191275942`) and on `main` (run `46192042859`). The plan's Completion block holds the evidence.
+  - At Done, the AD-17 reference note and the epic Notes line above were applied.
+  - The verdict, limitations, decisions and measurements above are unchanged. OQ-3 stays open, option B stays a candidate, V1 stays pending, and no performance CI gate is added.

@@ -4,13 +4,13 @@ import styles from "./TitleBand.module.scss";
 
 export interface TitleBandProps {
   /**
-   * The text element: `p` under the Homepage hero name, `h1` for the slim
-   * Project variant.
+   * The text element: `p` for the Homepage statement under the hero name,
+   * `h1` for the slim variant's page title.
    */
-  as?: "p" | "h1" | "h2";
+  as?: "p" | "h1";
   /**
    * `statement`: the Homepage band statement in heading-band. `slim`: the
-   * Project page band, its H1 in display-title.
+   * Project and not-found page band, its H1 in display-title.
    */
   variant?: "statement" | "slim";
   /** The text's language when it may differ from the page's. */
@@ -21,7 +21,7 @@ export interface TitleBandProps {
 /**
  * Full-bleed title band (DESIGN.md Title band): band surface, band-ink text in
  * uppercase, bottom-right lg chamfer and band ticks along the bottom. No lit
- * edge (Launch). The slim variant (Project pages) is the same band at lower
+ * edge (Launch). The slim variant (Project and not-found pages) is the same band at lower
  * intensity, holding the page H1. Holds nothing focusable.
  */
 export function TitleBand({

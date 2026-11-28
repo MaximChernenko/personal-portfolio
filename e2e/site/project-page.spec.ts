@@ -1,23 +1,26 @@
 // The complete Project page (story 6.5: R2, R9, R10, R11, R12) on every
 // fixture Project in both Locales (story 6.6), built from the fixture export
-// (story 6.1: R14). Runs on site-chromium, site-firefox and site-webkit
-// against the built site; the shell, axe, fonts and motion checks run on
-// every page through PAGES.
+// (story 6.1: R14). Chromium runs every page; Firefox and WebKit run the
+// no-JS composition and reflow on the representative Project pages and the
+// hostile-text DOM check (story 6.9). The shell, axe, keyboard, 320px reflow,
+// fonts, network and motion checks run through header.spec.ts,
+// pages.spec.ts, fonts.spec.ts and motion.spec.ts.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { LOCALES, type RichText, routePath } from "@portfolio/contracts";
-import { tabKey } from "@e2e/support/keyboard";
 import { reflowProblems } from "@e2e/support/reflow";
 import {
   BILINGUAL_PROJECT,
   COMPLETE_PROJECT,
+  CROSS_ENGINE,
   ENGLISH_FALLBACK_NOTICE,
-  FOCUS_COLOR,
   OWNER,
   PROJECTS,
   SITE_EXPORT,
   UI,
+  isRepresentative,
+  onEngines,
 } from "./pages";
 
 const OUT = path.resolve(__dirname, "../../apps/site/out");
@@ -53,211 +56,150 @@ for (const locale of LOCALES)
     ];
 
     test.describe(`Project ${PATH}`, () => {
+      const engines = onEngines(isRepresentative(PATH));
+
       test.describe("with JavaScript disabled (R9)", () => {
         test.use({ javaScriptEnabled: false });
 
-        test("shows the level nav, title, summary, role and key outcomes (criterion 1)", async ({
-          page,
-        }) => {
-          await page.goto(PATH);
-          const breadcrumb = page.getByRole("navigation", {
-            name: ui.breadcrumb,
-          });
-          await expect(
-            breadcrumb.getByRole("link", { name: ui.home, exact: true }),
-          ).toBeVisible();
-          await expect(
-            breadcrumb.locator('[aria-current="page"]'),
-          ).toBeVisible();
-
-          const main = page.getByRole("main");
-          await expect(
-            main.getByRole("heading", { level: 1, name: PAGE.title }),
-          ).toBeVisible();
-          for (const [heading, body] of SECTIONS) {
-            const section = main.getByRole("region", { name: heading });
+        test(
+          "shows the level nav, title, summary, role and key outcomes in design order, with the breadcrumb list and without the Evidence Label, technologies or period (criteria 1, 2)",
+          engines,
+          async ({ page }) => {
+            await page.goto(PATH);
+            const breadcrumb = page.getByRole("navigation", {
+              name: ui.breadcrumb,
+            });
             await expect(
-              section.getByRole("heading", { level: 2, name: heading }),
+              breadcrumb.getByRole("link", { name: ui.home, exact: true }),
             ).toBeVisible();
-            // Text exactly as authored; empty paragraphs are not rendered.
-            await expect(section.locator("p")).toHaveText(paragraphs(body));
-          }
-
-          // The persistent footer's contact links (I/O matrix "JS disabled").
-          const footer = page.getByRole("contentinfo");
-          const hrefs = [OWNER.email, OWNER.github, OWNER.linkedin];
-          for (const [index, name] of ui.channels.entries()) {
-            const href = hrefs[index];
-            const link = footer.getByRole("link", { name, exact: true });
-            await expect(link).toBeVisible();
-            await expect(link).toHaveAttribute("href", href);
-          }
-        });
-
-        test("renders in design order (criterion 1)", async ({ page }) => {
-          await page.goto(PATH);
-          // A selector list matches in document order.
-          const order = await page
-            .locator(
-              `body > header, nav[aria-label="${ui.breadcrumb}"], main h1, main h2, body > footer`,
-            )
-            .evaluateAll((els) =>
-              els.map((el) =>
-                ["H1", "H2"].includes(el.tagName)
-                  ? `${el.tagName.toLowerCase()} ${el.textContent}`
-                  : `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? ""}`.trim(),
-              ),
-            );
-          expect(order).toEqual([
-            "header",
-            `nav ${ui.breadcrumb}`,
-            `h1 ${PAGE.title}`,
-            ...ui.sections.map((heading) => `h2 ${heading}`),
-            "footer",
-          ]);
-          // The H1 sits in the slim band, the first thing in main.
-          await expect(
-            page.locator("main > :first-child").getByRole("heading", {
-              level: 1,
-            }),
-          ).toHaveCount(1);
-          // Decorative §NN keys, hidden from assistive tech.
-          await expect(
-            page.locator('main section [aria-hidden="true"]', {
-              hasText: /^§\d\d$/,
-            }),
-          ).toHaveText(["§01", "§02", "§03"]);
-        });
-
-        test("does not render the Evidence Label, technologies or period", async ({
-          page,
-        }) => {
-          await page.goto(PATH);
-          const text = await page.locator("body").innerText();
-          expect(project.technologies.length).toBeGreaterThan(0);
-          for (const technology of project.technologies) {
-            expect(text).not.toContain(technology);
-          }
-          expect(project.period).toBeDefined();
-          const { start, end } = project.period!;
-          for (const year of [start.year, end?.year]) {
-            if (year !== undefined) expect(text).not.toContain(String(year));
-          }
-          expect(text).not.toMatch(
-            new RegExp(`\\b${project.evidenceLabel}\\b`, "i"),
-          );
-        });
-
-        test("the breadcrumb is an ordered list with the current page marked (criterion 2)", async ({
-          page,
-        }) => {
-          await page.goto(PATH);
-          const breadcrumb = page.getByRole("navigation", {
-            name: ui.breadcrumb,
-          });
-          const items = breadcrumb.locator(":scope > ol > li");
-          await expect(items).toHaveCount(ANCESTORS.length + 1);
-
-          // Every href is the addressing function's, and only ancestors link.
-          const hrefs = await breadcrumb
-            .getByRole("link")
-            .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-          expect(hrefs).toEqual(ANCESTORS.map((a) => a.href));
-          for (const { name } of ANCESTORS) {
             await expect(
-              breadcrumb.getByRole("link", { name, exact: true }),
-            ).toHaveCount(1);
-          }
+              breadcrumb.locator('[aria-current="page"]'),
+            ).toBeVisible();
 
-          const current = items.last().locator('[aria-current="page"]');
-          await expect(current).toHaveCount(1);
-          await expect(current).toContainText(PAGE.title);
-
-          // What assistive tech gets: the labels only. The L-codes, the
-          // "Level" key, the compact "‹" and the scale are aria-hidden.
-          const announced = await breadcrumb.evaluate((nav) => {
-            const parts: string[] = [];
-            const walker = document.createTreeWalker(nav, NodeFilter.SHOW_TEXT);
-            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-              if (!n.parentElement?.closest('[aria-hidden="true"]')) {
-                parts.push(n.textContent ?? "");
-              }
+            const main = page.getByRole("main");
+            await expect(
+              main.getByRole("heading", { level: 1, name: PAGE.title }),
+            ).toBeVisible();
+            for (const [heading, body] of SECTIONS) {
+              const section = main.getByRole("region", { name: heading });
+              await expect(
+                section.getByRole("heading", { level: 2, name: heading }),
+              ).toBeVisible();
+              // Text exactly as authored; empty paragraphs are not rendered.
+              await expect(section.locator("p")).toHaveText(paragraphs(body));
             }
-            return parts.join("|");
-          });
-          expect(announced).toBe(
-            [...ANCESTORS.map((a) => a.name), PAGE.title].join("|"),
-          );
-          await expect(
-            breadcrumb.locator('[aria-hidden="true"]', { hasText: /^L\d\s*$/ }),
-          ).toHaveText(["L0", "L2"]);
-        });
+
+            // The persistent footer's contact links (I/O matrix "JS disabled").
+            const footer = page.getByRole("contentinfo");
+            const hrefs = [OWNER.email, OWNER.github, OWNER.linkedin];
+            for (const [index, name] of ui.channels.entries()) {
+              const href = hrefs[index];
+              const link = footer.getByRole("link", { name, exact: true });
+              await expect(link).toBeVisible();
+              await expect(link).toHaveAttribute("href", href);
+            }
+
+            // A selector list matches in document order.
+            const order = await page
+              .locator(
+                `body > header, nav[aria-label="${ui.breadcrumb}"], main h1, main h2, body > footer`,
+              )
+              .evaluateAll((els) =>
+                els.map((el) =>
+                  ["H1", "H2"].includes(el.tagName)
+                    ? `${el.tagName.toLowerCase()} ${el.textContent}`
+                    : `${el.tagName.toLowerCase()} ${el.getAttribute("aria-label") ?? ""}`.trim(),
+                ),
+              );
+            expect(order).toEqual([
+              "header",
+              `nav ${ui.breadcrumb}`,
+              `h1 ${PAGE.title}`,
+              ...ui.sections.map((heading) => `h2 ${heading}`),
+              "footer",
+            ]);
+            // The H1 sits in the slim band, the first thing in main.
+            await expect(
+              page.locator("main > :first-child").getByRole("heading", {
+                level: 1,
+              }),
+            ).toHaveCount(1);
+            // Decorative §NN keys, hidden from assistive tech.
+            await expect(
+              page.locator('main section [aria-hidden="true"]', {
+                hasText: /^§\d\d$/,
+              }),
+            ).toHaveText(["§01", "§02", "§03"]);
+
+            const text = await page.locator("body").innerText();
+            expect(project.technologies.length).toBeGreaterThan(0);
+            for (const technology of project.technologies) {
+              expect(text).not.toContain(technology);
+            }
+            expect(project.period).toBeDefined();
+            const { start, end } = project.period!;
+            for (const year of [start.year, end?.year]) {
+              if (year !== undefined) expect(text).not.toContain(String(year));
+            }
+            expect(text).not.toMatch(
+              new RegExp(`\\b${project.evidenceLabel}\\b`, "i"),
+            );
+
+            const items = breadcrumb.locator(":scope > ol > li");
+            await expect(items).toHaveCount(ANCESTORS.length + 1);
+
+            // Every href is the addressing function's, and only ancestors link.
+            const levelHrefs = await breadcrumb
+              .getByRole("link")
+              .evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+            expect(levelHrefs).toEqual(ANCESTORS.map((a) => a.href));
+            for (const { name } of ANCESTORS) {
+              await expect(
+                breadcrumb.getByRole("link", { name, exact: true }),
+              ).toHaveCount(1);
+            }
+
+            const current = items.last().locator('[aria-current="page"]');
+            await expect(current).toHaveCount(1);
+            await expect(current).toContainText(PAGE.title);
+
+            // What assistive tech gets: the labels only. The L-codes, the
+            // "Level" key, the compact "‹" and the scale are aria-hidden.
+            const announced = await breadcrumb.evaluate((nav) => {
+              const parts: string[] = [];
+              const walker = document.createTreeWalker(
+                nav,
+                NodeFilter.SHOW_TEXT,
+              );
+              for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                if (!n.parentElement?.closest('[aria-hidden="true"]')) {
+                  parts.push(n.textContent ?? "");
+                }
+              }
+              return parts.join("|");
+            });
+            expect(announced).toBe(
+              [...ANCESTORS.map((a) => a.name), PAGE.title].join("|"),
+            );
+            await expect(
+              breadcrumb.locator('[aria-hidden="true"]', {
+                hasText: /^L\d\s*$/,
+              }),
+            ).toHaveText(["L0", "L2"]);
+          },
+        );
       });
 
-      test("the keyboard reaches the Home link with a visible focus ring (R11)", async ({
-        page,
-        browserName,
-      }) => {
-        await page.goto(PATH);
-        const home = page
-          .getByRole("navigation", { name: ui.breadcrumb })
-          .getByRole("link", { name: ui.home, exact: true });
-        // Skip link, header identity, Contact, then the breadcrumb.
-        for (let i = 0; i < 6; i++) {
-          await page.keyboard.press(tabKey(browserName));
-          if (await home.evaluate((el) => el === document.activeElement)) break;
-        }
-        await expect(home).toBeFocused();
-        await expect(home).toBeInViewport({ ratio: 1 });
-        const ring = await home.evaluate((el) => {
-          const style = getComputedStyle(el);
-          return {
-            focusVisible: el.matches(":focus-visible"),
-            outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
-            offset: style.outlineOffset,
-          };
-        });
-        expect(ring).toEqual({
-          focusVisible: true,
-          outline: `solid 2px ${FOCUS_COLOR}`,
-          offset: "3px",
-        });
-      });
-
-      for (const width of [320, 640]) {
-        test(`reflows at ${width} CSS px without loss`, async ({ page }) => {
-          // 640 CSS px is a 1280px window at 200% zoom; 320 at 400%.
-          await page.setViewportSize({ width, height: 800 });
+      test(
+        "reflows at 640 CSS px (200% zoom) without loss",
+        engines,
+        async ({ page }) => {
+          // 640 CSS px is a 1280px window at 200% zoom; 320 is in header.spec.ts.
+          await page.setViewportSize({ width: 640, height: 800 });
           await page.goto(PATH);
           expect(await reflowProblems(page)).toEqual([]);
-        });
-      }
-
-      test("loads without fetch, XHR or cross-origin requests", async ({
-        page,
-        baseURL,
-      }) => {
-        const origin = new URL(baseURL!).origin;
-        const requests: { url: string; type: string }[] = [];
-        page.on("request", (request) =>
-          requests.push({ url: request.url(), type: request.resourceType() }),
-        );
-        await page.goto(PATH, { waitUntil: "networkidle" });
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-          PAGE.title,
-        );
-
-        expect(
-          requests.filter((r) => r.type === "fetch" || r.type === "xhr"),
-          "fetch and XHR requests",
-        ).toEqual([]);
-        expect(
-          requests.filter(
-            (r) => /^https?:/.test(r.url) && new URL(r.url).origin !== origin,
-          ),
-          "cross-origin requests",
-        ).toEqual([]);
-      });
+        },
+      );
     });
   }
 
@@ -265,37 +207,43 @@ test.describe("hostile rich text stays inert (criterion 2, R12)", () => {
   const PAGE = COMPLETE_PROJECT.locales.en;
   const PATH = routePath(PAGE.route);
 
-  test("is shown literally, adds no element, attribute, link or dialog", async ({
-    page,
-  }) => {
-    const dialogs: string[] = [];
-    page.on("dialog", async (dialog) => {
-      dialogs.push(dialog.message());
-      await dialog.dismiss();
-    });
-    await page.goto(PATH, { waitUntil: "networkidle" });
+  test(
+    "is shown literally, adds no element, attribute, link or dialog",
+    CROSS_ENGINE,
+    async ({ page }) => {
+      const dialogs: string[] = [];
+      page.on("dialog", async (dialog) => {
+        dialogs.push(dialog.message());
+        await dialog.dismiss();
+      });
+      await page.goto(PATH, { waitUntil: "networkidle" });
 
-    const main = page.getByRole("main");
-    for (const [text] of HOSTILE) {
-      await expect(main.getByText(text, { exact: false })).toHaveCount(1);
-    }
-    await expect(main.locator("script, img, a, iframe, object")).toHaveCount(0);
-    const handlers = await page.locator("body *").evaluateAll((els) =>
-      els.flatMap((el) =>
-        el
-          .getAttributeNames()
-          .filter((name) => name.startsWith("on"))
-          .map((name) => `${el.tagName.toLowerCase()}[${name}]`),
-      ),
-    );
-    expect(handlers, "on* attributes").toEqual([]);
-    // Header identity, Contact, breadcrumb Home and the footer links only.
-    const hrefs = await page
-      .locator("a[href]")
-      .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-    expect(hrefs.filter((h) => !/^(\/|#|mailto:|https:)/.test(h))).toEqual([]);
-    expect(dialogs, "dialogs").toEqual([]);
-  });
+      const main = page.getByRole("main");
+      for (const [text] of HOSTILE) {
+        await expect(main.getByText(text, { exact: false })).toHaveCount(1);
+      }
+      await expect(main.locator("script, img, a, iframe, object")).toHaveCount(
+        0,
+      );
+      const handlers = await page.locator("body *").evaluateAll((els) =>
+        els.flatMap((el) =>
+          el
+            .getAttributeNames()
+            .filter((name) => name.startsWith("on"))
+            .map((name) => `${el.tagName.toLowerCase()}[${name}]`),
+        ),
+      );
+      expect(handlers, "on* attributes").toEqual([]);
+      // Header identity, Contact, breadcrumb Home and the footer links only.
+      const hrefs = await page
+        .locator("a[href]")
+        .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
+      expect(hrefs.filter((h) => !/^(\/|#|mailto:|https:)/.test(h))).toEqual(
+        [],
+      );
+      expect(dialogs, "dialogs").toEqual([]);
+    },
+  );
 
   test("is escaped in the built HTML", () => {
     const html = readFileSync(
@@ -392,10 +340,23 @@ test.describe("the English Fallback notice", () => {
       const PAGE = project.locales[locale];
       const PATH = routePath(PAGE.route);
 
-      test(`${PATH}: ${PAGE.fallback ? "shown" : "absent"}`, async ({
+      test(`${PATH}: ${PAGE.fallback ? "shown" : "absent"}, with no empty element or placeholder text`, async ({
         page,
       }) => {
         await page.goto(PATH);
+        const empty = await page
+          .locator("main h1, main h2, main section, main p, [role=note]")
+          .evaluateAll((els) =>
+            els
+              .filter((el) => (el.textContent ?? "").trim() === "")
+              .map((el) => el.outerHTML.slice(0, 80)),
+          );
+        expect(empty, "empty headings, sections or paragraphs").toEqual([]);
+        const text = await page.locator("body").innerText();
+        expect(text).not.toMatch(
+          /\bundefined\b|\bnull\b|englishFallbackNotice|languageSwitch|\[object Object\]/,
+        );
+
         const notes = page.getByRole("note");
         if (!PAGE.fallback) {
           await expect(notes).toHaveCount(0);
@@ -468,24 +429,6 @@ test.describe("the English Fallback notice", () => {
         expect(layout.width).toBeLessThanOrEqual(layout.measure + 0.5);
         expect(layout.left).toBeGreaterThanOrEqual(layout.columnLeft - 0.5);
         expect(layout.right).toBeLessThanOrEqual(layout.columnRight + 0.5);
-      });
-
-      test(`${PATH}: no empty element or placeholder text`, async ({
-        page,
-      }) => {
-        await page.goto(PATH);
-        const empty = await page
-          .locator("main h1, main h2, main section, main p, [role=note]")
-          .evaluateAll((els) =>
-            els
-              .filter((el) => (el.textContent ?? "").trim() === "")
-              .map((el) => el.outerHTML.slice(0, 80)),
-          );
-        expect(empty, "empty headings, sections or paragraphs").toEqual([]);
-        const text = await page.locator("body").innerText();
-        expect(text).not.toMatch(
-          /\bundefined\b|\bnull\b|englishFallbackNotice|languageSwitch|\[object Object\]/,
-        );
       });
     }
 });

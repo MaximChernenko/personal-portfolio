@@ -28,17 +28,11 @@
   );
 }
 
-// A chamfered frame: ::before draws the edge, ::after the fill inset by the
-// border width. The inner cut is smaller by width × (2 − √2), so the diagonal
-// edge is as thick as the straight ones. $corners is `plate` (TL + BR) or
-// `band` (BR only). The host must not set z-index on its content.
-@mixin chamfer-frame(
-  $size,
-  $edge,
-  $fill,
-  $width: var(--border-width-frame),
-  $corners: plate
-) {
+// A chamfered plate frame (TL + BR cuts): ::before draws the edge, ::after the
+// fill inset by the border width. The inner cut is smaller by
+// width × (2 − √2), so the diagonal edge is as thick as the straight ones.
+// The host must not set z-index on its content.
+@mixin chamfer-frame($size, $edge, $fill, $width: var(--border-width-frame)) {
   position: relative;
   isolation: isolate;
 
@@ -53,23 +47,14 @@
   &::before {
     inset: 0;
     background: $edge;
-    @if $corners == band {
-      @include chamfer-band($size);
-    } @else {
-      @include chamfer-plate($size);
-    }
+    @include chamfer-plate($size);
   }
 
   &::after {
     background: $fill;
     $inner: calc(#{$size} - #{$width} * 0.586);
-    @if $corners == band {
-      inset: 0 #{$width} #{$width} 0;
-      @include chamfer-band($inner);
-    } @else {
-      inset: #{$width};
-      @include chamfer-plate($inner);
-    }
+    inset: #{$width};
+    @include chamfer-plate($inner);
   }
 }
 

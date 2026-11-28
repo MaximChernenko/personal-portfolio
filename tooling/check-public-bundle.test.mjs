@@ -168,6 +168,16 @@ describe("checkGraph", () => {
     });
   });
 
+  it("accepts a static file route without browser output (the favicon)", () => {
+    const records = [
+      ...graph(),
+      { type: "route", route: "/favicon.ico", entries: [] },
+    ];
+    const result = checkGraph(records);
+    expect(result.violations).toEqual([]);
+    expect(result.routes).toEqual(["/", "/favicon.ico"]);
+  });
+
   it("rejects an unrecognised origin", () => {
     const [violation] = violations({ parts: ["[virtual]/thing.js"] });
     expect(violation.status).toBe("not-allowed");

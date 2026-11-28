@@ -1,6 +1,7 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
 @use "../../styles/layout";
+@use "../../styles/type";
 
 // Component-intrinsic minimum height (DESIGN.md title-band.minHeight).
 $band-min-height: 66px;
@@ -68,11 +69,7 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
 
 .statement {
   min-width: 0;
-  font-family: var(--type-heading-band-font-family);
-  font-size: var(--type-heading-band-fluid);
-  font-weight: var(--type-heading-band-font-weight);
-  line-height: var(--type-heading-band-line-height);
-  letter-spacing: var(--type-heading-band-letter-spacing);
+  @include type.role(heading-band, var(--type-heading-band-fluid));
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -81,11 +78,7 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
 // `anywhere` is the last resort against horizontal scroll for a long word.
 .title {
   min-width: 0;
-  font-family: var(--type-display-title-font-family);
-  font-size: var(--type-display-title-fluid);
-  font-weight: var(--type-display-title-font-weight);
-  line-height: var(--type-display-title-line-height);
-  letter-spacing: var(--type-display-title-letter-spacing);
+  @include type.role(display-title, var(--type-display-title-fluid));
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }

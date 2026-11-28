@@ -43,7 +43,7 @@ sources:
 
 This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. Nothing in this document is evidence that a gate has passed.
 
-- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending. SP-F3 (AD-19 part, accepted 2026-11-27) and SP-7 (2026-11-28) have LOCAL results recorded under AD-19. They are not host-verified, so both stay pending.
+- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending. SP-F3 (AD-19 part, accepted 2026-11-27) and SP-7 (2026-11-28) have LOCAL results recorded under AD-19. They are not host-verified, so both stay pending. SP-F2 (accepted 2026-11-28 as LOCAL lab evidence) has its result and the approved Launch JS budget recorded under AD-17. It is not host- or field-verified, so it stays pending.
 - **OQ-2 is unresolved:** the ~1-minute NFR-PUB-1 target is approved as a target only, pending V2 measurement and tracked as PRD-H6 (AD-10).
 - **FR-35 conflict:** AD-9's conservative NDA gate conflicts with FR-35's literal wording and awaits formal reconciliation via PRD-H7.
 - **Hosting providers are not selected** (V1; Deferred).
@@ -361,6 +361,31 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Client-side storage on public pages is limited to the locale and theme preferences.
   - JSON-LD and metadata values from content are serialized only through one audited helper that escapes `</script>` sequences and control characters.
   - NFR-COMPAT-1: a committed browserslist target defines the supported browsers; Playwright covers the Chromium, Firefox and WebKit engines.
+- **Results (reference notes; the Rule above and the status are unchanged):**
+  - **SP-F2, LOCAL lab.** Spike 6.8, Owner-accepted 2026-11-28 with the documented limitations; PR #38 merged as `85844ac`. Evidence: `../tickets/epic-public-project-page/evidence/sp-f2-js-baseline.md`.
+    - **Measured:** 25 cold Lighthouse 13.6.0 mobile runs (simulated throttling) over `/`, `/en/`, `/uk/` and the English and Ukrainian Project pages of the real `apps/site` export, behind a local gzip-6 proxy.
+      - NFR-PERF-1 medians were within target on every URL: LCP ≈ 0.90 s, TBT ≤ 8 ms, CLS ≤ 0.0574.
+      - NFR-PERF-3 passes.
+    - **Initial external JS:** the same 6 scripts on every URL (`noModule` polyfill excluded):
+      - 458,396 B measured raw;
+      - 137,532 B transferred;
+      - 135,668 B estimated offline gzip-6;
+      - 115,547 B estimated brotli-11.
+    - **Attribution (approximate):** ≈ 99.5 % framework (Next 16.4.5 / React 19.3.1). The application JS is the `LocaleChoice` listener only, 433 B estimated gzip-6.
+    - **Launch JS budget (Owner-approved 2026-11-28, Launch-only, not gating the MVP):** initial external JS ≤ **160,835 B**, measured offline as gzip level 6 over the build artifacts.
+      - Derivation: framework baseline 135,235 B estimated gzip-6 + the candidate's 25 KiB (25,600 B) application allowance. Headroom today is 25,167 B.
+      - It supersedes a transferred-byte method. Transferred bytes, brotli estimates and inline script sizes are reported separately, never budgeted.
+      - **Framework upgrades:** any Next.js or React upgrade requires an explicit review of the framework baseline, re-measured with the same method, before the budget is applied again.
+      - **No CI gate yet:** enforcement belongs to NFR-CI-2 at Launch.
+    - **Lab profile:** the Lighthouse mobile profile used is recorded as the *proposed* NFR-PERF-1 lab profile (PRD OQ-3). OQ-3 stays open, and no real-device equivalence is claimed.
+  - **Limits on these results:**
+    - LOCAL lab only. Host-delivered compression, HTTP version and CSP were not run (4.4, 9.17, 9.13), and there is no Field data (NFR-PERF-2). Option B stays a candidate (approval in 2.11), and the V1 gate stays pending.
+    - Simulated 4× CPU throttling on fast hardware (`benchmarkIndex` ≈ 4,000) understates a mid-range phone. FCP, LCP, Speed Index, TTI and TBT are simulated.
+    - **Attribution:** the analyzer build's chunk names differ from the export's. `LocaleChoice` is matched by content and the rest by size; no chunk is mixed. The residual is ≤ 1,568 B raw.
+    - **Not covered:** Work index, Case Study, Public ADR and Light theme do not exist yet and are not measured; NFR-PERF-1 at Launch still covers them.
+    - **Findings, not fixed:**
+      - the `/favicon.ico` 404 console error, assigned to Story 6.9;
+      - intermittent font-swap CLS below 0.1, with no change.
 
 ### AD-18 — Rich-text contract
 
@@ -710,7 +735,7 @@ packages/
 
 ## Validation Gates
 
-SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) and SP-7 have LOCAL results recorded under AD-19 but stay pending until host-verified. No other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
+SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) and SP-7 have LOCAL results recorded under AD-19 but stay pending until host-verified. SP-F2 has an accepted LOCAL lab result and the approved Launch JS budget recorded under AD-17, and stays pending until host- or field-verified. No other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
 
 | Gate | Proves | Gates | Milestone: blocks / can proceed | On failure |
 | --- | --- | --- | --- | --- |
@@ -718,7 +743,7 @@ SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) a
 | V2 publish→visible, ordering and failure (~10 h) | ≥ 20 staging runs, p50/p95 Publish commit → production serves the version (closes OQ-2, PRD-H6); lost-dispatch catch-up; duplicate and delayed runs; forced build failure (old site keeps serving, failure shown); an old run re-run refused by the check; unreadable production version → "Not confirmed"; Unpublish purge → 404 on public and historical URLs; emergency takedown timing | AD-1, AD-10, AD-11, AD-12, AD-16 | MVP. Blocks final NFR-PUB-1 and publication-pipeline completion; scenarios become the permanent publication regression suite | Latency miss: caching → PRD revision via PRD-H6 → incremental delivery (reopen AD-10, AD-12). Ordering, failure or removal miss: reopen AD-10 / AD-11 |
 | V3 proxy trust + hash cost (~4 h) | SP-A1: CMS-origin forwarding preserves Cookie, Origin, Sec-Fetch-*, sets no cache; client IP not spoofable. SP-A2: Argon2id memory and latency on the candidate API host | AD-14, AD-23 | MVP. Blocks auth integration through the CMS origin and hashing parameters | Reopen AD-14 topology; adjust hash parameters or host |
 | SP-A3 AU-1 go/no-go (~12 h) | Against the exact pinned 1.7.18: A3-1..A3-3 MFA stamp/context only from trusted hooks, unforgeable, enforced on all endpoints; A3-4 raw DB token cannot authenticate; A3-20 full endpoint-policy enumeration; A3-21 TOTP replay under concurrency; A3-22 concurrent backup-code consumption. Every other SP-A3 check (A3-5..A3-19 and the additions: enrolment token required, 2FA-disable blocked, layered throttling and its negative tests) is epic 7's permanent regression suite (story 7.11), which must pass before epic 7 counts as verified and before any Better Auth version change merges. No security check is removed | AD-14, AD-15 | MVP. Go/no-go blocks auth-sensitive implementation; the regression suite blocks epic 7 verification | A3-1..A3-4 or A3-20 fail → reopen AU-1 (Better Auth); A3-21 fail → R1 or upstream fix; A3-22 fail → reopen backup-code storage; a regression-suite failure reopens the corresponding rule |
-| SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
+| SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes. **LOCAL lab result 2026-11-28** (spike 6.8, `85844ac`): initial external JS 135,668 B estimated gzip-6, ≈ 99.5 % framework (approximate); NFR-PERF-1 medians within target on Homepage and Project page. Launch JS budget approved: ≤ 160,835 B offline gzip-6. Not host- or field-verified (AD-17 Results) | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
 | SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
 | Font verdict (6.11) | Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
 | SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor. **Accepted 2026-11-12** (Chromium only): no text loss on load, and stored-schema rules R1–R6 are adopted for 1.6 (AD-18) | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
@@ -745,7 +770,7 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 | NFR-PUB-1 final value (OQ-2) | Approved target ~1 min (provisional), pending V2 measurement; OQ-2 unresolved; the PRD expected validation before Architecture finalization, a product reconciliation pending as PRD-H6 | V2. On a miss: caching → PRD revision via PRD-H6 → incremental delivery (AD-10) |
 | Version-skew mitigation (client navigation across a deployment switch) | Former SP-4; handled as a story mitigation | The `site-sync` / static-site stories |
 | Caching the Next.js build cache in CI | May contain content | V2 / the `site-sync` workflow story prove it content-free |
-| JS budget number | Measurement-first | SP-F2 |
+| JS budget number | Measurement-first. Set 2026-11-28 from SP-F2 LOCAL lab data: Launch-only ≤ 160,835 B offline gzip-6 (AD-17 Results); no CI gate yet | Any Next.js or React upgrade (baseline review); the NFR-CI-2 Launch gate |
 | CSP delivery mechanism | Three options under investigation | V1 |
 | Tiptap lock-in | Candidate only | SP-F4 (Launch) |
 | TOTP replay mechanism (R2 vs R1 vs upstream) | R2 is a verification candidate | SP-A3 A3-21 (A3-6 in the epic 7 regression suite) |

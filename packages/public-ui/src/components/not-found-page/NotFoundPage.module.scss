@@ -3,8 +3,7 @@
 @use "../../styles/type";
 
 .main {
-  flex: 1 0 auto;
-  padding-block-end: var(--space-12);
+  @include layout.page-main;
 }
 
 .column {
@@ -19,14 +18,7 @@
 
 // body-long at the 68ch reading measure, as on the Project page.
 .line {
-  max-width: var(--space-measure);
-  color: var(--color-ink);
-  font-family: var(--type-body-long-font-family);
-  font-size: var(--type-body-long-fluid);
-  font-weight: var(--type-body-long-font-weight);
-  line-height: var(--type-body-long-line-height);
-  letter-spacing: var(--type-body-long-letter-spacing);
-  overflow-wrap: anywhere;
+  @include type.reading-body;
 }
 
 .links {

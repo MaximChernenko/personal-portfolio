@@ -1,8 +1,16 @@
 // Browser and accessibility gates (story 1.8, AD-17 NFR-COMPAT-1, AD-20).
-// Serves the built site and CMS, then runs each app's page specs on the
-// Chromium, Firefox and WebKit builds bundled with @playwright/test. These are
-// the tested engines; .browserslistrc declares the supported browsers.
+// Serves the built site and CMS, then runs the site specs on the Chromium,
+// Firefox and WebKit builds bundled with @playwright/test (Firefox and WebKit
+// grep the `@cross-engine` tag, below) and the CMS specs on Chromium. These
+// are the tested engines; .browserslistrc declares the supported browsers.
 // Run `pnpm build` first.
+//
+// Coverage matrix (story 6.9, Owner Decision D1, DoD item 2): site-chromium
+// runs every site test; site-firefox and site-webkit run only tests tagged
+// `@cross-engine` (CROSS_ENGINE in e2e/site/pages.ts): the whole SP-7 suite,
+// the hostile-text DOM check, and the engine-sensitive, security and axe
+// checks on the representative pages. The CMS screens run on Chromium (one
+// engine plus axe) until a critical CMS flow exists.
 //
 // The site is served by e2e/support/static-host.mjs (story 6.6, Owner
 // Decision 5): an option-B CSP copy of the export with V1's host rules
@@ -27,15 +35,12 @@ for (const file of ["index.html", "en/404.html", "uk/404.html"]) {
   }
 }
 
-const ENGINES = [
+// Firefox and WebKit re-run only the tagged tests (see the header).
+const CROSS_ENGINE = /@cross-engine/;
+const SITE_ENGINES = [
   { name: "chromium", device: devices["Desktop Chrome"] },
-  { name: "firefox", device: devices["Desktop Firefox"] },
-  { name: "webkit", device: devices["Desktop Safari"] },
-];
-
-const APPS = [
-  { name: "site", baseURL: SITE_URL },
-  { name: "cms", baseURL: CMS_URL },
+  { name: "firefox", device: devices["Desktop Firefox"], grep: CROSS_ENGINE },
+  { name: "webkit", device: devices["Desktop Safari"], grep: CROSS_ENGINE },
 ];
 
 export default defineConfig({
@@ -44,6 +49,10 @@ export default defineConfig({
   forbidOnly: CI,
   // Static pages are deterministic; a retry would hide an engine flake.
   retries: 0,
+  // The 2-vCPU CI runner (Owner Decision D2): a concurrency failure is
+  // investigated as isolation or shared state, never retried. Locally,
+  // Playwright's default (half the cores).
+  workers: CI ? 2 : undefined,
   // Failures are reported in the CI log and GitHub annotations only; nothing
   // is written for upload (no HTML report, traces, screenshots or videos).
   reporter: CI ? [["github"], ["list"]] : [["list"]],
@@ -53,13 +62,17 @@ export default defineConfig({
     video: "off",
   },
   projects: [
-    ...APPS.flatMap((app) =>
-      ENGINES.map((engine) => ({
-        name: `${app.name}-${engine.name}`,
-        testDir: `e2e/${app.name}`,
-        use: { ...engine.device, baseURL: app.baseURL },
-      })),
-    ),
+    ...SITE_ENGINES.map((engine) => ({
+      name: `site-${engine.name}`,
+      testDir: "e2e/site",
+      grep: engine.grep,
+      use: { ...engine.device, baseURL: SITE_URL },
+    })),
+    {
+      name: "cms-chromium",
+      testDir: "e2e/cms",
+      use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
+    },
     {
       name: "axe-gate",
       testDir: "e2e/support",

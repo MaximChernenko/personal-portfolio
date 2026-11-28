@@ -789,3 +789,95 @@ Entries marked _pending review_ were written by the AI during implementation. Th
     - the latent row-2 overlap with future page cells.
   - No architecture change.
   - The closure rides in the next authorized story PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Spike 6.8: SP-F2 initial JS and lab metrics
+
+### 2026-11-28: Plan decisions
+
+- **AI proposed**: a LOCAL lab spike on the real `apps/site` export, served by the unchanged option-B static host behind a disposable gzip proxy. It measures initial JS in three separate size classes, attributes it approximately to the framework, the application and `LocaleChoice` through Next's analyzer, reports font loading, and proposes a Launch JS budget for the Owner's dated verdict.
+- **Owner**: decided on 2026-11-28 (plan Owner Decisions 1–7):
+  - (1) A disposable Node-only gzip proxy that preserves status, headers and host rules.
+  - (2) gzip level 6 on the wire and for the budget; KB means KiB; gzip-9 and brotli-11 shown offline.
+  - (3) The framework baseline is the framework share of the real export, with no empty-app build.
+  - (4) 5 URLs × 5 cold runs.
+  - (5) `pnpm dlx lighthouse@13.6.0` driving Playwright's `chromium-1254`, with no repo dependency.
+  - (6) One cohesive plan.
+  - (7) Size classes never mixed, attribution approximate, the budget a proposal, every run cold, the full setup recorded, scores and fonts reported only.
+  - Approved the plan and stopped before Build.
+
+### 2026-11-28: Spike run, verdict and merge
+
+- **AI proposed**:
+  - The harness (`proxy.mjs`, `run.mjs`, `report.mjs`) and the trimmed `results.json`.
+  - The run: 25/25 clean cold runs, proxy fidelity pass, NFR-PERF-1 medians within target, NFR-PERF-3 pass.
+    - Initial external JS: 137,532 B transferred, 135,668 B estimated gzip-6.
+    - ≈ 99.5 % framework (approximate); `LocaleChoice` 433 B.
+  - Findings: the `/favicon.ico` 404 console error and intermittent font-swap CLS below 0.1.
+  - After the BMAD Review (quick lens: 9 findings triaged as 10 rows, 7 patched, 2 rejected, 1 intent gap on the NFR-PERF-1 lab profile), proposed accepting the result with limitations.
+  - The Launch budget as the plan's transferred derivation, ≤ 162,389 B transferred, with ≤ 160,835 B offline gzip-6 as an alternative.
+  - A two-commit split: the Story 6.7 closure (`ee9033c`) first, then this spike (`dd73083`).
+- **Owner**: decided on 2026-11-28:
+  - Accepted the verdict with the documented limitations, as LOCAL lab evidence only. No real-host or field verification is claimed.
+  - **Changed the budget basis.** The Owner approved the alternative: Launch-only ≤ 160,835 B, offline gzip-6 (framework baseline 135,235 B + 25 KiB; headroom 25,167 B).
+    - It explicitly supersedes the transferred-byte method.
+    - Transferred, brotli and inline sizes are reported separately.
+    - Attribution limits are documented.
+    - The baseline is reviewed after Next.js or React upgrades.
+    - No CI gate now.
+  - Resolved the intent gap: the Lighthouse mobile profile is recorded as the proposed NFR-PERF-1 / OQ-3 lab profile. OQ-3 stays open, and no real-device equivalence is claimed.
+  - Assigned the favicon fix to Story 6.9 Refactor sweep, following the existing MC visual identity.
+  - Before finalizing, required the FCP and main-thread breakdown from the existing data and a reconciled review count, with no rerun.
+  - Kept AD-17, option B and V1 unchanged at the verdict. No font, framework, dependency or production change.
+  - Approved the commits, push, PR #38 and its merge. Deferred this contribution-log entry, the Completion block, the epic Notes update and the AD-17 reference update to the `done` closure.
+  - Owner effort hours: not reported.
+
+### 2026-11-28: Completion
+
+- **Owner**: authorized marking Spike 6.8 `done` on the recorded evidence:
+  - PR #38 merged as `85844ac` on 2026-11-28, pinned to head `dd73083`. All seven CI jobs were successful on the PR (run `46191275942`) and on `main` (run `46192042859`).
+  - The BMAD Review is recorded in the plan. GitHub holds no review objects for it.
+  - Applied at Done:
+    - the epic Notes Decision line and Gates line;
+    - the narrow AD-17 / SP-F2 architecture reference update: an AD-17 Results note, the SP-F2 gate row, the Deferred row and the memlog. The AD-17 Rule and status are unchanged, and no architecture workflow was started.
+  - Preserved:
+    - the accepted LOCAL lab verdict and every measurement limitation;
+    - the approved Launch-only budget and its framework-upgrade review;
+    - no performance CI gate;
+    - OQ-3 open;
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - the favicon follow-up in Story 6.9.
+  - `main` has no branch protection, so no protection property is claimed.
+  - The merged branch is deleted.
+  - The closure rides in the Story 6.9 PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 6.9: Refactor sweep
+
+### 2026-11-29: Plan decisions
+
+- **AI proposed**: a refactor-sweep plan whose primary objective is to cut unnecessary E2E executions and CI duration (764 Playwright executions, a 6.9–9.7 min browser job on 1 worker), plus a docs-only skip for the browser job, the `/favicon.ico` fix, CSS-identical public-UI cleanups and a record of every Epic 6 deferred finding.
+- **Owner**: decided on 2026-11-29 (plan Owner Decisions):
+  - (D1) A lean, Chromium-primary coverage matrix: the whole SP-7 suite, the security and browser-specific checks and axe on representative pages stay on all three engines; browser support and WCAG 2.2 AA unchanged; historical acceptance criteria are not rewritten.
+  - (D2) Two CI workers, no retries; a concurrency failure is investigated before any fallback to 1.
+  - (D3) A fail-closed docs-only classifier inside the existing job; `main` always runs the full suite.
+  - (D4) All listed UI cleanups, with byte-identical compiled CSS for the SCSS refactors.
+  - (D5) `favicon.ico` only, approved visually at 16 and 32 px.
+  - (D6) The Work index (F2) is a new-story candidate for the PO, not implemented.
+  - (D7) One story, separate commits per deliverable; the ~270 executions and 3–3.5 min job are goals, not thresholds.
+  - (D8) No standalone docs-only PR; the first natural one is deferred live evidence.
+
+### 2026-11-29: Refactor sweep (implementation)
+
+- **AI proposed**:
+  - **Coverage matrix:** `site-firefox` and `site-webkit` `grep` the `@cross-engine` tag; `cms-firefox` and `cms-webkit` are removed; `workers: CI ? 2 : undefined`, `retries: 0`. `e2e/site/pages.ts` gains `CROSS_ENGINE`, `onEngines`, `REPRESENTATIVE_PAGES` and `REPRESENTATIVE_NOT_FOUND`. Listed executions 764 → 275 (Chromium 252 → 135, Firefox and WebKit 252 → 68 each, CMS 6 → 2, axe-gate 2). The removed / consolidated / retained summary is in the plan's Implementation Notes.
+  - **Docs-only classifier:** `tooling/ci-scope.mjs` (Node built-ins only, a pure `classify` plus a CLI that diffs the merge commit against its first parent with `--no-renames -z`) and 14 Vitest cases; the browser job checks out with `fetch-depth: 2` and gates its pnpm, install, build, browser and test steps on `steps.scope.outputs.run != 'false'`.
+  - **Favicon:** a 16/32/48 px PNG-in-ICO MC signal plate rendered once in Playwright Chromium from the self-hosted FSEC 800 WOFF2 by a scratch script (not committed), placed as Next's top-level `apps/site/app/favicon.ico`. Because Next serves it as a route with no browser JavaScript, `tooling/check-public-bundle.mjs` gained `FILE_ROUTES = ["/favicon.ico"]` (not in the Code Map); every other route without browser output still fails closed.
+  - **UI cleanup:** `role`, `reading-body` and `page-main` mixins; the unused `band` branch of `chamfer-frame`; `targetId`, the `"h2"` option and the root `tokens` re-export dropped; stale comments fixed; `finalize-export.mjs` reads `LOCALES` from `@portfolio/contracts`. Compiled CSS stayed byte-identical after each SCSS refactor; dropping the duplicate `LevelNav` `min-width` removes exactly that redundant declaration from the CSS.
+  - **Docs:** DoD item 2, README (matrix, adding a page, the docs-only skip), the CLAUDE.md CI line, the `deferred-work.md` Story 6.9 section (F1–F16 and the D8 evidence slot).
+- **Owner**: reviewed on 2026-11-29 and accepted the 764 → 274 reduction and the local timings. Decisions:
+  - the 12-byte `LevelNav` CSS difference is an explicit exception to byte-identical CSS, and the original acceptance criterion is unchanged;
+  - representative-page font own-origin and privacy coverage, the other coverage reductions, and the `FILE_ROUTES` favicon exception (every other route stays fail-closed) are accepted;
+  - the 320px reflow check is restored on Chromium for one English Project page, `/en/work/fixture-complete-project/` (275 executions), not the full page matrix;
+  - the unused `#tokens` alias stays for now.
+
+  Final approval on 2026-11-29: the favicon is approved at 16 and 32 px (light and dark tab backgrounds), the F4 and F5 wording and the 275-execution suite are accepted, and the commit split and PR are authorized. Merge waits for a separate Owner approval; the story stays `built`. Owner effort hours: not reported.

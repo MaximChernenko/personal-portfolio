@@ -10,8 +10,7 @@ $wide-plate: 30rem;
 $key-column: 6rem;
 
 .main {
-  flex: 1 0 auto;
-  padding-block-end: var(--space-12);
+  @include layout.page-main;
 }
 
 .hero {
@@ -30,11 +29,7 @@ $key-column: 6rem;
 // fallback fonts it breaks onto more lines; `anywhere` is the last resort
 // against horizontal scroll.
 .name {
-  font-family: var(--type-display-hero-font-family);
-  font-size: var(--type-display-hero-fluid-stacked-en);
-  font-weight: var(--type-display-hero-font-weight);
-  line-height: var(--type-display-hero-line-height);
-  letter-spacing: var(--type-display-hero-letter-spacing);
+  @include type.role(display-hero, var(--type-display-hero-fluid-stacked-en));
   text-transform: uppercase;
   overflow-wrap: anywhere;
 
@@ -77,11 +72,7 @@ $key-column: 6rem;
 .lede {
   max-width: var(--space-measure);
   color: var(--color-ink);
-  font-family: var(--type-body-lede-font-family);
-  font-size: var(--type-body-lede-fluid);
-  font-weight: var(--type-body-lede-font-weight);
-  line-height: var(--type-body-lede-line-height);
-  letter-spacing: var(--type-body-lede-letter-spacing);
+  @include type.role(body-lede, var(--type-body-lede-fluid));
 }
 
 .contact {

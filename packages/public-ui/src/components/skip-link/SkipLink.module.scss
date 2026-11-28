@@ -1,4 +1,5 @@
 @use "../../styles/geometry";
+@use "../../styles/type";
 
 // Secondary button on surface-raised (DESIGN.md Skip link), placed over the
 // header's top-left corner while focused.
@@ -19,11 +20,7 @@
   min-height: var(--space-target);
   padding: var(--space-2) var(--space-4);
   color: var(--color-ink);
-  font-family: var(--type-nav-font-family);
-  font-size: var(--type-nav-font-size);
-  font-weight: var(--type-nav-font-weight);
-  line-height: var(--type-nav-line-height);
-  letter-spacing: var(--type-nav-letter-spacing);
+  @include type.role(nav);
   text-decoration: none;
   text-transform: uppercase;
 

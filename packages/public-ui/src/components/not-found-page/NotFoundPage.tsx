@@ -19,8 +19,8 @@ export interface NotFoundPageProps {
 
 /**
  * The not-found page (EXPERIENCE.md Page compositions): the slim title band
- * with the H1, one line and the link back to the Homepage, rendered between
- * the persistent header and footer of the app layout. Static, no inline
+ * with the H1, one line and the link back to the Homepage. The app renders
+ * the persistent header before it and the footer after it. Static, no inline
  * style (CSP `style-src 'self'`).
  */
 export function NotFoundPage({ heading, line, homeLink }: NotFoundPageProps) {
