@@ -1,12 +1,28 @@
 // Shared type treatments composed from the typography tokens.
 
+// A typography role's five tokens (DESIGN.md typography): family, size,
+// weight, line height and letter spacing. $size defaults to the role's
+// font-size token; pass its fluid token or a component size instead.
+@mixin role($role, $size: var(--type-#{$role}-font-size)) {
+  font-family: var(--type-#{$role}-font-family);
+  font-size: $size;
+  font-weight: var(--type-#{$role}-font-weight);
+  line-height: var(--type-#{$role}-line-height);
+  letter-spacing: var(--type-#{$role}-letter-spacing);
+}
+
+// Reading text: body-long at the 68ch reading measure, measured in its own
+// font (the Project page paragraphs, the not-found line).
+@mixin reading-body {
+  max-width: var(--space-measure);
+  color: var(--color-ink);
+  @include role(body-long, var(--type-body-long-fluid));
+  overflow-wrap: anywhere;
+}
+
 // label-mono: Martian Mono at 87.5% width, uppercase (DESIGN.md typography).
 @mixin label-mono {
-  font-family: var(--type-label-mono-font-family);
-  font-size: var(--type-label-mono-font-size);
-  font-weight: var(--type-label-mono-font-weight);
-  line-height: var(--type-label-mono-line-height);
-  letter-spacing: var(--type-label-mono-letter-spacing);
+  @include role(label-mono);
   font-stretch: 87.5%;
   text-transform: uppercase;
 }

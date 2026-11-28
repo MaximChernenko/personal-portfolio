@@ -1,6 +1,7 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
 @use "../../styles/layout";
+@use "../../styles/type";
 
 // Component-intrinsic sizes (DESIGN.md header.identitySize*, monogramSize*).
 // Text sizes in rem so they follow the reader's font size; 16px root shown.
@@ -81,11 +82,7 @@ $switch-tracking: 0.08em;
 // overflow; it is never nowrap.
 .name {
   min-width: 0;
-  font-family: var(--type-nav-font-family);
-  font-size: $identity-size-narrow;
-  font-weight: var(--type-nav-font-weight);
-  line-height: var(--type-nav-line-height);
-  letter-spacing: var(--type-nav-letter-spacing);
+  @include type.role(nav, $identity-size-narrow);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -123,11 +120,7 @@ $switch-tracking: 0.08em;
   min-height: var(--space-target);
   padding-inline: var(--space-3);
   color: var(--color-ink);
-  font-family: var(--type-nav-font-family);
-  font-size: var(--type-nav-font-size);
-  font-weight: var(--type-nav-font-weight);
-  line-height: var(--type-nav-line-height);
-  letter-spacing: var(--type-nav-letter-spacing);
+  @include type.role(nav);
   text-decoration: none;
   text-transform: uppercase;
 

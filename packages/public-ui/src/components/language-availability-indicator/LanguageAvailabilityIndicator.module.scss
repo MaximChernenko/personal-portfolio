@@ -24,11 +24,7 @@ $plate-height: 26px;
   padding-block: var(--space-3);
   padding-inline: var(--space-4);
   color: var(--color-ink);
-  font-family: var(--type-heading-item-font-family);
-  font-size: var(--type-heading-item-font-size);
-  font-weight: var(--type-heading-item-font-weight);
-  line-height: var(--type-heading-item-line-height);
-  letter-spacing: var(--type-heading-item-letter-spacing);
+  @include type.role(heading-item);
 
   @media (min-width: breakpoints.$bp-medium) {
     font-size: var(--type-heading-item-font-size-desktop);

@@ -1,6 +1,5 @@
 // Public components and compositions. Server Components only: no client
 // JavaScript. Every label is a prop; the apps hold the strings.
-export { tokens, type Tokens } from "#tokens";
 export {
   MAIN_CONTENT_ID,
   SkipLink,

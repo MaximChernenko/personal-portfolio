@@ -15,8 +15,8 @@
 //   node scripts/finalize-export.mjs [out dir]   (default: ./out)
 import fs from "node:fs";
 import path from "node:path";
+import { LOCALES } from "@portfolio/contracts";
 
-const LOCALES = ["en", "uk"];
 const out = path.resolve(process.argv[2] ?? "out");
 
 function must(file) {

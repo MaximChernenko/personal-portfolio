@@ -44,7 +44,7 @@ function breakBeforeAt(text: string) {
 /**
  * The static MVP Homepage (Engineered Megastructure V2, no Launch effects):
  * tick rule › H1 name › full-bleed title band › lede and Contact plate.
- * Rendered between the persistent header and footer of the app layout.
+ * The app renders the persistent header before it and the footer after it.
  */
 export function HomePage({
   name,
