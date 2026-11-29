@@ -4,24 +4,35 @@
 // env var.
 //
 // It creates Published, Published-with-Pending-Changes and Unpublished
-// Projects without Publish or Unpublish (stories 9.5, 12.1), through every
-// constraint and trigger of the real schema: LC-1, LC-2, the same-item live
-// pointer, and 0003's rule that every UPDATE of content_item raises
-// edit_version by exactly 1. It writes tables portfolio_api may not write, so
-// it needs a portfolio_migrator connection; with the API role, grants refuse
-// it (42501) and the transaction leaves nothing behind.
+// Projects without the API's Publish (story 9.5) or Unpublish (12.1), through
+// every constraint and trigger of the real schema: LC-1, LC-2, the same-item
+// live pointer, 0003's rule that every UPDATE of content_item raises
+// edit_version by exactly 1, and 0006's snapshot columns, slug format,
+// live_content_version and write-once first_published_at. Like a real
+// Publish, revision 1 records the item's registered slug and raises
+// site_state.content_version by 1, which becomes the item's
+// live_content_version. A seeded body need not pass the publish tier, and
+// no API check runs. Use a portfolio_migrator connection: since 0006 the
+// seed's writes fall within portfolio_api's Publish grants, so grants no
+// longer refuse it for the API role; only the application keeps the API from
+// writing live state outside Publish.
 import {
   PROJECT_BODY_SCHEMA_VERSION,
+  projectAvailableLocales,
   type ProjectBody,
   type ProjectGovernance,
 } from "@portfolio/contracts";
 import pg from "pg";
+import { effectiveSensitivity } from "#api/domain/nda.js";
 
 export type SeededState =
   "published" | "published_with_pending_changes" | "unpublished";
 
 export interface SeedOptions {
-  /** Registers `('project', slug)` for the item. */
+  /**
+   * Registers `('project', slug)` for the item and records it on revision 1;
+   * `seeded-<id>` when absent.
+   */
   readonly slug?: string;
   /** The body of revision 1 and of any re-added Working Copy. */
   readonly body?: ProjectBody;
@@ -39,7 +50,10 @@ export interface SeededProject {
 }
 
 const DEFAULT_BODY: ProjectBody = { title: { en: "Seeded project" } };
-const DEFAULT_GOVERNANCE: ProjectGovernance = {};
+// Explicitly Personal, as every revision a real Publish writes is: a live
+// revision with no Evidence Label blocks Publish (fail-closed; story 9.5
+// Owner review).
+const DEFAULT_GOVERNANCE: ProjectGovernance = { evidenceLabel: "personal" };
 
 /** Re-adds the Working Copy from the item's live revision, raising edit_version. */
 const READD_WORKING_COPY = `
@@ -83,23 +97,45 @@ export async function seedProject(
     );
     const id = item.rows[0].id;
     await client.query("INSERT INTO project (item_id) VALUES ($1)", [id]);
+    const slug = options.slug ?? `seeded-${id}`;
+    await client.query(
+      "INSERT INTO slug_registry (type, slug, item_id) VALUES ('project', $1, $2)",
+      [slug, id],
+    );
+    const body = options.body ?? DEFAULT_BODY;
+    // A seeded body need not pass the publish tier; a revision still holds
+    // at least one Locale (0006), so an incomplete one records English.
+    const locales = projectAvailableLocales(body);
     const revision = await client.query<{ id: string }>(
-      `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-       SELECT id, 1, working_schema_version, working_body, working_governance
+      `INSERT INTO published_revision
+         (item_id, revision_no, schema_version, body, governance,
+          available_locales, nda_effective_sensitive, slug)
+       SELECT id, 1, working_schema_version, working_body, working_governance,
+              $2::text[], $3::boolean, $4::text
          FROM content_item WHERE id = $1
        RETURNING id`,
-      [id],
+      [
+        id,
+        locales.length > 0 ? locales : ["en"],
+        effectiveSensitivity(options.governance ?? DEFAULT_GOVERNANCE),
+        slug,
+      ],
     );
     const revisionId = revision.rows[0].id;
+    const site = await client.query<{ content_version: string }>(
+      `UPDATE site_state SET content_version = content_version + 1
+       RETURNING content_version`,
+    );
     await client.query(
       `UPDATE content_item
           SET live_revision_id = $2,
+              live_content_version = $3,
               first_published_at = statement_timestamp(),
               working_body = NULL, working_governance = NULL,
               working_schema_version = NULL, working_saved_at = NULL,
               edit_version = edit_version + 1
         WHERE id = $1`,
-      [id, revisionId],
+      [id, revisionId, site.rows[0].content_version],
     );
     if (state !== "published") {
       await client.query(READD_WORKING_COPY, [id]);
@@ -110,12 +146,6 @@ export async function seedProject(
             SET live_revision_id = NULL, edit_version = edit_version + 1
           WHERE id = $1`,
         [id],
-      );
-    }
-    if (options.slug !== undefined) {
-      await client.query(
-        "INSERT INTO slug_registry (type, slug, item_id) VALUES ('project', $1, $2)",
-        [options.slug, id],
       );
     }
     const final = await client.query<{

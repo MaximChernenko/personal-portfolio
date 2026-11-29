@@ -6,6 +6,7 @@ covers: [R2, R4, R13, R14, R16, R40, R41, R46, R49, R50, R57, R58, R61, R62]
 after: []
 refined: true
 risk: medium
+status: done
 ---
 
 # Public Project page rendered as a static release
@@ -105,3 +106,26 @@ Visitors get a fast, accessible, bilingual-ready Project page that never depends
   - Option B stays a candidate (host delivery NOT RUN: 4.4, 9.17, 9.13; approval in 2.11). The V1 gate stays pending.
   - The SP-F2 result and the approved budget are recorded as AD-17 reference notes in the architecture spine. The AD-17 Rule and status are unchanged, and no architecture workflow was started.
   - Evidence: `evidence/sp-f2-js-baseline.md`.
+- Decision: 2026-11-29, Owner (Story 6.9, Refactor sweep). Public-page Playwright is Chromium-primary (DoD item 2, Owner Decision D1 in the 6.9 plan).
+  - **Superseded, not rewritten:** this supersedes the three-engine wording of R10, the Done-when line "zero serious/critical axe violations on three engines", and the three-engine criteria of 1.8, 6.4, 6.5 and 6.7. Those criteria stay as written; they were met when their stories shipped.
+  - **From 6.9 on:** Chromium runs every functional and axe test, with axe on every distinct public page. Firefox and WebKit run the tests tagged `@cross-engine`: the whole SP-7 suite, the security checks, and the engine-sensitive checks plus axe on representative pages. Supported browsers and the WCAG 2.2 AA target are unchanged.
+  - **Result:** 764 → 275 executions on 2 CI workers. The Browser and accessibility job took 4m10s on the PR and 3m59s on `main`, against 6m53s and 9m41s before; GitHub Actions times, with runner variance noted.
+  - **Also delivered:** the MC favicon (the SP-F2 finding), the CSS-identical UI cleanup (one Owner-accepted 12-byte exception), and a fail-closed docs-only skip whose live run is deferred.
+  - Story 6.9 `done` 2026-11-29 (merged in PR #39 as `362dfce`). Details and evidence: `tickets/story-refactor-sweep-plan.md`; the deferred findings: `deferred-work.md`, "Story 6.9".
+- Decision: 2026-11-29, Owner. **Epic done.**
+  - **Entries:** all 11 are `done` (6.1–6.11). The font verdict (11) ran on 2026-11-10 without a build plan; its `done` status is recorded at this closure by a status-only plan, from its accepted evidence.
+  - **Done when:**
+    - the implemented items are met;
+    - the SP-7 suite passes and stays permanent;
+    - SP-F3, the font verdict and SP-F2 are recorded;
+    - no CMS module reaches the public bundle (`check:bundle`);
+    - axe: no serious or critical violation, under the 6.9 matrix above.
+  - **Not claimed:** the separate Staging-verified criterion. It is tracked by 9.17 and 9.13 once epic 9 publishes the site.
+  - **Limitations kept:**
+    - CSP and hosting evidence is LOCAL emulation only (4.4, 9.17, 9.13);
+    - option B stays a candidate, and the V1 `gate_status` stays `pending` (approval in 2.11);
+    - SP-F2 is lab-only, and OQ-3 stays open;
+    - there is no visual no-flash claim (epic 17);
+    - the real-host 404 status, `noindex` and canonical checks remain (4.4, 9.17, 9.13, epic 18);
+    - the axe checks are an automated subset, not a WCAG 2.2 AA audit.
+  - **Remaining work:** in `deferred-work.md`. The Work index (F2, with F3–F5) is a new-story candidate for the PO, not created here.
