@@ -75,3 +75,9 @@ The Owner publishes a Project and sees it Live on staging, with honest status, d
 - Decision: 2026-11-07, Sofia (proposed for Owner review). 9.13 re-runs V2's scenario scripts on the product pipeline instead of writing new ones; it is the only place R52 counts as verified, because V2 ran on a prototype.
 - Decision: 2026-11-07, Sofia (proposed for Owner review). The Decide step lives in 9.18 with catch-up; until 9.18 lands every run builds, which is harmless because duplicates are idempotent and the deploy check refuses older builds.
 - Decision: 2026-11-07, Owner. 9.20 emergency takedown is non-cuttable for the MVP. 9.13 reuses still-valid V2 evidence. Redundant rebuilds before 9.18 are acceptable and never reported as verified synchronization.
+- Decision: 2026-11-29, Owner (Story 9.5 refinement, D1–D8). 9.5 refined, with its decisions recorded in its Notes. Scope moved, with no architecture decision reopened and no prerequisite changed:
+  - the append-only `site_build` log moves from 9.5 to 9.9, its first writer;
+  - `site_state.auto_rebuild_enabled` moves from 9.5 to 9.18, its first reader (Decide);
+  - AD-10's state model (R6) is now built across 9.5, 9.9 and 9.18;
+  - R6's "live references": 9.5 writes none (D6). The v1 Project body cannot hold a reference, so the live slot stays empty and unwritable until the first reference-bearing story builds that machinery (Story 5.6 Owner Decision 10).
+- Decision: 2026-11-29, Owner (Story 9.5, D5 as narrowed at finalization and confirmed by the Owner). The database refuses any decrease of `site_state.content_version`, never a rise of more than 1, so AD-21's post-restore step (11.6) can set it above the deployed version. Each Publish raises it by exactly 1 (9.5 criterion 1).
