@@ -881,3 +881,37 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - the unused `#tokens` alias stays for now.
 
   Final approval on 2026-11-29: the favicon is approved at 16 and 32 px (light and dark tab backgrounds), the F4 and F5 wording and the 275-execution suite are accepted, and the commit split and PR are authorized. Merge waits for a separate Owner approval; the story stays `built`. Owner effort hours: not reported.
+
+### 2026-11-29: Completion
+
+- **Owner**: authorized marking Story 6.9 `done` on the recorded evidence:
+  - Final Owner approval on 2026-11-29: the favicon at 16 and 32 px (light and dark tab backgrounds), the F4 and F5 wording, the 275-execution suite and every coverage decision. The 12-byte `LevelNav` CSS difference stays an accepted exception; the acceptance criterion is unchanged.
+  - **PR #39** merged as `362dfce` on 2026-11-29 (23:28 UTC on 2026-11-28), pinned to head `669de9d`. It has five commits:
+    - the Spike 6.8 closure (`5ffc57e`, diff equal to the approved fingerprint `4fce965e…adb7`);
+    - E2E and CI (`631b65a`);
+    - the UI cleanup (`f33830a`);
+    - the favicon (`353203f`);
+    - the docs (`669de9d`).
+  - **CI:** all seven jobs were successful on the PR (run `46201227092`) and on `main` (run `46201764509`).
+  - **Browser and accessibility job:** 275 tests on 2 workers. Runner variance is noted (the two baselines differ by 168 s), the roughly 1.5 min uncached setup is accepted, and there is no further CI tuning within 6.9.
+
+    | Run                  | Job   | Test step |
+    | -------------------- | ----- | --------- |
+    | PR                   | 4m10s | 157 s     |
+    | `main`               | 3m59s | 147 s     |
+    | Baseline 46191275942 | 6m53s | 338 s     |
+    | Baseline 46192042859 | 9m41s | 477 s     |
+
+  - The bmad-build review (quick lens, 15 findings: 9 patched, 5 rejected, 1 deferred, no loopback) is recorded in the plan. GitHub holds no review objects for it.
+  - `main` has no branch protection, so no protection property is claimed. The merged branch is deleted.
+  - Deferred: the live docs-only skip (D8), recorded on the first natural docs-only PR; the `#tokens` alias.
+  - Preserved:
+    - LOCAL evidence only (4.4, 9.17, 9.13);
+    - option B as a candidate;
+    - the V1 `gate_status` pending;
+    - SP-F2 lab-only.
+  - The epic Notes record the three-engine supersession; completed stories are not rewritten. No architecture change.
+- **Owner**: authorized closing Epic 6 on 2026-11-29.
+  - All 11 entries are `done`. The font verdict (6.11), accepted on 2026-11-10 without a build plan, had its `done` status recorded at this closure by a status-only plan from `tickets.py mark`.
+  - The separate Staging-verified criterion stays with 9.17 and 9.13.
+- The closure rides in the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

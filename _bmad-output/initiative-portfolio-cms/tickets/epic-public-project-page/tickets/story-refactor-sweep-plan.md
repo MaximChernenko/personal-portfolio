@@ -3,7 +3,7 @@ title: 'Story 6.9: Refactor sweep (E2E/CI optimization, public UI cleanup, favic
 type: 'refactor'
 ticket: '9'
 created: '2026-11-28'
-status: 'built'
+status: 'done'
 baseline_revision: '85844ac7f626d8d9b35b0f578cbbfd4756a2269a'
 route: 'full'
 route_source: 'auto'
@@ -200,7 +200,7 @@ context:
 
 ## Implementation Notes
 
-**Status: implemented; committed in the agreed split after the final Owner approval (2026-11-29).** Until that approval, nothing was staged or committed (Owner instruction), so the Spike 6.8 closure commit waited for it too. The closure diff SHA-256 was verified (`4fce965e…adb7`) before any change and saved as a patch outside the repository. `docs/contribution-log.md` gets the 6.9 entry appended after the closure lines, so `git apply --cached` of that patch still stages the closure alone, unchanged (checked: the patch applies cleanly to the index, and the other five files' diffs equal the patch byte for byte). The Owner approved the favicon on 2026-11-29; the PR CI timings are recorded at PR and post-merge verification.
+**Status: `done` (2026-11-29, Owner-authorized; see Completion).** Committed in the agreed split after the final Owner approval. Until that approval, nothing was staged or committed (Owner instruction), so the Spike 6.8 closure commit waited for it too. The closure diff SHA-256 was verified (`4fce965e…adb7`) before any change and saved as a patch outside the repository. `docs/contribution-log.md` gets the 6.9 entry appended after the closure lines, so `git apply --cached` of that patch still stages the closure alone, unchanged (checked: the patch applies cleanly to the index, and the other five files' diffs equal the patch byte for byte). The Owner approved the favicon on 2026-11-29; the PR and post-merge CI timings are in Completion.
 
 **What changed**
 - `playwright.config.ts`: `site-firefox` and `site-webkit` `grep: /@cross-engine/`; `cms-firefox` and `cms-webkit` removed; `workers: CI ? 2 : undefined`; `retries: 0` kept; header comment states the matrix.
@@ -285,7 +285,7 @@ Local macOS (14 cores), 2026-11-29. LOCAL times only; GitHub Actions times are r
 
 **Manual checks and deferred evidence:**
 - Favicon at 16 and 32 px: **approved by the Owner on 2026-11-29**, on light and dark tab backgrounds. The renders are local files, not committed.
-- PR CI job and step times on 2 workers, against runs 46191275942 (6m53s) and 46192042859 (9m41s): pending (no PR yet).
+- PR and post-merge CI job and step times on 2 workers: recorded in Completion.
 - The live docs-only skip: deferred (D8), with its slot in `deferred-work.md`.
 
 ## Owner Review (2026-11-29)
@@ -312,6 +312,45 @@ Targeted verification of that change, per the Owner's instruction (the full gate
 - The final suite of 275 E2E executions and all earlier coverage decisions are accepted.
 - The implementation and review are approved for the agreed commit split and PR. Merge waits for a separate Owner approval. The story stays `built`, and Epic 6 stays open.
 
+**Completion (2026-11-29):**
+- **PR #39** (`story/6-9-refactor-sweep`): five commits, in the agreed split.
+  1. `5ffc57e8904b4b2ed754b608b44221b300d50ff3` is the Spike 6.8 closure. Its staged and committed diffs both equal the approved fingerprint (SHA-256 `4fce965ea849ece1e7cf044568efa0eca047849009de583191d680aea918adb7`).
+  2. `631b65afe30ed173ddb1841420e869bbebe0e98c` is the E2E and CI optimization. It carries `pages.spec.ts` without the favicon test, so the commit does not test an icon it lacks.
+  3. `f33830a4c4a190b77803450b439b30d07d427f73` is the UI cleanup.
+  4. `353203f536178ff16281dec3c306e493903f17c8` is the favicon, with the `FILE_ROUTES` exception and the favicon test.
+  5. `669de9dbffab5b1e7959e223d79e0dc8d4d2287d` is the documentation.
+- **PR run `46201227092`** (`pull_request`, head `669de9d`): all seven jobs passed (Checks, Tokens, Browser and accessibility, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle, Secret scan). The classifier printed `full` (`.github/workflows/ci.yml` is not allowlisted), so every step ran.
+- **Merge:** the Owner approved it.
+  - Before merging, the head `669de9d`, all seven checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head.
+  - It merged on 2026-11-28 at 23:28:27 UTC (2026-11-29 local) as merge commit `362dfced478fe2bcbe1f424593f5ff26ed33b0d4`, with subject `refactor: merge story 6.9 refactor sweep (#39)`.
+  - Its parents are `85844ac7f626d8d9b35b0f578cbbfd4756a2269a` and `669de9dbffab5b1e7959e223d79e0dc8d4d2287d`, and the merge tree equals the head tree (`1b6b1ce`).
+- **`main`:** the `push` run `46201764509` on `362dfce` passed all seven jobs. The classifier step was skipped on the push, as designed, so the full suite ran. Local `main` equals `origin/main`.
+- **Browser and accessibility job (GitHub Actions; separate from the local times above):**
+
+  | | Baseline 46191275942 | Baseline 46192042859 | PR 46201227092 | `main` 46201764509 |
+  |---|---|---|---|---|
+  | Job | 413 s (6m53s) | 581 s (9m41s) | 250 s (4m10s) | 239 s (3m59s) |
+  | Test step | 338 s | 477 s | 157 s | 147 s |
+  | Tests / workers | 764 / 1 | 764 / 1 | 275 / 2 | 275 / 2 |
+
+  - On `main`, the whole job is 42% and 59% faster than the two baselines, and the test step 57% and 69% faster. All 275 tests passed with no failure or flake on both runs, and `retries: 0`.
+  - **Runner variance:** the two baselines differ by 168 s on the same suite, so single-run figures carry that uncertainty.
+  - **Setup:** the fixed setup (install, build, browser download with no cache) stays at about 1.5 min (88 s on the PR run). The Owner accepted it; caching stays with story 1.2. The 3–3.5 min job goal (D7, a goal, not a threshold) was not reached; the Owner accepted the measured 4m10s and 3m59s.
+- **Branch protection:** `main` reports `protected: false`. No required checks or reviews were enforced, and no protection property is claimed.
+- **Branch:** every branch commit is in `main`. The branch is gone locally and on GitHub.
+- **Preserved:**
+  - the Owner-accepted `LevelNav` CSS exception (12 bytes, behaviour-neutral); the acceptance criterion stays as written;
+  - the favicon approval at 16 and 32 px;
+  - the coverage decisions in Owner Review;
+  - the deferred findings (F1–F16, `#tokens`) in `deferred-work.md`;
+  - the evidence class: LOCAL emulation only, never host verification (4.4, 9.17, 9.13), and the SP-F2 lab-only limitation;
+  - option B as a candidate, and the V1 `gate_status` stays `pending`.
+- **Deferred:** the live docs-only skip (D8). The first naturally occurring docs-only PR records its run ID in `deferred-work.md`. This does not block `done`.
+- **Epic notes:** the epic's Notes record that 6.9 supersedes the three-engine wording (Design Notes, "Done closure"). Completed stories are not rewritten.
+- **Re-checked 2026-11-29** with `gh pr view 39`, `gh run view 46201227092`, `gh run view 46201764509`, `gh api …/branches/main`, `git log -1 --format=%P 362dfce` and `git ls-remote --heads`.
+- **Owner:** authorized marking Story 6.9 `done` on this evidence (2026-11-29). This closure is reserved for the first separate `docs(bmad)` commit of the next appropriate PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
 ## Review Triage Log
 
 Review 1 (2026-11-29), lens `quick`. Matrix audit before review: the "push to `main`" row had no automated test, so two `ci.yml` wiring tests were added to `tooling/ci-scope.test.mjs`.
@@ -336,50 +375,26 @@ Review 1 (2026-11-29), lens `quick`. Matrix audit before review: the "push to `m
 
 ## Owner Learning Summary
 
-*AI-generated learning material (DoD item 11). The Owner does not rewrite or approve it, and it never blocks `done`.*
+*AI-generated learning material (definition of done). It is not Owner-authored and never blocks `done`.*
 
-**1. What was implemented.**
-- **A Chromium-primary test matrix.** Chromium still runs every site test. Firefox and WebKit now run only tests tagged `@cross-engine`, which brings the listed executions from 764 to 275.
-- **CI changes.** CI uses 2 Playwright workers. A docs-only pull request skips the browser job's setup and test steps.
-- **The favicon.** A favicon now fixes the `/favicon.ico` 404 that SP-F2 found.
-- **UI cleanups.** Small public-UI cleanups. The Sass refactors leave the compiled CSS byte-identical; only the dead duplicate `LevelNav` `min-width` declaration leaves it.
-- **A record of the deferred findings.** `deferred-work.md` holds all 16 Epic 6 deferred findings.
-- **The modules involved:**
-  - `playwright.config.ts` decides which project runs what;
-  - `e2e/site/pages.ts` holds the tag and the representative page lists;
-  - `tooling/ci-scope.mjs` decides "docs-only or full";
-  - `ci.yml` acts on that decision;
-  - `apps/site/app/favicon.ico` is a Next metadata file;
-  - `packages/public-ui/src/styles/*` holds the new Sass mixins.
-
-**2. How it works.**
-- **Tags and grep.** Playwright attaches a test's `tag` to its title (`… @cross-engine`). The Firefox and WebKit projects set `grep: /@cross-engine/`, so Playwright never schedules an untagged test on them. This differs from `test.skip`: a skipped test still counts in `--list` and still opens a worker slot. With `grep`, the listed count is the real number of executions.
-  - `onEngines(isRepresentative(path))` returns the tag for the four representative pages and `{}` (Chromium only) for every other page.
-- **The docs-only classifier.** On a `pull_request` event, `actions/checkout` checks out GitHub's temporary merge commit. Its first parent is the base branch and its second is the PR head. `fetch-depth: 2` fetches the merge commit and both parents.
-  - The script runs `git diff --name-status --no-renames -z HEAD^1 HEAD`, which lists every path the PR would change on the base.
-    - `-z` separates entries with NUL bytes, so a path with spaces or newlines cannot be misread.
-    - `--no-renames` turns a rename into a `D` of the old path plus an `A` of the new one, so both names are checked.
-  - The step writes `run=false` to `$GITHUB_OUTPUT` only on `docs-only`. The later steps run when `steps.scope.outputs.run != 'false'`, so a missing or empty output (a push to `main`, a crash) still runs them.
-- **The favicon.** A file named `app/favicon.ico` at the top of the App Router is a *metadata file*. Next copies it into the export and adds `<link rel="icon">` to every page, even with two root layouts under route groups.
-  - The ICO format can hold PNG images (Windows Vista and later). The file is a 6-byte header, one 16-byte directory entry per size, then the three PNGs.
-- **The Sass mixins.** `role($role, $size)` writes the five declarations of a typography role in the same order the components used, which is why the minified CSS did not change by a single byte.
-
-**3. Why this approach.**
-- **The test matrix.** Most of the Firefox and WebKit time re-ran Chromium's page × locale × viewport product. Those checks test what the server sends (DOM structure, attributes, files), and that is the same in every engine.
-  - The checks that differ between engines stay on all three, on pages chosen to cover the content variety: layout and reflow, keyboard focus, fonts, no-JS behaviour, storage, CSP and axe.
-  - The long fallback title, hostile text and Cyrillic are each on at least one representative page.
-- **The classifier.** Its allowlist is by extension and outside named trees, never by directory. A `.mjs` harness or a PNG inside `_bmad-output/` is code or evidence that a test might read, so it must run the full job.
-- **Failing closed.** The classifier falls back to `full` on any doubt. A wrongly skipped job is a silent hole, while a wrongly run one only costs minutes.
-- **The ICO.** Owner Decision D5 chose `favicon.ico` only: it is the path browsers request on their own when no icon is linked (the SP-F2 404), and every engine reads it.
-
-**4. Important details.**
-- **Adding a page.** A new page goes in `PAGES`, which covers it on Chromium. Add it to `REPRESENTATIVE_PAGES` only if it brings an engine-sensitive shape the current ones lack. Tag a new test `CROSS_ENGINE` when it is engine-sensitive, a security check or an SP-7 row. An untagged test silently runs on Chromium only.
-- **Two workers.** Tests run in parallel on a 2-vCPU runner. Any test that shares state across tests (a file, a port, a stored preference outside its own browser context) could now flake. D2 says to investigate such a failure as isolation, never to retry it.
-- **The docs-only path is untested in CI.** It is unit-tested only, and its first live run is deferred evidence (D8). A push to `main` always runs everything, so a mistaken skip on a PR is still caught after merge.
-- **The bundle gate.** It failed closed on the favicon route, which has no browser output. A one-entry `FILE_ROUTES` list fixes it without weakening the rule for every other route.
-- **One unavoidable CSS change.** Removing the duplicate `LevelNav` `min-width` changes the CSS by that one declaration. The cascade already made it dead.
-- **No real-host claim.** Everything stays LOCAL emulation. Real-host favicon delivery, headers and 404 behaviour are still 4.4, 9.17 and 9.13.
-
-**5. Verification.** The final tree ran the full CI-order gate; the results, the CSS hashes and the gzip-6 JS figure are in the Verification Record. Still unverified:
-- PR CI on 2 workers and its timings;
-- the first live docs-only skip (D8).
+1. **What was implemented.**
+   - **Test matrix:** Chromium runs every site test; Firefox and WebKit run only `@cross-engine` tests. CI runs 2 workers, so executions fall from 764 to 275.
+   - **Docs-only CI rule:** a fail-closed classifier skips the browser job's setup and tests on Markdown-only PRs.
+   - **Favicon:** the MC signal-plate favicon fixes the SP-F2 404.
+   - **UI cleanup:** three Sass mixins replace repeated blocks, and dead props and branches are removed.
+2. **How it works.**
+   - **Tags, not skips:** a test's `tag` becomes part of its title, and the Firefox and WebKit projects `grep: /@cross-engine/`. Untagged tests are never scheduled there, so `--list` counts real executions.
+   - **Representative lists:** `REPRESENTATIVE_PAGES` and `onEngines(...)` in `e2e/site/pages.ts` decide which per-page checks also run on Firefox and WebKit.
+   - **The classifier:** on a `pull_request`, checkout gives a merge commit whose first parent is the base. The classifier diffs `HEAD^1 HEAD` with `--no-renames -z`. Later steps run unless the step outputs exactly `run=false`, so a push, a crash or an empty output all run the full job.
+   - **The favicon:** `app/favicon.ico` is a Next metadata file. Next exports it and links it from every page.
+3. **Why this approach.**
+   - **Most Firefox and WebKit time re-checked server output** (DOM, attributes, files), which is the same in every engine. The engine-sensitive checks stay on all three: layout and reflow, focus, fonts, no-JS, storage, CSP and axe.
+   - **Fail closed:** a wrongly skipped job is a silent hole, while a wrongly run one only costs minutes.
+4. **Important details.**
+   - **An untagged test runs on Chromium only.** Tag engine-sensitive, security and SP-7 tests.
+   - **Two workers expose shared state between tests.** Investigate such a failure as isolation; never retry it.
+   - **The remaining floor is setup** (about 1.5 min, no cache), not tests.
+   - **Everything is LOCAL emulation;** host behaviour stays with 4.4, 9.17 and 9.13.
+5. **Verification.**
+   - Local gate and stability runs, PR CI and `main` CI all passed. 275 tests ran on 2 workers on both CI runs.
+   - The live docs-only skip is still unverified (D8).
