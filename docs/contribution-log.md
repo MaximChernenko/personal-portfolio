@@ -915,3 +915,31 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - All 11 entries are `done`. The font verdict (6.11), accepted on 2026-11-10 without a build plan, had its `done` status recorded at this closure by a status-only plan from `tickets.py mark`.
   - The separate Staging-verified criterion stays with 9.17 and 9.13.
 - The closure rides in the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 9.5: Publish transaction
+
+### 2026-11-29: Refinement and plan decisions
+
+- **AI proposed**: a refined ticket with 15 criteria, then a single high-risk plan: one READ COMMITTED transaction following Discard's pattern, slug reservation decided by the slug registry's primary key, the lock order item row → slug registry → `site_state` (last), an additive migration `0006` with column-level grants, and real-PostgreSQL tests on 18 and 17.
+- **Owner**: decided on 2026-11-29:
+  - (D1) `site_build` moves to 9.9 and `auto_rebuild_enabled` to 9.18.
+  - (D2) No Working Copy → 409 `conflict`. (D3) A new ProblemCode `nda_publish_blocked` (409).
+  - (D4) The slug rule of criterion 7.
+  - (D5) Narrowed at finalization and confirmed: the database refuses any decrease of `content_version`; the exact +1 per Publish is an application rule proven by tests, so AD-21's post-restore step stays possible.
+  - (D6) No `content_reference` writes; a working-slot reference fails closed with 500. (D7) Sensitive = own flag OR Commercial, on the Working Copy or the live revision. (D8) The response is the existing `ProjectItem`.
+  - Plan decisions P1–P3 (one plan; no staging until Owner approval; no slug foreign key, at most 1,000 suffix attempts) and clarifications C1–C7 (atomic increment, slug ownership, write-once `first_published_at`, rollback scope, gap-free concurrent versions, the lock-order claim's limits, lock-wait synchronization in race tests).
+
+### 2026-11-29: Publish transaction (implementation)
+
+- **AI proposed**:
+  - **Migration `0006_project_publish.sql`:** `site_state.content_version` with a monotonic trigger; `content_item.live_content_version`, required while live; a write-once `first_published_at` trigger; the revision snapshot columns `available_locales`, `nda_effective_sensitive` and `slug`; the slug format CHECK on the registry and revisions; column-level grants; `REVOKE EXECUTE … FROM PUBLIC` on both new functions. It refuses, changing nothing, a database that already holds a revision.
+  - **API:** `publishProject` in 10 steps (`ON CONFLICT DO NOTHING` slug reservation, the revision copied in SQL from the locked row, one atomic `content_version + 1 … RETURNING`), the `published` 412 reason, and `POST /api/projects/:id/publish` as `owner`.
+  - **Contracts and domain:** `slugify` and `slugCandidate`, `nda_publish_blocked`, and `effectiveSensitivity` as the one place of the NDA rule.
+  - **Tests:** `project-publish` (criteria 1–12 and 15, the C2, C4 and C5 checks, lock-wait-synchronized races, the random two-tab check) and `publish-schema` (criteria 13 and 14) integration suites; the lifecycle seed fills the new columns.
+  - **Reviews:** the bmad-build quick lens and an independent invariants and failure-path pass (DoD item 5). 10 findings: 5 patched, 1 deferred (the residual API-role write exposure), 2 rejected, 2 raised as Owner questions.
+- **Owner**: reviewed the implementation bundle independently on 2026-11-29 and accepted the transaction, slug reservation, atomic increment, migration, lock order, ETag handling, rollback coverage and test strategy. Decisions:
+  - case-independent slug folding (`Ørsted` → `orsted`) and keeping a word that ends exactly at character 100 are approved;
+  - **changed:** `effectiveSensitivity` must fail closed on an absent Evidence Label (only an explicit `personal` label with the NDA flag absent or `false` is non-sensitive). Applied, with the seed default made explicitly Personal and two integration regression tests (a live revision without a label → 409; a Working Copy without one → 422);
+  - the current grants and the documented residual API-role write exposure are accepted; hardening stays deferred to later live-state writer stories and before Launch, with no `SECURITY DEFINER` function or extra constraint now.
+
+  Final approval on 2026-11-29: the corrected NDA rule, both regression tests, the mutation verification and the PostgreSQL 17 and 18 results are accepted, and the commit split and PR are authorized. Merge waits for a separate Owner approval; the story stays `built`. Owner effort hours: not reported.

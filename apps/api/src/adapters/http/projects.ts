@@ -1,6 +1,7 @@
 // Project routes: create a Draft Project and read a Project (story 5.2), Save
 // it (story 5.3) in any Content State (story 5.6), Discard its Pending
-// Changes (story 5.7), and list every Project (story 5.4). Production
+// Changes (story 5.7), Publish its Working Copy (story 9.5), and list every
+// Project (story 5.4). Production
 // registers them as `owner` under `/api`, so until authentication exists
 // (epic 7) the guard answers every request with 401 before any lookup. The
 // test root registers the same handlers as `public` under `/__test`.
@@ -26,6 +27,7 @@ import {
   discardProject,
   findProject,
   listProjects,
+  publishProject,
   saveProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
@@ -73,6 +75,17 @@ export interface ProjectHandlers {
    * error handler).
    */
   readonly discard: RouteHandlerMethod;
+  /**
+   * `POST …/projects/:id/publish` with `If-Match`, no request body read: 200
+   * with the item as Read returns it (Published, the new revision's content,
+   * `savedAt: null`) and the new ETag, 404, 428 without a usable `If-Match`,
+   * 412 with a reason and the current `ETag` when the item changed, 409
+   * `conflict` when it has no Working Copy, 422 with the publish tier's field
+   * errors, 409 `nda_publish_blocked` (no content) when it or its live
+   * revision is Commercial or NDA-sensitive, 500 when its working slot holds
+   * references, or 503 `lock_timeout` (root error handler).
+   */
+  readonly publish: RouteHandlerMethod;
 }
 
 function sendItem(
@@ -178,6 +191,39 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
           return sendItem(reply, 200, outcome.record);
       }
     },
+    // Id syntax (404) and If-Match syntax (428) before any connection; then
+    // one transaction: 404, 412, 409 conflict, 422, 409 nda_publish_blocked,
+    // the working-reference check, the writes.
+    publish: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const expected = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined) {
+        return sendProblem(reply, "precondition_required");
+      }
+      const outcome = await publishProject(database.db, id, expected);
+      switch (outcome.kind) {
+        case "not_found":
+          return sendProblem(reply, "not_found");
+        case "conflict":
+          return sendProblem(reply, "conflict");
+        case "stale":
+          return sendStaleWriteProblem(
+            reply,
+            outcome.reason,
+            outcome.savedAt,
+            outcome.current,
+          );
+        case "invalid":
+          return sendValidationProblem(reply, outcome.issues);
+        case "nda_blocked":
+          return sendProblem(reply, "nda_publish_blocked");
+        case "published":
+          return sendItem(reply, 200, outcome.record);
+      }
+    },
   };
 }
 
@@ -191,7 +237,8 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
 
 /**
  * `POST /projects`, `GET /projects` and `GET /projects/:id` (each with
- * `HEAD`), `PUT /projects/:id` and `POST /projects/:id/discard`, as `owner`.
+ * `HEAD`), `PUT /projects/:id`, `POST /projects/:id/discard` and
+ * `POST /projects/:id/publish`, as `owner`.
  */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
   return async (app) => {
@@ -205,6 +252,11 @@ export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
       "/projects/:id/discard",
       { config: { policy: "owner" } },
       handlers.discard,
+    );
+    app.post(
+      "/projects/:id/publish",
+      { config: { policy: "owner" } },
+      handlers.publish,
     );
   };
 }

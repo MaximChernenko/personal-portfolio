@@ -80,7 +80,9 @@ export {
   routeKindSchema,
   routePath,
   routeRefSchema,
+  slugCandidate,
   slugSchema,
+  slugify,
 } from "./routes.js";
 export {
   FORBIDDEN_CODE_POINT_RANGES,

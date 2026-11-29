@@ -39,6 +39,18 @@ describe("problem code registry", () => {
     },
   );
 
+  it("registers nda_publish_blocked as a 409 (story 9.5, D3)", () => {
+    expect(PROBLEM_CODE_VALUES).toContain("nda_publish_blocked");
+    expect(problemStatus("nda_publish_blocked")).toBe(409);
+    expect(
+      problemDocumentSchema.safeParse({
+        title: "Conflict",
+        status: 409,
+        code: "nda_publish_blocked",
+      }).success,
+    ).toBe(true);
+  });
+
   it("rejects a code outside the registry", () => {
     expect(problemCodeSchema.safeParse("oops").success).toBe(false);
     // @ts-expect-error -- "oops" is not a ProblemCode.

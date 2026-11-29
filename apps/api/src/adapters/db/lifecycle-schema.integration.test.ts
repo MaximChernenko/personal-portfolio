@@ -59,6 +59,9 @@ const W_ASSIGNED =
   "working_body = '{}', working_governance = '{}', working_schema_version = 1, working_saved_at = now()";
 /** The bump every UPDATE of content_item must carry (0003). */
 const BUMP = "edit_version = edit_version + 1";
+/** The snapshot columns every revision carries since 0006 (story 9.5). */
+const SNAPSHOT_COLUMNS = "available_locales, nda_effective_sensitive, slug";
+const SNAPSHOT_VALUES = "'{en}', false, 'snapshot'";
 const IMMUTABLE = "published revisions are immutable";
 
 const api = () => db.as(API_ROLE);
@@ -226,8 +229,8 @@ describe("published_revision immutability (LC-4, AC1)", () => {
     ],
     [
       "INSERT ... ON CONFLICT DO UPDATE",
-      `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-       SELECT item_id, revision_no, schema_version, '{}', '{}' FROM published_revision WHERE id = $1
+      `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance, ${SNAPSHOT_COLUMNS})
+       SELECT item_id, revision_no, schema_version, '{}', '{}', ${SNAPSHOT_COLUMNS} FROM published_revision WHERE id = $1
        ON CONFLICT (item_id, revision_no) DO UPDATE SET body = EXCLUDED.body`,
     ],
   ])(
@@ -320,13 +323,13 @@ describe("the live pointer and LC-1, LC-2 (AC2)", () => {
     const draftId = await insertDraft();
     const outcome = await rolledBack(migrator(), async (client) => {
       const { rows } = await client.query(
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         VALUES ($1, 1, 1, '{}', '{}') RETURNING id`,
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance, ${SNAPSHOT_COLUMNS})
+         VALUES ($1, 1, 1, '{}', '{}', ${SNAPSHOT_VALUES}) RETURNING id`,
         [draftId],
       );
       return client
         .query(
-          `UPDATE content_item SET live_revision_id = $2, ${BUMP} WHERE id = $1`,
+          `UPDATE content_item SET live_revision_id = $2, live_content_version = 1, ${BUMP} WHERE id = $1`,
           [draftId, rows[0].id],
         )
         .then(() => "ok", outcomeOf);
@@ -334,7 +337,7 @@ describe("the live pointer and LC-1, LC-2 (AC2)", () => {
     expect(outcome).toBe("23514 content_item_lc2");
   });
 
-  it("refuses clearing first_published_at on a live item (LC-2)", async () => {
+  it("refuses clearing first_published_at on a live item (LC-2; since 0006 the write-once guard answers first)", async () => {
     const { id } = await seedProject(
       migrator(),
       "published_with_pending_changes",
@@ -345,15 +348,18 @@ describe("the live pointer and LC-1, LC-2 (AC2)", () => {
         `UPDATE content_item SET first_published_at = NULL, ${BUMP} WHERE id = $1`,
         [id],
       ),
-    ).rejects.toMatchObject({ code: "23514", constraint: "content_item_lc2" });
+    ).rejects.toMatchObject({
+      code: "23514",
+      constraint: "content_item_first_published_at_write_once",
+    });
   });
 
   it("refuses an item inserted with a live pointer (no revision can exist for it yet)", async () => {
     await expect(
       query(
         migrator(),
-        `INSERT INTO content_item (type, live_revision_id, first_published_at, ${W_COLUMNS})
-         VALUES ('project', 1, now(), ${W_VALUES})`,
+        `INSERT INTO content_item (type, live_revision_id, live_content_version, first_published_at, ${W_COLUMNS})
+         VALUES ('project', 1, 1, now(), ${W_VALUES})`,
       ),
     ).rejects.toMatchObject({
       code: "23503",
@@ -477,7 +483,8 @@ describe("the four Content States with real revisions (AC5 helper)", () => {
         revision_no: 1,
         schema_version: 1,
         body,
-        governance: {},
+        // The seed's default governance: explicitly Personal (story 9.5).
+        governance: { evidenceLabel: "personal" },
         // Published has no Working Copy; the others re-added it from the revision.
         workingMatches: seeded !== published,
       })),
@@ -498,28 +505,21 @@ describe("the four Content States with real revisions (AC5 helper)", () => {
     ]);
   });
 
-  it("is refused for portfolio_api by grants (42501), leaving nothing behind", async () => {
-    const counts = async () =>
-      (
-        await query(
-          db.admin(),
-          `SELECT (SELECT count(*)::int FROM content_item) AS items,
-                  (SELECT count(*)::int FROM project) AS projects,
-                  (SELECT count(*)::int FROM published_revision) AS revisions,
-                  (SELECT count(*)::int FROM slug_registry) AS slugs`,
-        )
-      ).rows[0];
-    const before = await counts();
+  it("since 0006 (story 9.5) stays within portfolio_api's Publish grants: grants no longer refuse it", async () => {
+    // Before 0006 the API role was refused (42501). Its column grants now
+    // cover a Publish's writes, and Unpublish-shaped pointer clearing, so
+    // only the application keeps the API from writing live state outside
+    // Publish; publish-schema.integration.test.ts pins those grants.
     for (const state of [
       "published",
       "published_with_pending_changes",
       "unpublished",
     ] as const) {
-      await expect(
-        seedProject(api(), state, { slug: `api-${state}` }),
-      ).rejects.toMatchObject({ code: "42501" });
+      const seeded = await seedProject(api(), state, {
+        slug: `api-${state.replaceAll("_", "-")}`,
+      });
+      expect(await item(seeded.id)).toMatchObject({ content_state: state });
     }
-    expect(await counts()).toEqual(before);
   });
 });
 
@@ -529,8 +529,8 @@ describe("uniqueness and slug tombstones (AC3)", () => {
     await expect(
       query(
         migrator(),
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         VALUES ($1, 1, 1, '{}', '{}')`,
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance, ${SNAPSHOT_COLUMNS})
+         VALUES ($1, 1, 1, '{}', '{}', ${SNAPSHOT_VALUES})`,
         [id],
       ),
     ).rejects.toMatchObject({
@@ -737,8 +737,16 @@ describe("privileges of the new objects (Decision 5a)", () => {
     "TRIGGER",
   ];
 
-  it.each(["published_revision", "slug_registry", "content_reference"])(
-    "%s: portfolio_api exactly SELECT, with no column grant; PUBLIC nothing; owned by the migrator",
+  // Column grants since 0006 (story 9.5): INSERT on revisions and slug rows;
+  // publish-schema.integration.test.ts pins the columns.
+  const COLUMN_GRANTS: Record<string, string[]> = {
+    published_revision: ["INSERT"],
+    slug_registry: ["INSERT"],
+    content_reference: [],
+  };
+
+  it.each(Object.keys(COLUMN_GRANTS))(
+    "%s: portfolio_api exactly SELECT at table level, column grants only from 0006; PUBLIC nothing; owned by the migrator",
     async (table) => {
       const held = async (role: string) =>
         (
@@ -760,7 +768,9 @@ describe("privileges of the new objects (Decision 5a)", () => {
            FROM unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) AS p`,
         [API_ROLE, `public.${table}`],
       );
-      expect(rows.filter((row) => row.has)).toEqual([]);
+      expect(rows.filter((row) => row.has).map((row) => row.privilege)).toEqual(
+        COLUMN_GRANTS[table],
+      );
 
       const owner = await query(
         db.admin(),
@@ -912,18 +922,20 @@ describe("check-beyond matrix", () => {
     [
       "INSERT a duplicate revision number",
       (f) => [
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance) VALUES (${f.published.id}, 1, 1, '{}', '{}')`,
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance, ${SNAPSHOT_COLUMNS}) VALUES (${f.published.id}, 1, 1, '{}', '{}', ${SNAPSHOT_VALUES})`,
       ],
-      "42501",
+      // Since 0006 (story 9.5) portfolio_api holds INSERT on revisions.
+      "23505 published_revision_item_id_revision_no_key",
       "23505 published_revision_item_id_revision_no_key",
       "23505 published_revision_item_id_revision_no_key",
     ],
     [
       "INSERT a revision for a Draft",
       (f) => [
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance) VALUES (${f.draft}, 1, 1, '{}', '{}')`,
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance, ${SNAPSHOT_COLUMNS}) VALUES (${f.draft}, 1, 1, '{}', '{}', ${SNAPSHOT_VALUES})`,
       ],
-      "42501",
+      // Since 0006 only the application keeps the API from this.
+      "ok",
       "ok",
       "ok",
     ],
@@ -952,9 +964,9 @@ describe("check-beyond matrix", () => {
       "replace the live revision by DELETE and re-INSERT in one statement",
       (f) => [
         `WITH gone AS (DELETE FROM published_revision WHERE id = ${f.published.revisionId} RETURNING *)
-         INSERT INTO published_revision (id, item_id, revision_no, schema_version, body, governance, published_at)
+         INSERT INTO published_revision (id, item_id, revision_no, schema_version, body, governance, published_at, ${SNAPSHOT_COLUMNS})
          OVERRIDING SYSTEM VALUE
-         SELECT id, item_id, revision_no, schema_version, '{"title":{"en":"replaced"}}', governance, published_at FROM gone`,
+         SELECT id, item_id, revision_no, schema_version, '{"title":{"en":"replaced"}}', governance, published_at, ${SNAPSHOT_COLUMNS} FROM gone`,
       ],
       "42501",
       "ok",
@@ -966,7 +978,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET live_revision_id = ${f.published.revisionId}, ${BUMP} WHERE id = ${f.unpublished.id}`,
       ],
-      "42501",
+      "23503 content_item_live_revision",
       "23503 content_item_live_revision",
       "23503 content_item_live_revision",
     ],
@@ -975,7 +987,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET live_revision_id = 9223372036854775807, ${BUMP} WHERE id = ${f.unpublished.id}`,
       ],
-      "42501",
+      "23503 content_item_live_revision",
       "23503 content_item_live_revision",
       "23503 content_item_live_revision",
     ],
@@ -984,16 +996,18 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET live_revision_id = ${f.unpublished.revisionId}, first_published_at = NULL, ${BUMP} WHERE id = ${f.unpublished.id}`,
       ],
-      "42501",
-      "23514 content_item_lc2",
-      "23514 content_item_lc2",
+      // 0006: the write-once guard answers before LC-2, for every role.
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
     ],
     [
       "re-point an Unpublished item at its own revision",
       (f) => [
         `UPDATE content_item SET live_revision_id = ${f.unpublished.revisionId}, ${BUMP} WHERE id = ${f.unpublished.id}`,
       ],
-      "42501",
+      // Since 0006 only the application keeps the API from this.
+      "ok",
       "ok",
       "ok",
     ],
@@ -1002,7 +1016,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET live_revision_id = NULL, ${BUMP} WHERE id = ${f.published.id}`,
       ],
-      "42501",
+      "23514 content_item_lc1",
       "23514 content_item_lc1",
       "23514 content_item_lc1",
     ],
@@ -1029,16 +1043,19 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET first_published_at = NULL, ${BUMP} WHERE id = ${f.published.id}`,
       ],
-      "42501",
-      "23514 content_item_lc2",
-      "23514 content_item_lc2",
+      // 0006: the write-once guard answers before LC-2, for every role.
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
     ],
     [
       "set first_published_at on a Draft",
       (f) => [
         `UPDATE content_item SET first_published_at = now(), ${BUMP} WHERE id = ${f.draft}`,
       ],
-      "42501",
+      // Setting it from NULL stays allowed (a first Publish); since 0006
+      // only the application keeps the API from doing it alone.
+      "ok",
       "ok",
       "ok",
     ],
@@ -1056,9 +1073,10 @@ describe("check-beyond matrix", () => {
       (f) => [
         `UPDATE content_item SET first_published_at = NULL, ${BUMP} WHERE id = ${f.unpublished.id}`,
       ],
-      "42501",
-      "ok",
-      "ok",
+      // Tightened by 0006: refused for every role.
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
+      "23514 content_item_first_published_at_write_once",
     ],
     [
       "DELETE a live item",
@@ -1142,7 +1160,8 @@ describe("check-beyond matrix", () => {
       (f) => [
         `INSERT INTO slug_registry (type, slug, item_id) VALUES ('project', 'cb-published', ${f.draft})`,
       ],
-      "42501",
+      // Since 0006 portfolio_api holds INSERT on slug rows.
+      "23505 slug_registry_pkey",
       "23505 slug_registry_pkey",
       "23505 slug_registry_pkey",
     ],
@@ -1151,7 +1170,8 @@ describe("check-beyond matrix", () => {
       (f) => [
         `INSERT INTO slug_registry (type, slug, item_id) VALUES ('project', 'cb-tombstone', ${f.draft})`,
       ],
-      "42501",
+      // Since 0006 portfolio_api holds INSERT on slug rows.
+      "23505 slug_registry_pkey",
       "23505 slug_registry_pkey",
       "23505 slug_registry_pkey",
     ],

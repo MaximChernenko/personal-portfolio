@@ -31,6 +31,7 @@ export interface ContentItem {
   edit_version: Generated<Int8>;
   first_published_at: Timestamp | null;
   id: Generated<Int8>;
+  live_content_version: Int8 | null;
   live_revision_id: Int8 | null;
   type: string;
   working_body: Json | null;
@@ -51,16 +52,20 @@ export interface Project {
 }
 
 export interface PublishedRevision {
+  available_locales: string[];
   body: Json;
   governance: Json;
   id: Generated<Int8>;
   item_id: Int8;
+  nda_effective_sensitive: boolean;
   published_at: Generated<Timestamp>;
   revision_no: number;
   schema_version: number;
+  slug: string;
 }
 
 export interface SiteState {
+  content_version: Generated<Int8>;
   db_epoch: Generated<string>;
   singleton: Generated<boolean>;
 }

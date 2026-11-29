@@ -1,8 +1,11 @@
 // Schema invariants of migrations 0002 (story 5.2; AD-3, AD-4, AD-5;
 // LC-1..LC-3, R9), 0003 (story 5.3) and 0005 (story 5.7), on real
 // PostgreSQL. The API role's privileges (column-level INSERT on content_item,
-// column-level UPDATE on the Working Copy, discarded_at and edit_version,
-// nothing on its sequence, SELECT only on the 0004 tables), the site_state
+// column-level UPDATE on the Working Copy, discarded_at and edit_version, and
+// since 0006 (story 9.5) on the live pointer, first_published_at and
+// live_content_version; nothing on its sequence; SELECT only, at table level,
+// on the 0004 tables, whose 0006 column grants
+// publish-schema.integration.test.ts covers), the site_state
 // singleton, the STORED Content State that no one can write, the Working Copy
 // and lifecycle checks, the Discard marker's check, the subtype link, and the
 // trigger that lets every UPDATE raise edit_version by exactly 1, for every
@@ -97,7 +100,7 @@ describe("portfolio_api privileges", () => {
     );
   });
 
-  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy, discarded_at and edit_version only", async () => {
+  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy, discarded_at, edit_version and (0006) the Publish columns only", async () => {
     const { rows } = await query<{
       column: string;
       insert: boolean;
@@ -123,6 +126,9 @@ describe("portfolio_api privileges", () => {
     expect(rows.filter((row) => row.update).map((row) => row.column)).toEqual([
       "discarded_at",
       "edit_version",
+      "first_published_at",
+      "live_content_version",
+      "live_revision_id",
       "working_body",
       "working_governance",
       "working_saved_at",
@@ -149,11 +155,11 @@ describe("portfolio_api privileges", () => {
       `INSERT INTO content_item (type, edit_version, ${W_COLUMNS}) VALUES ('project', 5, ${W_VALUES})`,
       `INSERT INTO content_item (type, live_revision_id, ${W_COLUMNS}) VALUES ('project', NULL, ${W_VALUES})`,
       `INSERT INTO content_item (id, type, ${W_COLUMNS}) OVERRIDING SYSTEM VALUE VALUES (9223372036854775807, 'project', ${W_VALUES})`,
+      `INSERT INTO content_item (type, live_content_version, ${W_COLUMNS}) VALUES ('project', 1, ${W_VALUES})`,
       // Each UPDATE carries the bump, so the missing privilege, not the
-      // 0003 trigger, is what refuses it.
-      `UPDATE content_item SET first_published_at = now(), ${BUMP} WHERE id = ${id}`,
+      // 0003 trigger, is what refuses it. first_published_at, live_revision_id
+      // and live_content_version are updatable since 0006 (story 9.5).
       `UPDATE content_item SET type = 'project', ${BUMP} WHERE id = ${id}`,
-      `UPDATE content_item SET live_revision_id = NULL, ${BUMP} WHERE id = ${id}`,
       "SELECT nextval('content_item_id_seq')",
     ];
     for (const sql of refused) {
@@ -335,7 +341,8 @@ describe("edit_version step (0003)", () => {
               has_function_privilege($1, p.oid, 'EXECUTE') AS "apiExecute",
               has_function_privilege('public', p.oid, 'EXECUTE') AS "publicExecute"
          FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
-        WHERE t.tgrelid = 'public.content_item'::regclass AND NOT t.tgisinternal`,
+        WHERE t.tgrelid = 'public.content_item'::regclass AND NOT t.tgisinternal
+        ORDER BY t.tgname`,
       [API_ROLE],
     );
     expect(rows).toEqual([
@@ -346,6 +353,19 @@ describe("edit_version step (0003)", () => {
         onUpdate: true,
         updateOnly: true,
         function: "content_item_edit_version_step",
+        securityDefiner: false,
+        apiExecute: false,
+        publicExecute: false,
+      },
+      // 0006 (story 9.5): fires after the step, by name order, and writes
+      // nothing; publish-schema.integration.test.ts covers it.
+      {
+        enabled: "A",
+        forEachRow: true,
+        before: true,
+        onUpdate: true,
+        updateOnly: true,
+        function: "content_item_first_published_at_write_once",
         securityDefiner: false,
         apiExecute: false,
         publicExecute: false,

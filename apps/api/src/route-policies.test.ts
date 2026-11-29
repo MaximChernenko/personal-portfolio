@@ -32,6 +32,7 @@ const TEST_PUBLIC = [
   "HEAD /__test/api/projects/:id",
   "PUT /__test/api/projects/:id",
   "POST /__test/api/projects/:id/discard",
+  "POST /__test/api/projects/:id/publish",
   "GET /__test/public/items/:id",
   "HEAD /__test/public/items/:id",
   "POST /__test/public/validate",
@@ -144,6 +145,7 @@ describe("route enumeration (AC6)", () => {
       "HEAD /api/projects/:id owner",
       "PUT /api/projects/:id owner",
       "POST /api/projects/:id/discard owner",
+      "POST /api/projects/:id/publish owner",
     ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
     await app.close();
@@ -176,10 +178,10 @@ describe("route enumeration (AC6)", () => {
     await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
     expect(database.pool.totalCount).toBe(0);
     // The loop above really covered protected routes: the five owner and
-    // export probes and the seven production Project routes.
+    // export probes and the eight production Project routes.
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(12);
+    ).toHaveLength(13);
     await app.close();
   });
 });

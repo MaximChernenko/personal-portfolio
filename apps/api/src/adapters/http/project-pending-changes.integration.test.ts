@@ -295,7 +295,7 @@ function expectProblem(response: LightMyRequestResponse, code: ProblemCode) {
 
 async function expectStale(
   response: LightMyRequestResponse,
-  reason: "saved_elsewhere" | "restored",
+  reason: "saved_elsewhere" | "restored" | "published",
   id: string,
 ) {
   expectProblem(response, "precondition_failed");
@@ -404,8 +404,10 @@ describe("read", () => {
     const [revision] = (
       await query<{ id: string }>(
         migrator(),
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         SELECT item_id, 2, 99, body, governance FROM published_revision WHERE id = $1
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance,
+                                         available_locales, nda_effective_sensitive, slug)
+         SELECT item_id, 2, 99, body, governance, available_locales, nda_effective_sensitive, slug
+           FROM published_revision WHERE id = $1
          RETURNING id`,
         [revisionId],
       )
@@ -556,8 +558,9 @@ describe("a stale ETag", () => {
     const [newer] = (
       await query<{ published_at: Date }>(
         migrator(),
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         VALUES ($1, 2, 1, $2, $3)
+        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance,
+                                         available_locales, nda_effective_sensitive, slug)
+         SELECT $1, 2, 1, $2, $3, '{en}', false, slug FROM slug_registry WHERE item_id = $1
          RETURNING published_at`,
         [id, JSON.stringify(PENDING.body), JSON.stringify(PENDING.governance)],
       )
@@ -578,14 +581,13 @@ describe("a stale ETag", () => {
     const before = await stored(id);
     const stale = `"${await dbEpoch()}.${Number(editVersion) - 1}"`;
     expect(
-      (await expectStale(await save(id, stale, EDIT), "saved_elsewhere", id))
-        .savedAt,
+      (await expectStale(await save(id, stale, EDIT), "published", id)).savedAt,
     ).toBe(first.published_at.toISOString());
     expect(await stored(id)).toEqual(before);
   });
 
   it.each(STATES)(
-    "answers 412 saved_elsewhere on a seeded %s item with the time its current content was produced, writing nothing",
+    "answers 412 by the latest change on a seeded %s item with the time its current content was produced, writing nothing",
     async (state) => {
       const seeded = await seed(state);
       const { id } = seeded;
@@ -598,12 +600,13 @@ describe("a stale ETag", () => {
       const live = await liveSnapshot();
       // The previous version's ETag.
       const stale = `"${await dbEpoch()}.${Number(editVersion) - 1}"`;
+      // Published has no Working Copy: its latest change was a Publish
+      // (story 9.5), and its content dates from its live revision.
       const problem = await expectStale(
         await save(id, stale, EDIT),
-        "saved_elsewhere",
+        state === "published" ? "published" : "saved_elsewhere",
         id,
       );
-      // Published has no Working Copy: its content dates from its live revision.
       expect(problem.savedAt).toBe(
         state === "published"
           ? (await liveRevision(id)).published_at.toISOString()
@@ -651,7 +654,7 @@ describe("a stale ETag", () => {
     } as typeof original);
     const response = await save(id, `"${await dbEpoch()}.1"`, EDIT);
     vi.restoreAllMocks();
-    await expectStale(response, "saved_elsewhere", id);
+    await expectStale(response, "published", id);
     const control = statements
       .filter((text) =>
         /^\s*(begin|start transaction|commit|rollback)\b/i.test(text),
@@ -662,6 +665,44 @@ describe("a stale ETag", () => {
 });
 
 describe("a live pointer moved while a stale Save waits on the row lock", () => {
+  /**
+   * A Publish's writes, as the admin in `client`'s open transaction: revision
+   * `revisionNo` from the item's Working Copy with the item's registered
+   * slug, content_version raised, the pointer moved, first_published_at kept
+   * or set, the Working Copy cleared.
+   */
+  async function publishAsAdmin(
+    client: pg.Client,
+    id: string,
+    revisionNo: number,
+  ): Promise<void> {
+    const revision = await client.query<{ id: string }>(
+      `INSERT INTO published_revision
+         (item_id, revision_no, schema_version, body, governance,
+          available_locales, nda_effective_sensitive, slug)
+       SELECT i.id, $2, i.working_schema_version, i.working_body, i.working_governance,
+              '{en}', false, s.slug
+         FROM content_item i JOIN slug_registry s ON s.item_id = i.id
+        WHERE i.id = $1
+       RETURNING id`,
+      [id, revisionNo],
+    );
+    const site = await client.query<{ content_version: string }>(
+      `UPDATE site_state SET content_version = content_version + 1
+       RETURNING content_version`,
+    );
+    await client.query(
+      `UPDATE content_item
+          SET live_revision_id = $2, live_content_version = $3,
+              first_published_at = coalesce(first_published_at, statement_timestamp()),
+              working_body = NULL, working_governance = NULL,
+              working_schema_version = NULL, working_saved_at = NULL,
+              edit_version = edit_version + 1
+        WHERE id = $1`,
+      [id, revision.rows[0].id, site.rows[0].content_version],
+    );
+  }
+
   /**
    * Runs `change` in a superuser transaction that keeps the item's row lock,
    * sends a Save with `etag` while it is open, waits until that Save waits on
@@ -692,30 +733,15 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
     }
   }
 
-  it("answers 412 saved_elsewhere with the new revision's published_at when a Pending item is republished, writing nothing", async () => {
+  it("answers 412 published with the new revision's published_at when a Pending item is republished, writing nothing", async () => {
     const { id, revisionId } = await seed("published_with_pending_changes");
     // Revision 2 (PENDING) then differs from revision 1 (LIVE).
     const editVersion = await rewriteWorkingCopy(id);
     const etag = (await read(id)).headers.etag as string;
     const response = await saveDuring(id, etag, async (client) => {
-      // Publish (story 9.5) as the admin: revision 2 from the Working Copy,
-      // made live, Working Copy cleared.
-      const revision = await client.query<{ id: string }>(
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         SELECT id, 2, working_schema_version, working_body, working_governance
-           FROM content_item WHERE id = $1
-         RETURNING id`,
-        [id],
-      );
-      await client.query(
-        `UPDATE content_item
-            SET live_revision_id = $2,
-                working_body = NULL, working_governance = NULL,
-                working_schema_version = NULL, working_saved_at = NULL,
-                edit_version = edit_version + 1
-          WHERE id = $1`,
-        [id, revision.rows[0].id],
-      );
+      // A Publish's writes (story 9.5) as the admin: revision 2 from the
+      // Working Copy, made live, Working Copy cleared.
+      await publishAsAdmin(client, id, 2);
     });
     const after = await stored(id);
     const live = await liveRevision(id);
@@ -726,7 +752,7 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
     expect(live.published_at.getTime()).toBeGreaterThan(
       first.published_at.getTime(),
     );
-    expect((await expectStale(response, "saved_elsewhere", id)).savedAt).toBe(
+    expect((await expectStale(response, "published", id)).savedAt).toBe(
       live.published_at.toISOString(),
     );
     // Exactly the admin's commit: republished, no Working Copy, one step up.
@@ -745,7 +771,7 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
     });
   });
 
-  it("answers 412 saved_elsewhere with the first revision's published_at when a Draft is first published, writing nothing", async () => {
+  it("answers 412 published with the first revision's published_at when a Draft is first published, writing nothing", async () => {
     const created = await app.inject({
       method: "POST",
       url: PROJECTS,
@@ -756,26 +782,16 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
     const etag = created.headers.etag as string;
     expect(etag).toBe(`"${await dbEpoch()}.1"`);
     const response = await saveDuring(id, etag, async (client) => {
-      // First Publish as the admin: revision 1 from the Working Copy, made
-      // live, first published, Working Copy cleared.
-      const revision = await client.query<{ id: string }>(
-        `INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance)
-         SELECT id, 1, working_schema_version, working_body, working_governance
-           FROM content_item WHERE id = $1
-         RETURNING id`,
+      // A first Publish's writes as the admin: revision 1 from the Working
+      // Copy, made live, first published, Working Copy cleared.
+      await client.query(
+        `INSERT INTO slug_registry (type, slug, item_id)
+         VALUES ('project', 'first-' || $1::text, $1::bigint)`,
         [id],
       );
-      await client.query(
-        `UPDATE content_item
-            SET live_revision_id = $2, first_published_at = statement_timestamp(),
-                working_body = NULL, working_governance = NULL,
-                working_schema_version = NULL, working_saved_at = NULL,
-                edit_version = edit_version + 1
-          WHERE id = $1`,
-        [id, revision.rows[0].id],
-      );
+      await publishAsAdmin(client, id, 1);
     });
-    expect((await expectStale(response, "saved_elsewhere", id)).savedAt).toBe(
+    expect((await expectStale(response, "published", id)).savedAt).toBe(
       (await liveRevision(id)).published_at.toISOString(),
     );
     expect(await stored(id)).toMatchObject({
