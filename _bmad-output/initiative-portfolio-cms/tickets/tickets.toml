@@ -84,7 +84,7 @@ description = "apps/cms (Dark, English) lists Projects with Content State and pl
 covers = ["R25", "R26", "R27", "R28", "R29", "R31", "R35", "R57", "R58"]
 milestone = "MVP"
 gates = ["SP-6 (permanent parity suite)"]
-after = [{ epic = 5, needs = "the lifecycle API and ETag contract" }, { epic = 6, needs = "public-ui Project components" }, { epic = 7, needs = "a real Owner session; screens before this use contract-typed mocks only" }, { epic = 1, needs = "render-model v1 and the UX-H4/H6/H8/H9 handoffs (1.6, 1.10)" }, { epic = 4, needs = "the CMS-origin forward and staging (4.7, 4.5)" }]
+after = [{ epic = 5, needs = "the lifecycle API and ETag contract" }, { epic = 6, needs = "public-ui Project components" }, { epic = 7, needs = "a real Owner session; screens before this use contract-typed mocks only" }, { epic = 1, needs = "render-model v1 and the UX-H4/H6/H8/H9 handoffs (1.6, 1.10)" }, { epic = 4, needs = "the CMS-origin forward and staging (4.7, 4.5)" }, { epic = 9, needs = "the Publish transaction's revision snapshot (slug, available Locales) and real Publish (9.5), for 8.7 only" }]
 
 [[epic]]
 id = 9
