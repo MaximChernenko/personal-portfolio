@@ -943,3 +943,28 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - the current grants and the documented residual API-role write exposure are accepted; hardening stays deferred to later live-state writer stories and before Launch, with no `SECURITY DEFINER` function or extra constraint now.
 
   Final approval on 2026-11-29: the corrected NDA rule, both regression tests, the mutation verification and the PostgreSQL 17 and 18 results are accepted, and the commit split and PR are authorized. Merge waits for a separate Owner approval; the story stays `built`. Owner effort hours: not reported.
+
+### 2026-11-29: Completion
+
+- **Owner**: authorized marking Story 9.5 `done` on the recorded evidence:
+  - **PR #40** merged as `af1fb10` on 2026-11-29 (21:03:56 UTC), pinned to head `16a3a44`. It has three commits:
+    - the Story 6.9 / Epic 6 closure (`6ebad96`);
+    - the 9.5 refinement (`9388b72`);
+    - the implementation (`16a3a44`).
+  - **CI:** all seven jobs were successful on the PR (run `46309253216`) and on `main` (run `46310008592`). Integration: 441 passed on PostgreSQL 18 and on 17 in both runs.
+  - **Browser and accessibility job:** 275 tests on 2 workers, with runner variance noted.
+
+    | Run    | Job   | Test step |
+    | ------ | ----- | --------- |
+    | PR     | 3m49s | 141 s     |
+    | `main` | 4m24s | 165 s     |
+
+  - **Locally:** integration 441 on PostgreSQL 18.6 and 17.12, `db:types` byte-identical on both, and 10 mutation checks, all caught.
+  - **Reviews:** the bmad-build quick lens and the independent high-risk pass (10 findings: 5 patched, 1 deferred, 2 rejected, 2 settled by the Owner), then the Owner's independent source-code review. All are recorded in the plan.
+  - `main` has no branch protection, so no protection property is claimed. The merged branch is deleted, and the local PostgreSQL test containers are stopped.
+  - **Preserved:**
+    - D1–D8, P1–P3, C1–C7 and the Owner review decisions, including the corrected fail-closed NDA rule;
+    - the accepted database-permission limitation;
+    - the database hardening deferred to later live-state writer stories and before Launch, with no `SECURITY DEFINER` function, extra constraint or architecture change.
+  - **Not claimed:** staging publication (9.13), the CMS flow (9.12) and the export (9.6).
+- The closure rides in the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.

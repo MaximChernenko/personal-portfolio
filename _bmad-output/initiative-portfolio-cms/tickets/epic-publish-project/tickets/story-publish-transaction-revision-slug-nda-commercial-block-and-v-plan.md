@@ -3,7 +3,7 @@ title: 'Story 9.5: Publish transaction (revision, slug, NDA/Commercial block, ve
 type: 'feature'
 ticket: '5'
 created: '2026-11-29'
-status: 'built'
+status: 'done'
 baseline_revision: '362dfced478fe2bcbe1f424593f5ff26ed33b0d4'
 route: 'full'
 route_source: 'auto'
@@ -231,39 +231,144 @@ context:
 
 ## Owner Learning Summary
 
-*AI-generated learning material (Definition of Done, Owner Learning Summary). It explains; it does not need approval.*
+*AI-generated learning material (Definition of Done, Owner Learning Summary). It is not Owner-authored and never blocks `done`. It is written for an experienced frontend engineer learning backend development, so each mechanism is tied to a frontend idea you already know where one exists.*
 
-**1. What was implemented.** `POST /api/projects/:id/publish` (owner-only; 401 in production until authentication exists). It turns the saved Working Copy into a new immutable published revision in one PostgreSQL transaction. The pieces:
-- migration `0006` adds the columns, guards and grants Publish needs;
-- `packages/contracts` gets the one `slugify` rule and the `nda_publish_blocked` problem code;
-- `src/domain/nda.ts` holds the one NDA rule;
-- `src/application/projects.ts` holds the transaction (`publishProject`);
-- the HTTP adapter maps its outcomes to responses.
+### 1. What was implemented
 
-**2. How it works.** The transaction is a fixed sequence, and every step either continues or throws, which rolls back everything:
-1. Lock the item row (`SELECT … FOR UPDATE`) and compare the ETag. A stale ETag is a 412 whose reason names the latest change (`saved_elsewhere`, `discarded`, now also `published`).
-2. Under that lock, read the Working Copy. Reading it *after* the lock matters: a Save that committed while this Publish waited is what gets checked, never an older copy from the request.
-3. Run the publish tier (422), then the NDA rule on the Working Copy and on the current live revision (409 `nda_publish_blocked`).
-4. Reserve the slug: `INSERT INTO slug_registry … ON CONFLICT (type, slug) DO NOTHING RETURNING slug`, for `title`, `title-2`, `title-3`, … until a row comes back.
-5. Insert the revision with `INSERT … SELECT` from the locked item row, so the stored JSON is copied inside PostgreSQL rather than round-tripped through JavaScript.
-6. `UPDATE site_state SET content_version = content_version + 1 RETURNING content_version`, then one `UPDATE` of the item that moves the live pointer, stores that version as `live_content_version`, clears the Working Copy and bumps `edit_version`.
+`POST /api/projects/:id/publish` turns a Project's saved Working Copy into a new, immutable published revision. Production answers it 401 until authentication exists (epic 7). The work sits in five places, each with one responsibility:
 
-Example: two drafts both titled "Portfolio CMS" are published at the same moment. A inserts `portfolio-cms` first but has not committed. B's insert of the same key *waits* for A (a unique index entry that another open transaction wrote). When A commits, B's `ON CONFLICT DO NOTHING` returns no row, so B tries `portfolio-cms-2` in the same transaction. If A had rolled back instead, B's insert would have succeeded. No `SELECT` ever decides whether a slug is free; the primary key does.
+| Module | Responsibility |
+|---|---|
+| `apps/api/migrations/0006_project_publish.sql` | the schema: new columns, CHECK constraints, two guard triggers, column-level grants |
+| `apps/api/src/application/projects.ts` (`publishProject`) | the transaction: every read, check and write, in a fixed order |
+| `apps/api/src/domain/nda.ts` (`effectiveSensitivity`) | the one NDA rule, framework-free |
+| `packages/contracts/src/routes.ts` (`slugify`, `slugCandidate`) | the one slug rule, shared with future consumers |
+| `apps/api/src/adapters/http/projects.ts` (`publish`) | HTTP: 404 and 428 before any connection, then a switch from outcome to status code |
 
-**3. Why this approach.**
-- *One transaction plus two version numbers is enough for the site to follow later.* `content_version` is a single global counter, raised by exactly 1 per Publish in one atomic statement. Because every Publish updates the same `site_state` row last, concurrent Publishes queue on that row, and each re-reads the committed value when its turn comes, so none is lost (the C5 test proves the values are distinct and gap-free). Each item records the version it went live at (`live_content_version`). Later, the export (9.6) can say "the desired content version is N", and a build that deployed version M < N knows it is behind, with no event log needed.
-- *Why `site_state` is locked last.* Waits can only form a cycle if two transactions each hold something the other wants. A Publish waits on a slug only before it has touched `site_state`, and once it holds `site_state` it waits for nothing else. So Publishes cannot deadlock each other. Save and Discard never touch `site_state`, so they cannot either. Any other cycle (an outside session, for example) is detected by PostgreSQL and answered as `503 lock_timeout`.
-- *The database guards what must never happen; the application guards what must happen.* "Never decrease `content_version`" and "never change `first_published_at` once set" are triggers, for every role. "Exactly +1 per Publish" is application code proven by tests, because a database restore (AD-21) legitimately needs to jump the counter.
-- *The NDA block stays fail-closed.* It runs inside the transaction on data read under the lock. It checks both the Working Copy and the current live revision, so a sensitive live page is never replaced by a "Personal" one without review. It answers with a bare problem and no content. The rule lives in one function, and a Project is non-sensitive only when its Evidence Label is exactly `personal` and its NDA flag is absent or `false`: a missing or unknown label blocks (Owner review). A Working Copy without a label never reaches the rule, because the publish tier answers 422 first.
+### 2. How it works, mechanism by mechanism
 
-**4. Important details and pitfalls.**
-- Column grants cannot restrict *values*. Since `0006` the API role could technically re-point a live pointer or insert a revision outside Publish. Only the application prevents that (recorded in `deferred-work.md`).
-- The write-once trigger fires before CHECK constraints, so some older tests now see its error instead of LC-2's.
-- PostgreSQL fires `BEFORE` triggers in name order. The new trigger's name sorts after the `edit_version` step and writes nothing, so the step's guarantee holds.
-- A title with no Latin letters or digits gets the slug `project` (Owner D4). Cyrillic letters are separators, not transliterated.
-- The migration refuses a database that already holds revisions instead of inventing snapshot values. No environment has any today.
+**a. Transaction atomicity and rollback.** Publish makes up to four writes: a slug registry row, a revision row, the `site_state` counter and the item row. Either all of them happen or none does. `db.transaction().execute(async (trx) => …)` (Kysely) sends `BEGIN`, runs the callback, and sends `COMMIT` if it returns or `ROLLBACK` if it throws. Every rejection therefore *throws* a private `RejectedWrite` carrying the outcome (412, 409, 422 or the NDA 409). The outer function catches it after the rollback and returns the outcome. An unexpected error (a PostgreSQL error, a forced failure) is not caught, so it rolls back too and becomes a 500, or a 503 for a lock timeout.
+- *Frontend analogy:* an optimistic update with a rollback snapshot, except the database does the rollback for you, and no other user ever sees the half-done state.
+- *Why it's necessary:* without one transaction, a crash between "insert revision" and "move live pointer" would leave an orphan revision and a consumed `content_version`. The site would chase a version that no item claims.
+- *Proven by:* the C4 test installs a test-only trigger that raises at the *last* write (the live-pointer UPDATE). It asserts that all four writes ran in order (`insert into slug_registry`, `insert into published_revision`, `update site_state`, `update content_item`) and that the whole database snapshot afterwards is byte-identical to before.
 
-**5. Verification.** The fast gates, Playwright (275), the unit tests (1,255 on the final tree) and the integration suite (441 on PostgreSQL 18.6 and on 17.12 on the final tree) all pass locally. The integration suite includes one test per failure path, deterministic races synchronized on observed lock waits, a rollback test that forces a failure after every earlier write, a 160-step random model check, the migration under a waiting Save,, 7 mutation checks at implementation and 3 after review. The bmad-build review and the independent high-risk review both ran, and the Owner reviewed the implementation independently (see Review Triage Log and Owner Technical Review). Still to come: remote CI and the Owner's `done` authorization. No staging verification belongs to this story (9.13's).
+**b. Row-level locking and lock ordering.** Two Publishes of the *same* item must not both read the same Working Copy and both write a revision. `lockForWrite` runs `SELECT … FROM content_item … FOR UPDATE`, which holds that row's lock until commit. A second writer, whether Save, Discard or Publish, blocks on that line. When it wakes it re-reads the committed row, so it sees the new `edit_version` and answers 412. `SET LOCAL lock_timeout = '2s'` bounds the wait: PostgreSQL raises `55P03`, which the API maps to `503 lock_timeout`.
+- *Lock ordering* is the deadlock rule. A deadlock needs two transactions that each hold a lock the other wants. Publish always takes its locks in the same order: item row, then slug registry key, then the `site_state` row last.
+  - A Publish waiting on a slug has not touched `site_state` yet.
+  - One that holds `site_state` waits for nothing more.
+  - Save and Discard take one item row and never touch `site_state`.
+  - So none of them can form a cycle.
+- C6 is deliberately modest: any *other* cycle, for example with a manual SQL session, is still detected by PostgreSQL (`40P01`) and answered as 503.
+- *Frontend analogy:* two async effects that both `await` two mutexes. Acquire them in different orders and they can hang forever.
+
+**c. Concurrent slug reservation with `ON CONFLICT DO NOTHING`.** The obvious code is a race:
+
+```sql
+SELECT 1 FROM slug_registry WHERE slug = 'portfolio-cms';  -- both see "free"
+INSERT INTO slug_registry … 'portfolio-cms';               -- one wins, one gets 23505 → 500
+```
+
+Instead, Publish asks the primary key directly: `INSERT … VALUES ('project', 'portfolio-cms', id) ON CONFLICT (type, slug) DO NOTHING RETURNING slug`. A returned row means "reserved"; no row means "taken, try `portfolio-cms-2`". The useful part is what happens when another transaction has inserted the same key but **not yet committed**: the second insert *waits* for it.
+- If the first commits, `DO NOTHING` returns no row and the loop tries the next candidate in the same transaction.
+- If the first rolls back, the insert succeeds.
+
+Example from the tests: A and B both publish "Same title"; A gets `same-title-N` and B gets `same-title-N-2`. The mutation check replaced this with check-then-insert, and the concurrent tests then failed with 500s.
+- *Why the primary key and not the application:* only the index is shared truth across connections. Any JavaScript check runs on a stale snapshot.
+
+**d. Atomic global version increments and lost updates.** `site_state.content_version` is one global counter, raised once per Publish. It tells the export and the site "the desired content version is N". The bug to avoid is the classic lost update: two transactions `SELECT content_version` (both read 41), each computes 42 in JavaScript, and both write 42.
+- Publish uses one statement instead: `UPDATE site_state SET content_version = content_version + 1 RETURNING content_version` (C1). The UPDATE takes the row lock. Under READ COMMITTED, a second UPDATE that waited on that lock *re-evaluates `content_version + 1` against the newly committed row*, so it writes 43.
+- The returned value is stored on the item as `live_content_version`: "this item's live revision went live at version 43".
+- *Frontend analogy:* exactly `setCount(count + 1)` (stale closure, lost increments) versus `setCount((c) => c + 1)` (functional update against the latest state).
+- *Proven by:* the C5 test queues four Publishes of different items on a held `site_state` lock and releases it. The versions come out as exactly `start + 1 … start + 4`, distinct and gap-free, each matching its item.
+
+**e. Immutable published revisions.** A published revision is never edited. A republish *inserts* revision n + 1 and moves the item's pointer.
+- Three layers enforce it:
+  - a 0004 trigger refuses any UPDATE or DELETE of a revision, for every role;
+  - `portfolio_api` has no UPDATE or DELETE grant on revisions;
+  - the code only ever inserts.
+- The insert is `INSERT … SELECT` from the *locked item row*, so the stored JSON is copied inside PostgreSQL and never round-tripped through JavaScript, where key order or number formatting could drift. The revision is byte-identical to the persisted Working Copy.
+- `revision_no = max + 1` is safe because the item row lock serializes Publishes of one item. `UNIQUE (item_id, revision_no)` is the backstop.
+- *Why it matters:* the site build, rollback and the future export read history by version. Mutable history makes "what was live at version 43?" unanswerable. The tests compare an md5 of every earlier revision row before and after a republish.
+
+**f. Optimistic concurrency with ETags.** The editor never holds a lock while the Owner thinks. Instead, Read returns `ETag: "<db_epoch>.<edit_version>"`, and every write must send it back as `If-Match`.
+- A missing or weak ETag is `428`.
+- A stale one is `412` with a `reason`:
+  - `restored` when `db_epoch` differs (the database was restored);
+  - otherwise the item's latest change: `saved_elsewhere`, `discarded`, or now `published`;
+  - plus `savedAt` and the current ETag, so the CMS can tell the Owner what happened.
+- `edit_version` rises by exactly 1 on every item UPDATE, enforced by the 0003 trigger, so the ETag is a precise version.
+- *Frontend analogy:* the `version` field on a form you reload before saving, or a compare-and-swap. Pessimistic locking (the row lock) protects the milliseconds inside the transaction; optimistic locking (the ETag) protects the minutes between reading the page and pressing Publish.
+- Example (criterion 10): tab A holds ETag `.5`, and tab B publishes, which makes it `.6`. Tab A's Save, Discard or Publish all answer `412 published` and write nothing.
+
+**g. Database constraints versus application rules.** The rule of thumb used here: the database guards what must *never* happen, for every role, forever; the application guards the *business process*.
+- **Database:**
+  - `content_version` never decreases (trigger);
+  - `first_published_at` is write-once (trigger);
+  - a live item has a `live_content_version` (CHECK);
+  - slug format and length (CHECK, in the `C` collation so `[a-z]` means ASCII);
+  - `available_locales` is one of `{en}`, `{uk}`, `{en,uk}`;
+  - column-level grants.
+- **Application:** "exactly +1 per Publish", readiness, the NDA block and the slug derivation.
+- *Why "+1" is not a database rule (D5):* AD-21's post-restore step must be able to raise `content_version` by more than 1, and rotating `db_epoch` updates `site_state` without changing it. A stricter trigger would have blocked disaster recovery.
+- *The accepted limit:* column grants restrict *which columns* a role may write, never *which values*. Since 0006, `portfolio_api` could, in principle, write live state outside Publish, for example re-pointing an item at an older revision or raising `content_version` without a Publish. Only the application prevents that. The Owner accepted this, and hardening stays deferred to the later live-state writer stories and before Launch (`deferred-work.md`, Story 9.5).
+
+**h. Fail-closed NDA validation.** `effectiveSensitivity(governance)` returns *sensitive* unless the Evidence Label is exactly `"personal"` **and** `ndaSensitive` is absent or `false`. It is an allowlist, not a denylist:
+- An absent label blocks. This was the Owner's correction: the first version let it through.
+- So do `"Commercial"` (wrong case), `"client"`, and a flag of `"true"` or `1`.
+- It runs on the Working Copy *and* on the current live revision. The live revision's governance is stored JSON that is never re-validated, so it could only be wrong through out-of-band data, which is exactly the case fail-closed exists for.
+- Order matters: a Working Copy with no label fails the publish tier first (`422` naming `governance.evidenceLabel`), so the Owner gets an actionable field error rather than an opaque block. A *live revision* with no label answers `409 nda_publish_blocked`, whose body is the bare problem with no content.
+- *Frontend analogy:* a permission check that defaults to "denied" when the role field is missing, rather than rendering the admin panel because `role !== "viewer"`.
+
+**i. Deterministic concurrency testing and mutation testing.**
+- **No sleeps.** A race test needs request B to be *provably waiting* before the lock holder lets go. A `setTimeout(100)` only makes that likely.
+  - The tests open a superuser session that holds the lock (`SELECT … FOR UPDATE`) and fire the API requests.
+  - `lockWaiters(n)` polls `pg_stat_activity` every 10 ms until n `portfolio_api` sessions show `wait_event_type = 'Lock'`. It fails after 5 s with the count it saw (C7).
+  - `slugWaiters` goes further: the wait must be on a `transactionid` (another transaction's uncommitted slug), and `pg_blocking_pids` must name another API session. That proves B waits on A's *reservation*, not on the superuser.
+  - *Frontend analogy:* `await waitFor(() => expect(…))` instead of `await sleep(100)`, but polling the database's own view of who waits on whom.
+- **A random model check.** Four fixed seeds of a small PRNG drive 40 random Save, Discard, Publish, Read and reload steps across two tabs. Every response is compared with a tiny in-memory model, and the final revisions must equal the Working Copies that were published. A failure names its seed and step, so it replays exactly.
+- **Mutation testing.** A test suite is only evidence if it fails when the guarantee is removed. Each guard was deliberately broken in a scratch copy, the named tests were run, and the source was restored byte for byte. All 10 mutations were caught. Examples:
+  - dropping the write-once trigger failed 6 tests;
+  - check-then-insert slug reservation produced 500s in the race tests;
+  - locking `published_revision` before `content_item` in 0006 deadlocked (`40P01`) the "migration runs while a Save and a Discard wait" test;
+  - reverting the NDA rule failed the new "live revision without a label" regression test.
+
+### 3. Why this approach
+
+- **READ COMMITTED plus explicit locks, as Save and Discard already do.** The rows that matter are locked explicitly (the item row, the slug key, the `site_state` row). Each statement sees freshly committed data. The global counter is safe because it is a single atomic UPDATE.
+  - The general trade-off: SERIALIZABLE would detect conflicts too, but by failing transactions that must then be retried. Here the plan reused one proven pattern, and a conflict becomes an informative 412, not a retry loop.
+- **Primary key as the arbiter, no foreign key from revision to slug** (P3). The tests prove the revision's slug equals the registry's. A foreign key would need a type column or a new unique key for no extra guarantee.
+- **No `SECURITY DEFINER` function, no extra constraints now** (Owner decision 4). Grants plus application rules are enough for an owner-only API that answers 401 in production. Hardening is revisited with the next live-state writers.
+- **One rule per concern** (`slugify`, `effectiveSensitivity`): each lives in exactly one place, so the CMS, the export and future content types cannot drift.
+
+### 4. Important details, limits and pitfalls
+
+- **Residual API-role writes.** See 2g. Accepted and deferred, not fixed.
+- **Trigger name order.** PostgreSQL fires BEFORE triggers alphabetically. `content_item_first_published_at_write_once` sorts after `content_item_edit_version_step` and writes nothing, so the `edit_version` rule still holds. A future trigger must follow the same rule.
+- **Triggers run before CHECKs.** That is why clearing `first_published_at` on a live item now reports the write-once trigger, not LC-2.
+- **The migration refuses existing revisions** (`55000`) rather than inventing snapshot values. Every environment has none today.
+- **Timing-dependent tests.** The 503 tests wait the full 2 s `lock_timeout`, like the Save and Discard suites.
+- **Slugs are permanent.** A title with no Latin letters gets `project`, and uppercase fold letters fold like lowercase ones (Owner-approved). Renaming a Project never changes its slug; the Launch Slug field is the planned way to change one.
+- **The test seed** now defaults to an explicit Personal label, because an unlabelled live revision blocks Publish.
+
+### 5. Verification
+
+- **Local, on the final tree:**
+  - format, lint and typecheck pass;
+  - unit tests: 1,255;
+  - integration: 441 on PostgreSQL 18.6 and 441 on 17.12;
+  - `db:types` regeneration is byte-identical on both versions;
+  - the full CI-order gate, including 275 Playwright tests, passed before the backend-only NDA correction.
+- **CI:**
+  - PR run `46309253216` and post-merge `main` run `46310008592`: all seven jobs passed on both;
+  - integration: 441 passed on PostgreSQL 17 and on 18 in each run;
+  - Browser and accessibility: 275 passed; the job took 3m49s on the PR and 4m24s on `main`.
+- **Reviews:**
+  - the bmad-build Quick lens and the independent high-risk pass (10 findings: 5 patched, 1 deferred, 2 rejected, 2 settled by the Owner);
+  - the Owner's independent source-code review, with its 4 decisions.
+- **Not verified here:**
+  - publication on staging, which is 9.13's;
+  - Publish through the real CMS, which is 9.12's;
+  - any branch-protection property: `main` reports `protected: false`.
 
 ## Verification
 
@@ -305,7 +410,7 @@ Final tree (after review patches), 2026-11-29, coordinator run. Nothing staged o
 | `pnpm --filter @portfolio/api db:types` on 18.6 and 17.12 | `database.ts` byte-identical on both |
 | Mutation checks | 7 at implementation (Implementation Notes) + 2 after review (`LOCK TABLE` order → 40P01 in the lock-order test; label rule reverted → NDA live-label test fails); all caught, sources restored |
 
-Status: *implemented*. Not *verified* or *done*: remote CI, the Owner Review and the Owner's authorization (DoD item 9) remain.
+Status at that point: *implemented*. Remote CI, the Owner Review and the Owner's authorization followed; see Owner Technical Review and Completion.
 
 ## Owner Technical Review
 
@@ -349,3 +454,41 @@ Not re-run, by Owner instruction: the browser suite (`test:e2e`) and the unrelat
 All seven closure and refinement files match their pre-build SHA-256 checksums. Nothing is staged.
 
 Status stays `built`. Git flow waits for the Owner's final approval.
+
+## Completion
+
+2026-11-29. **Story 9.5 is `done`, authorized by the Owner** (DoD item 9) on the evidence below.
+
+- **PR #40** (`story/9-5-publish-transaction`): opened 2026-11-29 20:55:47 UTC. Three commits, in the agreed order:
+  1. `6ebad96b231013c6a6daf77fbfb2f493acebece0` `docs(bmad): close story 6.9 and epic 6`: the 4 closure files.
+  2. `9388b72df4f48f0da1807f98525bd6aa0b574c45` `docs(bmad): refine story 9.5 publish transaction`: the ticket, `epic-publish-project.md` and `tickets/tickets.toml`.
+  3. `16a3a44693d4ca9e5524ddc81b9c29c6527d0c1e` `feat: add the project publish transaction`: the implementation, migration, contracts, tests, `README.md`, `deferred-work.md`, this plan and the contribution-log entry.
+
+  Before each commit, the seven closure and refinement files matched their approved SHA-256 checksums, and gitleaks found no leaks.
+- **PR CI run `46309253216`** (`pull_request`, head `16a3a44`): all seven jobs passed.
+  - The jobs: Checks, Tokens, Browser and accessibility, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle, Secret scan.
+  - Integration: 441 passed in 12 files on PostgreSQL 18 and on 17.
+  - The classifier printed `full`. Browser and accessibility: 275 passed; the job took 229 s (3m49s) and the test step 141 s.
+- **Merge:** the Owner approved it.
+  - Before merging, the head `16a3a44`, all seven checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed, and the merge was pinned to that head (`--match-head-commit`).
+  - It merged on 2026-11-29 at 21:03:56 UTC as merge commit `af1fb10bad0ac2c50239499334f24d60edfbeef7`, with subject `feat: merge story 9.5 publish transaction (#40)`.
+  - Its parents are `362dfced478fe2bcbe1f424593f5ff26ed33b0d4` and `16a3a44693d4ca9e5524ddc81b9c29c6527d0c1e`. The merge tree equals the head tree (`28eb36d`).
+- **`main`:** the `push` run `46310008592` on `af1fb10` passed all seven jobs.
+  - Integration: 441 passed on PostgreSQL 18 and on 17.
+  - Browser and accessibility: 275 passed; the job took 264 s (4m24s) and the test step 165 s. The classifier step was skipped on the push, as designed, so the full suite ran.
+  - The job ran 35 s longer than on the PR with the same 275 tests and no failures. That is within the runner variance recorded in Story 6.9.
+- **Local:** `main` equals `origin/main` at `af1fb10`, and the working tree was clean after the merge.
+- **Branch and containers:** every branch commit is in `main`. The branch is deleted locally and on GitHub, and the local PostgreSQL 17 and 18 test containers are stopped.
+- **Branch protection:** `main` reports `protected: false`. No required checks or reviews were enforced, and no protection property is claimed.
+- **Evidence recorded:**
+  - **Local:** integration 441 on PostgreSQL 18.6 and 17.12, and `db:types` byte-identical on both.
+  - **Mutation checks:** 10 in all (7 at implementation, 2 after review, 1 for the NDA correction), each caught by the named tests, with sources restored byte for byte.
+  - **Reviews:** the bmad-build Quick lens and the independent high-risk pass (DoD item 5); 10 findings, triaged in Review Triage Log. Then the Owner's independent source-code review of the implementation bundle and its 4 decisions (Owner Technical Review).
+- **Preserved:**
+  - Owner Decisions D1–D8, P1–P3 and C1–C7, and the Owner Technical Review decisions: case-independent slug folds; a whole word kept at the 100-character limit; the fail-closed NDA rule (only an explicit `personal` label with the flag absent or `false` is non-sensitive; a Working Copy without a label answers 422 first, and a live revision without one answers 409);
+  - the accepted database-permission limitation: since 0006, only the application keeps `portfolio_api` from writing live state outside Publish;
+  - the deferred hardening, for review during later live-state writer stories and before Launch (`deferred-work.md`, Story 9.5). No `SECURITY DEFINER` function, extra constraint or architecture change was added.
+- **Not claimed:** publication on staging (9.13), the CMS Publish flow (9.12), the export (9.6), and any real-host or branch-protection property.
+- **Re-checked 2026-11-29** with `gh pr view 40`, `gh run view 46309253216`, `gh run view 46310008592`, `gh api …/branches/main`, `git log -1 --format=%P af1fb10` and `git ls-remote --heads origin`.
+- **Owner:** authorized marking Story 9.5 `done` (2026-11-29). This closure is reserved for the first separate `docs(bmad)` commit of the next appropriate PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
