@@ -78,6 +78,10 @@ after = [5, "8.7"]
 hitl = false
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 8.7 (Owner, 2026-11-30, D4, recommendation): before render-model transformation, the export checks each live revision's stored governance with the existing effectiveSensitivity domain function as defence in depth; the NDA policy is never duplicated. A built render model is not publication authorization.",
+  "Handoff from 8.7 (Owner, 2026-11-30, recommendation): a malformed, inconsistent or effectively sensitive live revision fails the whole export (the old site keeps serving) rather than producing an incomplete public site. The exact behaviour is finalized in 9.6 refinement.",
+]
 
 [[entry]]
 # Dropped 2026-11-07: no OIDC executor identity or lease; dispatch moves to 9, the export credential to 6.

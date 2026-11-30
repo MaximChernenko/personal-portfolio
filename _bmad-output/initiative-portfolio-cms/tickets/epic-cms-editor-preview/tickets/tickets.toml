@@ -76,10 +76,10 @@ refine = true
 id = 7
 type = "story"
 title = "Render-model builder for Project in the API domain"
-description = "Builds Project render models from the Working Copy or the live set with the public allowlist, availability, fallback and RouteRefs; reused by epic 9's export endpoint (9.6)."
+description = "Builds a Project render model from the Working Copy or a published revision with the public allowlist, availability, fallback and RouteRefs; reused by epic 9's export endpoint (9.6)."
 verify = "Tests show a model built from a Working Copy and from a live revision match render-model v1, contain only allowlisted fields, and carry fallback data."
 covers = ["R5", "R9"]
-after = ["1.6", "5.6"]
+after = ["1.6", "5.6", "9.5"]
 hitl = false
 risk = "high"
 refine = true
@@ -95,6 +95,10 @@ after = [7, "6.5", 1]
 hitl = false
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 8.7 (Owner, 2026-11-30, D1, D2, D5): Preview reads the Working Copy and the registry slug itself and passes the slug to the builder. For a never-published item it passes a provisional slug from the slug function. The provisional slug is a Preview concern only: it never reserves a public slug, is never presented as the final public URL, and never resolves to or navigates to a publicly available item that holds the same slug.",
+  "Handoff from 8.7 (Owner, 2026-11-30, D2): a builder refusal (including not_publishable for an incomplete Draft) maps to the UX-H8 'Preview could not be shown' state; nothing partial is rendered, and no relaxed render model exists. The reason shown never includes refused content.",
+]
 
 [[entry]]
 id = 9
