@@ -968,3 +968,46 @@ Entries marked _pending review_ were written by the AI during implementation. Th
     - the database hardening deferred to later live-state writer stories and before Launch, with no `SECURITY DEFINER` function, extra constraint or architecture change.
   - **Not claimed:** staging publication (9.13), the CMS flow (9.12) and the export (9.6).
 - The closure rides in the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows. Owner effort hours: not reported.
+
+## Story 8.7: Project render-model builder
+
+### 2026-11-30: Refinement and plan decisions
+
+- **AI proposed**: a refined ticket with 13 criteria, then a single high-risk plan. It proposed one pure Project-specific domain module with a Working Copy entry point and a revision entry point. It would call the contracts' save, publish and render-model schemas directly, map fields one by one, sanitize refusals to `{path, code}`, and keep the 9.5 Publish code untouched.
+- **Owner**: decided on 2026-11-30:
+  - (D1) The builder receives the slug and never derives one. A provisional slug is a Preview concern only (handoff on 8.8).
+  - (D2) Content that fails the publish tier produces no model; Preview shows UX-H8. An incomplete Draft cannot be previewed (accepted limitation).
+  - (D3) A revision's persisted available Locales are authoritative; a disagreement fails closed.
+  - (D4) No NDA or publication decision in the builder; allowlisting is not publication authorization. The 9.6 recommendations are recorded on entry 6.
+  - (D5) Source selection, reading and authorization belong to the consumers; 8.7 ships only the pure builder. 9.5 is an explicit prerequisite.
+  - Plan approval kept these design choices:
+    - the epic-level dependency limitation of the ticket tool;
+    - direct use of the contracts publish schema;
+    - `?` and `invalid` sanitizing, which reduces every Zod issue to a sanitized path and code;
+    - the integration test in the application layer;
+    - fixture parity;
+    - seeded randomized tests;
+    - the plan's length.
+
+### 2026-11-30: Render-model builder (implementation)
+
+- **AI proposed**:
+  - **The builder.** `apps/api/src/domain/project-render-model.ts` exports `buildProjectRenderModelFromWorkingCopy` and `buildProjectRenderModelFromRevision`. It runs a seven-step fail-closed pipeline:
+    - schema version;
+    - slug;
+    - strict save tier, which refuses unknown keys and never strips them;
+    - publish tier;
+    - for a revision, canonical and consistent persisted availability;
+    - explicit mapping with whole-item English Fallback;
+    - output validation, returning Zod's freshly built `result.data`.
+  - **Refusal sanitizing.** A path segment is kept only if it is an array index or a fixed field name, otherwise `"?"`. A code is kept only if it is a Zod 4 code, otherwise `"invalid"`. Messages, inputs, keys, values and nested errors are never read.
+  - **Tests.**
+    - 113 unit tests: every matrix row; a marker sweep over models and refusals, with segment checks on real refusals; a reference walk; determinism; fixture parity for all 3 Projects; 500 seeded randomized cases.
+    - 16 integration tests on real PostgreSQL 18 and 17: the Working Copy and revision models are equal through the real Publish, also after Save and Discard; corrupted revisions are refused.
+  - **Reviews** (DoD item 5): the bmad-build quick lens, then an independent smuggling pass (probes, plus a fuzzer with 150,000 JSON-round-tripped cases: no leak, throw, accepted unknown key or shared reference). 12 findings: 1 patched (test gaps), 1 deferred (this entry, while its file was frozen), 10 rejected. Non-JSON values (prototype, getter, Proxy) were recorded as consumer handoffs.
+- **Owner**: reviewed the bundle independently on 2026-11-30 and granted final implementation approval. Accepted the builder, mapping, validation, localization and availability handling, refusal sanitization, fixture parity and testing strategy. Decisions:
+  - **rejected the optional hardening:** no recursive ordinary-object guard or catch-all; the JSON-shaped input precondition is accepted, and support for arbitrary JavaScript objects, getters or Proxies is not claimed;
+  - **9.6 diagnostic security:** refusal paths, governance details, raw validation errors and source content stay out of public export responses and public build and CI logs. Outside authorized diagnostic contexts the export gives generic failure information. The exact contract is set in 9.6 refinement. Authorized CMS Preview may use the sanitized paths and codes;
+  - all remaining limitations and review dispositions are accepted.
+
+  The commit split, push and PR are authorized. Merge waits for a separate Owner approval, and the story stays `built`. Owner effort hours: not reported.
