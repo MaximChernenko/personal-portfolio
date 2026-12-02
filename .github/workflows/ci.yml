@@ -11,13 +11,87 @@ permissions:
 env:
   NEXT_TELEMETRY_DISABLED: "1"
 
+# A newer commit on a pull request cancels that PR's older run. A push to
+# `main` gets a group of its own (its commit SHA), so nothing cancels or
+# replaces a `main` run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}-{1}', github.event_name, github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # No caching anywhere in this workflow (story 1.2): no actions/cache, no
 # setup-node cache, no uploaded artifacts.
+#
+# Change scope (CI performance initiative, 2026-12-02; README "Change scope").
+# The `scope` job classifies a pull request as docs-only, backend, frontend or
+# full (tooling/ci-scope.mjs). A job or step is skipped only when ALL hold: the
+# event is a pull request, the scope job succeeded, and its output is exactly
+# one of the verdicts that job may skip. A failed, missing or unexpected
+# scope runs everything; `!cancelled()` keeps a failed scope job from
+# skipping its dependants, while a cancelled run still stops. Secret scan,
+# supply chain and tokens never depend on it. A push to `main` runs it all.
+# tooling/ci-workflow-wiring.test.mjs evaluates every condition below.
 jobs:
+  scope:
+    name: Change scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.classify.outputs.scope }}
+    steps:
+      # Depth 2: the pull request merge commit and both its parents.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Writes exactly one of docs-only, backend, frontend or full; a crash,
+      # empty or unknown output writes full. A pull request that changes the
+      # classifier or the workflow runs everything without consulting the
+      # classifier, so an edit cannot skip the tests that check it (a git
+      # error here runs everything too).
+      - name: Classify the change
+        id: classify
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            out="$(printf 'full\n%s always runs everything' "$GITHUB_EVENT_NAME")"
+          elif ! git diff --quiet HEAD^1 HEAD -- tooling/ci-scope.mjs .github/; then
+            out="$(printf 'full\nthe change edits the classifier or the workflow, or git failed')"
+          else
+            out="$(node tooling/ci-scope.mjs)" || out="full"
+          fi
+          verdict="$(printf '%s\n' "$out" | sed -n 1p)"
+          case "$verdict" in
+            docs-only|backend|frontend|full) ;;
+            *) verdict="full" ;;
+          esac
+          echo "scope=$verdict" >> "$GITHUB_OUTPUT"
+          {
+            echo "Change scope: $verdict ($(printf '%s\n' "$out" | sed -n 2p))."
+            if [ "$verdict" != "full" ]; then
+              echo
+              printf '%s\n' "$out" | tail -n +3 | sed 's/^/- /'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$out"
+
+  # Docs-only: install, tracked-env, workflow and format checks only.
+  # Backend: everything but the site build regression, and an API-only build.
   checks:
     name: Checks
+    needs: scope
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      SKIP_CODE: ${{ github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.scope == 'docs-only' }}
+      SKIP_FRONTEND: ${{ github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.scope == 'docs-only' || needs.scope.outputs.scope == 'backend') }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +113,7 @@ jobs:
       # packages/contracts exposes its compiled dist/, so it is built before any
       # step that resolves it (typecheck, test).
       - name: Build contracts
+        if: env.SKIP_CODE != 'true'
         run: pnpm build:contracts
 
       - name: Check for tracked env files
@@ -57,25 +132,36 @@ jobs:
         run: pnpm format:check
 
       - name: Lint
+        if: env.SKIP_CODE != 'true'
         run: pnpm lint
 
       # R7: no decorative motion declared in hand-written styles (story 6.4).
       - name: Motion lint
+        if: env.SKIP_CODE != 'true'
         run: pnpm lint:motion
 
       - name: Typecheck
+        if: env.SKIP_CODE != 'true'
         run: pnpm typecheck
 
       - name: Test
+        if: env.SKIP_CODE != 'true'
         run: pnpm test
 
       # Real `next build` runs on invalid site exports (story 6.1): each must
       # fail and leave no apps/site/out. Before Build, which re-creates it.
       - name: Build regression
+        if: env.SKIP_FRONTEND != 'true'
         run: pnpm test:build
 
       - name: Build
+        if: env.SKIP_FRONTEND != 'true'
         run: pnpm build
+
+      # Backend scope only: the API and the packages it depends on.
+      - name: Build (API only)
+        if: env.SKIP_FRONTEND == 'true' && env.SKIP_CODE != 'true'
+        run: pnpm --filter "@portfolio/api..." build
 
   # Design tokens (AD-17 FE-2): generated files and SCSS duplicates block;
   # DESIGN.md drift only warns.
@@ -110,21 +196,39 @@ jobs:
 
   # Smoke and axe tests on the built site and CMS (story 1.8): Chromium runs
   # every test, Firefox and WebKit the `@cross-engine` ones (story 6.9,
-  # playwright.config.ts), on 2 workers with no retries. Browsers are
-  # downloaded on every run (no cache); failures go to the log and annotations.
-  # A pull request that changes only allowlisted Markdown skips the setup and
-  # test steps and still ends green (tooling/ci-scope.mjs); it fails closed,
-  # and a push to main always runs the full job.
-  browser-a11y:
-    name: Browser and accessibility
+  # playwright.config.ts), on 2 workers with no retries. One job per engine
+  # (CI performance initiative, 2026-12-02): E2E_ENGINE keeps that engine's
+  # projects, so the three jobs run every project exactly once, and each
+  # installs only its own browser (Chromium as the headless shell the tests
+  # use). Browsers are downloaded on every run (no cache); failures go to the
+  # log and annotations. Skipped for a docs-only or backend pull request.
+  e2e:
+    name: Browser and accessibility (${{ matrix.engine }})
+    needs: scope
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.scope == 'docs-only' || needs.scope.outputs.scope == 'backend')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The CMS projects run on Chromium only, so only this job builds
+          # and serves the CMS.
+          - engine: chromium
+            build: pnpm --filter "@portfolio/site..." --filter "@portfolio/cms..." build
+            install: pnpm exec playwright install --with-deps --only-shell chromium
+          - engine: firefox
+            build: pnpm --filter "@portfolio/site..." build
+            install: pnpm exec playwright install --with-deps firefox
+          - engine: webkit
+            build: pnpm --filter "@portfolio/site..." build
+            install: pnpm exec playwright install --with-deps webkit
+    env:
+      E2E_ENGINE: ${{ matrix.engine }}
     steps:
-      # Depth 2: the pull request merge commit and both its parents.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Node.js
@@ -133,42 +237,17 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # `run=false` only for a docs-only pull request; any other output, an
-      # error or an empty output runs every step below.
-      - name: Classify the change
-        id: scope
-        if: github.event_name == 'pull_request'
-        run: |
-          out="$(node tooling/ci-scope.mjs)" || out="full"
-          verdict="$(printf '%s\n' "$out" | head -n 1)"
-          if [ "$verdict" = "docs-only" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "Browser and accessibility tests skipped: docs-only change ($(printf '%s\n' "$out" | sed -n 2p))."
-              echo
-              printf '%s\n' "$out" | tail -n +3 | sed 's/^/- /'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "Browser and accessibility tests run in full: $(printf '%s\n' "$out" | sed -n 2p)." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          printf '%s\n' "$out"
-
       - name: Install pnpm
-        if: steps.scope.outputs.run != 'false'
         run: npm install -g pnpm@12.18.0
 
       - name: Install dependencies
-        if: steps.scope.outputs.run != 'false'
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        if: steps.scope.outputs.run != 'false'
-        run: pnpm build
+        run: ${{ matrix.build }}
 
-      - name: Install Playwright browsers
-        if: steps.scope.outputs.run != 'false'
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - name: Install Playwright browser
+        run: ${{ matrix.install }}
 
       # Includes the permanent SP-7 locale-routing suite (story 6.6,
       # e2e/site/locale-routing.spec.ts) and the not-found suite (every URL
@@ -177,7 +256,6 @@ jobs:
       # LOCAL evidence, never host verification. Do not skip or narrow the
       # SP-7 browser rows, which run on all three engines.
       - name: Browser and accessibility tests
-        if: steps.scope.outputs.run != 'false'
         run: pnpm test:e2e
 
   # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,
@@ -185,9 +263,12 @@ jobs:
   # on every PR while it stays an approved fallback and is removed only by a
   # dated Decision. Images are pinned by digest (the same digests README gives
   # for local runs). The server is throwaway, bound to loopback, with trust
-  # auth, so no credential exists.
+  # auth, so no credential exists. Skipped for a docs-only or frontend pull
+  # request; runs files one at a time (parallelism deferred, deferred-work.md).
   integration:
     name: Integration (PostgreSQL ${{ matrix.postgres }})
+    needs: scope
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.scope == 'docs-only' || needs.scope.outputs.scope == 'frontend')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

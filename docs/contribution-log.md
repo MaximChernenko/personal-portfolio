@@ -1096,3 +1096,48 @@ Entries marked _pending review_ were written by the AI during implementation. Th
     - immutable live revisions, with Unpublish and the downstream rebuild required before public Launch.
   - **Changed:** no claim that `site-sync` retry behaviour exists. The README now says a run started during rotation has to be run again, and that retry behaviour arrives with 9.15 and 9.18.
   - **Commit split:** the commit split, push and PR are authorized. A gitleaks false positive on the 8.7 closure plan (an old test-constant literal quoted in prose) was fixed by removing the literal, with Owner approval; the hook was never bypassed. Merge waits for a separate Owner approval, and the story stays `built`. Owner effort hours: not reported.
+
+### 2026-12-02: Completion
+
+- **Owner**: authorized marking Story 9.6 `done`, based on the evidence below.
+  - **PR #42:** merged as `3c449b8` (`3c449b832b675e3e0160617f0c915f985b24a83d`) on 2026-12-02 (14:52:19 UTC), pinned to head `081e492`. Its three commits:
+    - the 8.7 closure (`aa518ab`);
+    - the 9.6 refinement (`78e2538`);
+    - the implementation (`081e492`).
+  - **Gitleaks:** the pre-commit scan blocked the 8.7 closure once. The old test-constant literal quoted in the 8.7 plan's prose was removed (documentation only), the Owner accepted it, and the hook was never bypassed.
+  - **CI:** all seven jobs passed on the PR (run `46906117241`) and on `main` (run `46907693677`).
+    - Integration: 484 passed on PostgreSQL 17 and on 18 in both runs.
+    - Unit tests: 1,489; build tests: 7; browser: 275.
+
+    | Job                                | PR            | `main`        |
+    | ---------------------------------- | ------------- | ------------- |
+    | Checks                             | 2m8s          | 2m15s         |
+    | Tokens                             | 24s           | 25s           |
+    | Browser and accessibility          | 5m13s (196 s) | 4m51s (187 s) |
+    | Integration (PostgreSQL 18)        | 1m42s         | 1m26s         |
+    | Integration (PostgreSQL 17)        | 1m58s         | 1m26s         |
+    | Dependency audit and public bundle | 35s           | 32s           |
+    | Secret scan                        | 9s            | 16s           |
+
+    The browser figure in brackets is the test step.
+
+  - **Local verification and mutation checks:**
+    - the full gate passed, and integration passed on PostgreSQL 18.6 and 17.12;
+    - `READ COMMITTED` makes the 3 snapshot tests fail, and removing the duplicate-header check makes both duplicate-header tests fail;
+    - the built server exits 1 on missing or malformed configuration, naming the variable only.
+  - **Reviews:**
+    - the bmad-build Quick lens;
+    - the independent security review: no Critical, High or Medium findings;
+    - 13 findings: 7 patched, 6 rejected;
+    - the Owner's independent technical review. All are recorded in the plan.
+  - **Documentation-only corrections the Owner approved:** the 8.7 closure literal removal, and the README rotation wording, which no longer claims any `site-sync` retry behaviour.
+  - **Repository:** the merged branch is deleted, and the local PostgreSQL test containers are removed. `main` has no branch protection, so no protection property is claimed.
+  - **Preserved:**
+    - D1–D10, PD1–PD4, C1–C4 and the Owner Technical Review decisions;
+    - the accepted limitations: Fastify's responses below the frame, header whitespace, a single credential with no overlap and revocation per instance, and S-I2;
+    - the HTTPS and Owner-only log-access prerequisites, and credential provisioning with 4.6;
+    - the handoffs on 4.5, 4.6, 7.3, 9.15 and 9.18;
+    - Unpublish (12.1) and the downstream rebuild, required for content withdrawal before public Launch.
+  - **Not claimed:** `site-sync`, its retries, Decide or the site build (9.15, 9.17, 9.18); deployment, HTTPS, log access and secret provisioning (4.5, 4.6); and any staging or real-host behaviour.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows.
+- **Effort:** Owner effort hours not reported.

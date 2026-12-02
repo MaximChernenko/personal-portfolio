@@ -1,0 +1,637 @@
+// Workflow wiring for the change scope (CI performance initiative,
+// 2026-12-02). Evaluates every job and step condition in ci.yml with a small
+// model of GitHub's expression rules, and runs the `scope` job's shell with a
+// fake `node`, to show which checks run for each scope and that a failed,
+// missing or unexpected scope runs everything.
+//
+// The model follows GitHub's documented rules for what ci.yml uses: a job or
+// step `if` without a status function is ANDed with `success()`; a needed job
+// that failed makes `success()` false; `!cancelled()` is true unless the run
+// was cancelled; `==` compares strings case-insensitively and coerces other
+// type mixes to numbers; `&&` and `||` return an operand. It is a model, not
+// GitHub: the hosted runs remain the evidence that GitHub agrees.
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { parse } from "yaml";
+
+const ci = parse(
+  readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
+);
+
+// --- A minimal GitHub Actions expression evaluator --------------------------
+
+const STATUS_FUNCTIONS = ["success", "failure", "cancelled", "always"];
+
+function tokenize(text) {
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (/\s/.test(c)) {
+      i += 1;
+    } else if (c === "'") {
+      let value = "";
+      i += 1;
+      for (;;) {
+        if (i >= text.length) throw new Error(`unterminated string: ${text}`);
+        if (text[i] === "'" && text[i + 1] === "'") {
+          value += "'";
+          i += 2;
+        } else if (text[i] === "'") {
+          i += 1;
+          break;
+        } else {
+          value += text[i];
+          i += 1;
+        }
+      }
+      tokens.push({ type: "string", value });
+    } else if (["==", "!=", "&&", "||"].includes(text.slice(i, i + 2))) {
+      tokens.push({ type: "op", value: text.slice(i, i + 2) });
+      i += 2;
+    } else if ("!(),".includes(c)) {
+      tokens.push({ type: "op", value: c });
+      i += 1;
+    } else {
+      const match = /^[A-Za-z_][A-Za-z0-9_.-]*/.exec(text.slice(i));
+      if (!match) throw new Error(`unsupported expression syntax: ${text}`);
+      tokens.push({ type: "name", value: match[0] });
+      i += match[0].length;
+    }
+  }
+  return tokens;
+}
+
+function parseExpression(text) {
+  const tokens = tokenize(text);
+  let at = 0;
+  const peek = () => tokens[at];
+  const take = (value) => {
+    const token = tokens[at];
+    if (value !== undefined && token?.value !== value) {
+      throw new Error(`expected ${value} in: ${text}`);
+    }
+    at += 1;
+    return token;
+  };
+  const binary = (next, ops) => () => {
+    let node = next();
+    while (peek()?.type === "op" && ops.includes(peek().value)) {
+      const op = take().value;
+      node = { op, left: node, right: next() };
+    }
+    return node;
+  };
+  const primary = () => {
+    const token = take();
+    if (!token) throw new Error(`unexpected end of: ${text}`);
+    if (token.value === "(" && token.type === "op") {
+      const node = or();
+      take(")");
+      return node;
+    }
+    if (token.value === "!" && token.type === "op") {
+      return { op: "!", operand: primary() };
+    }
+    if (token.type === "string") return { literal: token.value };
+    if (token.type !== "name") throw new Error(`unexpected ${token.value}`);
+    if (token.value === "true") return { literal: true };
+    if (token.value === "false") return { literal: false };
+    if (token.value === "null") return { literal: null };
+    if (peek()?.value === "(") {
+      take("(");
+      const args = [];
+      while (peek()?.value !== ")") {
+        args.push(or());
+        if (peek()?.value === ",") take(",");
+      }
+      take(")");
+      return { call: token.value, args };
+    }
+    return { path: token.value.split(".") };
+  };
+  const equality = binary(primary, ["==", "!="]);
+  const and = binary(equality, ["&&"]);
+  const or = binary(and, ["||"]);
+  const tree = or();
+  if (at !== tokens.length) throw new Error(`trailing tokens in: ${text}`);
+  return tree;
+}
+
+const truthy = (v) =>
+  !(v === false || v === 0 || v === "" || v === null || Number.isNaN(v));
+
+function toNumber(v) {
+  if (v === null) return 0;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "string") return v.trim() === "" ? 0 : Number(v);
+  return typeof v === "number" ? v : Number.NaN;
+}
+
+function looseEqual(a, b) {
+  if (typeof a === "string" && typeof b === "string") {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+  if (typeof a === typeof b && a !== null && b !== null) return a === b;
+  if (a === null && b === null) return true;
+  const x = toNumber(a);
+  const y = toNumber(b);
+  return !Number.isNaN(x) && !Number.isNaN(y) && x === y;
+}
+
+function evaluate(node, ctx) {
+  if ("literal" in node) return node.literal;
+  if (node.path) {
+    let value = ctx;
+    for (const key of node.path) {
+      value =
+        value !== null && typeof value === "object" ? value[key] : undefined;
+      if (value === undefined) return null;
+    }
+    return value;
+  }
+  if (node.call) {
+    const args = node.args.map((arg) => evaluate(arg, ctx));
+    switch (node.call) {
+      case "success":
+        return ctx.$status.success;
+      case "failure":
+        return ctx.$status.failure;
+      case "cancelled":
+        return ctx.$status.cancelled;
+      case "always":
+        return true;
+      case "format":
+        return String(args[0]).replace(/\{(\d+)\}/g, (_, n) =>
+          String(args[Number(n) + 1] ?? ""),
+        );
+      default:
+        throw new Error(`unsupported function ${node.call}`);
+    }
+  }
+  switch (node.op) {
+    case "!":
+      return !truthy(evaluate(node.operand, ctx));
+    case "&&": {
+      const left = evaluate(node.left, ctx);
+      return truthy(left) ? evaluate(node.right, ctx) : left;
+    }
+    case "||": {
+      const left = evaluate(node.left, ctx);
+      return truthy(left) ? left : evaluate(node.right, ctx);
+    }
+    case "==":
+      return looseEqual(evaluate(node.left, ctx), evaluate(node.right, ctx));
+    case "!=":
+      return !looseEqual(evaluate(node.left, ctx), evaluate(node.right, ctx));
+    default:
+      throw new Error(`unsupported operator ${node.op}`);
+  }
+}
+
+const unwrap = (text) => {
+  const match = /^\s*\$\{\{([\s\S]*)\}\}\s*$/.exec(String(text));
+  return match ? match[1] : String(text);
+};
+
+/** A value written as `${{ expr }}`, evaluated as GitHub would. */
+const value = (text, ctx) => evaluate(parseExpression(unwrap(text)), ctx);
+
+/** An `if:`; without a status function GitHub adds `success() &&`. */
+function condition(text, ctx) {
+  if (text === undefined) return ctx.$status.success;
+  const source = unwrap(text);
+  const explicit = STATUS_FUNCTIONS.some((name) =>
+    new RegExp(`\\b${name}\\s*\\(`).test(source),
+  );
+  const result = truthy(evaluate(parseExpression(source), ctx));
+  return explicit ? result : ctx.$status.success && result;
+}
+
+/** An env value: GitHub stores the expression's result as a string. */
+const envString = (text, ctx) => {
+  const v = value(text, ctx);
+  return v === null ? "" : String(v);
+};
+
+// --- Scenarios ---------------------------------------------------------------
+
+/**
+ * The context a job that `needs: scope` sees.
+ * @param {object} o event, the scope job's result and output, cancellation
+ */
+function jobContext({
+  event = "pull_request",
+  result = "success",
+  output,
+  cancelled = false,
+}) {
+  const needsOk = result === "success";
+  return {
+    github: {
+      event_name: event,
+      sha: "0123abcd",
+      event: { pull_request: { number: 42 } },
+    },
+    needs: {
+      scope: {
+        result,
+        outputs: output === undefined ? {} : { scope: output },
+      },
+    },
+    $status: {
+      success: needsOk && !cancelled,
+      failure: result === "failure",
+      cancelled,
+    },
+  };
+}
+
+const VERDICTS = ["docs-only", "backend", "frontend", "full"];
+// Outputs the scope step never writes; each must run everything.
+const UNEXPECTED = [
+  "",
+  "docs",
+  "skip",
+  "true",
+  "false",
+  " docs-only",
+  "docs-only ",
+];
+
+/** Whether a job runs, given its `if` and the context. */
+const runs = (jobId, ctx) => condition(ci.jobs[jobId].if, ctx);
+
+/** The names of the steps that run in a job, given the job context. */
+function stepsRun(jobId, ctx) {
+  const job = ci.jobs[jobId];
+  const env = {};
+  for (const [key, text] of Object.entries(job.env ?? {})) {
+    env[key] = envString(text, ctx);
+  }
+  const stepCtx = {
+    ...ctx,
+    env,
+    $status: { ...ctx.$status, success: !ctx.$status.cancelled },
+  };
+  return job.steps
+    .filter((step) => condition(step.if, stepCtx))
+    .map((s) => s.name);
+}
+
+describe("the jobs", () => {
+  it("lets the scope job's result reflect its classify step", () => {
+    const scope = ci.jobs.scope;
+    expect(scope.outputs).toEqual({
+      scope: "${{ steps.classify.outputs.scope }}",
+    });
+    // continue-on-error would let a failed step leave a success result.
+    expect(scope["continue-on-error"]).toBeUndefined();
+    for (const step of scope.steps) {
+      expect(step["continue-on-error"], step.name).toBeUndefined();
+    }
+  });
+
+  it("are exactly the ones this test classifies (add a new job here)", () => {
+    expect(Object.keys(ci.jobs).sort()).toEqual(
+      [
+        "checks",
+        "e2e",
+        "integration",
+        "scope",
+        "secret-scan",
+        "supply-chain",
+        "tokens",
+      ].sort(),
+    );
+  });
+
+  it("keeps scope, secret scan, supply chain and tokens unconditional", () => {
+    for (const jobId of ["scope", "secret-scan", "supply-chain", "tokens"]) {
+      expect(ci.jobs[jobId].needs, jobId).toBeUndefined();
+      expect(ci.jobs[jobId].if, jobId).toBeUndefined();
+      for (const step of ci.jobs[jobId].steps) {
+        // tokens:drift and the bundle check run after a failed earlier step.
+        if (step.if !== undefined)
+          expect(step.if, step.name).toBe("${{ !cancelled() }}");
+      }
+    }
+  });
+
+  it("makes every other job depend on scope, guarded by !cancelled()", () => {
+    for (const jobId of ["checks", "e2e", "integration"]) {
+      expect(ci.jobs[jobId].needs, jobId).toBe("scope");
+      expect(unwrap(ci.jobs[jobId].if).trim(), jobId).toMatch(
+        /^!cancelled\(\)( && |$)/,
+      );
+    }
+    expect(unwrap(ci.jobs.checks.if).trim()).toBe("!cancelled()");
+  });
+});
+
+describe("job conditions", () => {
+  // Which scope verdicts each job may skip on a pull request.
+  const SKIPS = {
+    checks: [],
+    e2e: ["docs-only", "backend"],
+    integration: ["docs-only", "frontend"],
+  };
+
+  for (const [jobId, skips] of Object.entries(SKIPS)) {
+    describe(jobId, () => {
+      it("skips exactly its verdicts on a pull request with a successful scope", () => {
+        for (const output of VERDICTS) {
+          expect(runs(jobId, jobContext({ output })), output).toBe(
+            !skips.includes(output),
+          );
+        }
+      });
+
+      it("runs for a missing or unexpected scope output", () => {
+        expect(runs(jobId, jobContext({ output: undefined }))).toBe(true);
+        for (const output of UNEXPECTED) {
+          expect(
+            runs(jobId, jobContext({ output })),
+            JSON.stringify(output),
+          ).toBe(true);
+        }
+      });
+
+      it("runs when the scope job failed, whatever it wrote", () => {
+        for (const output of [...VERDICTS, undefined]) {
+          for (const result of ["failure", "skipped"]) {
+            expect(
+              runs(jobId, jobContext({ result, output })),
+              `${result} ${output}`,
+            ).toBe(true);
+          }
+        }
+      });
+
+      it("runs on a push to main, whatever scope wrote", () => {
+        for (const output of [...VERDICTS, undefined]) {
+          expect(
+            runs(jobId, jobContext({ event: "push", output })),
+            output,
+          ).toBe(true);
+        }
+      });
+
+      it("does not run once the run is cancelled", () => {
+        for (const output of [...VERDICTS, undefined]) {
+          expect(
+            runs(
+              jobId,
+              jobContext({ result: "cancelled", output, cancelled: true }),
+            ),
+            output,
+          ).toBe(false);
+        }
+      });
+    });
+  }
+
+  it("would skip silently without !cancelled() (why the guard is there)", () => {
+    // The model's default: a job whose needed job failed does not run.
+    expect(
+      condition(
+        "${{ true }}",
+        jobContext({ result: "failure", output: "full" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("treats a case variant of a verdict as that verdict (GitHub compares strings case-insensitively)", () => {
+    // So the scope step must write only the four lowercase verdicts; the
+    // shell tests below check that it does.
+    expect(runs("e2e", jobContext({ output: "DOCS-ONLY" }))).toBe(false);
+  });
+});
+
+describe("Checks steps", () => {
+  const ALL = ci.jobs.checks.steps.map((s) => s.name);
+  const ALWAYS = [
+    "Check out",
+    "Set up Node.js",
+    "Install pnpm",
+    "Install dependencies",
+    "Check for tracked env files",
+    "Check workflow hardening",
+    "Format check",
+  ];
+  const FULL = ALL.filter((name) => name !== "Build (API only)");
+  const BACKEND = ALL.filter(
+    (name) => !["Build regression", "Build"].includes(name),
+  );
+
+  it("runs format and the always-on checks only for docs-only", () => {
+    expect(stepsRun("checks", jobContext({ output: "docs-only" }))).toEqual(
+      ALWAYS,
+    );
+  });
+
+  it("runs every code check, with an API-only build, for backend", () => {
+    expect(stepsRun("checks", jobContext({ output: "backend" }))).toEqual(
+      BACKEND,
+    );
+    expect(BACKEND).toEqual(
+      expect.arrayContaining(["Lint", "Typecheck", "Test", "Build (API only)"]),
+    );
+  });
+
+  it("runs everything but the API-only build for frontend, full and any fallback", () => {
+    for (const ctx of [
+      jobContext({ output: "frontend" }),
+      jobContext({ output: "full" }),
+      jobContext({ output: undefined }),
+      ...UNEXPECTED.map((output) => jobContext({ output })),
+      jobContext({ result: "failure", output: "docs-only" }),
+      jobContext({ result: "failure", output: "backend" }),
+      jobContext({ event: "push", output: "docs-only" }),
+    ]) {
+      expect(stepsRun("checks", ctx)).toEqual(FULL);
+    }
+    expect(FULL).toEqual(
+      expect.arrayContaining(["Build regression", "Build", "Test"]),
+    );
+  });
+});
+
+describe("Checks step gates", () => {
+  // Every gate skips only on an exact "true", so an empty or unexpected flag
+  // runs the step; only the API-only build is the reverse (it replaces Build).
+  const ctx = (env) => ({
+    ...jobContext({}),
+    env,
+    $status: { success: true, failure: false, cancelled: false },
+  });
+
+  it("runs each gated step when its flag is empty or unexpected", () => {
+    for (const step of ci.jobs.checks.steps) {
+      if (step.if === undefined || step.name === "Build (API only)") continue;
+      for (const flag of ["", "false", "garbage", "TRUE ", "1"]) {
+        const env = { SKIP_CODE: flag, SKIP_FRONTEND: flag };
+        expect(
+          condition(step.if, ctx(env)),
+          `${step.name} with ${JSON.stringify(flag)}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("runs the API-only build only when the full build is skipped", () => {
+    const step = ci.jobs.checks.steps.find(
+      (s) => s.name === "Build (API only)",
+    );
+    expect(
+      condition(step.if, ctx({ SKIP_CODE: "false", SKIP_FRONTEND: "true" })),
+    ).toBe(true);
+    for (const flag of ["", "false", "garbage"]) {
+      expect(
+        condition(step.if, ctx({ SKIP_CODE: "false", SKIP_FRONTEND: flag })),
+        flag,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("the e2e engine matrix", () => {
+  const job = ci.jobs.e2e;
+  const entries = job.strategy.matrix.include;
+
+  it("has one job per engine, matching playwright.config.ts's ENGINES", () => {
+    const config = readFileSync(
+      new URL("../playwright.config.ts", import.meta.url),
+      "utf8",
+    );
+    const match = /const ENGINES = (\[[^\]]*\]);/.exec(config);
+    expect(match).not.toBeNull();
+    expect(entries.map((e) => e.engine)).toEqual(JSON.parse(match[1]));
+    expect(job.env.E2E_ENGINE).toBe("${{ matrix.engine }}");
+    expect(job.strategy["fail-fast"]).toBe(false);
+  });
+
+  it("installs only its own engine, Chromium as the headless shell", () => {
+    for (const { engine, install } of entries) {
+      const flags =
+        engine === "chromium" ? "--with-deps --only-shell" : "--with-deps";
+      expect(install).toBe(`pnpm exec playwright install ${flags} ${engine}`);
+    }
+  });
+
+  it("builds the CMS only where the CMS projects run (Chromium)", () => {
+    for (const { engine, build } of entries) {
+      expect(build).toContain('--filter "@portfolio/site..."');
+      expect(build.includes('--filter "@portfolio/cms..."'), engine).toBe(
+        engine === "chromium",
+      );
+    }
+  });
+
+  it("runs the unchanged test command with no step-level skip", () => {
+    for (const step of job.steps) expect(step.if, step.name).toBeUndefined();
+    expect(job.steps.at(-1).run).toBe("pnpm test:e2e");
+  });
+});
+
+describe("concurrency", () => {
+  const group = (ctx) => value(ci.concurrency.group, ctx);
+  const cancel = (ctx) =>
+    truthy(value(ci.concurrency["cancel-in-progress"], ctx));
+
+  it("cancels an older run of the same pull request", () => {
+    const ctx = jobContext({});
+    expect(group(ctx)).toBe("ci-pr-42");
+    expect(cancel(ctx)).toBe(true);
+  });
+
+  it("gives each push to main its own group and never cancels it", () => {
+    const ctx = jobContext({ event: "push" });
+    expect(group(ctx)).toBe("ci-push-0123abcd");
+    expect(cancel(ctx)).toBe(false);
+  });
+});
+
+describe("the scope job's shell", () => {
+  const step = ci.jobs.scope.steps.find((s) => s.id === "classify");
+  const dir = mkdtempSync(path.join(tmpdir(), "ci-scope-step-"));
+  const bin = path.join(dir, "bin");
+  execFileSync("mkdir", [bin]);
+  // A fake `node` that prints FAKE_OUT and exits with FAKE_CODE.
+  writeFileSync(
+    path.join(bin, "node"),
+    '#!/bin/sh\nprintf "%s" "$FAKE_OUT"\nexit "${FAKE_CODE:-0}"\n',
+  );
+  chmodSync(path.join(bin, "node"), 0o755);
+  // A fake `git` whose `diff --quiet` exits with FAKE_GIT_CODE: 0 when the
+  // classifier and workflow are unchanged, 1 when changed, 128 on an error.
+  writeFileSync(
+    path.join(bin, "git"),
+    '#!/bin/sh\nexit "${FAKE_GIT_CODE:-0}"\n',
+  );
+  chmodSync(path.join(bin, "git"), 0o755);
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** Runs the step as GitHub does (`bash -e`) and returns what it wrote. */
+  function run({ event = "pull_request", out = "", code = 0, gitCode = 0 }) {
+    const output = path.join(dir, "output");
+    const summary = path.join(dir, "summary");
+    writeFileSync(output, "");
+    writeFileSync(summary, "");
+    execFileSync("bash", ["-e", "-c", step.run], {
+      env: {
+        PATH: `${bin}:${process.env.PATH}`,
+        GITHUB_EVENT_NAME: event,
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: summary,
+        FAKE_OUT: out,
+        FAKE_CODE: String(code),
+        FAKE_GIT_CODE: String(gitCode),
+      },
+      stdio: "pipe",
+    });
+    return readFileSync(output, "utf8");
+  }
+
+  it("runs everything when the PR changes the classifier or the workflow, or git fails", () => {
+    for (const gitCode of [1, 128]) {
+      expect(
+        run({ out: "docs-only\nreason\n", gitCode }),
+        String(gitCode),
+      ).toBe("scope=full\n");
+    }
+  });
+
+  it("passes each known verdict through", () => {
+    for (const verdict of VERDICTS) {
+      expect(run({ out: `${verdict}\nreason\n` })).toBe(`scope=${verdict}\n`);
+    }
+  });
+
+  it("writes full for a crash, empty, unknown or case-variant output", () => {
+    for (const fake of [
+      { out: "docs-only\nreason\n", code: 1 },
+      { out: "" },
+      { out: "docs\n" },
+      { out: "DOCS-ONLY\n" },
+      { out: " docs-only\n" },
+      { out: "docs-only backend\n" },
+      { out: "\ndocs-only\n" },
+    ]) {
+      expect(run(fake), JSON.stringify(fake)).toBe("scope=full\n");
+    }
+  });
+
+  it("writes full on a push without running the classifier", () => {
+    expect(run({ event: "push", out: "docs-only\n" })).toBe("scope=full\n");
+  });
+});

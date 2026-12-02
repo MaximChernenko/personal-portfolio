@@ -3,7 +3,7 @@ title: 'Story 9.6: Export endpoint and read-only export credential'
 type: 'feature'
 ticket: '6'
 created: '2026-12-02'
-status: 'built'
+status: 'done'
 baseline_revision: 'ef7547bec8c73f7f7c5da7c370b10d239b606b8f'
 route: 'full'
 route_source: 'auto'
@@ -385,4 +385,83 @@ Then it sorts the Projects by slug, rejects duplicate slugs, and validates the w
 2. **9.6 refinement** (`78e2538`): the ticket, `epic-publish-project.md`, and the `tickets.toml` files of epics 9, 4 and 7, checked against their pre-build checksums.
 3. **9.6 implementation:** the code, the tests, `README.md`, this plan and the 9.6 contribution-log entry.
 
-Status stays `built`. Merge waits for a separate Owner approval.
+Status was `built` at this review. The merge and `done` followed with separate Owner approvals (see Completion).
+
+## Completion
+
+2026-12-02. **Story 9.6 is `done`, authorized by the Owner** (DoD item 9) on the evidence below.
+
+- **PR #42** (`story/9-6-export-endpoint`) had three commits, in the agreed order:
+  1. `aa518ab1c8555c518c72f06ce130e081277b522d` `docs(bmad): close story 8.7 project render-model builder`.
+     - The contribution log matched its approved checksum.
+     - The 8.7 plan had a documentation-only correction, approved by the Owner. Gitleaks' `generic-api-key` rule flagged an old test-constant literal quoted in prose, and the literal was removed. The hook was never bypassed.
+  2. `78e2538531ede571f034155023910438420d3c43` `docs(bmad): refine story 9.6 export endpoint and export credential`: the ticket, the Epic 9 Notes and the downstream handoffs. All five files matched their approved checksums.
+  3. `081e492039ec38e687f70d81362d7a9025975103` `feat(api): add the export endpoint and read-only export credential`: the code, the tests, the README runbook, this plan and the contribution-log entry.
+- **PR CI run `46906117241`** (`pull_request`, head `081e492`): all seven jobs passed. The classifier printed `full`.
+
+  | Job | Result | Duration |
+  | --- | --- | --- |
+  | Checks | 1,489 unit and 7 build tests | 2m8s |
+  | Tokens | pass | 24s |
+  | Browser and accessibility | 275 passed | 5m13s (test step 196 s) |
+  | Integration (PostgreSQL 18) | 484 passed | 1m42s |
+  | Integration (PostgreSQL 17) | 484 passed | 1m58s |
+  | Dependency audit and public bundle | pass | 35s |
+  | Secret scan | pass | 9s |
+
+- **Merge.** The Owner approved it.
+  - Just before merging, the head `081e492`, all seven checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed. The merge was pinned to that head with `--match-head-commit`.
+  - It merged on 2026-12-02 at 14:52:19 UTC as `3c449b832b675e3e0160617f0c915f985b24a83d`, `feat: merge story 9.6 export endpoint and read-only export credential (#42)`.
+  - Its parents are `ef7547bec8c73f7f7c5da7c370b10d239b606b8f` and `081e492039ec38e687f70d81362d7a9025975103`. The merge tree equals the head tree (`b94e2fc`).
+- **`main`.** The `push` run `46907693677` on `3c449b8` passed all seven jobs. The classifier step was skipped on the push, as designed, so the full suite ran.
+
+  | Job | Result | Duration |
+  | --- | --- | --- |
+  | Checks | 1,489 unit and 7 build tests | 2m15s |
+  | Tokens | pass | 25s |
+  | Browser and accessibility | 275 passed | 4m51s (test step 187 s) |
+  | Integration (PostgreSQL 18) | 484 passed | 1m26s |
+  | Integration (PostgreSQL 17) | 484 passed | 1m26s |
+  | Dependency audit and public bundle | pass | 32s |
+  | Secret scan | pass | 16s |
+
+- **Local final verification** (before the PR, on the reviewed tree):
+  - The full CI-order gate passed (1,489 unit, 7 build, 275 e2e). Integration passed on PostgreSQL 18.6 and 17.12, 484 tests each, against the digest-pinned README images. Counts were the same as CI.
+  - The matrix audit found all 10 edge-case rows covered by tests that ran.
+  - The built `server.js` exits 1 on missing or malformed `API_COMMIT_SHA` or `EXPORT_CREDENTIAL_SHA256`, and the message names the variable only.
+  - The log grep found no credential-shaped strings.
+- **Mutation checks**, rerun by the orchestrator on the final tree; the source was restored and confirmed by SHA-256:
+  - `READ COMMITTED` in place of `REPEATABLE READ` makes all 3 snapshot tests fail, including the between-reads Publish test.
+  - Removing the duplicate-header check makes the injected and the real-HTTP duplicate-header tests fail.
+  - The unmutated baselines pass.
+- **Reviews.**
+  - The bmad-build Quick lens, and the independent security review (DoD item 5), which found no Critical, High or Medium findings.
+  - 13 findings in all (Review Triage Log): 7 patched (import rules, a comment, the `invalid_model` unit test, the exported-content log check, two README accuracy fixes) and 6 rejected with evidence.
+  - Then came the Owner's independent technical review of the bundle, its decisions and accepted limitations (Owner Technical Review).
+- **Documentation-only corrections the Owner approved:**
+  - the 8.7 closure literal removal (above);
+  - the README rotation wording: a run started mid-rotation "has to be run again", and `site-sync` and any retry behaviour arrive with 9.15 and 9.18, not implemented or verified here.
+- **Repository.**
+  - Local `main` equals `origin/main` at `3c449b8`.
+  - The merged branch is deleted locally and on GitHub; every branch commit was in `main` first.
+  - The local PostgreSQL 17 and 18 test containers are stopped and removed.
+- **Preserved:**
+  - Owner Decisions D1–D10, PD1–PD4 and C1–C4, and the Owner Technical Review decisions;
+  - the accepted limitations:
+    - Fastify's shutdown and malformed-HTTP responses without `no-store` or problem+json;
+    - the header whitespace behaviour (PD2);
+    - one active credential, rotation without overlap, and revocation per instance;
+    - the S-I2 logging limitation for credentials placed in unmatched URL paths;
+  - the deployment prerequisites: HTTPS-only transport and Owner-only log access, verified with 4.5 and 4.6, never here;
+  - credential provisioning and safe secret transfer with 4.6;
+  - the downstream handoffs on 4.5, 4.6, 7.3, 9.15 and 9.18, including the AD-15 vs R9 credential-holder conflict and 9.15's `"6.7"` → `"6.1"` prerequisite correction;
+  - immutable live revisions, with **Unpublish (12.1) and the downstream rebuild required for content withdrawal before public Launch**.
+- **Not claimed:**
+  - `site-sync`, its retry behaviour, Decide or the site build from real data (9.15, 9.17, 9.18);
+  - deployment, HTTPS, log access or secret provisioning (4.5, 4.6);
+  - owner authentication (epic 7);
+  - Preview (8.8);
+  - any staging or real-host behaviour;
+  - any branch-protection property.
+- **Owner** authorized marking Story 9.6 `done` (2026-12-02). This closure is reserved for the first separate `docs(bmad)` commit of the next appropriate PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.

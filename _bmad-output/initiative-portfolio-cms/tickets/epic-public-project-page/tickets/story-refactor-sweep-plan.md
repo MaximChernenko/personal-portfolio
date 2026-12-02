@@ -46,6 +46,7 @@ context:
   - A docs-only PR skips setup and test steps, and the job still ends green and reports why.
   - A push to `main` always runs the full suite. All other jobs are untouched.
   - The classifier gets a lightweight test.
+  - *Superseded 2026-12-02 (CI performance initiative, Owner-approved; outside BMAD):* the classification moved from inside the Browser and accessibility job to a separate `scope` job with job-level skips, and gained backend and frontend scopes. The fail-closed rule, the Markdown allowlist and the full suite on `main` are kept. The text above and the 6.9 evidence are unchanged; README "Change scope" describes the current behaviour.
 - **D4 UI cleanup (4A).** All listed items, with byte-identical compiled CSS for the SCSS refactors. Behaviour is unchanged, with no speculative abstraction or unrelated churn.
 - **D5 Favicon (5A).** `favicon.ico` only. The Owner approves it visually at 16 and 32 px.
 - **D6 Work index (6A).** F2 is recorded as a new-story candidate for the PO. It is not implemented, and no other workflow starts during 6.9.

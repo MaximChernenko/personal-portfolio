@@ -12,6 +12,13 @@
 // checks on the representative pages. The CMS screens run on Chromium (one
 // engine plus axe) until a critical CMS flow exists.
 //
+// Engine jobs (CI performance initiative, 2026-12-02): CI runs one job per
+// engine with E2E_ENGINE=chromium, firefox or webkit, which keeps only the
+// projects whose device uses that engine. Every project has exactly one
+// engine, so the three jobs together run every project once. An empty or
+// unknown value, an engine with no project, or a project on another engine
+// stops the run. Unset (the local default) runs every project.
+//
 // The site is served by e2e/support/static-host.mjs (story 6.6, Owner
 // Decision 5): an option-B CSP copy of the export with V1's host rules
 // (slash 301, nearest-locale 404). That is LOCAL emulation, never host
@@ -43,6 +50,65 @@ const SITE_ENGINES = [
   { name: "webkit", device: devices["Desktop Safari"], grep: CROSS_ENGINE },
 ];
 
+// The engines CI runs, one job each (.github/workflows/ci.yml matrix).
+const ENGINES = ["chromium", "firefox", "webkit"];
+const SELECTED_ENGINE = process.env.E2E_ENGINE;
+if (SELECTED_ENGINE !== undefined && !ENGINES.includes(SELECTED_ENGINE)) {
+  throw new Error(
+    `E2E_ENGINE must be one of ${ENGINES.join(", ")}, or unset for every engine; got ${JSON.stringify(SELECTED_ENGINE)}.`,
+  );
+}
+
+const ALL_PROJECTS = [
+  ...SITE_ENGINES.map((engine) => ({
+    name: `site-${engine.name}`,
+    testDir: "e2e/site",
+    grep: engine.grep,
+    use: { ...engine.device, baseURL: SITE_URL },
+  })),
+  {
+    name: "cms-chromium",
+    testDir: "e2e/cms",
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
+  },
+  {
+    name: "axe-gate",
+    testDir: "e2e/support",
+    testMatch: "axe.spec.ts",
+    use: { ...devices["Desktop Chrome"] },
+  },
+];
+
+// The engine a project runs on: `browserName` overrides the device default.
+const engineOf = (project: (typeof ALL_PROJECTS)[number]) => {
+  const use: { browserName?: string; defaultBrowserType?: string } =
+    project.use;
+  return use.browserName ?? use.defaultBrowserType;
+};
+
+// A project on an engine CI has no job for would never run in CI, and a
+// branded `channel` would need a browser the CI jobs do not install.
+for (const project of ALL_PROJECTS) {
+  if (!ENGINES.includes(String(engineOf(project)))) {
+    throw new Error(
+      `Project ${project.name} runs on ${String(engineOf(project))}, which has no CI engine job.`,
+    );
+  }
+  if ("channel" in project.use) {
+    throw new Error(
+      `Project ${project.name} sets a browser channel, which the CI engine jobs do not install.`,
+    );
+  }
+}
+
+const PROJECTS =
+  SELECTED_ENGINE === undefined
+    ? ALL_PROJECTS
+    : ALL_PROJECTS.filter((project) => engineOf(project) === SELECTED_ENGINE);
+if (PROJECTS.length === 0) {
+  throw new Error(`E2E_ENGINE=${SELECTED_ENGINE} selects no project.`);
+}
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -61,28 +127,12 @@ export default defineConfig({
     screenshot: "off",
     video: "off",
   },
-  projects: [
-    ...SITE_ENGINES.map((engine) => ({
-      name: `site-${engine.name}`,
-      testDir: "e2e/site",
-      grep: engine.grep,
-      use: { ...engine.device, baseURL: SITE_URL },
-    })),
-    {
-      name: "cms-chromium",
-      testDir: "e2e/cms",
-      use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
-    },
-    {
-      name: "axe-gate",
-      testDir: "e2e/support",
-      testMatch: "axe.spec.ts",
-      use: { ...devices["Desktop Chrome"] },
-    },
-  ],
+  projects: PROJECTS,
   // Every run starts its own servers. `port` (not `url`) makes Playwright
   // refuse any listener on the port, HTTP or not, and name the port, instead
-  // of testing whatever else is listening there.
+  // of testing whatever else is listening there. The CMS server starts only
+  // when a CMS project is selected, so the Firefox and WebKit jobs need no
+  // CMS build.
   webServer: [
     {
       name: "site",
@@ -91,11 +141,15 @@ export default defineConfig({
       port: 3100,
       reuseExistingServer: false,
     },
-    {
-      name: "cms",
-      command: "pnpm --dir apps/cms exec next start -p 3101 -H 127.0.0.1",
-      port: 3101,
-      reuseExistingServer: false,
-    },
+    ...(PROJECTS.some((project) => project.testDir === "e2e/cms")
+      ? [
+          {
+            name: "cms",
+            command: "pnpm --dir apps/cms exec next start -p 3101 -H 127.0.0.1",
+            port: 3101,
+            reuseExistingServer: false,
+          },
+        ]
+      : []),
   ],
 });

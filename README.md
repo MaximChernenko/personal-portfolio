@@ -247,14 +247,17 @@ The API cannot create Unpublished items until Unpublish (12.1) exists, and seedi
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. On a pull request, some jobs and steps run only when the change can affect them (see "Change scope" below); a push to `main` runs everything. A newer commit on a pull request cancels that PR's older run; nothing cancels a `main` run.
 
-- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test, build regression (`pnpm test:build`) and build, each as its own step.
+- **Change scope**: classifies a pull request as docs-only, backend, frontend or full (`tooling/ci-scope.mjs`) for the jobs below that depend on it.
+- **Checks**: frozen install, contracts build (so typecheck and tests can resolve `@portfolio/contracts`), a tracked-env-file check (only `.env.example` files may be committed), the workflow-hardening check, format check, lint, motion lint, typecheck, test, build regression (`pnpm test:build`) and build, each as its own step. A docs-only PR runs only the install, tracked-env, workflow and format checks; a backend PR skips the build regression and builds only the API and its packages.
 - **Tokens**: frozen install, then `pnpm tokens:check` (blocking), then `pnpm tokens:drift`, which runs even after a failed check and only prints warning annotations.
-- **Browser and accessibility**: frozen install, `pnpm build`, a download of Playwright's bundled Chromium, Firefox and WebKit with their system libraries (no cache, so on every run), then `pnpm test:e2e` on 2 workers with no retries. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded. On a pull request that changes only allowlisted Markdown, the job skips its setup and test steps and still ends green, naming the reason and the files in the job summary (see "Docs-only pull requests" below).
-- **Integration (PostgreSQL 18 and 17)**: a matrix job on every PR, with a digest-pinned `postgres` service container (loopback port, `trust` auth, `pg_isready` health check): frozen install, contracts build, then `pnpm test:integration`. PostgreSQL 17 stays in the matrix while it is an approved fallback and is removed only by a dated Decision.
+- **Browser and accessibility (chromium, firefox, webkit)**: one job per engine, in parallel. Each runs a frozen install, builds the site (the Chromium job also the CMS), downloads only its own Playwright browser with its system libraries (Chromium as the headless shell the tests use; no cache, so on every run), then `pnpm test:e2e` with `E2E_ENGINE` set to its engine, on 2 workers with no retries. Together the three jobs run every Playwright project exactly once. Failures appear in the job log and as GitHub annotations; no report, trace or screenshot is uploaded. Skipped for a docs-only or backend PR.
+- **Integration (PostgreSQL 18 and 17)**: a matrix job with a digest-pinned `postgres` service container (loopback port, `trust` auth, `pg_isready` health check): frozen install, contracts build, then `pnpm test:integration`, one file at a time. Skipped for a docs-only or frontend PR. PostgreSQL 17 stays in the matrix while it is an approved fallback and is removed only by a dated Decision.
 - **Dependency audit and public bundle**: frozen install, contracts build, `pnpm audit:deps`, then `pnpm check:bundle`, which runs even after a failed audit so both results show. Review findings appear as warning annotations and in the job summary; nothing is uploaded.
 - **Secret scan**: gitleaks 8.30.1 (checksum-verified download) scans every commit reachable from the checked-out commit, with findings redacted.
+
+Tokens, the dependency audit and public bundle, and the secret scan never depend on the change scope: they run on every pull request and push.
 
 The workflow-hardening check fails any workflow that uses an action not pinned to a full commit SHA, triggers on `pull_request_target`, uses `actions/upload-artifact`, caches anything other than npm or pnpm dependencies through `actions/setup-node`, or does not set `NEXT_TELEMETRY_DISABLED: "1"` at workflow level.
 
@@ -302,11 +305,45 @@ pnpm build                     # the tests run against the built apps
 pnpm test:e2e
 ```
 
-Every Playwright command needs `pnpm build` first, even one that selects only some projects (`--project=axe-gate`, `--project=cms-*`) or only lists tests (`--list`): the config stops when `apps/site/out/index.html` is missing, and both servers start for every project selection.
+Every Playwright command needs `pnpm build` first, even one that selects only some projects (`--project=axe-gate`, `--project=cms-*`) or only lists tests (`--list`): the config stops when `apps/site/out/index.html` is missing. The CMS server starts only when a CMS project is selected. `E2E_ENGINE=chromium`, `firefox` or `webkit` keeps only that engine's projects, as each CI job does (`E2E_ENGINE=firefox pnpm test:e2e` needs only the site build); unset runs every project, and any other value, including an empty one, stops the run.
 
 Merge blocking follows the advisory-CI rule above: a failing test fails the job, and a red PR is never merged, but GitHub does not enforce it. "Blocks the PR" is therefore implemented, not verified.
 
-**Docs-only pull requests (story 6.9).** On `pull_request` only, the job's `Classify the change` step runs `node tooling/ci-scope.mjs` on the checked-out merge commit (`fetch-depth: 2`). It diffs the merge against its base with `git diff --name-status --no-renames -z HEAD^1 HEAD` and prints `docs-only` only when every added, modified or deleted path (a rename counts as a delete of the old path plus an add of the new one) ends in `.md` and is outside `apps/`, `packages/`, `e2e/`, `tooling/` and `.github/`. Whole directories are never allowlisted: a `.mjs`, image or other file under `docs/` or `_bmad-output/` runs the full job. It fails closed: a HEAD that is not a two-parent merge, a git error, an empty diff or an unknown status prints `full`, and the step treats a crash or empty output as `full` too. A docs-only PR then skips the pnpm, install, build, browser and test steps, and the job ends green with the reason and the files in its summary. A push to `main` never consults the classifier and always runs the full suite; every other job runs on every PR. `tooling/ci-scope.test.mjs` covers the classifier.
+### Change scope
+
+On `pull_request`, the `scope` job runs `node tooling/ci-scope.mjs` on the checked-out merge commit (`fetch-depth: 2`). It diffs the merge against its base with `git diff --raw --no-renames --no-abbrev -z HEAD^1 HEAD` (a rename counts as a delete of the old path plus an add of the new one) and puts each path in an area:
+
+| Area                | Paths                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| docs                | `.md` files outside `apps/`, `packages/`, `e2e/`, `tooling/` and `.github/`                         |
+| backend             | `apps/api/`                                                                                         |
+| frontend            | `apps/site/`, `apps/cms/`, `packages/public-ui/`, `e2e/`, `playwright.config.ts`, `.browserslistrc` |
+| everything (shared) | `packages/contracts/` and `apps/site/fixtures/` (API tests read the site fixture export)            |
+| everything          | any other path: root configuration, the lockfile, `tooling/`, `.github/`                            |
+
+The verdict is `docs-only` (docs only), `backend` (backend, maybe docs), `frontend` (frontend, maybe docs) or `full` (anything else, including backend and frontend together). What runs on a pull request:
+
+| Check                                                    | docs-only | backend  | frontend   | full, and every push to `main` |
+| -------------------------------------------------------- | --------- | -------- | ---------- | ------------------------------ |
+| Secret scan, dependency audit and public bundle, Tokens  | yes       | yes      | yes        | yes                            |
+| Checks: install, tracked-env, workflow and format checks | yes       | yes      | yes        | yes                            |
+| Checks: lint, motion lint, typecheck, unit tests         | no        | yes      | yes        | yes                            |
+| Checks: build regression                                 | no        | no       | yes        | yes                            |
+| Checks: build                                            | no        | API only | everything | everything                     |
+| Integration (PostgreSQL 18 and 17)                       | no        | yes      | no         | yes                            |
+| Browser and accessibility (chromium, firefox, webkit)    | no        | no       | yes        | yes                            |
+
+**It fails closed.** The classifier prints `full` for a HEAD that is not a two-parent merge, a git error, an empty diff, an unknown status, anything but a regular file on either side of a change (a symlink, a submodule or any other git mode), a case-variant lookalike of a listed root or file (`APPS/API/x.md`), or any path outside the lists. The `scope` job writes exactly one of the four verdicts and turns a crash, empty or unknown output into `full`. A job or step is skipped only when the event is a pull request, the `scope` job succeeded, and its output is exactly a verdict that job may skip; a failed, missing or unexpected scope runs everything. The dependent jobs use `!cancelled()`, so a failed `scope` job cannot skip them through GitHub's default "needed job succeeded" rule, while a cancelled run (a newer commit on the PR) still stops. `tooling/ci-scope.test.mjs` covers the classifier; `tooling/ci-workflow-wiring.test.mjs` evaluates every job and step condition, the concurrency group and the `scope` job's shell for each verdict and for the failure cases.
+
+**Path rules, not a dependency graph.** The tripwires in `tooling/ci-scope.test.mjs` fail when the browser tests or their config name the API or PostgreSQL, when a file reads a file on the other side by relative path (outside the shared list), or when a workspace package depends across sides. They catch those patterns only and do not prove that no other indirect dependency exists. A change that makes the browser tests or the CMS depend on the API (or PostgreSQL), or one side read the other's files, updates the lists in `tooling/ci-scope.mjs` in the same PR.
+
+The Integration and Browser matrix jobs that a scope skips show in the PR checks with their unexpanded names (for example `Integration (PostgreSQL ${{ matrix.postgres }})`) as skipped. The repository has no required status checks, so this is cosmetic.
+
+History: story 6.9 (Owner Decision D3) introduced the docs-only skip inside the single Browser and accessibility job; the CI performance initiative (2026-12-02) replaced it with this `scope` job and the per-engine jobs.
+
+### CI performance budgets
+
+Soft monitoring targets, not timeouts or merge gates: about 100 s per engine test step, about 60 s per PostgreSQL integration test step, about 150 s for Checks, and about 4 minutes for a full run. Single runs vary by tens of percent on the same suite, so react to a sustained trend over several runs, not to one slow run. When a job becomes the bottleneck, profile it first (job and step times from `gh run view <run-id> --json jobs`, per-test times from the log), then choose between sharding (Playwright `--shard` within an engine's matrix entry), parallelization, setup work or removing genuinely redundant coverage. Never add retries, raise worker counts past the runner's 2 vCPUs, or weaken an assertion to recover time. Integration parallelism is deferred (`_bmad-output/initiative-portfolio-cms/deferred-work.md`).
 
 ### Pre-commit secret scan
 
