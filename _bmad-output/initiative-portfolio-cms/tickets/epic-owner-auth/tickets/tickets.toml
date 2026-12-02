@@ -35,6 +35,9 @@ after = [2]
 hitl = false
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 9.6 (Owner, 2026-12-02): the export route accepts only the export credential. The enumeration must show an Owner session refused on GET /api/export and the export credential refused on every owner route.",
+]
 
 [[entry]]
 id = 4

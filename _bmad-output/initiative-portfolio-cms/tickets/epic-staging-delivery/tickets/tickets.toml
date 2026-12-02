@@ -59,6 +59,9 @@ after = [2, "1.7", "1.8", "1.9"]
 hitl = false
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 9.6 (Owner, 2026-12-02): the API requires API_COMMIT_SHA (the deployed commit, 40 lowercase hex) and EXPORT_CREDENTIAL_SHA256 at startup; the deploy step sets both. The export credential travels only over HTTPS, a deployment prerequisite this story verifies.",
+]
 
 [[entry]]
 id = 6
@@ -71,6 +74,9 @@ after = [1]
 hitl = false
 risk = "medium"
 refine = true
+notes = [
+  "Handoff from 9.6 (Owner, 2026-12-02): the inventory lists the export credential (CI secret) and its digest (API configuration), and folds in 9.6's rotation and compromise runbook. Restricted Owner-only access to API logs is an infrastructure requirement that 9.6 records but does not verify.",
+]
 
 [[entry]]
 id = 7
