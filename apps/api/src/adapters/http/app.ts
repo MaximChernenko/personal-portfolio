@@ -1,6 +1,7 @@
 // The security frame both composition roots use (story 5.1). It takes only the
-// routes and, for tests, a log destination: no authenticator, identity,
-// policy map or override, so no root can weaken a policy.
+// routes, the export credential's digest (required; story 9.6) and, for
+// tests, a log destination: no authenticator, identity, policy map or
+// override, so no root can weaken a policy.
 import Fastify, {
   type FastifyInstance,
   type FastifyPluginAsync,
@@ -19,6 +20,8 @@ import {
 
 export interface BuildAppOptions {
   readonly routes: FastifyPluginAsync;
+  /** SHA-256 digest of the one export credential (32 bytes). */
+  readonly exportCredentialDigest: Buffer;
   readonly logStream?: LogStream;
 }
 
@@ -31,6 +34,7 @@ export interface BuildAppOptions {
  */
 export async function buildApp({
   routes,
+  exportCredentialDigest,
   logStream,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
@@ -40,7 +44,7 @@ export async function buildApp({
     allowErrorHandlerOverride: false,
   });
   redactChildBindings(app.log);
-  installRoutePolicies(app);
+  installRoutePolicies(app, { exportCredentialDigest });
   installProblemHandling(app);
   // The same error handler one level down, around the routes. When sending a
   // handled error's problem fails in an `onSend` hook, Fastify moves to the

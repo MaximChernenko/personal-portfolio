@@ -1,0 +1,362 @@
+// The export fold (story 9.6, criteria 5 and 7–10): every failure reason,
+// both NDA directions, the slug order, the empty live set, the safe-integer
+// and version bounds, and that a failure never carries content.
+import {
+  EXPORT_SCHEMA_VERSION,
+  exportSchema,
+  type ProjectSave,
+  type RichText,
+} from "@portfolio/contracts";
+import { describe, expect, it, vi } from "vitest";
+import {
+  buildProjectExport,
+  EXPORT_FAILURE_REASONS,
+  type ExportFailure,
+  type LiveProjectRow,
+  type ProjectExportResult,
+} from "./project-export.js";
+import { buildProjectRenderModelFromRevision } from "./project-render-model.js";
+
+// The real builder, spied on, so one test can make it refuse with
+// `invalid_model`, which no stored row can produce.
+vi.mock("./project-render-model.js", { spy: true });
+
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const SENTINEL = "export-fold-sentinel";
+
+function doc(text: string): RichText {
+  return {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  };
+}
+
+function content(title: string): ProjectSave {
+  return {
+    body: {
+      title: { en: title },
+      summary: { en: doc(`${title} summary`) },
+      role: { en: doc(`${title} role`) },
+      keyOutcomes: { en: doc(`${title} outcomes`) },
+      technologies: ["TypeScript"],
+    },
+    governance: { evidenceLabel: "personal" },
+  };
+}
+
+let nextId = 0;
+
+/** A well-formed live row, as pg returns it. */
+function row(
+  slug: string,
+  overrides: Partial<LiveProjectRow> = {},
+): LiveProjectRow {
+  nextId += 1;
+  const { body, governance } = content(`Project ${slug}`);
+  return {
+    itemId: String(nextId),
+    liveContentVersion: "1",
+    revisionId: String(100 + nextId),
+    schemaVersion: 1,
+    body,
+    governance,
+    slug,
+    availableLocales: ["en"],
+    ndaEffectiveSensitive: false,
+    ...overrides,
+  };
+}
+
+function fold(
+  rows: readonly LiveProjectRow[],
+  contentVersion = "5",
+  commit = COMMIT,
+): ProjectExportResult {
+  return buildProjectExport({ contentVersion, commit, rows });
+}
+
+function expectFailure(
+  result: ProjectExportResult,
+  failure: ExportFailure,
+): void {
+  expect(result).toEqual({ ok: false, failure });
+  // Nothing beyond the reason and the ids, and never content.
+  const text = JSON.stringify(result);
+  expect(text).not.toContain(SENTINEL);
+  expect(Object.keys((result as { failure: object }).failure).sort()).toEqual(
+    Object.keys(failure).sort(),
+  );
+}
+
+describe("a well-formed live set", () => {
+  it("builds the envelope with every model equal to the builder's output", () => {
+    const rows = [row("beta"), row("alpha", { liveContentVersion: "5" })];
+    const result = fold(rows);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(exportSchema.safeParse(result.export).success).toBe(true);
+    expect(result.export.exportSchemaVersion).toBe(EXPORT_SCHEMA_VERSION);
+    expect(result.export.contentVersion).toBe(5);
+    expect(result.export.commit).toBe(COMMIT);
+    const expected = [rows[1], rows[0]].map((source) => {
+      const built = buildProjectRenderModelFromRevision(source);
+      if (!built.ok) throw new Error("fixture refused");
+      return built.model;
+    });
+    expect(result.export.projects).toEqual(expected);
+    // No Owner-only field: the model carries no NDA flag or governance.
+    expect(JSON.stringify(result.export)).not.toMatch(
+      /ndaSensitive|governance|nda_effective/,
+    );
+  });
+
+  it("orders Projects by slug in code-point order", () => {
+    const slugs = ["b", "a-2", "a", "z9", "a10", "0-start", "a1"];
+    const result = fold(slugs.map((slug) => row(slug)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.export.projects.map((project) => project.slug)).toEqual([
+      "0-start",
+      "a",
+      "a-2",
+      "a1",
+      "a10",
+      "b",
+      "z9",
+    ]);
+  });
+
+  it("is deterministic: the same rows in any order give byte-identical envelopes", () => {
+    const rows = ["c", "a", "b"].map((slug) => row(slug));
+    const first = JSON.stringify(fold(rows));
+    expect(JSON.stringify(fold([...rows].reverse()))).toBe(first);
+    expect(JSON.stringify(fold(rows))).toBe(first);
+  });
+
+  it("an empty live set is 200-shaped with the current version", () => {
+    expect(fold([], "7")).toEqual({
+      ok: true,
+      export: {
+        exportSchemaVersion: EXPORT_SCHEMA_VERSION,
+        contentVersion: 7,
+        commit: COMMIT,
+        projects: [],
+      },
+    });
+    expect(fold([], "0").ok).toBe(true);
+  });
+
+  it("accepts the largest safe contentVersion", () => {
+    const max = String(Number.MAX_SAFE_INTEGER);
+    const result = fold([row("a", { liveContentVersion: max })], max);
+    expect(result.ok && result.export.contentVersion).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+  });
+});
+
+describe("failures (criterion 10)", () => {
+  it("a missing site_state row is site_state_missing, never an empty site", () => {
+    for (const rows of [[], [row("a")]]) {
+      expectFailure(
+        buildProjectExport({ contentVersion: undefined, commit: COMMIT, rows }),
+        { reason: "site_state_missing" },
+      );
+    }
+  });
+
+  it.each([
+    String(Number.MAX_SAFE_INTEGER + 1),
+    "9223372036854775807",
+    "-1",
+    "1.5",
+    "01",
+    "",
+    "abc",
+  ])("contentVersion %j is version_out_of_range", (version) => {
+    expectFailure(fold([], version), { reason: "version_out_of_range" });
+  });
+
+  it("a live pointer without its revision is live_revision_missing", () => {
+    const missing = row("b", {
+      revisionId: null,
+      schemaVersion: null,
+      body: null,
+      governance: null,
+      slug: null,
+      availableLocales: null,
+      ndaEffectiveSensitive: null,
+    });
+    expectFailure(fold([row("a"), missing]), {
+      reason: "live_revision_missing",
+      itemId: missing.itemId,
+    });
+  });
+
+  describe("NDA defence in depth (criterion 7)", () => {
+    it("the stored snapshot true alone fails, though the governance is Personal", () => {
+      const sensitive = row("a", { ndaEffectiveSensitive: true });
+      expectFailure(fold([sensitive]), {
+        reason: "nda_snapshot_sensitive",
+        itemId: sensitive.itemId,
+        revisionId: sensitive.revisionId as string,
+      });
+    });
+
+    it.each([null, undefined, "false", 0, 1, "true"])(
+      "a stored snapshot of %j is not strictly false and fails",
+      (value) => {
+        const odd = row("a", { ndaEffectiveSensitive: value });
+        expect(fold([odd])).toMatchObject({
+          ok: false,
+          failure: { reason: "nda_snapshot_sensitive" },
+        });
+      },
+    );
+
+    it.each([
+      ["the NDA flag set", { evidenceLabel: "personal", ndaSensitive: true }],
+      ["a Commercial label", { evidenceLabel: "commercial" }],
+      ["no label", {}],
+      ["a non-boolean flag", { evidenceLabel: "personal", ndaSensitive: "no" }],
+      ["JSON null", null],
+      ["a string", "personal"],
+    ])(
+      "the stored snapshot false but governance with %s fails",
+      (_name, governance) => {
+        const sensitive = row("a", { governance });
+        expectFailure(fold([sensitive]), {
+          reason: "nda_effective_sensitive",
+          itemId: sensitive.itemId,
+          revisionId: sensitive.revisionId as string,
+        });
+      },
+    );
+
+    it("runs before the builder: a sensitive and malformed revision is an NDA failure", () => {
+      const both = row("a", {
+        governance: { evidenceLabel: "commercial", employer: SENTINEL },
+        body: { title: { en: SENTINEL }, unknown: SENTINEL },
+      });
+      expectFailure(fold([both]), {
+        reason: "nda_effective_sensitive",
+        itemId: both.itemId,
+        revisionId: both.revisionId as string,
+      });
+    });
+  });
+
+  describe("builder refusals carry the builder's reason only (criterion 8)", () => {
+    const valid = content("Valid");
+    it.each([
+      ["unsupported_schema_version", { schemaVersion: 2 }],
+      ["unsupported_schema_version", { schemaVersion: "1" }],
+      [
+        "invalid_source",
+        { body: { ...valid.body, [`unknown-${SENTINEL}`]: SENTINEL } },
+      ],
+      [
+        "invalid_source",
+        { governance: { evidenceLabel: "personal", employer: SENTINEL } },
+      ],
+      ["invalid_source", { slug: `Bad Slug ${SENTINEL}` }],
+      ["invalid_source", { availableLocales: ["uk", "en"] }],
+      ["invalid_source", { availableLocales: "en" }],
+      ["not_publishable", { body: { title: { en: SENTINEL } } }],
+      ["inconsistent_availability", { availableLocales: ["en", "uk"] }],
+    ] as const)("%s", (reason, overrides) => {
+      const bad = row("a", overrides as Partial<LiveProjectRow>);
+      expectFailure(fold([row("b"), bad]), {
+        reason,
+        itemId: bad.itemId,
+        revisionId: bad.revisionId as string,
+      });
+    });
+  });
+
+  it.each([
+    ["zero", "0"],
+    ["above contentVersion", "6"],
+    ["null", null],
+    ["not a decimal", "x"],
+    ["negative", "-1"],
+  ])("live_content_version %s is version_out_of_range", (_name, live) => {
+    const bad = row("a", { liveContentVersion: live });
+    expectFailure(fold([bad], "5"), {
+      reason: "version_out_of_range",
+      itemId: bad.itemId,
+      revisionId: bad.revisionId as string,
+    });
+  });
+
+  it("a builder refusal with invalid_model fails with that reason and the ids only", () => {
+    const bad = row("a");
+    vi.mocked(buildProjectRenderModelFromRevision).mockReturnValueOnce({
+      ok: false,
+      reason: "invalid_model",
+      issues: [{ path: ["locales", SENTINEL], code: "custom" }],
+    });
+    expectFailure(fold([bad]), {
+      reason: "invalid_model",
+      itemId: bad.itemId,
+      revisionId: bad.revisionId as string,
+    });
+  });
+
+  it("compares versions as BigInt: a live version beyond the safe range fails", () => {
+    const max = String(Number.MAX_SAFE_INTEGER);
+    const bad = row("a", { liveContentVersion: "9007199254740993" });
+    expectFailure(fold([bad], max), {
+      reason: "version_out_of_range",
+      itemId: bad.itemId,
+      revisionId: bad.revisionId as string,
+    });
+  });
+
+  it("a duplicate slug is duplicate_slug, naming the later item", () => {
+    const first = row("same");
+    const second = row("same");
+    expectFailure(fold([first, row("other"), second]), {
+      reason: "duplicate_slug",
+      itemId: second.itemId,
+      revisionId: second.revisionId as string,
+    });
+  });
+
+  it("an envelope exportSchema refuses is invalid_envelope, with no Zod text", () => {
+    expectFailure(fold([row("a")], "5", `not-a-commit-${SENTINEL}`), {
+      reason: "invalid_envelope",
+    });
+    expectFailure(fold([], "5", COMMIT.toUpperCase()), {
+      reason: "invalid_envelope",
+    });
+  });
+
+  it("the first failing row in the given order is reported", () => {
+    const a = row("a", { ndaEffectiveSensitive: true });
+    const b = row("b", { schemaVersion: 9 });
+    expect(fold([a, b])).toMatchObject({
+      failure: { reason: "nda_snapshot_sensitive", itemId: a.itemId },
+    });
+    expect(fold([b, a])).toMatchObject({
+      failure: { reason: "unsupported_schema_version", itemId: b.itemId },
+    });
+  });
+
+  it("every reason is on the closed list", () => {
+    expect(EXPORT_FAILURE_REASONS).toEqual([
+      "site_state_missing",
+      "live_revision_missing",
+      "nda_snapshot_sensitive",
+      "nda_effective_sensitive",
+      "unsupported_schema_version",
+      "invalid_source",
+      "not_publishable",
+      "inconsistent_availability",
+      "invalid_model",
+      "version_out_of_range",
+      "duplicate_slug",
+      "invalid_envelope",
+    ]);
+  });
+});

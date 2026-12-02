@@ -15,7 +15,7 @@ import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { POLICIES, routePolicyTable } from "#api/adapters/http/policies.js";
 import { problemBody } from "#api/adapters/http/problem.js";
 import { buildProductionApp } from "./production.js";
-import { buildTestApp } from "#api/testing/test-app.js";
+import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };
@@ -108,6 +108,12 @@ async function assertRoutePolicies(
           ...response.headers,
         };
         delete responseHeaders.date;
+        // Export refusals are uncacheable too (story 9.6, criterion 3);
+        // otherwise every refusal is the same.
+        expect(responseHeaders["cache-control"], where).toBe(
+          route.policy === "export" ? "no-store" : undefined,
+        );
+        delete responseHeaders["cache-control"];
         if (route.method === "HEAD") {
           expect(response.body, where).toBe("");
         } else {
@@ -130,14 +136,20 @@ afterEach(async () => {
 describe("route enumeration (AC6)", () => {
   it("production wiring: every route has a policy, only health is public, the rest is 401", async () => {
     const app = await buildProductionApp({
-      env: { DATABASE_URL: UNREACHABLE },
+      env: productionTestEnv(UNREACHABLE),
       logStream: silent,
     });
     expect(
       routePolicyTable(app)
-        .filter((route) => route.url.startsWith("/api/projects"))
+        .filter(
+          (route) =>
+            route.url.startsWith("/api/projects") ||
+            route.url.startsWith("/api/export"),
+        )
         .map((route) => `${label(route)} ${route.policy}`),
     ).toEqual([
+      "GET /api/export export",
+      "HEAD /api/export export",
       "GET /api/projects owner",
       "HEAD /api/projects owner",
       "POST /api/projects owner",
@@ -178,10 +190,11 @@ describe("route enumeration (AC6)", () => {
     await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
     expect(database.pool.totalCount).toBe(0);
     // The loop above really covered protected routes: the five owner and
-    // export probes and the eight production Project routes.
+    // export probes, the eight production Project routes and the production
+    // export route with its HEAD twin.
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(13);
+    ).toHaveLength(15);
     await app.close();
   });
 });

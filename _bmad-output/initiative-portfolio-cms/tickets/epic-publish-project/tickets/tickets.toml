@@ -107,6 +107,11 @@ after = [6, "6.7", "1.8", "4.5"]
 hitl = false
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 9.6 (Owner, 2026-12-02): the export is GET /api/export with Authorization: Bearer <64 lowercase hex>, over HTTPS only. Any export failure answers a generic 500 or 503 problem with no content; the build job fails without printing response bodies, credentials or content to CI logs, and the deployed site keeps serving.",
+  "Handoff from 9.6 (Owner, 2026-12-02): a valid empty live set is 200 with projects: []; the site build must handle it (deferred-work.md, 6.1 zero-Projects; with 9.17).",
+  "Source conflict (epic Notes, 2026-12-02): the prerequisite \"6.7\" should be \"6.1\", the build from the export; correct it in this entry's refinement.",
+]
 
 [[entry]]
 # Dropped 2026-11-07: no promote-intent, lease or promotion_fence; replaced by the deploy job's version and ancestry check (16).
@@ -168,6 +173,10 @@ after = [9, 16, "4.1"]
 hitl = true
 risk = "high"
 refine = true
+notes = [
+  "Handoff from 9.6 (Owner, 2026-12-02): Decide reads contentVersion, exportSchemaVersion and commit from GET /api/export with the export credential; there is no lighter version-only route.",
+  "Source conflict (epic Notes, 2026-12-02): AD-15 gives the export credential to Decide and the build job, R9 and Simplification §A to the build job only; settle in this entry's refinement.",
+]
 
 [[entry]]
 # Dropped 2026-11-07: no reconciler, needs_attention or propagation bound; catch-up is 18, failure status is 9.

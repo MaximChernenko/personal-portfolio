@@ -1011,3 +1011,88 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - all remaining limitations and review dispositions are accepted.
 
   The commit split, push and PR are authorized. Merge waits for a separate Owner approval, and the story stays `built`. Owner effort hours: not reported.
+
+### 2026-11-30: Completion
+
+- **Owner**: authorized marking Story 8.7 `done`, based on the evidence below.
+  - **PR #41:** merged as `ef7547b` on 2026-11-30 (17:58:32 UTC), pinned to head `64522e4`. Its three commits:
+    - the 9.5 closure (`2af637c`);
+    - the 8.7 refinement (`d41575b`);
+    - the implementation (`64522e4`).
+  - **Gitleaks:** a false positive on a test constant was fixed by a test-only rename (`UNKNOWN_KEY` → `UNKNOWN_FIELD`). The Owner accepted it, and the hook was never bypassed.
+  - **CI:** all seven jobs passed on the PR (run `46477979183`) and on `main` (run `46479202885`).
+    - Integration: 457 passed on PostgreSQL 17 and on 18 in both runs.
+    - Unit tests: 1,368; build tests: 7.
+  - **Browser and accessibility job:** 275 tests.
+
+    | Run    | Job   | Test step |
+    | ------ | ----- | --------- |
+    | PR     | 4m42s | 180 s     |
+    | `main` | 4m46s | 163 s     |
+
+  - **Reviews:**
+    - the bmad-build Quick lens;
+    - the independent security smuggling pass. Its fuzzing ran 150,000 JSON-round-tripped cases with 0 throws, leaks, out-of-allowlist segments, accepted unknown keys or shared references;
+    - 12 findings: 1 patched, 1 settled, 10 rejected;
+    - the Owner's independent technical review. All are recorded in the plan.
+  - **Repository:** the merged branch is deleted, and the local PostgreSQL test containers are removed. `main` has no branch protection, so no protection property is claimed.
+  - **Preserved:**
+    - D1–D5 and the plan-approval choices;
+    - the JSON-shaped input precondition, with no ordinary-object guard or catch-all;
+    - the 8.8 and 9.6 security handoffs: refusal diagnostics stay out of public export responses and public logs, and a built model is not a publication authorization.
+  - **Not claimed:** Preview (8.8), the export (9.6), and staging or real-host behaviour.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows.
+- **Effort:** Owner effort hours not reported.
+
+## Story 9.6: Export endpoint and read-only export credential
+
+### 2026-12-02: Refinement and plan decisions
+
+- **AI proposed**:
+  - a refined ticket with 14 criteria;
+  - a single high-risk plan with these parts:
+    - one hashed bearer credential, checked by the existing route guard before any lookup;
+    - one `REPEATABLE READ, READ ONLY` snapshot transaction;
+    - a pure domain fold that reuses `effectiveSensitivity` and the 8.7 builder, with a closed list of failure reasons;
+    - a test-only Kysely plugin for the between-reads snapshot test, plus an isolation-level mutation check;
+    - the rotation runbook in the README.
+- **Owner**: decided on 2026-12-02:
+  - (D1) One 64-hex-character credential. The API holds only its SHA-256 digest and compares in constant time. There is one active credential, no credential table and no rotation endpoint.
+  - (D2) `API_COMMIT_SHA` and `EXPORT_CREDENTIAL_SHA256` are required at startup.
+  - (D3) `REPEATABLE READ, READ ONLY`. (D4) The stored NDA snapshot and `effectiveSensitivity` must both be strictly `false`.
+  - (D5) Integrity failures are a generic 500 `internal_error`, with no new ProblemCode, and minimal diagnostics.
+  - (D6) Projects are ordered by slug in code-point order. (D7) An empty live set is 200 `projects: []`. (D8) The version consistency check is in. (D9) The runbook is written here.
+  - (D10) The source conflicts are recorded in the epic Notes and settled in 9.15 and 9.18, and the handoffs are recorded on 9.15, 9.18, 4.5, 4.6 and 7.3.
+  - Plan decisions PD1–PD4:
+    - (PD1) the guard takes only a required digest, with no authenticator or override;
+    - (PD2) `Bearer` in exact case, with whitespace at the start and end of the value stripped by the HTTP parser;
+    - (PD3) failures are logged at `error` level;
+    - (PD4) the duplicate-header detection through `rawHeaders` and the remaining plan choices.
+  - Clarifications C1–C4: no defaults or bypasses; `safeParse` with `invalid_envelope`; `no-store` on every export response path; the runbook's limits stated, never as verified.
+
+### 2026-12-02: Export endpoint (implementation)
+
+- **AI proposed**:
+  - **Credential.** `export-credential.ts` counts `Authorization` headers in `rawHeaders` and requires exactly one, matching `^Bearer [0-9a-f]{64}$`. It compares SHA-256 digests with `timingSafeEqual`. The guard's `export` branch keeps a private copy of the required 32-byte digest and sets `no-store` on refusals.
+  - **Read.** `readProjectExport` runs `SET LOCAL lock_timeout` first, then the version read, then the live-set read: a LEFT JOIN that selects no Working Copy columns.
+  - **Fold.** `buildProjectExport` makes the checks in this order: revision present, NDA snapshot, effective sensitivity, builder, the version range compared as `BigInt`, then the slug order, duplicate slugs and `exportSchema.safeParse`.
+  - **Route.** `GET /api/export` under the `export` policy, with a route-scoped `no-store` hook. A failure logs one `exportFailure` line.
+  - **Startup.** `production.ts` parses all three variables before the pool exists. The test root uses a random per-process credential and `productionTestEnv`.
+  - **Tests.**
+    - unit tests for the credential, the fold (every reason) and the configuration;
+    - integration tests on PostgreSQL 18.6 and 17.12: the 18-case refusal matrix with no lookup or connection, duplicate headers over real HTTP, rotation, owner-route refusal, `no-store` on 200, 401, 500, 503 and HEAD, live-set isolation, sentinel leakage in responses and logs (an exported title included), every failure category, the 503 lock wait, the statement capture, and the between-reads and interleaved-Publish snapshot tests.
+  - **Mutation checks.** With `READ COMMITTED`, the 3 snapshot tests fail. With the duplicate-header check removed, both duplicate-header tests fail.
+  - **Reviews** (DoD item 5): the bmad-build quick lens and an independent security review (no Critical, High or Medium findings). 13 findings: 7 patched (two import-rule fixes, a comment, an `invalid_model` unit test, an exported-content log check, two README accuracy fixes) and 6 rejected with evidence.
+- **Owner**: reviewed the bundle independently on 2026-12-02 and granted final implementation approval.
+  - **Accepted:** the credential, guard, configuration, snapshot, integrity and NDA checks, builder reuse, envelope, failure handling, verification and runbook. AC14 was accepted after a manual runbook review.
+  - **Limitations accepted:**
+    - Fastify's shutdown and malformed-HTTP responses without `no-store` or problem+json, with no global framework change;
+    - the header whitespace behaviour;
+    - one active credential, rotation without overlap, and revocation per instance;
+    - the S-I2 logging limitation for credentials placed in unmatched URL paths.
+  - **Preserved:**
+    - the HTTPS and restricted-log-access prerequisites;
+    - credential provisioning with 4.6;
+    - immutable live revisions, with Unpublish and the downstream rebuild required before public Launch.
+  - **Changed:** no claim that `site-sync` retry behaviour exists. The README now says a run started during rotation has to be run again, and that retry behaviour arrives with 9.15 and 9.18.
+  - **Commit split:** the commit split, push and PR are authorized. A gitleaks false positive on the 8.7 closure plan (an old test-constant literal quoted in prose) was fixed by removing the literal, with Owner approval; the hook was never bypassed. Merge waits for a separate Owner approval, and the story stays `built`. Owner effort hours: not reported.
