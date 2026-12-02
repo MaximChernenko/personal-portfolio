@@ -49,7 +49,7 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
 import { seedProject, type SeededState } from "#api/testing/lifecycle-seed.js";
-import { buildTestApp } from "#api/testing/test-app.js";
+import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 import {
   PROBLEM_CONTENT_TYPE,
   problemBody,
@@ -1733,7 +1733,7 @@ describe("production wiring (criterion 15)", () => {
     const { id, etag } = await draftItem();
     const before = await snapshot();
     const production = await buildProductionApp({
-      env: { DATABASE_URL: db.url(API_ROLE) },
+      env: productionTestEnv(db.url(API_ROLE)),
       logStream: { write: () => undefined },
     });
     try {

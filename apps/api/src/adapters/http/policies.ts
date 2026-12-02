@@ -2,8 +2,12 @@
 // one policy as `config.policy`:
 //
 // - `public`: served to anyone.
-// - `owner`, `export`: denied with the same 401 `unauthenticated` for every
-//   request until authentication exists (epic 7, story 9.6).
+// - `owner`: denied with the same 401 `unauthenticated` for every request
+//   until owner authentication exists (epic 7).
+// - `export`: served only to a request presenting the read-only export
+//   credential (story 9.6): exactly one `Authorization: Bearer <credential>`
+//   header whose SHA-256 digest equals the configured one. Every other
+//   request gets the same 401, with `cache-control: no-store`.
 //
 // A root `onRoute` hook validates the policy of every registration (shorthand,
 // `route()`, plugins at any depth, generated `HEAD` routes) and records it;
@@ -12,8 +16,14 @@
 // every request, answers unmatched requests with 404 and enforces the recorded
 // policy (never the live `config`, which a later hook could change) before
 // body parsing, validation, child hooks, handlers or the database.
-// Nothing here accepts an authenticator, identity, policy map or override.
+// The only input is the export credential's digest, which is required: there
+// is no authenticator, callback, identity, policy map or override.
 import type { FastifyInstance } from "fastify";
+import {
+  DIGEST_BYTES,
+  matches,
+  presentedCredential,
+} from "./export-credential.js";
 import { sendProblem } from "./problem.js";
 
 export const POLICIES = ["public", "owner", "export"] as const;
@@ -65,15 +75,31 @@ function declaredPolicy(config: unknown, route: string): Policy {
   return policy;
 }
 
+export interface RoutePolicyOptions {
+  /** SHA-256 digest of the one export credential: exactly 32 bytes. */
+  readonly exportCredentialDigest: Buffer;
+}
+
 /**
  * Installs the validating recorder and the guard. Call it on a fresh root
  * instance before anything else, so the guard is the first `onRequest` hook
- * and no route predates the recorder.
+ * and no route predates the recorder. Throws when the digest is not 32 bytes.
  */
-export function installRoutePolicies(app: FastifyInstance): void {
+export function installRoutePolicies(
+  app: FastifyInstance,
+  { exportCredentialDigest }: RoutePolicyOptions,
+): void {
   if (tables.has(app)) {
     throw new Error("route policies are already installed on this instance");
   }
+  if (
+    !Buffer.isBuffer(exportCredentialDigest) ||
+    exportCredentialDigest.length !== DIGEST_BYTES
+  ) {
+    throw new Error("the export credential digest must be 32 bytes");
+  }
+  // A private copy: a caller mutating its buffer cannot change the guard.
+  const digest = Buffer.from(exportCredentialDigest);
   const table = new Map<string, RoutePolicy>();
   tables.set(app, table);
 
@@ -119,6 +145,15 @@ export function installRoutePolicies(app: FastifyInstance): void {
     if (recorded?.policy === "public") {
       done();
       return;
+    }
+    if (recorded?.policy === "export") {
+      // Raw headers: Node keeps only the first `authorization` line.
+      const credential = presentedCredential(request.raw.rawHeaders);
+      if (credential !== undefined && matches(credential, digest)) {
+        done();
+        return;
+      }
+      reply.header("cache-control", "no-store");
     }
     sendProblem(reply, "unauthenticated");
   });

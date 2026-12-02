@@ -1,10 +1,16 @@
 // Production wiring (story 5.1, AC4): health answers status only, and with
 // the database unreachable (port 9 refuses), so it never needs it.
-// DATABASE_URL is checked at startup and never printed.
+// DATABASE_URL, API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (story 9.6,
+// criterion 12) are checked at startup and never printed.
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoutePolicyError } from "#api/adapters/http/policies.js";
+import {
+  TEST_API_COMMIT,
+  TEST_EXPORT_CREDENTIAL_SHA256,
+  productionTestEnv,
+} from "#api/testing/test-app.js";
 import {
   buildProductionApp,
   ConfigurationError,
@@ -13,6 +19,36 @@ import {
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };
+const VALID = productionTestEnv(UNREACHABLE);
+
+/** Builds with `env` and returns the startup error, checking it names no planted value. */
+async function startupError(
+  env: NodeJS.ProcessEnv,
+  planted: readonly string[],
+): Promise<unknown> {
+  const pool = vi.spyOn(pg, "Pool");
+  const error = await buildProductionApp({ env, logStream: silent }).then(
+    async (app) => {
+      await app.close();
+      return new Error("expected startup to fail");
+    },
+    (failure: unknown) => failure,
+  );
+  expect(error).toBeInstanceOf(ConfigurationError);
+  // Configuration is checked before the pool exists.
+  expect(pool).not.toHaveBeenCalled();
+  const printed = [
+    (error as Error).message,
+    JSON.stringify(error),
+    startupFailureLine(error),
+    String((error as Error).stack),
+  ].join("\n");
+  for (const value of planted) {
+    if (value) expect(printed).not.toContain(value);
+  }
+  expect((error as Error).cause).toBeUndefined();
+  return error;
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -23,7 +59,7 @@ describe("health with the database unreachable (AC4)", () => {
     // Every pool, the production app's own included.
     const connect = vi.spyOn(pg.Pool.prototype, "connect");
     const app = await buildProductionApp({
-      env: { DATABASE_URL: UNREACHABLE },
+      env: VALID,
       logStream: silent,
     });
     const response = await app.inject({ method, url: "/api/health" });
@@ -38,7 +74,7 @@ describe("health with the database unreachable (AC4)", () => {
 describe("DATABASE_URL", () => {
   const PLANTED = `planted-${randomUUID()}`;
   it.each([
-    ["unset", {}, "DATABASE_URL is not set."],
+    ["unset", { DATABASE_URL: undefined }, "DATABASE_URL is not set."],
     ["empty", { DATABASE_URL: "" }, "DATABASE_URL is not set."],
     [
       "not a URL",
@@ -63,15 +99,9 @@ describe("DATABASE_URL", () => {
   ])(
     "%s fails startup naming the variable only",
     async (_name, env, message) => {
-      const error = await buildProductionApp({ env, logStream: silent }).then(
-        () => new Error("expected startup to fail"),
-        (failure: unknown) => failure,
-      );
-      expect(error).toBeInstanceOf(ConfigurationError);
+      const error = await startupError({ ...VALID, ...env }, [PLANTED]);
       expect((error as Error).message).toBe(message);
       expect(startupFailureLine(error)).toBe(JSON.stringify({ msg: message }));
-      expect(JSON.stringify(error)).not.toContain(PLANTED);
-      expect((error as Error).cause).toBeUndefined();
     },
   );
 
@@ -84,9 +114,65 @@ describe("DATABASE_URL", () => {
     "postgresql://u@/db?host=/run/postgresql",
   ])("%s is accepted", async (url) => {
     const app = await buildProductionApp({
-      env: { DATABASE_URL: url },
+      env: { ...VALID, DATABASE_URL: url },
       logStream: silent,
     });
+    await app.close();
+  });
+});
+
+describe("API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (criterion 12)", () => {
+  const COMMIT = "API_COMMIT_SHA";
+  const DIGEST = "EXPORT_CREDENTIAL_SHA256";
+  const commitMessage = `${COMMIT} must be 40 lowercase hexadecimal characters.`;
+  const digestMessage = `${DIGEST} must be 64 lowercase hexadecimal characters.`;
+  const hex = (length: number) =>
+    Array.from({ length }, (_, index) => "0123456789abcdef"[index % 16]).join(
+      "",
+    );
+
+  it.each([
+    [COMMIT, "unset", undefined, `${COMMIT} is not set.`],
+    [COMMIT, "empty", "", `${COMMIT} is not set.`],
+    [
+      COMMIT,
+      "upper case",
+      TEST_API_COMMIT.toUpperCase().replace(/^./, "A"),
+      commitMessage,
+    ],
+    [COMMIT, "39 characters", hex(39), commitMessage],
+    [COMMIT, "41 characters", hex(41), commitMessage],
+    [COMMIT, "not hexadecimal", `${hex(39)}g`, commitMessage],
+    [COMMIT, "a short SHA", hex(7), commitMessage],
+    [COMMIT, "surrounding whitespace", ` ${hex(40)} `, commitMessage],
+    [COMMIT, "a trailing newline", `${hex(40)}\n`, commitMessage],
+    [DIGEST, "unset", undefined, `${DIGEST} is not set.`],
+    [DIGEST, "empty", "", `${DIGEST} is not set.`],
+    [
+      DIGEST,
+      "upper case",
+      TEST_EXPORT_CREDENTIAL_SHA256.toUpperCase().replace(/^./, "A"),
+      digestMessage,
+    ],
+    [DIGEST, "63 characters", hex(63), digestMessage],
+    [DIGEST, "65 characters", hex(65), digestMessage],
+    [DIGEST, "not hexadecimal", `${hex(63)}z`, digestMessage],
+    [DIGEST, "base64", Buffer.alloc(32, 7).toString("base64"), digestMessage],
+    [DIGEST, "a trailing newline", `${hex(64)}\n`, digestMessage],
+  ])(
+    "%s %s fails startup naming the variable only",
+    async (variable, _name, value, message) => {
+      const error = await startupError({ ...VALID, [variable]: value }, [
+        value ?? "",
+        value?.trim() ?? "",
+      ]);
+      expect((error as Error).message).toBe(message);
+      expect(startupFailureLine(error)).toBe(JSON.stringify({ msg: message }));
+    },
+  );
+
+  it("valid values start the app", async () => {
+    const app = await buildProductionApp({ env: VALID, logStream: silent });
     await app.close();
   });
 });

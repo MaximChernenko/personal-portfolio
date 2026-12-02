@@ -2,14 +2,21 @@
 // Bad-policy row fails startup naming the route; the guard serves public
 // routes, denies owner and export ones with one identical 401 before any child
 // hook, body parsing, validation, handler or pool connection, and reads the
-// policy recorded at validation, not the live config.
+// policy recorded at validation, not the live config. Story 9.6: the guard
+// serves export routes to the export credential only, and its export
+// refusals carry `cache-control: no-store`.
+import { createHash, randomBytes } from "node:crypto";
 import Fastify, {
   type FastifyPluginAsync,
   type RouteHandlerMethod,
 } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
-import { buildTestApp, type Lookups } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  TEST_EXPORT_CREDENTIAL,
+  type Lookups,
+} from "#api/testing/test-app.js";
 import { buildApp } from "./app.js";
 import {
   installRoutePolicies,
@@ -22,6 +29,9 @@ import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const ok: RouteHandlerMethod = async () => ({ ok: true });
 const silent = { write: () => undefined };
+const CREDENTIAL = randomBytes(32).toString("hex");
+const DIGEST = createHash("sha256").update(CREDENTIAL).digest();
+const POLICY_OPTIONS = { exportCredentialDigest: DIGEST };
 
 const databases: Database[] = [];
 afterEach(async () => {
@@ -35,7 +45,11 @@ function unreachableDatabase(): Database {
 }
 
 function build(routes: FastifyPluginAsync) {
-  return buildApp({ routes, logStream: silent });
+  return buildApp({
+    routes,
+    exportCredentialDigest: DIGEST,
+    logStream: silent,
+  });
 }
 
 function skipOverride(plugin: FastifyPluginAsync): FastifyPluginAsync {
@@ -109,7 +123,7 @@ describe("Bad policy: startup fails naming the route (AC1)", () => {
 
     it(`${name}, at the root of an instance`, () => {
       const app = Fastify();
-      installRoutePolicies(app);
+      installRoutePolicies(app, POLICY_OPTIONS);
       const options = config === undefined ? {} : { config };
       expect(() => app.get("/bad", options as object, ok)).toThrow(
         /^Route GET \/bad declares/,
@@ -191,11 +205,85 @@ describe("valid policies", () => {
         const response = await app.inject({ method, url });
         expect(response.statusCode, `${method} ${url}`).toBe(401);
         expect(response.headers["content-type"]).toBe(PROBLEM_CONTENT_TYPE);
+        expect(response.headers["cache-control"]).toBe(
+          url === "/export" ? "no-store" : undefined,
+        );
         if (method !== "HEAD") {
           expect(response.body).toBe(problemBody("unauthenticated"));
         }
       }
     }
+    await app.close();
+  });
+
+  it("serves export routes, HEAD and POST included, to the export credential only", async () => {
+    const app = await build(routes);
+    const authorization = `Bearer ${CREDENTIAL}`;
+    for (const method of ["GET", "HEAD", "POST"] as const) {
+      const response = await app.inject({
+        method,
+        url: "/export",
+        headers: { authorization },
+      });
+      expect(response.statusCode, method).toBe(200);
+    }
+    // The credential opens nothing else.
+    for (const method of ["GET", "HEAD", "POST"] as const) {
+      const response = await app.inject({
+        method,
+        url: "/owner",
+        headers: { authorization },
+      });
+      expect(response.statusCode, method).toBe(401);
+      expect(response.headers["cache-control"]).toBeUndefined();
+    }
+    // Another credential, and this one in a cookie or the query, are refused.
+    for (const request of [
+      { headers: { authorization: `Bearer ${"0".repeat(64)}` } },
+      { headers: { cookie: `authorization=${authorization}` } },
+      { headers: { cookie: `export=${CREDENTIAL}` } },
+      { query: { authorization, credential: CREDENTIAL } },
+      { headers: { "x-export-credential": CREDENTIAL } },
+    ]) {
+      const response = await app.inject({ url: "/export", ...request });
+      expect(response.statusCode).toBe(401);
+      expect(response.body).toBe(problemBody("unauthenticated"));
+      expect(response.headers["cache-control"]).toBe("no-store");
+    }
+    await app.close();
+  });
+
+  it("requires a 32-byte digest and keeps its own copy", async () => {
+    for (const digest of [
+      Buffer.alloc(0),
+      Buffer.alloc(31),
+      Buffer.alloc(33),
+      DIGEST.toString("hex") as unknown as Buffer,
+      undefined as unknown as Buffer,
+    ]) {
+      expect(() =>
+        installRoutePolicies(Fastify(), { exportCredentialDigest: digest }),
+      ).toThrow(/^the export credential digest must be 32 bytes$/);
+    }
+    const digest = Buffer.from(DIGEST);
+    const app = await buildApp({
+      routes,
+      exportCredentialDigest: digest,
+      logStream: silent,
+    });
+    // Overwriting the caller's buffer, even with another credential's digest,
+    // changes nothing.
+    createHash("sha256").update("0".repeat(64)).digest().copy(digest);
+    const valid = await app.inject({
+      url: "/export",
+      headers: { authorization: `Bearer ${CREDENTIAL}` },
+    });
+    expect(valid.statusCode).toBe(200);
+    const other = await app.inject({
+      url: "/export",
+      headers: { authorization: `Bearer ${"0".repeat(64)}` },
+    });
+    expect(other.statusCode).toBe(401);
     await app.close();
   });
 
@@ -301,8 +389,10 @@ describe("valid policies", () => {
 
   it("rejects installing twice and reading an instance without policies", () => {
     const app = Fastify();
-    installRoutePolicies(app);
-    expect(() => installRoutePolicies(app)).toThrow(/already installed/);
+    installRoutePolicies(app, POLICY_OPTIONS);
+    expect(() => installRoutePolicies(app, POLICY_OPTIONS)).toThrow(
+      /already installed/,
+    );
     expect(() => routePolicyTable(Fastify())).toThrow(/not installed/);
   });
 });
@@ -343,9 +433,12 @@ describe("Protected, unauthenticated, database unreachable (AC2)", () => {
   it("every request gets the same 401 with no hook, lookup or connection", async () => {
     const { app, database, connect, lookups } = await setup();
     const responses = [];
+    const exported = new Set<unknown>();
     for (const url of [...OWNER_GET, ...EXPORT_GET]) {
       for (const headers of CREDENTIALS) {
-        responses.push(await app.inject({ method: "GET", url, headers }));
+        const response = await app.inject({ method: "GET", url, headers });
+        if (EXPORT_GET.includes(url)) exported.add(response);
+        responses.push(response);
       }
     }
     for (const body of BODIES) {
@@ -363,6 +456,11 @@ describe("Protected, unauthenticated, database unreachable (AC2)", () => {
     const shapes = responses.map((response) => {
       const headers: Record<string, unknown> = { ...response.headers };
       delete headers.date;
+      // Export refusals also carry no-store (story 9.6); otherwise identical.
+      expect(headers["cache-control"]).toBe(
+        exported.has(response) ? "no-store" : undefined,
+      );
+      delete headers["cache-control"];
       return { status: response.statusCode, headers, body: response.body };
     });
     expect(new Set(shapes.map((shape) => JSON.stringify(shape))).size).toBe(1);
@@ -371,6 +469,19 @@ describe("Protected, unauthenticated, database unreachable (AC2)", () => {
     expect(lookups.count).toBe(0);
     expect(connect).not.toHaveBeenCalled();
     expect(database.pool.totalCount).toBe(0);
+    await app.close();
+  });
+
+  it("the test credential reaches the export probe's lookup (the probe is not vacuous)", async () => {
+    const { app, connect, lookups } = await setup();
+    const response = await app.inject({
+      url: "/__test/export/items/1",
+      headers: { authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}` },
+    });
+    // Port 9 refuses the connection: the guard let it through to the lookup.
+    expect(response.statusCode).toBe(500);
+    expect(lookups.count).toBe(1);
+    expect(connect).toHaveBeenCalled();
     await app.close();
   });
 

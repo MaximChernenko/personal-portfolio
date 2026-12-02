@@ -34,7 +34,7 @@ import {
   type TestDatabase,
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
-import { buildTestApp } from "#api/testing/test-app.js";
+import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -444,7 +444,7 @@ describe("production wiring (AC3)", () => {
   it("answers every project request with one identical 401 and no connection, with a Project seeded", async () => {
     const seeded = expectItem(await post(FULL), 201);
     const production = await buildProductionApp({
-      env: { DATABASE_URL: db.url(API_ROLE) },
+      env: productionTestEnv(db.url(API_ROLE)),
       logStream: { write: (line) => void lines.push(line) },
     });
     try {

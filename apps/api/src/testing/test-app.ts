@@ -4,15 +4,18 @@
 // env var, flag or argument.
 //
 // It serves the production routes plus `/__test` probes on the same security
-// frame, so the fail-closed guard can be exercised on owner and export routes
-// before any real one exists. There is no authenticator: owner and export
-// probes are unreachable here exactly as in production.
+// frame, so the fail-closed guard can be exercised on owner and export routes.
+// There is no authenticator: owner probes are unreachable here exactly as in
+// production, and the export route and probe are reachable only with the
+// export credential, as in production (story 9.6). The credential is random
+// per test process (`TEST_EXPORT_CREDENTIAL`); the test root holds only its
+// digest. There is no `public` twin of the export handler.
 //
 // It also serves the production Project handlers as `public` routes under
 // `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
 // real create, read, Save, Discard and Publish paths over HTTP while
 // production keeps them `owner`.
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
 import type { Database } from "#api/adapters/db/client.js";
@@ -29,6 +32,29 @@ import {
 import { productionRoutes } from "#api/production.js";
 
 export const TEST_PREFIX = "/__test";
+
+/** This test process's export credential: 32 random bytes as 64 lowercase hex. */
+export const TEST_EXPORT_CREDENTIAL = randomBytes(32).toString("hex");
+
+/** SHA-256 of `TEST_EXPORT_CREDENTIAL`, as `EXPORT_CREDENTIAL_SHA256` holds it. */
+export const TEST_EXPORT_CREDENTIAL_SHA256 = createHash("sha256")
+  .update(TEST_EXPORT_CREDENTIAL, "utf8")
+  .digest("hex");
+
+/** The commit the test root's export reports. */
+export const TEST_API_COMMIT = randomBytes(20).toString("hex");
+
+/**
+ * A valid production environment for `buildProductionApp`: the database URL,
+ * the test commit and the test credential's digest.
+ */
+export function productionTestEnv(databaseUrl: string): NodeJS.ProcessEnv {
+  return {
+    DATABASE_URL: databaseUrl,
+    API_COMMIT_SHA: TEST_API_COMMIT,
+    EXPORT_CREDENTIAL_SHA256: TEST_EXPORT_CREDENTIAL_SHA256,
+  };
+}
 
 /** In the thrown probe error's message, an enumerable property and its cause. */
 export const THROWN_SENTINEL = `thrown-sentinel-${randomUUID()}`;
@@ -325,8 +351,14 @@ function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
 export function buildTestApp(options: TestAppOptions) {
   return buildApp({
     logStream: options.logStream,
+    exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
     routes: async (app) => {
-      await app.register(productionRoutes({ database: options.database }));
+      await app.register(
+        productionRoutes({
+          database: options.database,
+          commit: TEST_API_COMMIT,
+        }),
+      );
       await app.register(probeRoutes(options), { prefix: TEST_PREFIX });
     },
   });

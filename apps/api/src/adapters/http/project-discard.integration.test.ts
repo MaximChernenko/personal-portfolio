@@ -38,7 +38,7 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
 import { seedProject, type SeededState } from "#api/testing/lifecycle-seed.js";
-import { buildTestApp } from "#api/testing/test-app.js";
+import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -1010,7 +1010,7 @@ describe("production wiring", () => {
     const { id, etag } = await pendingItem();
     const before = await stored(id);
     const production = await buildProductionApp({
-      env: { DATABASE_URL: db.url(API_ROLE) },
+      env: productionTestEnv(db.url(API_ROLE)),
       logStream: { write: () => undefined },
     });
     try {

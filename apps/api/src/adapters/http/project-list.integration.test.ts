@@ -39,7 +39,7 @@ import {
   type SeededState,
   type SeedOptions,
 } from "#api/testing/lifecycle-seed.js";
-import { buildTestApp } from "#api/testing/test-app.js";
+import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 import { problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -325,7 +325,7 @@ describe("production wiring", () => {
     async (method) => {
       await createDraft(titled("Hidden"));
       const production = await buildProductionApp({
-        env: { DATABASE_URL: db.url(API_ROLE) },
+        env: productionTestEnv(db.url(API_ROLE)),
         logStream: { write: () => undefined },
       });
       try {

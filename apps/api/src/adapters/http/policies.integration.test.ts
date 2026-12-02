@@ -62,13 +62,20 @@ it("owner and export probes answer one identical 401 without a connection; the p
         {},
         { cookie: "session=bogus", authorization: "Bearer bogus" },
       ]) {
-        responses.push(await app.inject({ url, headers }));
+        const response = await app.inject({ url, headers });
+        // Export refusals also carry no-store (story 9.6); otherwise the
+        // refusals are identical.
+        expect(response.headers["cache-control"]).toBe(
+          url.startsWith("/__test/export/") ? "no-store" : undefined,
+        );
+        responses.push(response);
       }
     }
   }
   const shapes = responses.map((response) => {
     const headers: Record<string, unknown> = { ...response.headers };
     delete headers.date;
+    delete headers["cache-control"];
     return JSON.stringify({
       status: response.statusCode,
       headers,
