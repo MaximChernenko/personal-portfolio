@@ -1011,3 +1011,35 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - all remaining limitations and review dispositions are accepted.
 
   The commit split, push and PR are authorized. Merge waits for a separate Owner approval, and the story stays `built`. Owner effort hours: not reported.
+
+### 2026-11-30: Completion
+
+- **Owner**: authorized marking Story 8.7 `done`, based on the evidence below.
+  - **PR #41:** merged as `ef7547b` on 2026-11-30 (17:58:32 UTC), pinned to head `64522e4`. Its three commits:
+    - the 9.5 closure (`2af637c`);
+    - the 8.7 refinement (`d41575b`);
+    - the implementation (`64522e4`).
+  - **Gitleaks:** a false positive on a test constant was fixed by a test-only rename (`UNKNOWN_KEY` → `UNKNOWN_FIELD`). The Owner accepted it, and the hook was never bypassed.
+  - **CI:** all seven jobs passed on the PR (run `46477979183`) and on `main` (run `46479202885`).
+    - Integration: 457 passed on PostgreSQL 17 and on 18 in both runs.
+    - Unit tests: 1,368; build tests: 7.
+  - **Browser and accessibility job:** 275 tests.
+
+    | Run    | Job   | Test step |
+    | ------ | ----- | --------- |
+    | PR     | 4m42s | 180 s     |
+    | `main` | 4m46s | 163 s     |
+
+  - **Reviews:**
+    - the bmad-build Quick lens;
+    - the independent security smuggling pass. Its fuzzing ran 150,000 JSON-round-tripped cases with 0 throws, leaks, out-of-allowlist segments, accepted unknown keys or shared references;
+    - 12 findings: 1 patched, 1 settled, 10 rejected;
+    - the Owner's independent technical review. All are recorded in the plan.
+  - **Repository:** the merged branch is deleted, and the local PostgreSQL test containers are removed. `main` has no branch protection, so no protection property is claimed.
+  - **Preserved:**
+    - D1–D5 and the plan-approval choices;
+    - the JSON-shaped input precondition, with no ordinary-object guard or catch-all;
+    - the 8.8 and 9.6 security handoffs: refusal diagnostics stay out of public export responses and public logs, and a built model is not a publication authorization.
+  - **Not claimed:** Preview (8.8), the export (9.6), and staging or real-host behaviour.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows.
+- **Effort:** Owner effort hours not reported.

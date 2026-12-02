@@ -3,7 +3,7 @@ title: 'Story 8.7: Project render-model builder in the API domain'
 type: 'feature'
 ticket: '7'
 created: '2026-11-30'
-status: 'built'
+status: 'done'
 baseline_revision: 'af1fb10bad0ac2c50239499334f24d60edfbeef7'
 route: 'full'
 route_source: 'auto'
@@ -196,48 +196,128 @@ const page = (locale: Locale) => {
 
 ## Owner Learning Summary
 
-*AI-generated learning material (Definition of Done item 11). The Owner does not rewrite or approve it, and it never blocks `done`.*
+*AI-generated learning material (Definition of Done item 11). It is not Owner-authored and never blocks `done`. It is written for a senior frontend engineer learning backend development, so each idea is tied to a frontend habit where one fits.*
 
-### 1. What was implemented
+### 1. What was built
 
-- `apps/api/src/domain/project-render-model.ts`: one pure module with two exports. `buildProjectRenderModelFromWorkingCopy` takes a saved Working Copy (`schemaVersion`, `body`, `governance`, `slug`). `buildProjectRenderModelFromRevision` also takes the revision's persisted `availableLocales`. Both return `{ ok: true, model }` or `{ ok: false, reason, issues }`.
-- `apps/api/src/domain/project-render-model.test.ts`: 110 unit tests. They cover every matrix row, the marker sweep over models and refusals, the reference walk, determinism, fixture parity, path sanitizing and a seeded 500-case property test.
-- `apps/api/src/application/project-render-model.integration.test.ts`: 16 tests on real PostgreSQL. They build models from rows the real Publish wrote, and from revisions corrupted as the migrator.
+`apps/api/src/domain/project-render-model.ts` is one pure function family:
+- `buildProjectRenderModelFromWorkingCopy` takes a saved draft.
+- `buildProjectRenderModelFromRevision` takes a published snapshot.
 
-### 2. How it works
+Both turn one Project's stored content into render-model v1, the exact shape the public Project page renders. They return `{ ok: true, model }` or `{ ok: false, reason, issues }`, and they never throw for bad data. Preview (8.8) and the export (9.6) will both call this one function, so the CMS preview and the public site cannot drift apart.
 
-The input flows through a fixed pipeline. The first failure wins:
+### 2. Domain model versus public render model
 
-1. `schemaVersion` must be exactly `1` (`PROJECT_BODY_SCHEMA_VERSION`), else `unsupported_schema_version`. There is no upgrade function yet, so an unknown version cannot be read safely.
-2. The slug must pass `slugSchema`, else `invalid_source`. The builder never derives a slug (D1). Preview passes the registry or provisional slug, and the export passes the registry slug.
-3. `projectSaveSchema.safeParse({ body, governance })` re-runs the save tier, else `invalid_source`. Its objects are strict, so an unknown key is reported (`unrecognized_keys`) instead of silently dropped. That is the difference between *refusing* and *stripping*. A stripped key would hide corruption, and a future schema could start leaking it.
-4. `projectPublishSchema.safeParse(saved)` applies the same publish tier Publish uses, else `not_publishable` with the failing field paths (D2: no partial model).
-5. Revision only. The persisted Locales must be exactly `["en"]` or `["en","uk"]` (`invalid_source` otherwise). They must also equal `projectAvailableLocales(body)` (`inconsistent_availability` otherwise). The persisted value is authoritative (AD-6, D3), but a revision whose snapshot contradicts its own body is corrupt, so the builder fails closed.
-6. Mapping, field by field. For each Locale, `from` is the Locale itself when available, else `"en"`. Every content field of that page reads from `from`, so fallback is whole-item: a page is never half Ukrainian and half English. `technologies ?? []` is the only default.
-7. `projectRenderModelSchema.safeParse(candidate)` validates the output (`invalid_model` on failure). On success the builder returns `result.data`. Zod 4 builds new objects and arrays at every level, so the model shares no reference with the input. A caller mutating its input later cannot change a model it already holds, and the reference-walk test fails if a Zod upgrade ever changes that.
+The stored Project (the *domain model*) holds everything the Owner edits:
+- `title`, `summary`, `role`, `keyOutcomes` and `technologies`, per Locale;
+- `governance.evidenceLabel`;
+- `governance.ndaSensitive`, which is Owner-only;
+- around it, database bookkeeping such as `edit_version` and `revision_no`.
 
-Refusals pass through `sanitize`. It keeps a path segment only when it is a non-negative safe integer (an array index) or one of a fixed set of field names. Anything else becomes `"?"`. A code outside Zod 4's eleven issue codes becomes `"invalid"`. Everything else on a Zod issue (`message`, `input`, `keys`, `values`, nested union `errors`) is dropped unread. This matters because Zod messages can quote content: the duplicate-technology message names the technology, and `unrecognized_keys` carries the unknown key's name in `keys`.
+The *render model* is a different type with a different job. It is exactly what one public page needs, already resolved:
+- `availableLocales`;
+- one page per Locale, carrying its `lang`, `fallback` and `route`;
+- no flags and no bookkeeping.
 
-### 3. Why this approach
+*Frontend analogy:* an API DTO versus the view model a component takes as props. You don't pass the raw API response into `<ProjectPage>`; you map it to exactly the props the page needs. The difference on the backend is that this mapping is also the public boundary: whatever is in the render model can end up on the public internet.
 
-- **One builder for two consumers (AD-24).** If Preview and the export each mapped content themselves, a fix in one could miss the other, and Preview would stop showing what the public page shows. With one function, "Preview equals the public page" holds by construction. The property test and the real-Publish integration test check the remaining risk: that a Working Copy and the revision Publish made from it produce the same model.
-- **Allowlisting is not authorization (D4).** The render-model schema lists the keys a public page may hold. That proves *shape*, not *permission*: a Commercial or NDA-sensitive Project still builds into a perfectly valid model. Whether that content may be shown, and to whom, depends on the source and the caller, which only the consumer knows (8.8 checks the Owner; 9.6 reads only the live set and adds its own sensitivity check). Putting an NDA decision in the builder would mix the two concerns and give a false sense that "built" means "safe".
-- **Calling the contracts schemas directly.** The builder reuses `projectSaveSchema`, `projectPublishSchema` and `projectRenderModelSchema` as they are. It does not route through `publish-readiness.ts`, which drops the Zod `code`, so the 9.5 module stays untouched and the rules still have one source.
+### 3. Explicit allowlisting as a security boundary
 
-### 4. Important details, limits and pitfalls
+The builder writes the output field by field:
 
-- An incomplete Draft cannot be previewed (D2, accepted limitation). Preview shows its failure state instead.
-- `invalid_model` cannot be reached with valid input today. It is a backstop against a future mismatch between the publish tier and the render-model schema.
-- Sanitized paths reveal field names and array indexes (for example, that paragraph 3 of the English summary failed), never content. The allowlisted names are fixed strings, so an attacker-chosen key name only ever appears as `"?"`, or not at all for unknown keys.
-- Not handled, because stored data is JSON: objects with throwing getters, Proxies, or inherited (prototype) properties. pg's `JSON.parse` never produces these. A `__proto__` key read from jsonb is an own property, and it is refused.
-- 9.6 must still decide what the export does when an item is refused. 8.8 must map a refusal to the UX-H8 failure state. Neither is here.
+```ts
+title: body.title?.[from], summary: body.summary?.[from], …
+evidenceLabel: governance.evidenceLabel,
+technologies: body.technologies ?? [],
+```
 
-### 5. Verification
+It never uses `{ ...body }` or `{ ...governance }`, which is why `ndaSensitive` cannot reach the model. A spread is a *denylist by omission*: every field added to the stored schema later would flow to the public site automatically. An explicit mapping is an *allowlist*: a new stored field stays private until someone deliberately maps it.
 
-- Full gate in CI order on the final tree with PostgreSQL 18, and the integration suite on PostgreSQL 17: all passed (see Verification Results).
-- The `bmad-build` quick review and the independent security-focused smuggling pass both ran (see Review Triage Log). Neither found a builder defect for JSON-shaped stored data. One test-gap patch was applied; the contribution-log entry and consumer handoffs were deferred.
-- The Owner then reviewed the implementation independently and approved it (see Owner Technical Review).
-- Status is *implemented* and *verified*, and the plan stays `built`: `done` needs remote CI, the merge and the Owner's authorization (DoD item 9).
+The output is then parsed with the strict `projectRenderModelSchema`, a second, independent allowlist. The tests check the exact key set at every depth, and a "field classification" test fails if a field the contracts mark `public` is not on the allowlist.
+
+*Frontend analogy:* passing `{...props}` down to a DOM element leaks unknown attributes, and a `pick()` does not.
+
+### 4. Runtime validation of persisted database content
+
+TypeScript types disappear at runtime, and `pg` returns `jsonb` as plain `JSON.parse` output, so the builder types every input as `unknown` and validates it again. Data stored in your own database can still be wrong:
+- written by an older schema version;
+- edited by hand during an incident;
+- restored from a backup;
+- written by a bug.
+
+The integration test proves the builder fails closed. It INSERTs corrupted revisions directly as the migrator role, bypassing the API:
+- `schema_version 2` → `unsupported_schema_version`;
+- `{en,uk}` while the `uk` content is missing → `inconsistent_availability`;
+- an unknown body key → `invalid_source`;
+- a `__proto__` key read back through `pg` → `invalid_source`.
+
+The schemas are *strict*: an unknown key is refused (`unrecognized_keys`), never silently stripped. Stripping would hide corruption. It would also mean that a key you didn't expect today could be mapped by accident tomorrow.
+
+*Frontend analogy:* validating a `localStorage` value with Zod before you trust it, even though your own app wrote it.
+
+### 5. Save tier versus publish tier
+
+The contracts define two levels of validity:
+- **Save tier** (`projectSaveSchema`): is this a *well-formed* draft? Correct types, length limits, no forbidden code points (NUL, bidi overrides, lone surrogates), and Commercial requires the NDA flag. An incomplete draft is still valid here.
+- **Publish tier** (`projectPublishSchema`): is it *complete enough to show*? An English title, summary, role and key outcomes with visible text, and an Evidence Label.
+
+The builder runs both, in that order, and they map to different refusals:
+- a broken draft is `invalid_source`;
+- an unfinished draft is `not_publishable`, with paths such as `["body","role","en"]`.
+
+It calls the same publish schema Publish uses, so "can be previewed" and "can be published" cannot disagree. The cost was accepted as D2: an incomplete draft cannot be previewed yet.
+
+*Frontend analogy:* "the form autosaves" versus "the Submit button is enabled".
+
+### 6. Deterministic pure functions in a backend
+
+The builder has no database, HTTP, clock, environment, randomness or caller identity. Given the same input it always returns deep-equal output, and it never mutates its input. Practically, that means:
+- **Testable without infrastructure.** 113 unit tests, including 500 randomized cases, run in about 0.3 s.
+- **Reusable.** 8.8 runs it inside an authenticated request; 9.6 runs it inside a snapshot transaction.
+- **No shared references.** It returns Zod's freshly built `result.data`, not an object that points into the input. The test walks every object in the model and checks that none is an input object. It then mutates the input and checks that the model doesn't change.
+
+*Frontend analogy:* a reducer or a selector. The impure work (reading rows, checking the session) lives in the caller, just as `useEffect` and fetches stay outside the reducer.
+
+### 7. Safe validation diagnostics
+
+Error messages are a classic leak. Zod's `message` can quote content: a duplicate-technology message names the technology. Zod's `unrecognized_keys` issue carries the unknown key's name in `keys`, and some issues carry the whole `input`.
+
+The builder reduces every issue to `{ path, code }` and never reads anything else:
+- A path segment survives only if it is an array index or one of a fixed list of field names. Anything else becomes `"?"`.
+- A code survives only if it is one of Zod 4's 11 codes. Anything else becomes `"invalid"`.
+
+Example: an unknown body key `secretNote: "…"` produces `{ path: ["body"], code: "unrecognized_keys" }`. Neither the name nor the value appears.
+
+Even path and code reveal *structure*. `["governance","ndaSensitive"]` with `custom` says a Commercial item lacks its flag, and `too_big` on `["body","title","uk"]` says an unpublished Ukrainian title exists. So the Owner decided who may see them:
+- authorized CMS Preview may use paths and codes;
+- the export (9.6) must keep them, and any governance detail, raw error or content, out of public responses and public build or CI logs, and give generic failure information there.
+
+*Frontend analogy:* never render `error.message` from the server in a public UI; map it to a known, safe message.
+
+### 8. Transformation versus authorization and publication policy
+
+A successfully built model proves only that the fields are on the allowlist and well formed. It does **not** prove the content may be shown (D4). A Commercial, NDA-sensitive Project builds a perfectly valid model, because the Owner must be able to preview it. Each consumer decides policy:
+- 8.8 checks it is the Owner;
+- 9.6 reads only the live set and re-checks `effectiveSensitivity` before transforming.
+
+If the builder also decided "publishable", "built" would start to *feel* like "safe". Then a future consumer could skip its own gate. Keeping one function per concern (transform here, NDA policy in `nda.ts`, authorization in the HTTP layer) keeps each decision visible and testable.
+
+*Frontend analogy:* a component that renders admin data is not the same thing as the route guard that decides who sees it.
+
+### 9. How the tests earn trust
+
+- **Fixture parity.** The public site renders from `apps/site/fixtures/site-export.json`. The test rebuilds stored content from each of its 3 Projects, runs the builder, and expects `toEqual` with the fixture's model. If the builder and the site's expectations drift, this fails.
+- **Integration on real PostgreSQL 17 and 18.** The test creates and Publishes through the real application code, reads the rows back, and checks that the Working Copy model equals the revision model. This holds at first Publish, after Save → Discard, and after a second Publish, so Preview shows what will go live.
+- **Seeded randomized test.** mulberry32 with a fixed seed generates 500 publish-ready inputs (Cyrillic, emoji, `<script>`, partial Ukrainian, every governance shape). It checks that the two entry points agree and that only allowlisted keys appear. A fixed seed means a failure reproduces exactly; a test also checks that every availability and governance shape is generated.
+- **Security fuzzing** (independent review). 5 seeds × 30,000 mutated, JSON-round-tripped sources on both entry points found 0 throws, 0 marker leaks, 0 path segments outside the allowlist, 0 unknown keys accepted and 0 shared references.
+  - The review also found what JSON input cannot produce: inherited prototype values, getters and Proxies.
+  - The Owner accepted this as a documented precondition rather than adding guards: consumers pass `pg` rows, or data from an equivalent validated JSON boundary.
+
+### 10. Limits to remember
+
+- **`invalid_model` cannot be reached with valid input today.** It is a backstop if the publish tier and the render-model schema ever disagree; its tests mock the schema.
+- **The Commercial fixture is checked only in unit tests**, because Publish blocks Commercial content.
+- **A gitleaks false positive was fixed by renaming a test constant.** The old test constant `UNKNOWN_KEY` (a marker string) looked like an API key to the `generic-api-key` rule. It is now `UNKNOWN_FIELD = "unknownFieldMarker"`, which fixes the cause rather than bypassing the hook.
 
 ## Verification Results
 
@@ -295,3 +375,45 @@ Lenses: `quick` (bmad-build, inspection only) and `security-smuggling` (the inde
   2. the 8.7 refinement (`d41575ba2bcecf205a3c148b9f2068ed32872e5a`);
   3. the implementation, tests, this plan, the `deferred-work.md` entry and the contribution-log entry.
 - **Next step:** merge waits for a separate Owner approval. The story stays `built`, and 9.6 is not started.
+
+## Completion
+
+2026-11-30. **Story 8.7 is `done`, authorized by the Owner** (DoD item 9) on the evidence below.
+
+- **PR #41** (`story/8-7-project-render-model-builder`) had three commits, in the agreed order:
+  1. `2af637c76b7f42ebd3693d54aec3673dc2539bd0` `docs(bmad): close story 9.5 publish transaction`: both files matched their approved SHA-1 checksums (`6363c2d…`, `e88d999…`).
+  2. `d41575ba2bcecf205a3c148b9f2068ed32872e5a` `docs(bmad): refine story 8.7 project render-model builder`: the ticket, Epic 8 Decisions D1–D5, and the `tickets.toml` handoffs.
+  3. `64522e4971b77ba27488bb6f109fdf85a221267f` `feat(api): add the project render-model builder`: the builder, tests, this plan, `deferred-work.md` and the contribution-log entry.
+- **Gitleaks false positive.** The pre-commit gitleaks scan blocked commit 3 once: its `generic-api-key` rule matched the old test constant `UNKNOWN_KEY` (a marker string). The cause was removed with a test-only rename, to `UNKNOWN_FIELD = "unknownFieldMarker"`, with no change in behaviour.
+  - The 113 unit tests, format and lint passed after the rename.
+  - The Owner accepted the rename.
+  - The hook was never bypassed.
+- **PR CI run `46477979183`** (`pull_request`, head `64522e4`): all seven jobs passed.
+  - Jobs: Checks, Tokens, Browser and accessibility, Integration (PostgreSQL 18), Integration (PostgreSQL 17), Dependency audit and public bundle, Secret scan.
+  - Unit tests 1,368; build tests 7; integration 457 on PostgreSQL 18 and 457 on 17.
+  - The classifier printed `full`. Browser and accessibility: 275 passed. The job took **4m42s** and the test step 180 s.
+- **Merge.** The Owner approved it.
+  - Just before merging, the head `64522e4`, all seven checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed. The merge was pinned to that head with `--match-head-commit`.
+  - It merged on 2026-11-30 at 17:58:32 UTC as `ef7547bec8c73f7f7c5da7c370b10d239b606b8f`, `feat: merge story 8.7 project render-model builder (#41)`.
+  - Its parents are `af1fb10bad0ac2c50239499334f24d60edfbeef7` and `64522e4971b77ba27488bb6f109fdf85a221267f`. The merge tree equals the head tree (`21a944c`).
+- **`main`.** The `push` run `46479202885` on `ef7547b` passed all seven jobs.
+  - Unit tests 1,368; build tests 7; integration 457 on PostgreSQL 17 and 457 on 18.
+  - Browser and accessibility: 275 passed. The job took **4m46s** and the test step 163 s. The classifier step was skipped on the push, as designed, so the full suite ran.
+- **Local final verification** (before the PR): the full CI-order gate with PostgreSQL 18.6 passed, and integration on 17.12 passed. Counts were the same as CI, against the digest-pinned README images. The matrix audit found all 13 edge-case rows covered by tests that ran.
+- **Reviews.**
+  - The bmad-build Quick lens found no code defect.
+  - The independent security smuggling pass ran probes and a fuzzer: 5 seeds × 30,000 JSON-round-tripped cases on both entry points. It found 0 throws, 0 marker leaks, 0 refusal segments outside the allowlist, 0 unknown keys accepted and 0 shared references.
+  - 12 findings in all (Review Triage Log): 1 patched (test gaps; 110 → 113 unit tests), 1 settled (the contribution-log entry), 10 rejected with evidence.
+  - Then came the Owner's independent technical review of the bundle and its two decisions (Owner Technical Review).
+- **Repository.**
+  - Local `main` equals `origin/main` at `ef7547b`.
+  - The merged branch is deleted locally and on GitHub; every branch commit was in `main` first.
+  - The local PostgreSQL 17 and 18 test containers are stopped and removed.
+- **Preserved:**
+  - Owner Decisions D1–D5 and the plan-approval choices;
+  - the Owner Technical Review decisions: the JSON-shaped input precondition, with no ordinary-object guard or catch-all and no claim to support arbitrary JavaScript objects, getters or Proxies;
+  - the 8.8 and 9.6 security handoffs (`deferred-work.md`, and the `tickets.toml` entry notes): refusal paths, governance details, raw validation errors and source content stay out of public export responses and public build and CI logs; authorized Preview may use the sanitized paths and codes; a built model is not a publication authorization.
+- **Not claimed:** the Preview endpoint (8.8), the export (9.6), any staging or real-host behaviour, and any branch-protection property.
+- **Owner** authorized marking Story 8.7 `done` (2026-11-30). This closure is reserved for the first separate `docs(bmad)` commit of the next appropriate PR, as the CLAUDE.md Branches rule allows.
+- **Effort:** not reported. No `effort-log.md` row is recorded, and this does not block `done`.
+
