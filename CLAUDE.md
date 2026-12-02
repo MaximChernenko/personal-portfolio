@@ -20,7 +20,18 @@ Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1â
 - **Visual iteration:** screenshot one engine at the one or two viewports the change affects, and batch all shots into one browser launch. Take the full viewport set the story names once, for the Owner review, from the shipped build.
 - **No repeat setup:** run `pnpm install` only after `package.json` or `pnpm-lock.yaml` changes. Run `playwright install` only when a browser is reported missing. Don't re-read files or re-explore the repo when their contents are already in context.
 - **Record verification once:** list the final commands and their results on the final tree, not a log of every run.
-- CI runs every job on every PR and push to `main`, and the gitleaks pre-commit hook runs on every commit. The one exception: on a PR whose changes are all allowlisted Markdown, the Browser and accessibility job skips its setup and test steps and ends green (`tooling/ci-scope.mjs`, fail-closed). A push to `main` always runs the full suite. Local scoping never replaces or weakens either.
+- CI scopes each PR by its changed paths (`tooling/ci-scope.mjs`, README "Change scope"): docs-only, backend and frontend PRs skip the checks their paths cannot reach, and anything unknown, mixed or failed runs everything. Secret scan, supply chain and tokens run on every PR, a push to `main` always runs the full suite, and the gitleaks pre-commit hook runs on every commit. Local scoping never replaces or weakens either.
+
+## CI scalability
+
+Keep CI time from growing with every feature. Budgets and the profiling steps are in README "CI performance budgets"; they are monitoring targets, not merge gates.
+
+- **Unit first.** Logic (validation, mapping, render models, policies, problem bodies) gets unit tests. A higher layer tests only what the lower one cannot.
+- **Real PostgreSQL** only for what needs the database: SQL, constraints and triggers, grants and roles, transactions, locking and isolation, migrations, and one HTTP-to-database path per kind of endpoint behaviour. Test a lock or deadlock wait (seconds each, by design) once per mechanism, not once per endpoint. Each integration file works in its own `pf_test_*` database and leaves cluster-wide state (roles, other databases) alone.
+- **Browser tests** only for what needs a real browser: rendering and layout, focus and keyboard, CSP and runtime errors, routing and redirects, hydration, accessibility. New tests are Chromium-only; tag `@cross-engine` only for engine-sensitive behaviour, security checks, SP-7 rows or the representative pages (README "Coverage matrix"). Add a page to `REPRESENTATIVE_PAGES` only when it brings something engine-sensitive the current ones lack.
+- **axe** once per distinct page template or state; not again per viewport or locale unless the markup differs.
+- **Dependencies between sides.** When the browser tests or the CMS start depending on the API or PostgreSQL, or one side reads the other's files, update the path rules in `tooling/ci-scope.mjs` (and its tripwires) in the same PR. A new CI job gets its conditions in `tooling/ci-workflow-wiring.test.mjs`; a new Playwright project runs on one of the matrix engines.
+- **Growth.** Record the PR and `main` CI times of each story in its completion notes. React to a sustained trend, not one slow run: profile first, then shard, parallelize, cut setup or remove genuinely redundant coverage. Never add retries, raise workers past the runner's cores, or weaken assertions to win time.
 
 ## BMAD stories
 

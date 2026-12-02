@@ -1,12 +1,36 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parse } from "yaml";
-import { classify, parseNameStatus, scopeOfHead } from "./ci-scope.mjs";
+import {
+  SCOPES,
+  areaOf,
+  RAW_DIFF_ARGS,
+  classify,
+  parseRaw,
+  scopeOfHead,
+} from "./ci-scope.mjs";
 
 const scope = (entries) => classify(entries).scope;
-const M = (path) => ({ status: "M", path });
-const A = (path) => ({ status: "A", path });
-const D = (path) => ({ status: "D", path });
+const FILE = "100644";
+const NONE = "000000";
+const M = (path) => ({ status: "M", path, oldMode: FILE, newMode: FILE });
+const A = (path) => ({ status: "A", path, oldMode: NONE, newMode: FILE });
+const D = (path) => ({ status: "D", path, oldMode: FILE, newMode: NONE });
+
+// One `git diff --raw -z` record.
+const BLOB = "0".repeat(40);
+const raw = (status, path, oldMode = FILE, newMode = FILE) =>
+  `:${oldMode} ${newMode} ${BLOB} ${BLOB} ${status}\0${path}\0`;
 
 const PLAN = "_bmad-output/initiative-portfolio-cms/tickets/x-plan.md";
 
@@ -17,10 +41,19 @@ describe("classify", () => {
     ).toBe("docs-only");
   });
 
-  it("runs the full job for a mixed diff", () => {
+  it("narrows a diff to one side, docs included", () => {
     expect(scope([M("README.md"), M("apps/site/app/site-export.ts")])).toBe(
-      "full",
+      "frontend",
     );
+    expect(scope([M("README.md"), M("apps/api/src/server.ts")])).toBe(
+      "backend",
+    );
+  });
+
+  it("runs everything for a diff touching both sides", () => {
+    expect(
+      scope([M("apps/api/src/server.ts"), M("apps/cms/app/page.tsx")]),
+    ).toBe("full");
   });
 
   it("runs the full job for a non-.md file in _bmad-output or docs", () => {
@@ -34,16 +67,14 @@ describe("classify", () => {
     }
   });
 
-  it("runs the full job for an .md file under a code or tooling tree", () => {
-    for (const path of [
-      "apps/site/app/fonts/README.md",
-      "packages/public-ui/README.md",
-      "e2e/README.md",
-      "tooling/README.md",
-      ".github/pull_request_template.md",
-    ]) {
-      expect(scope([M(path)]), path).toBe("full");
-    }
+  it("treats an .md file under a code or tooling tree as that tree", () => {
+    expect(scope([M("apps/site/app/fonts/README.md")])).toBe("frontend");
+    expect(scope([M("packages/public-ui/README.md")])).toBe("frontend");
+    expect(scope([M("e2e/README.md")])).toBe("frontend");
+    expect(scope([M("apps/api/README.md")])).toBe("backend");
+    expect(scope([M("tooling/README.md")])).toBe("full");
+    expect(scope([M(".github/pull_request_template.md")])).toBe("full");
+    expect(scope([M("packages/contracts/README.md")])).toBe("full");
   });
 
   it("skips a deleted .md file and runs for a deleted non-.md file", () => {
@@ -68,22 +99,146 @@ describe("classify", () => {
 
   it("runs the full job for an unknown or unhandled status", () => {
     for (const status of ["T", "C", "R", "U", "X", ""]) {
-      expect(scope([{ status, path: "README.md" }]), status).toBe("full");
+      expect(scope([{ ...M("README.md"), status }]), status).toBe("full");
     }
+  });
+
+  it("runs the full job for anything but a regular file on each side", () => {
+    const LINK = "120000";
+    const GITLINK = "160000";
+    const cases = [
+      // Symlinks: added, deleted, and changed in place.
+      { status: "A", oldMode: NONE, newMode: LINK },
+      { status: "D", oldMode: LINK, newMode: NONE },
+      { status: "M", oldMode: LINK, newMode: LINK },
+      // Submodules (gitlinks): added, deleted, and moved to another commit.
+      { status: "A", oldMode: NONE, newMode: GITLINK },
+      { status: "D", oldMode: GITLINK, newMode: NONE },
+      { status: "M", oldMode: GITLINK, newMode: GITLINK },
+      // Other or inconsistent modes.
+      { status: "A", oldMode: NONE, newMode: "040000" },
+      { status: "A", oldMode: FILE, newMode: FILE },
+      { status: "D", oldMode: FILE, newMode: FILE },
+      { status: "M", oldMode: NONE, newMode: FILE },
+      { status: "M", oldMode: FILE, newMode: NONE },
+      { status: "M", oldMode: FILE, newMode: undefined },
+      { status: "M", oldMode: undefined, newMode: undefined },
+    ];
+    for (const modes of cases) {
+      const result = classify([M("README.md"), { ...modes, path: "x.md" }]);
+      expect(result.scope, JSON.stringify(modes)).toBe("full");
+      expect(result.reason).toMatch(/^not a regular file/);
+    }
+  });
+
+  it("keeps executable and mode-changed regular files narrow", () => {
+    const EXEC = "100755";
+    expect(
+      scope([
+        { status: "A", path: "docs/a.md", oldMode: NONE, newMode: EXEC },
+        { status: "M", path: "docs/b.md", oldMode: FILE, newMode: EXEC },
+        { status: "D", path: "docs/c.md", oldMode: EXEC, newMode: NONE },
+      ]),
+    ).toBe("docs-only");
+    expect(
+      scope([
+        { status: "M", path: "apps/api/x.sh", oldMode: EXEC, newMode: FILE },
+      ]),
+    ).toBe("backend");
   });
 });
 
-describe("parseNameStatus", () => {
-  it("reads NUL-separated status and path pairs", () => {
-    expect(parseNameStatus("M\0README.md\0D\0docs/a b.md\0")).toEqual([
-      M("README.md"),
-      D("docs/a b.md"),
-    ]);
-    expect(parseNameStatus("")).toEqual([]);
+describe("areaOf", () => {
+  it("maps each tree to its side", () => {
+    const cases = {
+      "apps/api/src/adapters/http/export.ts": "backend",
+      "apps/api/migrations/0007_x.sql": "backend",
+      "apps/api/package.json": "backend",
+      "apps/site/app/page.tsx": "frontend",
+      "apps/site/build-tests/fixtures/x.json": "frontend",
+      "apps/cms/app/page.tsx": "frontend",
+      "packages/public-ui/src/components/band/Band.tsx": "frontend",
+      "e2e/site/pages.ts": "frontend",
+      "playwright.config.ts": "frontend",
+      ".browserslistrc": "frontend",
+      "docs/contribution-log.md": "docs",
+      "README.md": "docs",
+    };
+    for (const [file, area] of Object.entries(cases)) {
+      expect(areaOf(file), file).toBe(area);
+    }
   });
 
-  it("rejects output that is not pairs", () => {
-    expect(() => parseNameStatus("M\0README.md\0D\0")).toThrow(/pairs/);
+  it("runs everything for shared, root, tooling and workflow paths", () => {
+    for (const file of [
+      // Read by both sides: contracts, and the site fixture export that API
+      // tests read (project render model).
+      "packages/contracts/src/index.ts",
+      "apps/site/fixtures/site-export.json",
+      "apps/site/fixtures/new-fixture.json",
+      // Root and tooling files steer every job.
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "tsconfig.json",
+      "eslint.config.mjs",
+      "vitest.config.mts",
+      "vitest.integration.config.mts",
+      ".nvmrc",
+      "lefthook.yml",
+      ".prettierignore",
+      "tooling/ci-scope.mjs",
+      ".github/workflows/ci.yml",
+      // Lookalikes of the frontend files and trees.
+      "playwright.config.mts",
+      "e2e",
+      "apps/apiary/x.ts",
+      "apps/sites/x.ts",
+      "docs/diagram.svg",
+      "",
+      // Case-variant lookalikes of a listed root or file.
+      "APPS/API/x.md",
+      "Apps/api/README.md",
+      "apps/API/src/x.ts",
+      "apps/site/Fixtures/site-export.json",
+      "Packages/contracts/x.md",
+      "E2E/README.md",
+      "Tooling/notes.md",
+      ".GitHub/notes.md",
+      "Playwright.config.ts",
+    ]) {
+      expect(areaOf(file), JSON.stringify(file)).toBe("full");
+    }
+    expect(areaOf(undefined)).toBe("full");
+  });
+});
+
+describe("parseRaw", () => {
+  it("reads NUL-separated metadata and path pairs with both modes", () => {
+    expect(
+      parseRaw(raw("M", "README.md") + raw("D", "docs/a b.md", FILE, NONE)),
+    ).toEqual([M("README.md"), D("docs/a b.md")]);
+    expect(parseRaw(raw("A", "x.md", NONE, "120000"))).toEqual([
+      { status: "A", path: "x.md", oldMode: NONE, newMode: "120000" },
+    ]);
+    expect(parseRaw("")).toEqual([]);
+  });
+
+  it("rejects output that is not pairs or not raw metadata", () => {
+    expect(() =>
+      parseRaw(raw("M", "README.md") + raw("D", "x.md").split("\0")[0]),
+    ).toThrow(/pairs/);
+    for (const meta of [
+      "M",
+      `:100644 100644 ${BLOB} ${BLOB} R100`,
+      `:100644 100644 ${BLOB}... ${BLOB}... M`,
+      `:10064 100644 ${BLOB} ${BLOB} M`,
+      `100644 100644 ${BLOB} ${BLOB} M`,
+    ]) {
+      expect(() => parseRaw(`${meta}\0README.md\0`), meta).toThrow(
+        /unexpected git diff line/,
+      );
+    }
   });
 });
 
@@ -100,17 +255,21 @@ describe("scopeOfHead", () => {
 
   it("classifies the merge commit against its first parent", () => {
     const calls = [];
-    const fake = git({ diff: "M\0README.md\0A\0docs/new.md\0" });
+    const fake = git({
+      diff: raw("M", "README.md") + raw("A", "docs/new.md", NONE, FILE),
+    });
     const result = scopeOfHead((args) => (calls.push(args), fake(args)));
     expect(result).toEqual({
       scope: "docs-only",
       reason: "2 allowlisted .md file(s) only",
       paths: ["README.md", "docs/new.md"],
     });
-    expect(calls[1]).toEqual([
+    expect(calls[1]).toEqual(RAW_DIFF_ARGS);
+    expect(RAW_DIFF_ARGS).toEqual([
       "diff",
-      "--name-status",
+      "--raw",
       "--no-renames",
+      "--no-abbrev",
       "-z",
       "HEAD^1",
       "HEAD",
@@ -119,7 +278,7 @@ describe("scopeOfHead", () => {
 
   it("runs the full job when HEAD is not a merge commit", () => {
     for (const parents of [[], ["base"], ["a", "b", "c"]]) {
-      const result = scopeOfHead(git({ parents, diff: "M\0README.md\0" }));
+      const result = scopeOfHead(git({ parents, diff: raw("M", "README.md") }));
       expect(result.scope, `${parents.length} parents`).toBe("full");
       expect(result.reason).toMatch(/not a merge commit/);
     }
@@ -135,33 +294,251 @@ describe("scopeOfHead", () => {
 
   it("runs the full job for an empty diff or unparseable output", () => {
     expect(scopeOfHead(git({ diff: "" })).scope).toBe("full");
-    expect(scopeOfHead(git({ diff: "M\0README.md\0X\0" })).scope).toBe("full");
+    expect(scopeOfHead(git({ diff: "M\0README.md\0" })).scope).toBe("full");
+    expect(
+      scopeOfHead(git({ diff: raw("M", "README.md") + "X\0" })).scope,
+    ).toBe("full");
+  });
+
+  it("narrows a backend or frontend merge and lists its paths", () => {
+    const backend = scopeOfHead(
+      git({
+        diff: raw("M", "apps/api/src/server.ts") + raw("A", "docs/x.md", NONE),
+      }),
+    );
+    expect(backend).toEqual({
+      scope: "backend",
+      reason: "2 file(s): backend and docs only",
+      paths: ["apps/api/src/server.ts", "docs/x.md"],
+    });
+    const frontend = scopeOfHead(
+      git({ diff: raw("D", "e2e/site/old.spec.ts", FILE, NONE) }),
+    );
+    expect(frontend.scope).toBe("frontend");
   });
 });
 
-// The workflow wiring: a push to `main` never consults the classifier, and
-// only `run=false` skips a step, so a skipped, failed or empty scope runs all.
-describe("the Browser and accessibility job", () => {
-  const ci = parse(
-    readFileSync(
-      new URL("../.github/workflows/ci.yml", import.meta.url),
-      "utf8",
-    ),
-  );
-  const steps = ci.jobs["browser-a11y"].steps;
-  const at = steps.findIndex((step) => step.id === "scope");
+describe("scopeOfHead on a real merge commit", () => {
+  // A throwaway repository with no user or system git config. `change` edits
+  // and stages a branch, which is then merged into `main` with --no-ff, so
+  // HEAD is a merge commit as on a pull request.
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "t",
+    GIT_AUTHOR_EMAIL: "t@example.invalid",
+    GIT_COMMITTER_NAME: "t",
+    GIT_COMMITTER_EMAIL: "t@example.invalid",
+  };
 
-  it("classifies on pull requests only", () => {
-    expect(steps[at].if).toBe("github.event_name == 'pull_request'");
-    expect(steps[at].run).toContain("node tooling/ci-scope.mjs");
+  function scopeOfMerge(change) {
+    const dir = mkdtempSync(path.join(tmpdir(), "ci-scope-"));
+    try {
+      const git = (args) =>
+        execFileSync("git", args, { cwd: dir, encoding: "utf8", env });
+      const write = (file, text = "x\n") => {
+        mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        writeFileSync(path.join(dir, file), text);
+      };
+      const link = (file, target) => symlinkSync(target, path.join(dir, file));
+      git(["init", "-q", "-b", "main"]);
+      write("README.md", "base\n");
+      write("docs/a.md", "a\n");
+      link("docs/old-link.md", "a.md");
+      git(["add", "-A"]);
+      git(["commit", "-q", "-m", "base"]);
+      git(["checkout", "-q", "-b", "change"]);
+      change({ git, write, link, rm: (file) => rmSync(path.join(dir, file)) });
+      git(["commit", "-q", "-m", "change"]);
+      git(["checkout", "-q", "main"]);
+      git(["merge", "-q", "--no-ff", "-m", "merge", "change"]);
+      return scopeOfHead(git);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("narrows regular files, renames included", () => {
+    expect(
+      scopeOfMerge(({ git, write }) => {
+        write("README.md", "changed\n");
+        git(["mv", "docs/a.md", "docs/b.md"]);
+        git(["add", "-A"]);
+      }),
+    ).toMatchObject({
+      scope: "docs-only",
+      paths: ["README.md", "docs/a.md", "docs/b.md"],
+    });
   });
 
-  it("gates every later step on run != 'false'", () => {
-    const later = steps.slice(at + 1);
-    expect(later.length).toBeGreaterThan(0);
-    for (const step of later) {
-      expect(step.if, step.name).toBe("steps.scope.outputs.run != 'false'");
+  it("runs everything for a symlink added, deleted or replacing a file", () => {
+    const changes = {
+      "added symlink": ({ git, link }) => {
+        link("link.md", "README.md");
+        git(["add", "-A"]);
+      },
+      "deleted symlink": ({ git }) => git(["rm", "-q", "docs/old-link.md"]),
+      "file replaced by a symlink": ({ git, link, rm }) => {
+        rm("README.md");
+        link("README.md", "docs/a.md");
+        git(["add", "-A"]);
+      },
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      expect(scopeOfMerge(change).scope, name).toBe("full");
     }
-    expect(later.at(-1).run).toBe("pnpm test:e2e");
+  });
+
+  it("runs everything for a submodule (gitlink)", () => {
+    const result = scopeOfMerge(({ git }) => {
+      const commit = git(["rev-parse", "HEAD"]).trim();
+      git([
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        `160000,${commit},docs/sub.md`,
+      ]);
+    });
+    expect(result.scope).toBe("full");
+    expect(result.reason).toMatch(
+      /^not a regular file \(mode "000000" to "160000"\)/,
+    );
+  });
+
+  it("runs everything for a case-variant lookalike of a listed root", () => {
+    const result = scopeOfMerge(({ git, write }) => {
+      write("APPS/API/x.md");
+      git(["add", "-A"]);
+    });
+    expect(result.scope).toBe("full");
+    expect(result.reason).toMatch(/"APPS\/API\/x.md"/);
+  });
+});
+
+describe("the command line", () => {
+  // Runs the real script against a throwaway repository.
+  const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
+
+  it("prints one of the four verdicts on its first line", () => {
+    const out = execFileSync("node", [script], {
+      cwd: path.dirname(script),
+      encoding: "utf8",
+    });
+    expect(SCOPES).toContain(out.split("\n")[0]);
+  });
+});
+
+// Lightweight tripwires for the dependencies the path rules assume. They catch
+// the known patterns only (a config naming the API, a relative file read
+// across sides, a workspace dependency); they cannot prove that no other
+// indirect dependency exists. Any CMS/API or browser/API integration revisits
+// the rules in tooling/ci-scope.mjs in the same PR.
+describe("dependency tripwires", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const tracked = (...pathspecs) =>
+    execFileSync("git", ["ls-files", "-z", "--", ...pathspecs], {
+      cwd: root,
+      encoding: "utf8",
+    })
+      .split("\0")
+      .filter(Boolean);
+  const read = (file) => readFileSync(path.join(root, file), "utf8");
+
+  it("keeps the browser tests off the API and PostgreSQL (backend skips them)", () => {
+    const files = [
+      "playwright.config.ts",
+      ...tracked("e2e").filter((file) => /\.(c|m)?[jt]sx?$/.test(file)),
+    ];
+    expect(files.length).toBeGreaterThan(5);
+    const api = /apps\/api|@portfolio\/api|postgres|DATABASE_|\bpg\b|kysely/i;
+    for (const file of files) {
+      expect(
+        read(file),
+        `${file}: map apps/api to the browser jobs first`,
+      ).not.toMatch(api);
+    }
+    // The e2e job itself (services, steps) and the root test:e2e script.
+    const ci = read(".github/workflows/ci.yml");
+    // Its lines up to the next job, without comments (the integration job's
+    // header comment precedes it).
+    const job = ci
+      .slice(ci.indexOf("\n  e2e:\n"), ci.indexOf("\n  integration:\n"))
+      .split("\n")
+      .filter((line) => !/^\s*#/.test(line))
+      .join("\n");
+    expect(job).toContain("pnpm test:e2e");
+    expect(job, "the e2e job").not.toMatch(
+      /services:|postgres|DATABASE_|apps\/api|@portfolio\/api/i,
+    );
+    const scripts = JSON.parse(read("package.json")).scripts;
+    expect(scripts["test:e2e"]).toBe("playwright test");
+  });
+
+  it("keeps each test suite in the area that runs it", () => {
+    // Integration runs only for backend and full; the build regression only
+    // for frontend and full. A suite elsewhere would be skipped where its
+    // own paths change, so map its area in tooling/ci-scope.mjs first.
+    for (const file of tracked("apps", "packages").filter((f) =>
+      f.endsWith(".integration.test.ts"),
+    )) {
+      expect(areaOf(file), file).toBe("backend");
+    }
+    for (const file of tracked("apps").filter((f) =>
+      f.includes("/build-tests/"),
+    )) {
+      expect(areaOf(file), file).toBe("frontend");
+    }
+  });
+
+  it("reads no file across the backend and frontend sides by relative path", () => {
+    const sources = tracked("apps", "packages", "e2e").filter(
+      (file) =>
+        /\.((c|m)?[jt]sx?|json)$/.test(file) &&
+        ["backend", "frontend"].includes(areaOf(file)),
+    );
+    expect(sources.length).toBeGreaterThan(50);
+    const literal = /["'`]((?:\.\.\/)+[^"'`\s]+)["'`]/g;
+    const crossings = [];
+    for (const file of sources) {
+      for (const [, rel] of read(file).matchAll(literal)) {
+        const target = path.posix.normalize(
+          path.posix.join(path.posix.dirname(file), rel),
+        );
+        const from = areaOf(file);
+        const to = areaOf(target);
+        if (to !== "full" && to !== "docs" && to !== from) {
+          crossings.push(`${file} -> ${target} (${from} -> ${to})`);
+        }
+      }
+    }
+    expect(crossings, "add the target to SHARED_ROOTS").toEqual([]);
+  });
+
+  it("still classifies the site fixture the API tests read as shared", () => {
+    for (const file of [
+      "apps/api/src/domain/project-render-model.test.ts",
+      "apps/api/src/application/project-render-model.integration.test.ts",
+    ]) {
+      expect(read(file)).toContain("site/fixtures/site-export.json");
+    }
+    expect(areaOf("apps/site/fixtures/site-export.json")).toBe("full");
+  });
+
+  it("has no workspace dependency between the backend and frontend sides", () => {
+    const deps = (dir) => {
+      const pkg = JSON.parse(read(`${dir}/package.json`));
+      return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+    };
+    for (const dir of ["apps/site", "apps/cms", "packages/public-ui"]) {
+      expect(deps(dir), dir).not.toContain("@portfolio/api");
+    }
+    for (const name of [
+      "@portfolio/site",
+      "@portfolio/cms",
+      "@portfolio/public-ui",
+    ]) {
+      expect(deps("apps/api")).not.toContain(name);
+    }
   });
 });
