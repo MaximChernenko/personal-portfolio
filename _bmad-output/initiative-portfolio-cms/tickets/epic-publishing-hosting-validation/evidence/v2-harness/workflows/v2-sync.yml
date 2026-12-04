@@ -1,0 +1,268 @@
+# V2 spike (ticket 2): a minimal site-sync-shaped run. Disposable; runs only
+# in the private scratch repository, never in the product repository.
+# Decide (observe token) → Build with the four Verify gates (no secret) →
+# Deploy with the pre-promotion check, then external observation (deploy token).
+name: v2-sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      attempt_id:
+        type: string
+        default: manual
+      t0_ms:
+        description: T0 (ms since epoch), taken by the dispatcher immediately before dispatch
+        type: string
+        default: ""
+      state_sha:
+        description: state-branch commit to read desired version from (empty = branch head)
+        type: string
+        default: ""
+      dep_cache:
+        type: choice
+        options: ["on", "off"]
+        default: "on"
+      force_fail:
+        type: choice
+        options: [none, scan]
+        default: none
+      observe_mode:
+        type: choice
+        options: [normal, invalid]
+        default: normal
+      hold_seconds:
+        description: hold before the pre-promotion check (delayed-run scenario)
+        type: string
+        default: "0"
+      own_group:
+        description: run outside the v2-prod concurrency group (simulates an unserialized run)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      attempt_id: { type: string, default: catchup }
+      t0_ms: { type: string, default: "" }
+      state_sha: { type: string, default: "" }
+      dep_cache: { type: string, default: "on" }
+      force_fail: { type: string, default: none }
+      observe_mode: { type: string, default: normal }
+      hold_seconds: { type: string, default: "0" }
+      own_group: { type: boolean, default: false }
+    secrets:
+      CF_ACCOUNT_ID: { required: true }
+      CF_PAGES_PROJECT: { required: true }
+      CF_DEPLOY_TOKEN: { required: true }
+      CF_OBSERVE_TOKEN: { required: true }
+
+permissions: {}
+
+# One production writer at a time, never cancelled. GitHub keeps at most one
+# pending run per group (a newer pending run replaces an older pending one):
+# the scenarios never queue more than one.
+concurrency:
+  group: ${{ inputs.own_group && format('v2-own-{0}', github.run_id) || 'v2-prod' }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  WRANGLER_VERSION: "4.171.0"
+  PNPM_VERSION: "12.18.0"
+
+jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      version: ${{ steps.decide.outputs.version }}
+      commit: ${{ steps.decide.outputs.commit }}
+      omit: ${{ steps.decide.outputs.omit }}
+      raised_ms: ${{ steps.decide.outputs.raised_ms }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: v2-harness
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
+          CF_API_TOKEN: ${{ secrets.CF_OBSERVE_TOKEN }}
+          STATE_SHA: ${{ inputs.state_sha }}
+          OBSERVE_MODE: ${{ inputs.observe_mode }}
+        run: node v2-harness/scripts/host.mjs decide
+
+  build:
+    needs: decide
+    if: needs.decide.outputs.action == 'build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # No secret in this job.
+    env:
+      V2_VERSION: ${{ needs.decide.outputs.version }}
+      V2_COMMIT: ${{ needs.decide.outputs.commit }}
+      V2_OMIT: ${{ needs.decide.outputs.omit }}
+      V2_FORCE_FAIL: ${{ inputs.force_fail }}
+      V2_WORK: ${{ github.workspace }}/.v2-work
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install pnpm
+        run: npm install -g "pnpm@${PNPM_VERSION}"
+      - name: Locate the pnpm store
+        id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # Dependency cache only (pnpm store + Playwright browsers), fixed key; no
+      # Next.js build cache. Off for the cache-disabled runs.
+      - name: Restore the dependency cache
+        id: cache
+        if: inputs.dep_cache == 'on'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.store.outputs.path }}
+            ~/.cache/ms-playwright
+          key: v2-deps-1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium for the accessibility gate
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Save the dependency cache
+        if: inputs.dep_cache == 'on' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.store.outputs.path }}
+            ~/.cache/ms-playwright
+          key: v2-deps-1
+      - name: Build contracts
+        run: pnpm build:contracts
+      - name: Generate the export
+        run: |
+          omit=()
+          IFS=',' read -ra slugs <<< "$V2_OMIT"
+          for s in "${slugs[@]}"; do [ -n "$s" ] && omit+=(--omit "$s"); done
+          node v2-harness/scripts/generate.mjs export --version "$V2_VERSION" --commit "$V2_COMMIT" --work "$V2_WORK" "${omit[@]}" --force-fail "$V2_FORCE_FAIL"
+      - name: Build the static export
+        run: SITE_EXPORT_FILE="$V2_WORK/export.json" pnpm --filter @portfolio/site build:export
+      - name: Add media and version.json
+        run: |
+          omit=()
+          IFS=',' read -ra slugs <<< "$V2_OMIT"
+          for s in "${slugs[@]}"; do [ -n "$s" ] && omit+=(--omit "$s"); done
+          node v2-harness/scripts/generate.mjs finalize --version "$V2_VERSION" --commit "$V2_COMMIT" --out apps/site/out "${omit[@]}"
+      - name: "Verify gate: schema"
+        run: node v2-harness/scripts/gates/schema.mjs --work "$V2_WORK" --out apps/site/out --timings "$V2_WORK/timings.jsonl"
+      - name: "Verify gate: accessibility"
+        run: node v2-harness/scripts/gates/a11y.mjs --out apps/site/out --timings "$V2_WORK/timings.jsonl"
+      - name: "Verify gate: internal links"
+        run: node v2-harness/scripts/gates/links.mjs --out apps/site/out --timings "$V2_WORK/timings.jsonl"
+      - name: "Verify gate: Owner-only scan"
+        run: node v2-harness/scripts/gates/scan.mjs --work "$V2_WORK" --out apps/site/out --timings "$V2_WORK/timings.jsonl"
+      # Reached only when all four gates pass.
+      - name: Upload the site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: apps/site/out
+          retention-days: 1
+          if-no-files-found: error
+      - name: Upload the gate timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-meta
+          path: .v2-work/timings.jsonl
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: [decide, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      V2_VERSION: ${{ needs.decide.outputs.version }}
+      V2_COMMIT: ${{ needs.decide.outputs.commit }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: v2-harness
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Restore the wrangler cache
+        if: inputs.dep_cache == 'on'
+        id: npmcache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: v2-npm-1
+      - name: Install wrangler
+        run: npm install -g "wrangler@${WRANGLER_VERSION}" && wrangler --version
+      - name: Save the wrangler cache
+        if: inputs.dep_cache == 'on' && steps.npmcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: v2-npm-1
+      - name: Download the site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: out
+      - name: Download the gate timings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-meta
+          path: .v2-meta
+      - name: Check and promote
+        id: deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
+          CF_API_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+          HOLD_SECONDS: ${{ inputs.hold_seconds }}
+        run: node v2-harness/scripts/host.mjs deploy --dir out --version "$V2_VERSION" --commit "$V2_COMMIT" --hold "$HOLD_SECONDS" --record .v2-meta/deploy.json
+      - name: Observe production
+        if: steps.deploy.outputs.promoted == 'true'
+        env:
+          CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
+          T0_MS: ${{ inputs.t0_ms }}
+          RAISED_MS: ${{ needs.decide.outputs.raised_ms }}
+        run: node v2-harness/scripts/observe.mjs poll --version "$V2_VERSION" --t0 "$T0_MS" --raised "$RAISED_MS" --deploy .v2-meta/deploy.json --timings .v2-meta/timings.jsonl --out .v2-meta/observation.json
+      - name: Record a refused or unconfirmed check
+        if: always() && steps.deploy.outputs.promoted == 'false'
+        run: cp .v2-meta/deploy.json .v2-meta/observation.json
+      - name: Upload the observation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: observation-${{ github.run_attempt }}
+          path: .v2-meta/observation.json
+          retention-days: 7
+          if-no-files-found: warn

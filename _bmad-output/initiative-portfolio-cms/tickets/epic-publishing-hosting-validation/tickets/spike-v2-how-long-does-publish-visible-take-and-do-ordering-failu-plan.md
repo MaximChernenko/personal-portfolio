@@ -3,14 +3,14 @@ title: 'V2: how long does Publish→visible take, and do ordering, failure and r
 type: 'chore'
 ticket: '2'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'built'
 baseline_revision: '044d575a36455392d0d80054ea7f66c419549f01'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
-review: ''
-review_source: ''
-lenses_ran: []
+review: 'quick'
+review_source: 'pinned'
+lenses_ran: ['quick']
 review_loop_iteration: 0
 context:
   - '{project-root}/CLAUDE.md'
@@ -76,17 +76,17 @@ context:
 ## Tasks & Acceptance
 
 **Execution (Phase A, no accounts):**
-- [ ] Branch `story/2-2-v2-publish-visible` from `main`, carrying the uncommitted CI closure and refinement files. They are committed first, as separate docs commits, only when the Owner asks.
-- [ ] `evidence/v2-harness/config.json`: pinned versions, cron, caps, scenario reserve, success timeout. Every script reads it.
-- [ ] `evidence/v2-harness/scripts/generate.mjs`: deterministic export (10 Projects, both locales, a per-version content change on one fixed page), Owner-only data kept outside the export, media, `version.json`, `--omit <slug>`, `--force-fail scan`.
-- [ ] `evidence/v2-harness/scripts/gates/{schema,a11y,links,scan}.mjs`: the four Verify gates. a11y runs axe through Playwright Chromium on 5 pages (`/en/`, `/uk/`, one Project per locale, `/en/404.html`); the others check the static `out/`. Each prints its own duration.
-- [ ] `evidence/v2-harness/lib/{stats,guard,check}.mjs` + `test/*.test.mjs` (`node:test`):
+- [x] Branch `story/2-2-v2-publish-visible` from `main`, carrying the uncommitted CI closure and refinement files. They are committed first, as separate docs commits, only when the Owner asks.
+- [x] `evidence/v2-harness/config.json`: pinned versions, cron, caps, scenario reserve, success timeout. Every script reads it.
+- [x] `evidence/v2-harness/scripts/generate.mjs`: deterministic export (10 Projects, both locales, a per-version content change on one fixed page), Owner-only data kept outside the export, media, `version.json`, `--omit <slug>`, `--force-fail scan`.
+- [x] `evidence/v2-harness/scripts/gates/{schema,a11y,links,scan}.mjs`: the four Verify gates. a11y runs axe through Playwright Chromium on 5 pages (`/en/`, `/uk/`, one Project per locale, `/en/404.html`); the others check the static `out/`. Each prints its own duration.
+- [x] `evidence/v2-harness/lib/{stats,guard,check}.mjs` + `test/*.test.mjs` (`node:test`):
   - nearest-rank p50/p95 and the median CI by order statistics for any n;
   - the calendar rule;
   - stop conditions, including budget, reserve and the cache-off estimate; the overlap guard;
   - the pre-promotion decision: version ≤ ours, commit ancestor-or-equal, unreadable → not-confirmed.
-- [ ] `evidence/v2-harness/scripts/{host,observe,scheduler,collect,analyze,watch,mark,redact-check,local-run}.mjs` and `scripts/snapshot.sh`, as Design Notes describe.
-- [ ] `evidence/v2-harness/workflows/v2-{sync,scheduler,ops,catchup}.yml` and `README.md`: disposable, a runbook, and the Owner steps.
+- [x] `evidence/v2-harness/scripts/{host,observe,scheduler,collect,analyze,watch,mark,redact-check,local-run}.mjs` and `scripts/snapshot.sh`, as Design Notes describe.
+- [x] `evidence/v2-harness/workflows/v2-{sync,scheduler,ops,catchup}.yml` and `README.md`: disposable, a runbook, and the Owner steps.
 
 **Execution (Phases B–G, external, each behind its gate; budget per Design Notes Budget):** provisioning, dry runs, unattended window, attended session, cleanup, then `evidence/v2-publish-visible.md` with a proposed verdict and an empty Owner verdict. After the verdict: the epic and initiative Notes lines, `docs/contribution-log.md` LR-2, and the Owner Learning Summary.
 
@@ -183,3 +183,81 @@ Owner effort estimate: 7.5 h plus a 1 h reserve, within the 10 h cap. **Parallel
 - `pnpm format:check && pnpm lint` -- expected: pass. Playwright is not rerun: no served page or e2e file changes.
 
 **Manual checks:** the dry-run records for the empirical checks; the evidence against ticket ACs 1–6; the Owner's dated verdict.
+
+## Phase A Build Record (2026-12-04)
+
+**Status: Phase A implemented, reviewed (lens `quick`) and verified locally. Frontmatter `built` covers Phase A only. Phases B–G not started: nothing provisioned, nothing pushed, nothing measured, no credentials. Gate: not run, pending. Next: G1 (Owner).**
+
+- Branch `story/2-2-v2-publish-visible` (from `main` at 044d575); the CI closure, refinement, plan and harness files are uncommitted, waiting for the Owner's request.
+- Harness: `evidence/v2-harness/` (`config.json`, `lib/`, `scripts/`, `scripts/gates/`, `test/`, `workflows/`, `README.md` runbook with the Owner steps, `.gitignore` for `.state/` and `.work/`).
+- Implementation choices within the plan:
+  - `v2-catchup.yml` starts `v2-sync` by dispatch instead of `workflow_call`: no Cloudflare secret in the catch-up job, each catch-up is an ordinary `v2-sync` run under `v2-prod`, and `actionlint` resolves it from the harness folder. `v2-sync.yml` keeps `workflow_call`.
+  - The removal publish's omitted Project travels in the state branch's `desired.json` (`omit`), set by `v2-ops raise`.
+  - Manual-tick attempts are dry runs: minutes count, not latency attempts. Distorted attempts stay in the percentiles, flagged; `analyze.mjs` adds a summary without them.
+  - "At least 3 calendar days" = distinct UTC dates holding a successful cache-on run.
+  - `host.mjs deploy` refuses any wrangler other than the pinned 4.171.0 and aborts on a Pages-to-Workers delegation, as in V1.
+  - The observe token is also used by the read-only `v2-ops list` and `check-readonly` jobs (least privilege for reads; `check-readonly` must use it by definition). The deploy token stays with Deploy and the write actions.
+  - Recovery latency: after the T0+15 min deadline, Deploy keeps polling up to 3 min (never beyond poll start + 15 min) to record a late sighting; the attempt stays failed. A failed attempt can bill up to 3 extra minutes; G2 recalibration covers it.
+  - Delayed scenario: A holds 600 s and B is dispatched as soon as A's Decide completes; its cost (above the 24-min planning item) is re-estimated at G2. If B has not promoted when A checks, the run is inconclusive, not a host result.
+  - G2 stop condition: the schedule is not enabled unless the manual tick records `runIdSource: return_run_details.workflow_run_id`.
+- Assumptions left to the G2 dry runs are listed in the harness README.
+- Phase B (after G1, 2026-12-04): `v2-scheduler` runs on schedule only when the repository variable `V2_SCHEDULE_ARMED` is `true` (set at G3), so no tick, cost or calendar start happens between the push and G3. `test/config.test.mjs` finds the workflows in both layouts (product repo and scratch snapshot). G1 facts and the provisioning log: `evidence/v2-publish-visible.md`.
+
+**Verification (final tree after review patches; Node 26.13.0, pnpm 12.18.0):**
+- `node --test …/evidence/v2-harness/test/` -- 34 pass, 0 fail (n = 20: p50 10th, p95 19th, median CI 6th–15th; budget stop at 311 + 10 > 320; matrix rows: duplicate, delayed, re-run, unreadable, overlap/distorted, timeout/recovery, budget and calendar stops; config/workflow consistency).
+- `pnpm build:contracts && node …/scripts/local-run.mjs` -- exit 0; 20 Project pages and `version.json`; schema, a11y (5 pages), links, scan PASS with timings.
+- `… local-run.mjs --force-fail scan` -- exit 1 at gate:scan; upload never reached.
+- `actionlint …/workflows/*.yml` (1.7.12) -- no errors.
+- `bash …/scripts/snapshot.sh --dry-run` -- workflows: v2-ops, v2-scheduler, v2-sync only; 0 `_bmad*` paths.
+- `node …/scripts/redact-check.mjs && gitleaks dir …/v2-harness` -- 0 findings; no leaks.
+- `pnpm format:check && pnpm lint` -- pass. Playwright not rerun: no served page or e2e file changed; `apps/site/out` restored.
+- Matrix rows that are external by nature (lost dispatch, rollback, forced failure on a runner) are verified only in Phases B–G.
+
+## Review Triage Log
+
+Lens `quick`, iteration 0 (2026-12-04). Paths relative to `evidence/v2-harness/`.
+
+| # | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| 1 | Delayed scenario: 300 s hold is shorter than B's full run, so A's check would still see N−1 and promote (harness timing, not host) | medium | README step 3 dispatches B only after A is holding; B needs Decide+Build+Deploy (~9 min planned) > 300 s; `host.mjs deploy` checks right after the hold | patch |
+| 2 | `check-readonly` passes any write status other than 404/200 (400, 405, 5xx, network error) | medium | `host.mjs` check-readonly fails only on 404/200; the empirical check needs an explicit 403 | patch |
+| 3 | A transient observation-artifact download error records a successful attempt as failed, permanently | medium | `downloadObservation` returns null on any `gh` failure; `collect` writes `failed`; attempts with an outcome are never revisited | patch |
+| 4 | README promises run-id matching when `return_run_details` returns no id; nothing implements it and every attempt would count as failed | medium | `collect` writes `dispatch failed: no run id` for any attempt without `runId`; `analyze` does no matching | patch (README: G2 stop condition) |
+| 5 | A tick that crashes (gh API error, push failure) leaves no tick record and is reported as a dropped trigger | medium | `collect`'s `gh()` and `commitState` throw before any tick record; `analyze` counts slots without tick records as dropped | patch |
+| 6 | T0's runner clock offset is never recorded; only the deploy runner's | low | `clockOffset()` is called only in `observe.mjs`; plan Timing says each job records its offset | patch |
+| 7 | Recovery poll past T0+15 min: with no T0 the poll alone can last 17 min and hit the 20-min Deploy timeout before `observation.json` is written | medium | `pollEndCapMs = min(max(deadline,start)+3, start+17)`; without T0 deadline = start+15 → start+17, plus setup and upload | patch |
+| 8 | Access redirect `Location` values are partly redacted (team domain, `kid` survive) or discarded as `<external>`, losing the "blocked by Access" signal | medium | `observe.mjs probe` redacts only known hosts; `redact-check` has no Access-domain pattern | patch |
+| 9 | No collect/budget path after the window stops: scenario, ops and cleanup minutes never reach the ledger; `scenarioAllowed` has no CLI; `gh run download` lacks `--repo` | medium | billing reaches the ledger only inside a tick; README step 8 names `scenarioAllowed` with no entry point | patch |
+| 10 | `analyze report` never evaluates the calendar rule required by ticket AC 1 | low | `report` computes percentiles etc. but never calls `calendarRule` | patch |
+| 11 | Runner image version recorded only on promoted runs and only for the deploy runner | low | `ImageVersion` read only in `observe.mjs poll`, which runs only when promoted | patch (deploy record + README pointer to each job's "Set up job" log) |
+| 12 | AC 4 "static assets" output type has no probe target | low | default `observe_paths` cover HTML, `version.json`, media only | patch (README) |
+| 13 | Workflows hard-code cron, wrangler/pnpm versions and cache key; drift from `config.json` would corrupt dropped-trigger and delay analysis | low | `analyze.mjs` derives slots from `cfg.schedule.cron`; nothing checks agreement | patch (consistency test) |
+| 14 | Credential scoping: observe token also used by `v2-ops list`/`check-readonly`; identifiers in workflow-level env; account id written into the `deployments` artifact | low | list/check-readonly are reads and least-privilege (plan rule is narrower than its own Design Notes); account id in `redactCheck` is not needed (URLs never contain it) | patch (drop account id from artifact; record the observe-token use as a choice); env part rejected (identifiers, documented) |
+| 15 | Plan status `in-review` contradicts the Build Record's "stays `in-progress`" | low | fix is an edit to this build's plan | rejected (the Build Record is rewritten at presentation) |
+| 16 | `watch.mjs` watches only `version.json`, while T_visible uses two signals | false | `observation.json` keeps `versionFirstMs` separately, so the Mac cross-check compares like with like | rejected |
+
+## Resume Point (2026-12-04, intermediate checkpoint; Story 2.2 stays open)
+
+**State.**
+- Phase A built and reviewed. G1, provisioning, G2 (15 billed minutes) and G3 are done.
+- Scheduler armed 2026-12-04 20:10:21 UTC on scratch `main` cbb49f1. The first tick is due at 21:23 UTC.
+- Expected auto-stop about 2026-12-08 00:23 UTC; hard stop 2026-12-16T00:00:00Z; tokens expire 2026-12-20.
+- Evidence so far: `evidence/v2-publish-visible.md` (G1–G3). Nothing on the scratch side is to be changed while the window runs.
+
+**Remaining, in order (each behind its gate):**
+1. **Measurement collection** (after the auto-stop, before 2026-12-16):
+   - confirm `stop.json`, its reason and the self-disable (if refused, the Owner disables the workflow);
+   - copy the `state` ledger to `.state/`, then run `collect.mjs --repo` and `analyze.mjs report`;
+   - record every attempt, failures, dropped or unrecorded ticks, the calendar rule and billed minutes.
+2. **Mac cross-checks:** the Owner's three `watch.mjs` runs (planned Sat 2026-12-05, 09:23, 15:23 and 18:23 UTC) in `.state/watch-*.json`, compared with each run's `versionFirstMs` and the recorded clock offsets.
+3. **G4** (Owner approval, attended):
+   - before each scenario, `scenario-gate`;
+   - the scenarios: duplicate, forced failure, delayed (600 s hold), old-run re-run, invalid token, rollback with restore, lost dispatch (temporary `v2-catchup.yml`, pushed only with approval);
+   - then the removal: warm the cache, publish without `v2-synthetic-10`, record stale copies, `delete-superseded`, Access save and lift with `mark.mjs` and both observers, including one `/_next/static/…` path.
+4. **Cleanup:** disable the scheduler; `delete-project` unless kept; the Owner revokes both tokens; `verify-revoked` must show 401; a final `collect` for the billed total; the Owner deletes the scratch repository and the Access application.
+5. **Final evidence:** complete `v2-publish-visible.md` against ticket ACs 1–6, with a proposed verdict and an empty Owner verdict; run `redact-check` and `gitleaks`.
+6. **Owner verdict:** dated, with the teach-back and the ladder rung if p50 or p95 > 60.0 s.
+7. **Final BMAD review and closure:**
+   - review the final tree; rerun the plan's Verification;
+   - write the epic and initiative Notes lines, `docs/contribution-log.md` LR-2 and the Owner Learning Summary;
+   - `done` only under `definition-of-done.md` item 9, with the Owner's authorization.
