@@ -8,7 +8,7 @@ after: []
 refined: true
 hitl: true
 risk: high
-gate_status: pending
+gate_status: passed
 ---
 
 # SP-A3 AU-1 go/no-go: are the security context, session token, TOTP replay and backup codes safe on the pinned better-auth 1.7.x release?

@@ -3,7 +3,7 @@ title: 'SP-A3 AU-1 go/no-go on better-auth 1.7.29'
 type: 'chore'
 ticket: '1'
 created: '2026-12-06'
-status: 'built'
+status: 'done'
 baseline_revision: '044d575a36455392d0d80054ea7f66c419549f01'
 route: 'full'
 route_source: 'auto'
@@ -134,7 +134,7 @@ Build, 2026-12-06/07 (details in `evidence/sp-a3-go-no-go.md`, "Implementation d
 - The idle-stale attempt moves `last_activity_at` back 31 min in the database instead of waiting.
 - Review patches (2026-12-06, after the first build): the gate's `trustDevice` stage decodes with `TextDecoder` and fails closed on an unparseable verify body; positive controls on five attempts; `enrolment-replacement-session` filed under A3-3; a BOM-prefixed `trustDevice` attempt; regeneration failures make A3-22 inconclusive; the A3-21 verdict requires guard-decided successes; a two-challenge A3-22 variant that contends the CAS. Owner constraint: no new full run. `RERUN=1` reran A3-1..A3-3, A3-4, A3-20 and the two-challenge A3-22 into `results-rerun.json` (run 2); A3-21 and the one-challenge A3-22 are retained from run 1 (`results.json`, not overwritten), A3-21's verdict re-evaluated on its data. The evidence separates retained from newly verified. New unresolved security finding for the Owner: the recovery allowlist's `get-totp-uri` returns the current TOTP secret.
 - Three smoke runs (2–3 pairs) preceded the recorded run; they found and fixed two harness defects (the query-form false positive above, and `twoFactor` reads not detected because the Kysely adapter's `findOne` selects from a subquery). Only the final run's `results.json` is kept.
-- **Owner verdict, 2026-12-07:** accepted. AU-1 is confirmed on 1.7.29, subject to the recorded limitations and the mandatory downstream requirements, and the recovery-finding recommendation is approved for epic 7. The dated verdict and teach-back are in `evidence/sp-a3-go-no-go.md`. Status stays `built` until merge; `done` is recorded at closure (DoD item 9).
+- **Owner verdict, 2026-12-07:** accepted. AU-1 is confirmed on 1.7.29, subject to the recorded limitations and the mandatory downstream requirements, and the recovery-finding recommendation is approved for epic 7. The dated verdict and teach-back are in `evidence/sp-a3-go-no-go.md`. Status was `built` until merge; `done` followed with the Owner's authorization (see Completion).
 
 ## Plan Change Log
 
@@ -255,3 +255,60 @@ The positive control is the valid signed cookie in each slot. A form counts as a
 - The guard stores raw codes and never releases claims; that is acceptable only in this disposable database. Storage form, TTL and release are 7.11 properties.
 
 **5. Verification.** All checks passed: A3-21 and the one-challenge A3-22 in run 1 (retained), the others plus the two-challenge A3-22 in run 2 after the review patches (see "Results on the final tree" above): 25 context attempts as expected (run 2), 0 of 1,476 raw-token form requests authenticated, 46 endpoints matched the policy map with 230 gate decisions as expected, 5/5 unguarded control pairs double-succeeded while 100/100 guarded pairs succeeded exactly once with overlap, and 100/100 backup-code pairs consumed the code once with overlap, on one challenge (decided by the challenge marker) and on two challenges (decided by the CAS). One security finding is open for the Owner: recovery can read the current TOTP secret through `get-totp-uri`. Still unverified: the Owner's dated verdict (so gate status stays pending), the independent AI review, every §7.4 property handed to 7.11, multi-instance behaviour, and the product implementation of all of this in 7.1/7.11. The status is *implemented and run*, not *verified* and not *done*.
+
+## Completion
+
+2026-12-07. **Spike 3.1 (SP-A3 AU-1 go/no-go) is `done`, authorized by the Owner** (DoD item 9; spike DoD: acceptance criteria plus the dated Owner verdict in `evidence/sp-a3-go-no-go.md`). **`gate_status: passed`** in the ticket and in `tickets.toml`. AU-1 is confirmed on better-auth 1.7.29 as a framework feasibility verdict, not production authentication security approval.
+
+- **PR #44** (`story/3-1-sp-a3-au1-go-no-go`) had two commits:
+  1. `585f6aee277d06840724830425c54bcee0072816` `docs(bmad): refine and plan the sp-a3 au-1 go/no-go spike`;
+  2. `f198005417fe8d981e0680cdf0006d77a6d432ff` `feat(spike): run the sp-a3 au-1 go/no-go on better-auth 1.7.29`.
+- **PR CI run `47717345023`** (`pull_request`, head `f198005`): all ten jobs passed in 2m38s wall time. The classifier printed `full`, because the harness `.ts` files sit outside the known paths, as the plan expected.
+
+  | Job | PR | `main` |
+  | --- | --- | --- |
+  | Change scope | 11s | 13s |
+  | Checks | 2m3s | 1m34s |
+  | Tokens | 23s | 23s |
+  | Secret scan | 7s | 9s |
+  | Dependency audit and public bundle | 35s | 34s |
+  | Integration (PostgreSQL 18) | 1m47s | 1m41s |
+  | Integration (PostgreSQL 17) | 1m55s | 1m51s |
+  | Browser and accessibility (chromium) | 1m49s | 2m1s |
+  | Browser and accessibility (firefox) | 2m18s | 1m56s |
+  | Browser and accessibility (webkit) | 1m53s | 2m24s |
+
+- **Merge.** The Owner approved it at the reviewed head.
+  - Just before merging, the head `f198005`, all ten checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed. The merge was pinned to that head with `--match-head-commit`.
+  - It merged on 2026-12-06 at 23:43:41 UTC as `d22aa8d1148ac1a9a0e7eea5a1ece8d869473995`, `Merge pull request #44 from MaximChernenko/story/3-1-sp-a3-au1-go-no-go`.
+  - Its parents are `044d575a36455392d0d80054ea7f66c419549f01` and `f198005417fe8d981e0680cdf0006d77a6d432ff`. The merge tree equals the head tree (`c6dbdae`).
+- **`main`.** The `push` run `47717926175` on `d22aa8d` passed all ten jobs in 2m44s wall time (times in the table above).
+- **Local final verification** (before the PR, on the committed tree):
+  - the harness's frozen-lockfile install and `tsc --noEmit` passed;
+  - `pnpm format:check`, `pnpm lint` and `pnpm typecheck` passed;
+  - gitleaks was clean on the evidence folder and in the pre-commit hook;
+  - the diff over product paths was empty.
+- **Evidence:**
+  - run 1 (full, retained): A3-21 and the one-challenge A3-22;
+  - run 2 (focused rerun after the review patches, newly verified): A3-1..A3-3, A3-4, A3-20 and the two-challenge A3-22;
+  - every check passed, and the Owner accepted both runs with their limitations.
+- **Reviews:** the bmad-build Quick lens and the independent AD-14 security review (DoD item 5). There were 16 findings (Review Triage Log): patched in one batch, recorded as limitations or 7.11 handover, or decided by the Owner (the recovery finding).
+- **Repository.**
+  - The merged feature branch is deleted locally and on GitHub, after every branch commit was confirmed in `main`.
+  - The temporary Story 3.1 worktree is removed. This closure is kept on the local branch `closure/3-1-sp-a3-done` (from `d22aa8d`).
+  - The `sp-a3-pg18` container is removed. The main checkout, the V2 branch and the V2 experiment are untouched.
+- **Preserved:**
+  - Owner Decisions D1–D4, the AC5/AC6 tightening and the four plan choices;
+  - the 2026-12-07 verdict, its limitations and the teach-back;
+  - the recovery decision: no `get-totp-uri` secret exposure in recovery, the spike allowlist not approved for production, and re-enrolment resolved in epic 7;
+  - the mandatory 7.11 handover (§7.4 properties, new findings 1–16) and the 7.1 defaults, recorded in the epic 3, epic 7 and initiative Notes;
+  - the three `deferred-work.md` entries.
+- **Not claimed:**
+  - any production authentication property;
+  - any §7.4 property;
+  - multi-instance behaviour;
+  - the epic 7 implementation;
+  - V3 and the host decision record;
+  - any branch-protection property.
+- **Owner** authorized marking Spike 3.1 `done` (2026-12-07). This closure is reserved for the first separate `docs(bmad)` commit of the next appropriate PR, as the CLAUDE.md Branches rule allows; no standalone documentation PR.
+- **Effort:** exact Owner effort tracking was waived by the Owner for this spike. No `effort-log.md` row is recorded, and this does not block `done`.

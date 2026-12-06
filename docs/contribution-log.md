@@ -1193,3 +1193,37 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - **Teach-back:** written by the Owner in the evidence record.
   - **Scope:** no further experiments, reruns or review cycles. Effort tracking is waived.
   - **Repository:** commit, push and PR are authorized; the merge waits for a separate Owner approval.
+
+### 2026-12-07: Completion
+
+- **Owner** approved the merge of PR #44 at the reviewed head `f198005417fe8d981e0680cdf0006d77a6d432ff` and authorized marking Spike 3.1 `done`, with `gate_status: passed`: the value the project uses for a passed gate. No new schema value was added, and no historical spike was changed.
+- **AI** carried out the merge and closure:
+  - **Merge:** reconfirmed the head, the ten passing checks and `MERGEABLE`/`CLEAN`, then merged with a merge commit pinned to the head: `d22aa8d1148ac1a9a0e7eea5a1ece8d869473995` (parents `044d575`, `f198005`; merge tree equals the head tree).
+  - **CI:** all ten jobs passed on the PR (run `47717345023`, classifier `full`, 2m38s) and on `main` (run `47717926175`, 2m44s).
+
+    | Job                                  | PR    | `main` |
+    | ------------------------------------ | ----- | ------ |
+    | Change scope                         | 11s   | 13s    |
+    | Checks                               | 2m3s  | 1m34s  |
+    | Tokens                               | 23s   | 23s    |
+    | Secret scan                          | 7s    | 9s     |
+    | Dependency audit and public bundle   | 35s   | 34s    |
+    | Integration (PostgreSQL 18)          | 1m47s | 1m41s  |
+    | Integration (PostgreSQL 17)          | 1m55s | 1m51s  |
+    | Browser and accessibility (chromium) | 1m49s | 2m1s   |
+    | Browser and accessibility (firefox)  | 2m18s | 1m56s  |
+    | Browser and accessibility (webkit)   | 1m53s | 2m24s  |
+
+  - **Repository:** the merged branch is deleted locally and on GitHub, and the temporary worktree is removed. The closure is kept on the local branch `closure/3-1-sp-a3-done` for the next appropriate PR. The V2 checkout and experiment are untouched.
+  - **Preserved:**
+    - the verdict's limitations;
+    - the recovery decision for epic 7;
+    - the mandatory 7.11 handover and the 7.1 defaults;
+    - the deferred items.
+  - **Not claimed:**
+    - production authentication security;
+    - any §7.4 property;
+    - multi-instance behaviour;
+    - any branch-protection property.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows; no standalone documentation PR.
+- **Effort:** waived by the Owner for this spike.
