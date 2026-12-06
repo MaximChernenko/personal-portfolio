@@ -1,0 +1,24 @@
+{
+  "name": "sp-a3-harness",
+  "private": true,
+  "type": "module",
+  "description": "Disposable SP-A3 AU-1 go/no-go harness. Not product code; not part of the pnpm workspace.",
+  "engines": {
+    "node": "26.13.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "checks": "node src/checks.ts"
+  },
+  "dependencies": {
+    "better-auth": "1.7.29",
+    "fastify": "5.12.8",
+    "kysely": "0.29.8",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "typescript": "6.0.3"
+  }
+}
