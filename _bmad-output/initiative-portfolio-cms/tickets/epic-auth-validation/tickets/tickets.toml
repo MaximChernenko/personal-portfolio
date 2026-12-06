@@ -4,11 +4,12 @@
 # timebox_hours is the Owner's effort cap per spike (Claude Code assisted).
 
 [[entry]]
+# Re-refined 2026-12-06 (Owner-approved D1–D4): version re-pinned to the latest stable 1.7.x at Plan start; concurrency controls and atomicity review; see the ticket's Notes.
 id = 1
 type = "spike"
-title = "SP-A3 AU-1 go/no-go: are the security context, session token, TOTP replay and backup codes safe on better-auth 1.7.18?"
-description = "Builds the throwaway Fastify + PostgreSQL + better-auth 1.7.18 harness and runs the AU-1 go/no-go checks A3-1..A3-4, A3-20 (endpoint-policy enumeration), A3-21 (TOTP replay under concurrency) and A3-22 (concurrent backup-code consumption), then writes the verdict the Owner accepts."
-verify = "The go/no-go evidence record gives pass/fail per check with the request sequences and concurrency counts, AU-1 confirmed or reopened, the checks handed to 7.11, and the Owner's dated acceptance."
+title = "SP-A3 AU-1 go/no-go: are the security context, session token, TOTP replay and backup codes safe on the pinned better-auth 1.7.x release?"
+description = "Freezes the latest stable better-auth 1.7.x release at Plan start, builds the throwaway Fastify + PostgreSQL 18 harness on it and runs the AU-1 go/no-go checks A3-1..A3-4, A3-20 (endpoint-policy enumeration), A3-21 (TOTP replay under concurrency, with an unguarded positive control) and A3-22 (concurrent backup-code consumption, with overlap at the consumption boundary), reviews the atomicity of both, then writes the verdict the Owner accepts."
+verify = "The go/no-go evidence record names the frozen version, gives pass/fail or inconclusive per check with the request sequences, concurrency counts, controls and overlap evidence, AU-1 confirmed or reopened, the checks handed to 7.11, and the Owner's dated acceptance."
 covers = ["R1", "R3", "R5"]
 after = []
 hitl = true

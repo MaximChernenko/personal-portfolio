@@ -32,7 +32,7 @@ after = [{ epic = 1, needs = "the minimal workspace with an apps/site static-exp
 id = 3
 slug = "epic-auth-validation"
 title = "Better Auth security verified or AU-1 reopened"
-description = "SP-A3 reduced to the AU-1 go/no-go (re-sliced 2026-11-07; ~12 h cap): A3-1..A3-4, A3-20, A3-21 (TOTP replay) and A3-22 (backup-code concurrency) against the pinned better-auth 1.7.18 in a throwaway Fastify + PostgreSQL harness, verdict included. Every other SP-A3 check is epic 7's permanent regression suite (7.11); no security check is removed. Failure of A3-1..A3-4 or A3-20 reopens AU-1. De-risks R20, R21, R24."
+description = "SP-A3 reduced to the AU-1 go/no-go (re-sliced 2026-11-07; ~12 h cap): A3-1..A3-4, A3-20, A3-21 (TOTP replay) and A3-22 (backup-code concurrency) against the pinned better-auth release (1.7.29, the latest stable 1.7.x, frozen at 3.1 Plan start on 2026-12-06) in a throwaway Fastify + PostgreSQL harness, verdict included. Every other SP-A3 check is epic 7's permanent regression suite (7.11); no security check is removed. Failure of A3-1..A3-4 or A3-20 reopens AU-1. De-risks R20, R21, R24."
 covers = []
 milestone = "MVP"
 gates = ["SP-A3 AU-1 go/no-go"]
