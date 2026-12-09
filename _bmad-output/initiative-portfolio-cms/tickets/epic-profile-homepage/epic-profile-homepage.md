@@ -4,7 +4,7 @@ title: "Profile, Experience and Homepage are managed in the CMS"
 parent: initiative-portfolio-cms
 covers: [R1, R2, R3, R6, R7, R8, R25, R29, R36]
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -12,7 +12,7 @@ risk: medium
 
 ## Description
 
-Profile and Homepage Singletons and independently published Experience Entries with Employer Disclosure, Skills, expertise and optional Education, as expand migrations, with their lifecycle and Preview; the identity-first Homepage and full persistent header with contact links.
+The Profile Singleton (identity, Homepage fields, Experience entries with Employer Disclosure, Skills, optional Education, contacts) on the shared content lifecycle, published as one item (Simplification 2); the identity-first Homepage, the Work index and the Profile page with Experience and Skills, and the full header.
 
 ## Outcome
 
@@ -35,5 +35,5 @@ Visitors meet the Owner's identity, experience and contacts on a CMS-managed Hom
 ## Notes
 
 - Waits on epic-publish-project because: the publication pipeline.
-- Unknown: Requirements and stories are written when this epic is refined. Every story in this epic carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07); significant or unfamiliar work adds a "can explain it" note (C1, architecture Consistency Conventions).
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Publishing goes through the durable-publication model of epic 9 (no lane); description text updated only.

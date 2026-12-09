@@ -1260,3 +1260,23 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **AI** carried out the scheduler stop, the final collect, the project deletion, the 401 check and the evidence. Every AC is marked met, partial or not run.
 - **Not claimed:** NFR-PUB-1; removal safety; the AD-10 and AD-11 behaviour on the host.
 - **Effort:** not reported.
+
+### 2026-12-09: Merge
+
+- **Owner** approved merging PR #45 at the reviewed head `2efd913`.
+- **AI** carried out the merge:
+  - reconfirmed the head, the ten passing checks and `MERGEABLE`/`CLEAN`;
+  - merged with a merge commit pinned to the head: `c55844f3cde3f2530bfdb6824cde970fdb5805a2`.
+- **CI:**
+  - The PR run `48353858244` (classifier `full`, 2m25s) passed all ten jobs.
+  - The `main` run `48354685973` (3m11s) passed all ten jobs. Job times are in the plan's Completion section.
+- **Repository:** the merged V2 branch and the local `closure/3-1-sp-a3-done` were deleted after their commits were confirmed in `main`.
+- **Commit timing:** this record goes into the next appropriate PR as its own `docs(bmad)` commit.
+
+## Simplification 2 (2026-12-09, outside BMAD)
+
+### 2026-12-09: project simplification
+
+- **AI proposed**: an audit of the remaining scope with five decisions: one serialized `deploy-site` workflow with status and Rebuild site instead of automatic catch-up; CLI-only credential management with one MFA stamp and backup codes as an ordinary second factor; the static CMS served by the API; two content types (Project with case-study and ADR sections, the Profile Singleton) with Markdown-subset editing; a 27-story backlog and a one-session delivery workflow. Estimated remaining effort ≈ 321–586 h instead of ≈ 570–1,006 h.
+- **Owner**: changed. Approved all five, choosing fixed 12-hour sessions, and added safeguards: stale workflow re-runs must never overwrite a newer release; a failed dispatch is shown; Live is confirmed against the deployed version; NFR-REL-1 is checked, not assumed; the 3.1 recovery finding counts as resolved only when tested; NDA approval covers nested content and media, and the existing Publish and export protections stay until their replacement is verified; the removal drill runs on the production-relevant configuration before NDA-sensitive content; the Work index and the final Homepage visual refinement stay on the roadmap; 27 is a roadmap, not a quota.
+- **Notes**: decision record `_bmad-output/initiative-portfolio-cms/simplification-proposal-2026-12-09.md`. From here on this log records only significant AI-vs-Owner decisions, not per-story completion details.

@@ -12,45 +12,35 @@ risk: high
 
 ## Description
 
-Durable publication (re-sliced 2026-11-07, Owner-approved Simplification A, B, E): the Publish transaction (revision from W, live pointer and references, slug at first Publish, MVP NDA/Commercial block, content_version) -> the read-only export endpoint (render models from epic 8's builder, live public projection) -> `site-sync` (Decide; build job with Verify gates and the public-safety scan; deploy job with version and ancestry check, atomic promotion and post-promotion verification; clean-up and purge) triggered by dispatch, the lazy check, the hourly run and Retry now, with a 3-retry cap and a 2 h dead-man alert -> derived CMS visibility (Live / updating / Not confirmed / failed + Retry now). Also: cache policy, superseded-deployment protection, version-skew mitigation, the commit-mismatch notice, the failed-release and conventional rollback runbooks, and the non-cuttable manual emergency takedown with its staging drill. Proven by the first-deploy preflight, the NFR-REL-1 drill, the V2 scenarios as a permanent regression suite and latency over 20+ runs against the provisional target.
+Publication (Simplification 2, AD-10 and AD-11 rewritten): the Publish transaction (9.5) and export (9.6) are done; `deploy-site` builds the current export and deploys it to Cloudflare Pages in one serialized concurrency group, refusing stale artifacts; the CMS shows honest status (Live, Not yet deployed, Deploying, Deployment failed, Status unavailable) with Rebuild site; no automatic catch-up. The removal drill and emergency-takedown runbook (19.3, moved to epic 19) gate NDA-sensitive content.
 
 ## Outcome
 
-The Owner publishes a Project and sees it Live on staging, with honest status, durable catch-up when a rebuild fails, and no path for drafts or superseded deployments to become public.
+The Owner publishes a Project and sees whether it is live, and nothing stale, draft or superseded becomes public.
 
 ## Requirements
 
-- R1 (parent R4): a published Project has a stable URL in each available Locale; its Slug is assigned from the English title in the first Publish transaction and never changes automatically; non-live URLs return 404.
-- R2 (parent R30): Publish commits the revision and clears Pending Changes in one transaction; a rejected Publish changes nothing and states why; the CMS then shows Published, updating public site, and Live with a link only when the observed production version reaches the item; Not confirmed when production is unreadable (never failed); Public site update failed with the reason, the automatic retry and Retry now (no content re-entry); Publish is blocked while unsaved.
-- R3 (parent R31, R36): publishing Pending Changes turns them into a new revision and returns Published; a Draft publish creates the first revision; the Publish rows of the transitions table hold.
-- R4 (parent R52): Publish commit → production serving the version is measured over at least 20 staging runs of the product pipeline, p50/p95 against the provisional ~1-minute target, never claimed met unless it is; the result goes to PRD-H6.
-- R5 (parent R53): published pages stay available with CMS, API and DB stopped (NFR-REL-1 drill).
-- R6 (architecture AD-10, replaced 2026-11-07): Publish is one PostgreSQL transaction (If-Match on db_epoch and edit_version; readiness 422; MVP NDA/Commercial block 409; immutable revision from W; live pointer and live references; slug at first Publish; W cleared; edit_version and content_version incremented; live_content_version set); `site_state` and the append-only `site_build` log; one `site-sync` workflow triggered by dispatch, the lazy check, the hourly run and Retry now, duplicates harmless; Decide reads the desired version through the export credential and production metadata from the host API; the build job holds no deploy or DB credential; the deploy job checks version and commit ancestry, promotes atomically and verifies afterwards; the residual check-to-promotion race is recorded and no strict non-regression guarantee is claimed unless the host enforces it.
-- R7 (architecture AD-11, replaced 2026-11-07): visibility is derived per item, never stored; at most 3 automatic retries per unchanged version and commit; an external alert after 2 h of unresolved divergence through a dead-man heartbeat; site_build rows completed from CI run status, with no CI write path into the API; the emergency takedown is a documented manual procedure drilled on staging before MVP completion (non-cuttable).
-- R8 (architecture AD-12, amended 2026-11-07): public-only builds from the export; Verify gates (export schema, axe baseline, internal links, Anonymized-name and Owner-only-marker scan) before upload; the artifact uploaded only after the scan with 1-day retention; per-output cache policy and purge of removed or changed paths; superseded deployments protected or removed by host configuration, never the active one; staging access, per-deployment and historical URL protection evidenced before any content is published.
-- R9 (architecture AD-8, AD-9, AD-15, AD-20, AD-22, AD-24): slug assigned in the Publish transaction (no pending rows); backend 409 for sensitive or Commercial content; the read-only `export` policy and credential (live public projection only; stored hashed, rotated, masked, build job only); the CI hardening checklist enforced in the workflow; the export schema version validated by the build (a mismatch fails safely); conventional code rollback documented (no CMS rollback UI, rollback window or code_release operations); the main pipeline runs `site-sync` only after the API deploy succeeded.
-- R10 (architecture AD-13, D5 amended 2026-11-07; parent R29): Preview shows 'CMS commit differs from site commit' when the CMS commit differs from the observed production deployment commit.
+- R1 (parent R4): a published Project has a stable URL in each available Locale; non-live URLs return 404.
+- R2 (parent R30): Publish commits the revision and clears Pending Changes in one transaction; the CMS shows Live only against the deployed version; a failed or never-started deployment is shown with Rebuild site.
+- R3 (parent R31, R36): the Publish rows of the transitions table hold.
+- R4 (parent R52): NFR-PUB-1 is a non-gating ~5-minute expectation; run durations are noted.
+- R5 (parent R53): published pages stay available with the API stopped, checked at milestones (NFR-REL-1).
+- R6 (AD-10): every deployment path is `deploy-site` in one concurrency group; the build job holds no deploy or DB credential; the deploy job refuses an older version or a non-descendant commit and verifies the served version.
+- R7 (AD-11, AD-12): public-only builds with the Verify gates and public-safety scan; Access on every non-production URL; superseded deployments deleted; purge; emergency takedown documented and drilled before NDA-sensitive content.
 
 ## Constraints
 
-- Every floor guarantee (public-only builds, historical deployment protection, durable catch-up with capped retry and alert, best-effort non-regressing promotion with detection, honest visibility status, manual emergency takedown) holds from the first story that publishes content; nothing is stubbed unsafely (Owner Decision; architecture MVP capacity rule).
-- Build and deploy jobs split; the host deploy credential lives only in the deploy job running a pinned deploy CLI; no content in CI logs, artifacts or caches (AD-10, AD-22).
-- No content is published on staging before story 17's preflight evidence (access protection, per-deployment and historical URL protection, served headers, per-locale 404) is signed off; the first site-sync run, with an empty live set, provides it; no standalone site deploy path exists (Owner Decision 2026-11-07, amended by the Simplification).
-- Every story carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07; shared DoD in definition-of-done.md); significant or unfamiliar work adds a can-explain-it note.
-- Residual risk: the race between the pre-promotion check and the promotion is accepted for a single Owner and recorded; never claim a strict non-regression guarantee unless the host enforces conditional promotion (AD-10).
-- The emergency takedown runbook and its staging drill (story 20) are non-cuttable (AD-11).
+- No content is published on staging before 9.15's first empty-live-set run is checked.
+- Removal safety is never claimed without the 19.3 evidence; the V1 R3 failure stands.
+- Stories follow the delivery workflow in CLAUDE.md and definition-of-done.md: compact plan, one review, honest implemented vs verified status.
 
 ## Done when
 
-- Implemented: the Publish transaction (slug, NDA/Commercial block, versions); the export endpoint and credential; `site-sync` (Decide, build with gates and scan, deploy with checks, clean-up and purge); dispatch, lazy check, hourly run, retry cap and dead-man alert; derived visibility and Retry now in the CMS; cache policy and version-skew mitigation; the commit-mismatch notice; the failed-release, conventional-rollback and emergency-takedown runbooks.
-- Safety: every floor guarantee holds from the first story that publishes content; no content is published on staging before the preflight (17) is signed off.
-- Verified on staging: preflight evidence; NFR-REL-1 drill; the V2 scenario set re-run on the product pipeline as the permanent publication regression suite; at least 20 timed runs with p50/p95 against the provisional target, handed to PRD-H6 and never claimed met unless it is; the emergency takedown drilled; the residual race recorded.
-- Teach-back notes exist for the Publish transaction and catch-up, desired vs observed version, the residual race and the export credential's scope.
+- 9.15 and 9.12 are done (Technical MVP). The removal drill (19.3) runs before NDA-sensitive content is published.
 
 ## Boundaries
 
-- Not here: Unpublish and removal verification (epic 12); the NDA checklist (epic 16); production (epic 19).
-- Out by the Simplification (2026-11-07): lane, lease, fencing, reconciler, repair, code_release operations, contract-window check, CMS rollback UI and rollback window; no custom edge routing, automated DNS failover or cleanup infrastructure for takedown.
+- Unpublish is 12.1; the NDA checklist is 16.1; production is 19.1.
 
 ## References
 
@@ -61,6 +51,7 @@ The Owner publishes a Project and sees it Live on staging, with honest status, d
 
 ## Notes
 
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.
 - Waits on epic-publishing-hosting-validation because: the Owner-approved host decision record (2.11) for the deploy job, and the V2 result and scenario scripts (2.2) for staging verification.
 - Waits on epic-staging-delivery because: the staging pipeline, static host configuration and secret inventory (4.1, 4.3, 4.4, 4.5, 4.6).
 - Waits on epic-public-project-page because: the static site build from the export (6.7).

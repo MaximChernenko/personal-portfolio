@@ -3,11 +3,11 @@ name: 'Portfolio CMS'
 type: architecture-spine
 purpose: build-substrate
 altitude: initiative
-paradigm: 'Ports-and-adapters API core with a static publication pipeline (transactional publish + idempotent site-sync rebuild)'
+paradigm: 'Ports-and-adapters API core with a static publication pipeline (transactional publish + one serialized deploy-site workflow)'
 scope: 'Portfolio CMS initiative: public static site, single-owner CMS, API, data, publishing, auth, media, hosting/ops'
 status: final
 created: '2026-11-06'
-updated: '2026-12-06'
+updated: '2026-12-09'
 binds: [FR-1..FR-43, NFR-PERF-1..NFR-PERF-4, NFR-PE-1..NFR-PE-2, NFR-PUB-1, NFR-REL-1..NFR-REL-4, NFR-OPS-1, NFR-COMPAT-1..NFR-COMPAT-2, NFR-A11Y-1..NFR-A11Y-3, NFR-SEC-1..NFR-SEC-5, NFR-CI-1..NFR-CI-2, NFR-PRIV-1..NFR-PRIV-4, LR-1..LR-5]
 sources:
   - prd-portfolio-cms/prd-portfolio-cms.md
@@ -20,34 +20,36 @@ sources:
   - brainstorm-portfolio-cms-product-concept/open-questions-handoff.md
   - architecture-portfolio-cms/.memlog.md
   - architecture-portfolio-cms/.working/simplification-2026-11-07.md
+  - simplification-proposal-2026-12-09.md
 ---
 
 # Architecture Spine — Portfolio CMS
 
 ## Design Paradigm
 
-**Ports-and-adapters API core + static publication pipeline: transactional publish, idempotent site-sync rebuild.**
+**Ports-and-adapters API core + static publication pipeline: transactional publish, one serialized `deploy-site` workflow.**
 
 | Layer | Lives in | Contract |
 | --- | --- | --- |
 | Domain core | `apps/api/src/domain` | Lifecycle facts and transitions, NDA evaluation, reference rules, render-model builder. Framework-free where practical. |
 | Application | `apps/api/src/application` | Use cases, transaction boundaries, lock ordering. |
-| Adapters (ports) | `apps/api/src/adapters` | Thin Fastify HTTP routes + route policies; Kysely/PostgreSQL; S3-compatible storage; Better Auth integration; `site-sync` dispatch; host deployment-metadata reads. |
+| Adapters (ports) | `apps/api/src/adapters` | Thin Fastify HTTP routes + route policies; Kysely/PostgreSQL; S3-compatible storage; Better Auth integration and admin CLI; `deploy-site` dispatch, run-status and deployed-version reads. |
 | Shared contracts | `packages/contracts` | Zod schemas, render-model and export schema versions, rich-text schema, body upgrade functions. Browser-safe. |
 | Public rendering | `packages/public-ui` | Components, page compositions, tokens, rich-text renderer. Renders render models only; no data fetching. |
 | Static delivery | `apps/site` | Builds one whole-site static export from one export snapshot of the live set. |
-| Owner surface | `apps/cms` | Dynamic CMS + Preview on the CMS origin; forwards `/api/*` to `apps/api`; holds no DB credentials. |
-| Publication pipeline | PostgreSQL + `site-sync` workflow + public host | Publish commits in one PostgreSQL transaction and raises the desired `content_version`. One idempotent `site-sync` workflow converges production to it (Decide → Build → Deploy → Verify). Production's deployment metadata is the observed fact; CMS visibility is derived from desired vs observed. |
+| Owner surface | `apps/cms` | Next.js static-export CMS + Preview, served by `apps/api` on the API's origin; renders client-side against `/api/*`; holds no credentials. |
+| Publication pipeline | PostgreSQL + `deploy-site` workflow + public host | Publish commits in one PostgreSQL transaction and raises the desired `content_version`; the API dispatches one serialized `deploy-site` workflow that builds the current export and deploys it. The deployed `version.json` is the observed fact; CMS status is derived from desired vs deployed version plus the dispatch and run outcome (AD-10, AD-11). |
 
 ## Finalization Status
 
+- **Simplification 2 (Owner-approved 2026-12-09):** decision record `../simplification-proposal-2026-12-09.md`, including its Owner approval section. Rewritten: AD-10, AD-11, AD-14. Amended: AD-1, AD-4, AD-7, AD-8, AD-9, AD-12, AD-13, AD-15, AD-16, AD-17, AD-18, AD-20..AD-24, Conventions, Stack, Structural Seed, Validation Gates, Deferred, the capacity rule and Open Handoffs. Where older text in this document still conflicts, the rewritten ADs and this bullet win.
 This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. Nothing in this document is evidence that a gate has passed.
 
 - **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, MV-5, the Launch restore drill and the Launch security gate are all pending. SP-F3 (AD-19 part, accepted 2026-11-27) and SP-7 (2026-11-28) have LOCAL results recorded under AD-19. They are not host-verified, so both stay pending. SP-F2 (accepted 2026-11-28 as LOCAL lab evidence) has its result and the approved Launch JS budget recorded under AD-17. It is not host- or field-verified, so it stays pending.
-- **OQ-2 is unresolved:** the ~1-minute NFR-PUB-1 target is approved as a target only, pending V2 measurement and tracked as PRD-H6 (AD-10).
-- **FR-35 conflict:** AD-9's conservative NDA gate conflicts with FR-35's literal wording and awaits formal reconciliation via PRD-H7.
-- **Hosting providers are not selected** (V1; Deferred).
-- **Simplification (Owner-approved 2026-11-07):** durable publication (AD-10, AD-11) replaces the lane, leases, fencing, reconciler and rollback window; code rollback is conventional (AD-24); the ETag is (`db_epoch`, `edit_version`) (AD-5). The check-to-promotion race is an accepted residual risk; no strict non-regression guarantee is claimed unless the host enforces it.
+- **OQ-2 is closed (2026-12-09):** V2 measured the old three-job design at p50 136.4 s, p95 158.4 s; the PRD revised NFR-PUB-1 to a non-gating ~5-minute expectation (PRD-H6 landed).
+- **FR-35 conflict:** AD-9's conservative NDA gate conflicts with FR-35's literal wording; PRD-H7 is reconciled in story 16.1 with the Owner's wording.
+- **Hosting:** static host Cloudflare Pages + Zero Trust Free selected (V1, 2026-11-26, with recorded deviations, AD-11/AD-12). The API host and PostgreSQL provider are chosen in story 4.1 (AD-23).
+- **Simplification (Owner-approved 2026-11-07):** durable publication replaced the lane, leases, fencing, reconciler and rollback window; code rollback is conventional (AD-24); the ETag is (`db_epoch`, `edit_version`) (AD-5). Its `site-sync` catch-up design is itself replaced by Simplification 2.
 - **Architecture is closed for Implementation Planning (2026-11-07).** Remaining items are tracked gates, handoffs and the PRD conflicts above, not open architecture decisions.
 - A failed mandatory gate reopens the AD it names in Validation Gates explicitly; no unreviewed workaround replaces it.
 
@@ -60,30 +62,30 @@ flowchart LR
   site["apps/site (static export)"] --> pui["packages/public-ui"]
   site --> contracts["packages/contracts"]
   pui --> contracts
-  cms["apps/cms (dynamic CMS + Preview)"] --> pui
+  cms["apps/cms (static-export CMS + Preview)"] --> pui
   cms --> contracts
   cms --> cmsonly["CMS-only modules: editor, auth client, CMS widgets"]
   api["apps/api (Fastify, sole DB owner)"] --> contracts
-  cms -.->|HTTP via CMS-origin /api forward| api
-  sitesync["CI site-sync workflow"] -.->|HTTP, read-only export credential| api
-  sitesync -.->|builds| site
-  api -.->|dispatch| sitesync
+  cms -.->|same-origin HTTP; served by apps/api| api
+  deploysite["CI deploy-site workflow"] -.->|HTTP, read-only export credential| api
+  deploysite -.->|builds| site
+  api -.->|dispatch, run status| deploysite
 ```
 
 Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP or build relations, never imports.
 
 ### AD-1 — System shape and deployables
 
-- **Status:** Approved-conditional (gate: V1, V2 for the static-delivery clause; the NFR-REL-1 drill in the Rule runs before MVP completion); unit shape, ownership and named database roles Approved
+- **Status:** Approved (amended Simplification 2, 2026-12-09: CMS served by the API; NFR-REL-1 by a simple check). Static delivery on Cloudflare Pages (V1)
 - **Binds:** all units; NFR-REL-1, NFR-PERF-3
 - **Prevents:** two codebases depending on the schema; public rendering holding write credentials; backend logic drifting into frontend framework conventions; public pages silently depending on a live backend.
 - **Rule:**
-  - Deployables: `apps/site` (public Next.js app), `apps/cms` (dynamically rendered CMS + authenticated Preview), `apps/api` (independently deployable Fastify app).
-  - `apps/site` is delivered as a static export, conditional on V1 and V2 (AD-12 holds the delivery rules); a failed gate reopens this clause, not the unit shape.
+  - Deployables: `apps/site` (public Next.js static export) and `apps/api` (Fastify), which also serves `apps/cms` (Next.js static export: CMS + Preview, client-rendered) on its own origin. One API image; no separate CMS deployment or `/api` forwarding layer.
+  - `apps/site` is delivered as a static export (AD-12 holds the delivery rules).
   - Packages: `packages/public-ui` (shared public components, compositions, tokens, rendering primitives), `packages/contracts` (shared schemas and contracts).
   - `apps/api` is the sole *application* owner of the database, authentication, authorization, content persistence, revisions and publication operations. `apps/cms` and `apps/site` hold no DB credentials.
-  - Migrations, the backup job and the break-glass CLI use separate, named, least-privilege database roles listed in AD-22's inventory; none is an application runtime.
-  - Public page requests never require a running API or database. NFR-REL-1 is proven by a drill (API and DB stopped, restart, cache eviction, redeploy); framework caching is never accepted as evidence.
+  - Migrations, the backup job and the admin CLI (AD-14) use separate, named, least-privilege database roles listed in AD-22's inventory; none is an application runtime.
+  - Public page requests never require a running API or database. NFR-REL-1 is checked, not assumed: the published site loads with the API stopped, at milestones M1, M3 and before Launch (`docs/staging-checklist.md`); static hosting alone is not claimed as verification.
   - No further services or microservices beyond these units.
 
 ### AD-2 — Dependency and package boundaries
@@ -115,24 +117,24 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-4 — Content storage and lifecycle
 
-- **Status:** Approved (amended 2026-11-07, Simplification D; Delete valid only under the D7 guard below, simplified 2026-11-07)
+- **Status:** Approved (amended 2026-11-07, Simplification D; amended Simplification 2, 2026-12-09: two content types, no item parents; Delete valid only under the D7 guard below)
 - **Binds:** `apps/api` domain + schema; FR-24, FR-25, FR-29..FR-32, FR-34
 - **Prevents:** a mutable state column disagreeing with facts; published content changing after publication; editorial validation duplicated in SQL; a rejected Publish losing the Working Copy.
 - **Rule:**
-  - Entities: `content_item` supertype; subtype tables `project`, `case_study`, `public_adr`, `experience_entry`; Singletons Profile and Homepage have no subtype table and are unique per type (partial unique index); plus `published_revision`, `content_reference`, `slug_registry`, `media_asset`, `site_state`, `site_build`, `removal_record`, `nda_confirmation` and security tables. Media Asset is a library object without its own lifecycle.
+  - Entities: `content_item` supertype; subtype table `project`; the Profile Singleton (identity, Experience entries, Skills, optional Education, contacts) has no subtype table and is unique per type (partial unique index), and the Homepage is rendered from it; plus `published_revision`, `content_reference`, `slug_registry`, `media_asset`, `site_state`, `nda_confirmation` and the auth tables. Media Asset is a library object without its own lifecycle. (Simplification 2 replaced the separate Case Study, Public ADR, Experience Entry and Homepage types.)
   - Placement: lifecycle-critical facts (identity, parent, uniqueness, references, lifecycle pointers) are relational and DB-enforced; editorial content lives in versioned JSONB bodies validated by Zod at the API write boundary.
   - Field categories are kept distinct: item identity/lifecycle; relational subtype relationships; working-copy governance; immutable revision snapshots (governance + derived facts); editorial body; working/live reference indexes.
   - The Working Copy (W) is a set of nullable columns on `content_item` (body, governance, saved-at, saved-from).
   - Owner-facing Content States: Draft, Published, Published with Pending Changes; Unpublished exists only where Unpublish ships (epic 12 MVP-cuttable; Launch Must). Content State is a `STORED` generated column computed only from the live pointer, W presence and ever-published (`first_published_at`); never written. It is distinct from public visibility status, which is derived and never stored (AD-11).
   - LC-1 live pointer or W always present. LC-2 live implies ever published. LC-3 state is generated, never written. LC-4 Published Revisions are immutable: `BEFORE UPDATE` trigger raises, API role has no `UPDATE` grant; `DELETE` only via permanent item Delete.
   - Governance (slug, Evidence Label / Case Study Class, own NDA flag) is snapshotted into each revision; derived at publish: `available_locales`, effective NDA sensitivity (an audit snapshot only; no gate or listing reads it, AD-9), `schema_version`, `revision_no`.
-  - Transitions: Publish clears W in its own transaction (AD-10); a rejected Publish (412/422/409) changes nothing. Discard only from Published with Pending Changes, with `If-Match`: deletes W and its working references; the live revision stays byte-identical. Republish = Publish. Delete only for Draft or Unpublished items with no inbound references. Singletons cannot be Unpublished or Deleted (409).
+  - Transitions: Publish clears W in its own transaction (AD-10); a rejected Publish (412/422/409) changes nothing. Discard only from Published with Pending Changes, with `If-Match`: deletes W and its working references; the live revision stays byte-identical. Republish = Publish. Delete only for Draft or Unpublished items with no inbound references (Launch, with Unpublish). Singletons cannot be Unpublished or Deleted (409).
   - Unpublish is one transaction (AD-11). If W is absent it is materialized from the live body and governance (LC-1); a present W is kept.
   - Delete (D7, simplified) is a guarded database operation, refused (409) while live or working references or any other data-model dependency needs the item. Slug tombstones (AD-8) and audit records stay intact. Anything still publicly reachable is first withdrawn through Unpublish; Delete is never a shortcut around Unpublish.
   - All Published Revisions are retained for the item's lifetime, without history UI or rollback feature.
-  - Content-model specifics: optional Owner-authored Project period, Work index sorted by it with `first_published_at` as hidden fallback; Project Evidence Label is Commercial or Personal; Key decisions are embedded in the Case Study body with stable IDs and indexed ADR links; Public ADRs are independent items; Evidence board rows are authored only (Repository, CI, Accessibility, Performance, Process), never auto-generated ADR rows.
-  - Case Study / Public ADR parent may change only while `first_published_at IS NULL` (trigger-enforced, under `edit_version`, revalidating parent type, references and NDA inheritance); immutable after first Publish. A Public ADR has exactly one parent (Project or Case Study).
-  - MVP implements the Project spine only; other subtypes arrive as expand migrations. A lifecycle transition not shipped in a milestone is rejected by the backend, with no misleading UI.
+  - Content-model specifics: optional Owner-authored Project period, Work index sorted by it with `first_published_at` as hidden fallback; Project Evidence Label is Commercial or Personal; a Project body may hold optional case-study sections (problem, constraints, role, architecture, evidence links with labels) and ADR sections (title, date, context, decision, alternatives, consequences), published with the Project; each ADR section receives a number within its Project at the Project's Publish (AD-8) and has its own public page; Evidence board rows are authored only (Repository, CI, Accessibility, Performance, Process), never auto-generated.
+  - No item-to-item parent relationships: case studies and ADRs are parts of a Project, so a published ADR or case study always has a live Project by construction.
+  - MVP implements the Project spine only; the Profile Singleton arrives as an expand migration. A lifecycle transition not shipped in a milestone is rejected by the backend, with no misleading UI.
 
 ### AD-5 — Concurrency and HTTP semantics
 
@@ -140,14 +142,14 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 - **Binds:** `apps/api` mutation endpoints, `apps/cms` editor; FR-25, FR-27, FR-29
 - **Prevents:** silent last-write-wins; publishing unreviewed content; deadlocks from inconsistent lock order; a stale editor overwriting or resurrecting a Working Copy that a Publish, Discard or Unpublish changed; an editor token issued before a DB restore matching after it.
 - **Rule:**
-  - `edit_version` (bigint on `content_item`) increments in **every** transaction that changes the item: Save, Publish, Discard, Unpublish, republish, parent change, Delete.
+  - `edit_version` (bigint on `content_item`) increments in **every** transaction that changes the item: Save, Publish, Discard, Unpublish, republish, Delete.
   - `db_epoch` is `site_state.db_epoch`: random, regenerated on every DB restore (AD-21).
   - The ETag is one opaque value composed of (`db_epoch`, `edit_version`). Every mutating item request (Save, Publish, Discard, Unpublish, Delete) requires `If-Match`: missing → 428; stale → 412 with `reason` `saved_elsewhere | published | discarded | unpublished | restored` (`restored` = `db_epoch` mismatch) (body carries saved-at and saved-from for the conflict banner); business-rule conflict → 409; validation → 422. Every error is an RFC 9457 problem document with a stable machine-readable `code`.
   - Publish sends the reviewed ETag; the server publishes the persisted W at that `edit_version`, never request content (AD-10).
   - On 412 the CMS keeps local edits, never retries automatically with a new ETag, and re-saves only after the Owner explicitly chooses to (UX-H9). With no unsaved edits it may reload the item and its ETag; that is a read, not a write.
   - Transactions run at READ COMMITTED. Each operation computes its full lock set first and locks in ascending `content_item.id` order: target `FOR UPDATE`, ancestors and reference targets `FOR SHARE`; the `site_state` row is locked last, by its `content_version` increment. Short `lock_timeout`; timeout or deadlock maps to a retryable 503 with a stable code. Deadlock freedom is never claimed without verifying every participating transaction.
   - Uniqueness backstops: Singleton partial unique index; `UNIQUE (type, slug)` on `slug_registry`; `UNIQUE (item_id, revision_no)` on `published_revision`.
-  - After re-authentication restores a fully authenticated Owner session (AD-14), the pending Save is retried with its original `If-Match`; a stale token shows normal conflict handling without losing local edits.
+  - After the Owner signs in again (AD-14, FR-27), the pending Save is sent with its original `If-Match`; a stale token shows normal conflict handling without losing local edits.
   - Required real-PostgreSQL integration tests: competing Save, Publish, Discard, Unpublish, Delete and dependency changes; each 412 reason; 428; Discard in one tab while another edits; several open tabs on one item; an ETag issued before a restore is rejected after it.
 
 ### AD-6 — Schema evolution and localization data
@@ -176,173 +178,155 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - PUB-REF-1 an item's own content and governance change only through its own Publish. PUB-REF-2 content shown from related items reflects their current Live revisions. PUB-REF-3 Publish/Unpublish accounts for the item's dependent page set. PUB-REF-4 the dependent page set is computed from relational facts, never by crawling.
   - `content_reference` keeps two slots: working (refs of W, rebuilt on Save) and live (refs of the live revision, rebuilt in the Publish transaction), with FK `RESTRICT` to targets.
   - RI-1 each slot equals the references of its body. RI-3 dependency validation and live-reference insertion are concurrency-safe with no unprotected gap (AD-5 locks). RI-4 the Publish transaction revalidates preconditions atomically.
-  - The live graph is closed: Publish requires a live parent; Unpublish or Delete is refused (409) while live dependants or inbound references need the target.
+  - The live graph is closed: Unpublish or Delete is refused (409) while live dependants or inbound references need the target. After Simplification 2, 2026-12-09 the only references are media usages (no item parents).
   - Required real-PostgreSQL concurrency tests for RI-3 and RI-4.
 
 ### AD-8 — Slugs, URLs and numbering
 
-- **Status:** Approved (amended 2026-11-07, Simplification A: slug assigned in the Publish transaction, no pending rows)
+- **Status:** Approved (amended 2026-11-07, Simplification A: slug assigned in the Publish transaction; amended Simplification 2, 2026-12-09: frozen slugs, ADR numbers per Project)
 - **Binds:** `slug_registry`, `apps/site` routing, redirects; FR-4, FR-11
 - **Prevents:** a published URL resolving to a different item; URL breakage from parent renames; ambiguous ADR identity; colliding or missing URLs.
 - **Rule:**
-  - One non-localized stable slug per item. MVP slug is generated from the English title at first Publish (PRD-H3) and never changed automatically; the Launch Slug field is the only explicit change path.
-  - The slug and a Public ADR's number are assigned in the first Publish transaction: the slug comes from the single `slugify` in `packages/contracts` with a deterministic collision suffix and is inserted directly into `slug_registry` (no pending rows); the number comes from a sequence and is stored immutably on the `public_adr` row; the revision snapshots both. Generated slugs are never written into W; later Publishes reuse the item's registry entry unless W governance holds an explicit Launch Slug override, checked for uniqueness at Save and again in the Publish transaction.
+  - One non-localized stable slug per item, generated from the English title at first Publish (PRD-H3) and frozen. A Slug change field with per-item redirects is deferred until after Launch.
+  - The slug is assigned in the first Publish transaction: it comes from the single `slugify` in `packages/contracts` with a deterministic collision suffix and is inserted directly into `slug_registry` (no pending rows); the revision snapshots it. Generated slugs are never written into W; later Publishes reuse the item's registry entry. ADR sections are numbered within their Project in the Publish transaction that first publishes them (1, 2, 3, ...); a number is stored on the section, never reused or changed within that Project, and gaps are allowed.
   - `slug_registry` rows are tombstones: `UNIQUE (type, slug)`, item association `ON DELETE SET NULL`. A previously published slug stays reserved forever and never resolves to another item.
-  - Unpublished, deleted and never-existing public URLs return 404 (no 410). Old slugs of live items redirect to the current slug via redirects emitted by each site build into host configuration.
-  - Flat URL scheme: `/<locale>/`, `/<locale>/work/`, `/<locale>/work/<slug>/`, `/<locale>/case-studies/<slug>/`, `/<locale>/adr/<number>-<slug>/`, `/<locale>/profile/` (Launch). One canonical trailing-slash form. Locale-less paths declare `/en/` as canonical through `<link rel=canonical>` only, never through a host or HTTP redirect (AD-19 owns the early client-side redirect).
-  - Public ADR numbers are global, never changed; gaps allowed (PRD-H4).
+  - Unpublished, deleted and never-existing public URLs return 404 (no 410). Old-slug redirects arrive with the deferred Slug change field.
+  - Flat URL scheme: `/<locale>/`, `/<locale>/work/` (Work index), `/<locale>/work/<slug>/` (Project, with its case-study sections), `/<locale>/work/<slug>/adr/<n>/` (ADR page, linking back to its Project), `/<locale>/profile/` (Experience and Skills, Launch). One canonical trailing-slash form. Locale-less paths declare `/en/` as canonical through `<link rel=canonical>` only, never through a host or HTTP redirect (AD-19 owns the early client-side redirect).
+  - ADR numbers are per Project (PRD-H4's global numbering superseded by Simplification 2).
   - Uniqueness and redirect generation are validated against the selected host's routing rules (V1).
 
 ### AD-9 — NDA governance
 
-- **Status:** Approved (D1, D4; amended 2026-11-07, Simplification D: authorization bound to the immutable revision, visibility recorded separately); the conservative gate conflicts with FR-35's literal wording and awaits formal reconciliation via PRD-H7
+- **Status:** Approved (D1, D4; amended 2026-11-07, Simplification D; amended Simplification 2, 2026-12-09: flat, revision-bound approval covering nested sections and media); the conservative gate conflicts with FR-35's literal wording, reconciled in story 16.1 (PRD-H7)
 - **Binds:** `apps/api` publish gates, `nda_confirmation`, Publish Review; FR-35..FR-37, LR-4
 - **Prevents:** unconfirmed NDA-sensitive content becoming public; confirmations silently applied to revisions the Owner did not review; revisions that never became publicly visible counted as published evidence; units disagreeing on whether an item is sensitive.
 - **Rule:**
-  - Own flags: Project owner-marked and locked while Commercial (Commercial is NDA-sensitive by default, PRD-H2); Experience Entry owner-marked; Commercial Case Study always. `CHECK` commercial ⇒ own NDA flag on W and revisions.
-  - Effective sensitivity = own OR commercial OR parent effective (more sensitive wins), kept separate from confirmations; media is covered by the using content's checklist.
-  - It is computed only by one recursive domain function `effectiveSensitivity(itemId, subject: 'working' | 'live')` in `apps/api/src/domain/nda`, which walks the full parent chain at evaluation time over each ancestor's current W and current live revision. Every gate, Publish Review list, the MVP rejection, the LR-4 check and CMS badges use its result as delivered by the API; no client recomputes it. Values persisted on revisions are audit-only. Required test: a three-level chain whose root becomes sensitive after the middle item is published.
+  - Own flags: Project owner-marked and locked while Commercial (Commercial is NDA-sensitive by default, PRD-H2); case-study and ADR sections and Profile Experience entries owner-marked. `CHECK` commercial ⇒ own NDA flag on W and revisions.
+  - Effective sensitivity of an item = its own flag OR commercial OR any sensitive nested section; media used by a sensitive item are covered by that item's checklist. There are no item parents (Simplification 2), so nothing is inherited across items.
+  - It is computed only by one domain function `effectiveSensitivity` in `apps/api/src/domain/nda`, over the item's W or live revision including nested sections and referenced media. Every gate, Publish Review list, the MVP rejection, the export check, the LR-4 check and CMS badges use its result as delivered by the API; no client recomputes it. Values persisted on revisions are audit-only. Required test: a sensitive nested section or sensitive media usage makes the item sensitive.
   - Gate (conservative, D4): the checklist is required if the W being published or the current live revision is effectively sensitive. If the currently Live revision is sensitive, changing the next revision to Personal does not bypass NDA protection (sensitive-to-nonsensitive transition policy). This conflicts with FR-35's literal wording ("Personal ... never triggers the checklist") and is awaiting formal reconciliation via PRD-H7, which carries a specific FR-35 amendment for Owner approval; an architecture decision alone never resolves it.
-  - A parent Publish Review lists live descendants that become newly sensitive; one checklist covers the parent's new revision and those live revisions; one revision-specific `nda_confirmation` per covered revision with coverage `own` or `inherited`. No cascading publications.
-  - NDA-1 a confirmation applies to the exact revision set reviewed (review-set token). NDA-2 any change to that set before confirmation forces server revalidation and renewed review. NDA-3 governance transitions and confirmations become authoritative together in the Publish transaction.
-  - A confirmation is recorded in the Publish transaction as an authorization bound to the exact immutable revision and checklist version. First public visibility of that revision is recorded separately, when the API first observes production at or above its `content_version` (AD-11). A rebuild retry of the same revision needs no new confirmation; any new revision needs one. FR-37 and LR-4 count only revisions with recorded visibility (PRD-H5 superseded by the FR-37 amendment).
+  - Fail closed: anything the function cannot evaluate is treated as sensitive.
+  - NDA-1 a confirmation applies to the exact revision reviewed (the reviewed ETag). NDA-2 any change before confirmation (a new `edit_version`) forces renewed review. NDA-3 governance and the confirmation become authoritative together in the Publish transaction.
+  - A confirmation is recorded in the Publish transaction as an authorization bound to the exact immutable revision and checklist version. A rebuild retry of the same revision needs no new confirmation; any new revision needs one. Whether a confirmed revision became publicly visible is derived from the deployed version (AD-11), not stored; FR-37 and LR-4 count only revisions observed as deployed.
   - Anonymized employer names and Owner-only governance never reach public output (AD-24 projection).
   - The LR-4 Overview listing stays as a defensive consistency check.
-  - MVP (no NDA review gate): the backend rejects Publish of effectively NDA-sensitive or Commercial content (409), covered by tests, never by hiding UI.
+  - Until the checklist (story 16.1) is implemented and verified, the backend rejects Publish of effectively NDA-sensitive or Commercial content (409), and the export fails closed on any sensitive live revision (9.6); neither protection is removed before its replacement is verified. Only media referenced by the live set and authorized with it enter public builds (AD-16).
 
-### AD-10 — Transactional publication and site rebuild
+### AD-10 — Transactional publication and site deployment
 
-- **Status:** Approved-conditional (replaced 2026-11-07, Simplification A; gate: V1, V2); NFR-PUB-1 is an approved target pending V2 measurement, OQ-2 unresolved (D3, PRD-H6)
-- **Binds:** `site_state`, `published_revision`, `site_build`, the `site-sync` workflow, `apps/site` builds; FR-29, FR-31, NFR-PUB-1, NFR-REL-1
-- **Prevents:** a committed Publish that never reaches the public site; partial public updates; build jobs holding deploy or DB credentials; drafts or non-public fields in a build; site code and export disagreeing on shape; claiming a non-regression guarantee the host does not enforce.
+- **Status:** Approved (rewritten 2026-12-09, Simplification 2, D1; replaces the 2026-11-07 `site-sync` catch-up design). NFR-PUB-1 is a non-gating expectation (PRD, revised 2026-12-09); V2 measured the old three-job design at p50 136.4 s and p95 158.4 s and ran none of its ordering, failure or removal scenarios.
+- **Binds:** `site_state`, `published_revision`, the `deploy-site` workflow, `apps/site` builds; FR-29, FR-31, NFR-PUB-1, NFR-REL-1
+- **Prevents:** a committed Publish that never reaches the site without the Owner seeing it; partial public updates; a stale build or a re-run of an old workflow run replacing a newer release; build jobs holding deploy or DB credentials; drafts or non-public fields in a build; site code and export disagreeing on shape.
 - **Rule:**
-  - State: `site_state` singleton (`content_version` bigint = desired version, `db_epoch`, `auto_rebuild_enabled`); `content_item.live_content_version`; `site_build`, an append-only log (requested at, content version, commit, CI run ID, result), never a state machine. No candidate, lane, lease, fencing or operation state machine.
-  - Publish is one PostgreSQL transaction: `If-Match` on (`db_epoch`, `edit_version`) (AD-5); publish-tier readiness (422, AD-6); MVP NDA/Commercial block (409) or Launch NDA confirmation (AD-9); write the immutable `published_revision` from W; move the live pointer and live references (AD-7); assign the slug and ADR number at first Publish (AD-8); clear W; increment `edit_version` and `content_version`; set `live_content_version`. The public site follows asynchronously.
-  - Rebuild triggers all run the one `site-sync` workflow; duplicate runs are harmless: the API dispatches right after commit (a dispatch failure is logged and never fails the Publish); a lazy check on CMS activity re-dispatches when production is behind desired and no run was requested in the last 10 min; an hourly scheduled run; the Owner's "Retry now" (AD-11).
-  - Every run builds the commit of the API deployed in the target environment, so export and site share a commit; the main pipeline's run builds the commit it just deployed (AD-20).
-  - `site-sync` is a GitHub Actions workflow in one concurrency group per environment (best-effort serialization only):
-    - *Decide:* read the desired `content_version`, the export schema version and the deployed commit through the read-only `export` credential (AD-15); read the current production deployment's metadata from the host deployment API (authoritative; never a cached `version.json`). In sync → heartbeat "in sync" and exit. `auto_rebuild_enabled` false → stop and alert. Last 3 runs for the same version and commit failed → skip and alert.
-    - *Build job* (no deploy or DB credential): fetch the export (AD-24); Zod-validate it, including the export schema version (a mismatch fails safely and the old site keeps serving); static export plus `version.json` (content version, commit); AD-12 Verify gates. Upload the artifact only after the public-safety scan, with 1-day retention.
-    - *Deploy job* (host credential only): upload without promoting where the host supports it; immediately before promotion check that production's content version ≤ ours and production's commit is an ancestor of, or equal to, ours; promote with the host's atomic, non-partial production deploy; verify after promotion and alert on mismatch.
-    - *Clean up:* protect or remove superseded deployments through normal host configuration; purge removed paths (AD-12).
-  - Residual risk (accepted for a single Owner): without host-side conditional promotion, another run can promote between this run's check and its promotion, so an older build can briefly replace a newer one. Mitigations: best-effort serialization, the version and ancestry checks, the host credential held only by CI, post-promotion detection, correction on the next run. No strict non-regression guarantee is claimed unless the host enforces it. No CAS pointer, distributed locks, fencing or extra orchestration.
-  - Code changes to `apps/site`, `packages/public-ui`, `packages/contracts` or the render model reach the public site only through `site-sync`; no other site deploy path.
-  - NFR-PUB-1 (D3), kept as four distinct statements; the target is never described as achieved or verified:
-    - *Approved target:* about 1 minute from Publish commit to production serving the version (provisional).
-    - *Pending measurement (V2):* p50 and p95 over at least 20 representative staging runs covering every step, including CI scheduling and the Verify gates. OQ-2 is unresolved until V2 closes it.
-    - *Failure threshold and decision ladder:* if the V2 p50 or p95 misses the approved target, apply in order: (1) caching (CI dependency and build caches proven content-free, Deferred); (2) a reasoned PRD revision of NFR-PUB-1 through PRD-H6; (3) incremental artefact delivery (reopens AD-10 and AD-12). Never weaker security or reliability.
-    - *Product reconciliation pending:* the PRD expected NFR-PUB-1 to be validated before Architecture finalization; that is impossible without V2, so the mismatch is tracked as PRD-H6 and the PRD is never silently edited.
-  - Required tests: each Publish rejection leaves W, the live pointer and both versions unchanged; duplicate and concurrent runs; a lost dispatch caught up; an old run re-run refused by the check; a forced build failure keeps the old site and reports the failure.
+  - State: `site_state` singleton (`content_version` bigint = desired version, `db_epoch`, the last dispatch attempt with its time and outcome); `content_item.live_content_version`. No build log table, catch-up state, rebuild flag, lane, lease or fencing.
+  - Publish is one PostgreSQL transaction: `If-Match` on (`db_epoch`, `edit_version`) (AD-5); publish-tier readiness (422, AD-6); MVP NDA/Commercial block (409) or the Launch NDA confirmation (AD-9); write the immutable `published_revision` from W; move the live pointer and live references (AD-7); assign the slug and new ADR numbers (AD-8); clear W; increment `edit_version` and `content_version`; set `live_content_version`. The public site follows asynchronously.
+  - After commit the API dispatches `deploy-site` (`workflow_dispatch`) and records the attempt and its outcome in `site_state`; a dispatch failure never fails the Publish and is shown in the CMS (AD-11). The Owner's **Rebuild site** action dispatches the same workflow. No lazy check, scheduled run or automatic retry; a failed run raises GitHub's failure notification.
+  - Every production deployment path is `deploy-site`: the API's dispatch, Rebuild site, and the main pipeline after a successful API deploy (as a called workflow). All runs share one `concurrency` group per environment with `cancel-in-progress: false`, so runs never overlap, and each run's build job fetches the current export when it starts, so it builds current authoritative content.
+  - *Build job* (export credential only; no deploy or DB credential): fetch the export (AD-24); Zod-validate it including the export schema version (a mismatch fails and the old site keeps serving); static export plus `version.json` (`content_version`, commit); AD-12 Verify gates; upload the artifact only after the public-safety scan, with 1-day retention. A valid export with no live Project still builds the Homepage (deferred finding F6).
+  - *Deploy job* (host deploy credential only; a pinned `wrangler`, no project dependencies installed): read the currently deployed `version.json` and refuse if the artifact's `content_version` is lower or its commit is neither equal to nor a descendant of the deployed commit, so re-running an old workflow run cannot replace a newer release with stale artifacts; deploy atomically; verify that the served `version.json` matches the artifact; delete superseded deployments and purge as AD-12 requires.
+  - Code changes to `apps/site`, `packages/public-ui`, `packages/contracts` or the render model reach the public site only through `deploy-site`; no other site deploy path.
+  - NFR-PUB-1: the public site normally reflects a Publish within about 5 minutes and the CMS shows the status; non-gating. Run durations are noted, never measured in a campaign.
+  - Required tests: each Publish rejection leaves W, the live pointer and both versions unchanged; a dispatch failure leaves the Publish committed and reported; the deploy job's version and ancestry refusal (a small tested script); a forced build failure keeps the old site serving.
 
-### AD-11 — Public visibility, catch-up and removal
+### AD-11 — Public visibility, deployment status and removal
 
-- **Status:** Approved-conditional (replaced 2026-11-07, Simplification A, E; gate: V1, V2)
-- **Binds:** API visibility derivation, CMS status display, `site-sync`, `removal_record`, external monitor, emergency-takedown runbook; FR-29, FR-31, NFR-REL-1, NFR-OPS-1
-- **Prevents:** reporting Live on guesswork; an unreadable production shown as failed; a lost or failing rebuild going unnoticed; endless automatic retries; a removal reported done before it is verified from outside.
+- **Status:** Approved (rewritten 2026-12-09, Simplification 2, D1, D4). The V1 R3 removal failure and V2's unrun removal scenarios stand; removal safety is not verified.
+- **Binds:** API status derivation, CMS status display, `deploy-site`, emergency-takedown runbook; FR-29, FR-31, NFR-REL-1, NFR-OPS-1
+- **Prevents:** reporting Live from a DB commit or a workflow conclusion; a failed dispatch looking like a deployment in progress; a failed deployment going unnoticed; a removal reported done before it is verified from outside.
 - **Rule:**
-  - Production's observed version is the content version in the current production deployment's metadata, read by the API with the read-only `host-observe` credential (AD-22). A DB commit is never proof of public visibility. Live means production's deployment serves the version, not every CDN edge; for the staging-only MVP, production is the staging environment.
-  - CMS visibility is derived per item, never stored: **Live** when production's observed version ≥ the item's `live_content_version`; **Published, updating public site** while it is lower; **Not confirmed** when production is unreadable (never shown as failed); **Public site update failed** with the reason and "Retry now", an idempotent rebuild needing no content input.
-  - Catch-up: the hourly scheduled run plus the lazy check (AD-10); at most 3 automatic retries per unchanged version and commit; an external alert after 2 h of unresolved divergence through a dead-man heartbeat on the external monitor; Owner-triggered Retry.
-  - The API completes `site_build` rows from the CI run status by run ID, read with its `ci-dispatch` credential (AD-22); `site-sync` has no write path into the API.
-  - Unpublish (where it ships) is one transaction: `If-Match` (AD-5); refused (409) while live dependants or inbound references need the item (AD-7); state Unpublished; live pointer and live references cleared; W materialized if absent (AD-4); `edit_version` and `content_version` incremented; a `removal_record` listing every public path of the item (both locales, old slugs).
-  - `site-sync` deploys without those paths and purges them (AD-12). Verification is external and cache-bypassing: 404 on every listed path, and historical deployment URLs protected or removed. CMS removal states: **Removal requested — still publicly reachable** → **Removed — verified (date)**; not verified 30 min after the request → **Removal failed — act now** with an external alert pointing to the emergency takedown. The `site-sync` clean-up step owns removal verification and reports a failure to the heartbeat as an immediate fail signal; the CMS lazy check raises the same state if no verifying run happened by the deadline.
-  - Emergency takedown is a non-cuttable, documented **manual** procedure (epic 9) using normal host capabilities: restrict access or block paths in the host dashboard; purge; verify externally; protect historical URLs; repair and rebuild; lift the restriction after normal removal is verified. No custom edge routing, automated DNS failover or cleanup infrastructure. Drilled on staging before MVP completion. Residual exposure beyond our infrastructure is stated, not hidden.
+  - Observed version: the `content_version` in the deployed site's `version.json`, read by the API with cache bypass (on staging through the read-only staging-access credential, AD-22). Neither a DB commit nor a successful workflow conclusion is proof of visibility.
+  - CMS status per item, derived and never stored:
+    - **Live** when the observed version ≥ the item's `live_content_version`;
+    - **Not yet deployed** when it is lower and no `deploy-site` run started after the Publish (the dispatch failed or was never made), with Rebuild site;
+    - **Deploying** while the latest run started after the Publish is queued or running;
+    - **Deployment failed** when that run failed, with a link to it and Rebuild site;
+    - **Status unavailable** when neither the site nor GitHub can be read (never shown as failed).
+  - The API reads run status with the same fine-grained GitHub token it dispatches with (Actions on this repository only); `deploy-site` has no write path into the API.
+  - Unpublish (Launch, before real production publication) is one transaction: `If-Match` (AD-5); refused (409) while inbound references need the item (AD-7); state Unpublished; live pointer and live references cleared; W materialized if absent (AD-4); `edit_version` and `content_version` incremented. The API computes the item's public paths (both locales, its ADR pages, media only it used) from the previous live revision and dispatches `deploy-site` with them; the run deploys without them, deletes superseded deployments, purges and verifies from outside, with cache bypass, that each path returns 404. The CMS shows **Removal verified (date)** or **Removal failed — act now** with the emergency-takedown link, from that run's outcome.
+  - Removal limits stay explicit: on Cloudflare Pages, removal by a new deployment alone FAILED in V1 (R3); `*.pages.dev` has no purge; Access on stale assets is unverified. Story 19.3's timeboxed drill (Access path restriction on stale assets, custom-domain purge, deployment deletion) on the production-relevant configuration must pass before any NDA-sensitive content is published to the public site (staging content stays behind Access); if it fails, NDA-sensitive content stays unpublished until a safe mechanism is verified. Previously published media are covered by the same removal and takedown requirements.
+  - Emergency takedown is a documented **manual** procedure using normal host capabilities and narrowly scoped purge and deployment credentials: restrict access or block paths (Cloudflare Access); delete deployments holding the content; purge; verify externally; repair and rebuild; lift the restriction after normal removal is verified. No custom edge routing, automated DNS failover or cleanup infrastructure. Residual exposure beyond our infrastructure is stated, not hidden.
 
 ### AD-12 — Public delivery and deployment isolation
 
-- **Status:** Approved-conditional (amended 2026-11-07, Simplification A, C, G; gate: V1, V2)
-- **Binds:** `apps/site`, `site-sync`, public host, staging; FR-3, FR-10, FR-19, FR-42, NFR-REL-1, NFR-SEC-1, NFR-CI-1, NFR-CI-2, NFR-A11Y-2
+- **Status:** Approved (amended 2026-11-07, Simplification A, C, G; amended Simplification 2, 2026-12-09). Host: Cloudflare Pages + Zero Trust Free (V1, Owner Decisions 8 and 9, 2026-11-26, with recorded deviations)
+- **Binds:** `apps/site`, `deploy-site`, public host, staging; FR-3, FR-10, FR-19, FR-42, NFR-REL-1, NFR-SEC-1, NFR-CI-1, NFR-CI-2, NFR-A11Y-2
 - **Prevents:** drafts, non-public fields or superseded deployments becoming reachable; removed content staying reachable through host or CDN caches; partial public updates; content builds bypassing deployment quality gates; dependence on CMS/API/DB at view time.
 - **Rule:**
-  - Public-only builds: each `site-sync` run builds a whole-site static export from the export, which holds only the live set through the public allowlist (AD-24); drafts and Owner data never reach a build, artifact or upload. Promotion uses the host's atomic, non-partial production deploy.
-  - Verify runs in the build job on every build, before upload: build success and export schema, an automated accessibility baseline (serious and critical violations block, NFR-A11Y-2), an internal-link check (MVP) and the Anonymized-name and Owner-only-marker scan; evidence and external link validation are added at Launch (NFR-CI-2). Their latency is measured in V2.
+  - Public-only builds: each `deploy-site` run builds a whole-site static export from the export, which holds only the live set through the public allowlist (AD-24); drafts and Owner data never reach a build, artifact or upload. Promotion uses the host's atomic production deploy.
+  - Verify runs in the build job on every build, before upload: build success and export schema, an automated accessibility baseline (serious and critical violations block, NFR-A11Y-2), an internal-link check (MVP) and the Anonymized-name and Owner-only-marker scan; evidence and external link validation are added at Launch (NFR-CI-2).
   - `apps/site` config: `output: 'export'`; every dynamic route has `generateStaticParams` with `dynamicParams = false`; data read only at build; no ISR, Cache Components, Proxy or Server Actions; headers and redirects emitted as host configuration; sitemap and robots as `force-static` route handlers; localized not-found pages per locale (`/en/` and `/uk/`), with host routing rules that serve each locale's 404 (V1).
-  - Host requirements (V1 pass/fail): atomic or non-partial production deploy; authenticated staging, including per-deployment URLs; historical and per-deployment URLs protected or removable; the active deployment's version identifiable from deployment metadata; standard rollback; practical manual emergency access restriction or takedown; HSTS/CSP/noindex headers; per-locale 404. A host that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around.
-  - Historical deployment protection: superseded deployments are protected or removed through normal host configuration; in production the production hostname is the only public origin.
+  - Host requirements (V1 pass/fail): atomic or non-partial production deploy; authenticated staging, including per-deployment URLs; historical and per-deployment URLs protected or removable; the active deployment's version identifiable; standard rollback; practical manual emergency access restriction or takedown; HSTS/CSP/noindex headers; per-locale 404. Cloudflare Pages failed immediate removal by deployment (R3) and was accepted by Owner Decision 8 (2026-11-26) with Access restriction and deployment deletion as mitigations (AD-11).
+  - Historical deployment protection: Access protects every preview, per-deployment and alias URL at all times; the deploy job deletes superseded deployments, always those holding removed content; in production the custom domain is the only public origin.
   - `noindex` is never access control. No claim of revoking content already public beyond our infrastructure; the goal is no access via our infrastructure and minimal residual exposure.
-  - Cache policy: every output type (HTML, RSC payload, media variant, OG image, hashed JS/CSS, sitemap, robots, `version.json`) has an explicit shared-cache policy. Content-bearing types (HTML, RSC payload, media, OG image) are revalidated, carry a short shared-cache lifetime, or are purged; hashed JS/CSS are immutable. Every build whose export removes or changes a public path has the deploy job purge those paths from host and CDN (a whole-zone purge is acceptable); removal is verified per AD-11. Cache policies and purge→404 are verified in V2.
-  - Live-referenced media variants are copied into each build.
+  - Cache policy: every output type (HTML, RSC payload, media variant, OG image, hashed JS/CSS, sitemap, robots, `version.json`) has an explicit shared-cache policy. Content-bearing types (HTML, RSC payload, media, OG image) are revalidated, carry a short shared-cache lifetime, or are purged; hashed JS/CSS are immutable. The policy is emitted in the Pages `_headers` file. Every build whose export removes or changes a public path has the deploy job purge (a whole-zone purge on the custom domain is acceptable, with a purge-only token); removal is verified per AD-11.
+  - Only variants of media referenced by the live set and authorized with it (AD-9) are copied into each build.
 
 ### AD-13 — Preview
 
-- **Status:** Approved-conditional (gate: SP-6); D5 amended 2026-11-07 (Simplification: commit-differs notice)
+- **Status:** Approved (amended Simplification 2, 2026-12-09: static CMS on the API origin; no commit notice; parity tested in story 8.8)
 - **Binds:** `apps/cms`, render-model builder, `packages/public-ui`; FR-28
 - **Prevents:** draft content or media leaking through public URLs, build artefacts, client payloads or caches; Preview and public rendering drifting; the Owner unknowingly previewing with site code that differs from the public site.
 - **Rule:**
-  - Preview is served only by `apps/cms` on the CMS origin behind an Owner session; responses are `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`; the CMS origin never appears in a sitemap.
+  - Preview is part of the static CMS served by `apps/api`. Its render model comes from an `owner`-policy API route with `Cache-Control: private, no-store`; every CMS and API response carries `X-Robots-Tag: noindex, nofollow`, but access control is the server-side `owner` policy, never noindex. The CMS origin never appears in a sitemap.
   - Preview renders the last saved W through the same render-model builder and `packages/public-ui` components as public delivery. Links leaving the previewed item go to live public pages.
   - `apps/cms` supplies AD-24's addressing context: the public origin for links and the Owner-only, no-store API media route.
-  - Renderer awareness (D5, amended 2026-11-07): Preview renders with the `public-ui` of the deployed CMS image. The CMS shows a "CMS commit differs from site commit" notice whenever the CMS image's commit differs from production's site commit (deployment metadata, AD-11). FR-28 parity is defined and tested at one commit; no cross-commit parity claim. No second rendering architecture is built for parity.
-  - Draft and unpublished media resolve only through Owner-only, no-store API routes. Draft content has no path into `apps/site`.
-  - Launch: theme and locale toggles as Preview route parameters.
-  - FR-28 proof is a permanent CI suite: normalized DOM equality (excluding the Preview bar) plus visual and functional checks for tokens, Dark/Light, EN/UK and fallback, fonts, images, client interactivity and responsive layout.
+  - Preview renders client-side with the `public-ui` built into the deployed CMS. FR-28 parity is defined and tested at one commit; no cross-commit parity claim and no commit-mismatch notice (Simplification 2).
+  - Draft and unpublished media resolve only through `owner`-policy, no-store API routes. Draft content has no path into `apps/site`.
+  - Launch: theme and locale toggles as Preview query parameters.
+  - FR-28 proof is a CI test (story 8.8): normalized DOM equality with the static page (excluding the Preview bar) plus one visual snapshot per page type; theme and locale variants are added by the stories that add them. Static-export routing and client-rendering compatibility of `public-ui` are resolved in 8.1 and 8.8 without lowering the public site's rendering or visual quality.
 
 ### AD-14 — Authentication and sessions
 
-- **Status:** Approved-conditional (gate: SP-A3 AU-1 go/no-go, V3 (SP-A1, SP-A2); the remaining SP-A3 checks run as the epic 7 regression suite, 2026-11-07); re-authentication per D8, layered throttling per D9 (amended), thresholds provisional until SP-A3
-- **Binds:** `apps/api` auth integration and gate, `apps/cms` sign-in and editor; FR-19..FR-23, FR-27
-- **Prevents:** Owner access without a verified second factor; sessions outliving limits; email-only or MFA-bypassing recovery, bootstrap or break-glass; online second-factor guessing; parallel, conflicting session or CSRF mechanisms.
+- **Status:** Approved (rewritten 2026-12-09, Simplification 2, D2; AU-1 confirmed on better-auth 1.7.29 by SP-A3 3.1, 2026-12-07). Replaces the enrolment, recovery and owner contexts, web enrolment tokens, restricted recovery, step-up, idle timeout and the `security_event` table.
+- **Binds:** `apps/api` auth integration, gate and admin CLI; `apps/cms` sign-in; FR-19..FR-23, FR-27
+- **Prevents:** Owner access without a verified second factor; sessions outliving their limit; credential or factor changes over the web; an existing TOTP secret readable over HTTP; second-factor replay; email-based recovery; CSRF; online guessing.
 - **Rule:**
-  - Better Auth pinned exactly at 1.7.29, the latest stable 1.7.x release, frozen at SP-A3 (3.1) Plan start on 2026-12-06 (Owner Decision 2026-12-06; tag v1.7.29, commit 1e479e3ef6690fac21e8e17b81eef2794c808d60); 1.7.18 before that; integrated into Fastify with only email/password and two-factor plugins; `disableSignUp`; no password-reset email configured. SP-A3 (go/no-go subset and the epic 7 regression suite) runs against the exact pinned published version; any later Better Auth version change re-verifies the critical security invariants (the go/no-go checks, and the regression suite once it exists) before it merges; no beta or prerelease is adopted (1.8 is in beta); source reads cite the pinned release tag, never the development branch. The API remains sole owner of auth integration, authorization and DB access. If an essential requirement cannot be met through supported features or defined extension points, AU-1 is reopened; never fall back automatically to a custom auth system.
-  - Topology: the CMS origin is the only browser-facing origin; `/api/*` is forwarded to the API; no credentialed cross-origin requests; no JS-readable auth tokens; public site entirely separate from Owner auth.
-  - Session properties: server-side DB sessions; HttpOnly, Secure, host-only cookie (`__Host-` prefix if verified, else host-only without it); immediate revocation on sign-out; fixation protection; `cookieCache` off; invalidation of other sessions after credential or factor changes. The raw stored token must not authenticate without the signing secret (verified, not assumed).
-  - `session_security_context` (application-owned, FK to the framework session `ON DELETE CASCADE`; context `enrolment | recovery | owner`; MFA method; MFA verified-at; last activity) is written only by trusted server-side after-hooks. `owner` only from TOTP verification on the sign-in path; `recovery` only from backup-code sign-in; `enrolment` only from a sign-in presenting a valid enrolment token; anything else denied. Missing, invalid or stale context fails closed; contexts never upgrade in place.
-  - A gate with per-context allowlists sits in front of `/api/auth/*` and every route. Coverage is enumerated and tested: our routes, framework auth and account endpoints, factor enrolment and removal, password change, backup-code generation and regeneration (the framework's general backup-code viewing endpoint is blocked in every context), session management, and every path able to grant or escalate Owner access.
-  - `trustDevice` is rejected or overridden on TOTP and backup-code verification; a later sign-in without an actual second-factor verification never gets `owner`.
-  - Lifetimes: absolute 24 h natively (24 h expiry, `disableSessionRefresh`); idle 30 min enforced by the gate on last activity, updated only by declared activity routes (mutations, Stay signed in, an input-triggered heartbeat at most once per minute). Passive reads, polling and Server Component requests never extend. Accessible warning at least 2 min before idle expiry. Step-up re-authentication for sensitive operations (10 min, provisional). Values are provisional defaults; the 20-hour WCAG exception is never used to justify the 30-min idle limit.
-  - Password + TOTP for the MVP (30 s, 6 digits, ±1 step); verified enrolment; replay protection mandatory and concurrency-safe (two simultaneous requests with one valid code never both succeed). WebAuthn is a later option. No formal NIST AAL2 claim.
-  - Backup codes: offline, single-use, `storeBackupCodes = 'encrypted'` set explicitly (the default in 1.7.18 and, by source read at tag v1.7.29, in 1.7.29; confirmed in the SP-A3 evidence; reversible with the secret; conditional on verification); codes are displayed only once, at generation or regeneration (no general viewing endpoint); generation, consumption and regeneration restricted to the right contexts; custody apart from the password manager and authenticator device.
-  - Restricted recovery: backup-code sign-in yields `recovery` only → re-enrol TOTP, verify it, rotate codes, revoke all sessions → fresh TOTP sign-in for `owner`.
-  - Lost password or lost both factors: documented infrastructure-level break-glass CLI, audited (`security_event`), drilled before MVP completion. Bootstrap: CLI in a trusted environment.
-  - Enrolment (AU-10): `enrolment` is granted only when sign-in presents a single-use, CLI-issued enrolment token (TTL at most 15 min, stored as a keyed hash) issued by the bootstrap or break-glass CLI; a password alone, including on an unenrolled account, never opens enrolment. The framework's 2FA-disable endpoint is blocked by the gate in every context; a factor is replaced only by re-enrolment inside `recovery` or via break-glass with a token. Break-glass revokes all sessions and backup codes. To be verified in SP-A3.
-  - CSRF: Better Auth origin checks for its endpoints with `trustedOrigins` = CMS origin only; our routes reject unsafe requests whose `Origin` is not the CMS origin or whose `Sec-Fetch-Site` is `cross-site`, require JSON bodies plus a fixed custom header, `SameSite=Lax`, no state change on GET. No token store; no duplicate CSRF implementation.
-  - Layered throttling (D9, amended); every threshold is provisional until SP-A3:
-    - Per-IP rate limiting on the password and MFA endpoints (provisional: 10 failures per IP per 15 min; IPv6 grouped by /64).
-    - Correct, verified proxy and client-IP trust: `trustedProxies` set to the exact proxy chain (to be verified in SP-A1).
-    - Short, bounded, framework-supported second-factor lockouts through `accountLockout` (defaults 10 attempts / 900 s in 1.7.18 and, by source read at tag v1.7.29, in 1.7.29; configurable); never permanent.
-    - Account-level monitoring and anomaly detection without any permanent or daily account lockout that an attacker could weaponize against the Owner.
-    - External alerts (AD-22) on abnormal volumes of authentication failures; "password correct, second factor wrong" raises a `security_event` and an external alert. 50 failed second-factor attempts per day is a provisional alert threshold only, never an automatic full-day denial of Owner access.
-    - Separate recovery throttling (provisional: 5 per hour).
-    - Generic failure responses within each step; password, MFA and recovery endpoints all covered by actual (tested) throttling and auditing.
-    - Negative tests: distributed attacks across many IPs, lockout abuse against the Owner, and recovery denial of service.
-    - No fraud-detection platform.
-  - The two-step flow discloses password validity; this is recorded as a known FR-20 property.
-  - Auth accessibility floor (UX OQ-1): no CAPTCHA or challenge plugin; paste and password managers work on every field (`autocomplete` `username`, `current-password`, `one-time-code`); the one-time code is a single input; the username is kept for re-authentication; throttling responses state the retry time; an expired code or lapsed second-factor challenge says so.
-  - Password hashing via the supported hash/verify hooks (Argon2id candidate, cost from SP-A2).
-  - `security_event` keeps minimal metadata, 90-day configurable retention, lazy cleanup. Never log passwords, TOTP secrets or codes, session tokens, recovery codes or credentials.
-  - FR-27: in-place re-authentication dialog; editor content preserved while the browser context exists; Playwright tests for expiry, network errors, re-authentication and conflicts.
-  - Re-authentication during editing (D8): a backup code starts the restricted recovery flow and never silently restores ordinary Owner authorization. An expired session requires a fresh normal sign-in (password + TOTP). An existing session that needs step-up follows the approved recent-authentication policy and its required factors. The editor preserves unsaved content; the pending Save is retried only after a valid, fully authenticated Owner session is restored, and normal optimistic concurrency (AD-5) still applies.
+  - Better Auth pinned exactly (version in `package.json`; 1.7.29 at SP-A3) with only the email/password and two-factor features; `disableSignUp`; no password-reset email; no prerelease. A version change merges only when the auth integration tests below pass. If an essential requirement cannot be met through supported features or extension points, AU-1 is reopened; never fall back automatically to custom auth.
+  - Topology: the CMS is served by `apps/api` on the same origin as `/api/*` (AD-1); no credentialed cross-origin requests; no JS-readable auth tokens; the public site is entirely separate. Fastify's proxy trust is set to the actual host's proxy hop and verified on staging (4.1, 7.4), so throttling sees the real client IP.
+  - Credential management is CLI-only (`apps/api/src/cli`, trusted environment, admin database role, AD-22): create the Owner, set the password, enrol TOTP (otpauth URI or QR in the terminal), generate or rotate backup codes, revoke all sessions, and the post-restore steps (AD-21). The CLI uses Better Auth's supported APIs wherever practical and stays small; it is not a second authentication framework. Break-glass is the same CLI.
+  - HTTP surface: a gate in front of `/api/auth/*` allows only email/password sign-in, TOTP verification, backup-code verification, sign-out and get-session. Every other Better Auth endpoint, including `two-factor/enable`, `disable`, `get-totp-uri`, backup-code generation and viewing, OTP, `update-session`, password change and session management, answers 404. `trustDevice` is refused. Coverage is enumerated in a test.
+  - MFA stamp: one application-owned record per session (`mfa_verified_at`, FK to the framework session `ON DELETE CASCADE`), written only by our trusted after-hook on a successful TOTP or backup-code verification. The `owner` policy (AD-15) requires it; missing or invalid fails closed.
+  - Backup codes: a single-use second factor at sign-in, consumed atomically (concurrent use of one code succeeds at most once), stored with `storeBackupCodes: 'encrypted'` set explicitly. **The password plus one backup code grants an ordinary Owner session** (accepted change to the earlier restricted-recovery model, Owner approval 2026-12-09). Replacing a lost factor is a CLI action.
+  - TOTP: 30 s, 6 digits, ±1 step. Replay protection is ours (the framework has none): a unique claim keyed by (user, time step), purged after the validity window; two concurrent requests with one valid code never both succeed.
+  - Sessions: server-side DB sessions; signed HttpOnly, Secure, host-only cookie with `SameSite=Lax`; `cookieCache` off; **fixed 12 h lifetime with no refresh and no idle timeout** (Option A); immediate revocation on sign-out; the CLI revokes all sessions after any credential or factor change. The raw stored token does not authenticate without the signing secret (A3-4).
+  - CSRF: Better Auth origin checks with `trustedOrigins` = the CMS/API origin; our mutating routes require that Origin, reject `Sec-Fetch-Site: cross-site`, and require JSON bodies plus a fixed custom header; no state change on GET.
+  - Throttling: Better Auth's rate limiter enabled in every deployed environment with database storage (per IP; IPv6 grouped by /64), plus the framework's bounded second-factor lockout, never permanent. Throttled responses state the retry time. Thresholds start at the framework defaults and change only on evidence.
+  - Logging: sign-in success and failure, backup-code use and CLI actions are structured log events with minimal metadata and no secrets (AD-22). Alert emails are deferred.
+  - Password hashing: Better Auth's supported default mechanism; no custom hashing.
+  - Auth accessibility floor: no CAPTCHA; paste and password managers work (`autocomplete` `username`, `current-password`, `one-time-code`); one OTP input; generic failure messages within each step; an expired code or lapsed challenge says so.
+  - FR-27: on a 401 the editor keeps its unsaved content in the open tab and asks the Owner to sign in again in a new tab, then Save; the Save keeps its original `If-Match` (AD-5).
+  - Required auth integration tests (the SP-A3 invariants carried forward, written once in 7.1 and 7.4; deterministic, no repetitive campaigns): no `owner` route without the MFA stamp; the stamp is written only by the trusted hook and cannot be forged through any endpoint (A3-1..A3-3); the raw stored token does not authenticate (A3-4); the endpoint enumeration, including that `get-totp-uri`, `enable`, `disable` and backup-code generation are unreachable over HTTP and that the existing TOTP secret is never returned (A3-20; the 3.1 recovery finding counts as resolved only once this passes); concurrent TOTP replay and concurrent backup-code consumption with exactly one success (A3-21, A3-22); `trustDevice` refused; expiry at 12 h and revocation at sign-out; CSRF negatives; one per-IP limit and one lockout test with rate limiting enabled. The relevant 3.1 findings handed to 7.11 (`epic-auth-validation/evidence/sp-a3-go-no-go.md`) are triaged in 7.1 and 7.4; those about enrolment and recovery contexts no longer apply.
 
 ### AD-15 — Authorization and service identity
 
-- **Status:** Approved-conditional (gate: SP-A3 go/no-go and the epic 7 regression suite; amended 2026-11-07, Simplification A, C: `export` replaces the `executor`, `release` and `backup` policies)
-- **Binds:** every Fastify route; `site-sync` ↔ API; FR-19
+- **Status:** Approved (amended 2026-11-07, Simplification A, C; amended Simplification 2, 2026-12-09: MFA stamp, build job only)
+- **Binds:** every Fastify route; `deploy-site` ↔ API; FR-19
 - **Prevents:** unprotected endpoints; resource-existence leaks; CI credentials reaching drafts, Owner data, auth data or secrets; Owner credentials in CI.
 - **Rule:**
-  - Every endpoint declares exactly one policy: `public`, `owner` (authenticated Owner in `owner` context) or `export`. A missing policy fails closed.
+  - Every endpoint declares exactly one policy: `public`, `owner` (a session carrying the MFA stamp, AD-14) or `export`. A missing policy fails closed. An Owner session is refused on the export route and the export credential on every `owner` route.
   - Authentication is checked before any resource lookup (401 first).
   - Frontend navigation guards are UX conveniences, never the security boundary.
-  - `export` is read-only and serves only the live public projection (AD-24), the desired `content_version`, the export schema version and the deployed commit. It cannot read drafts, Owner data, auth data or secrets. Its credential is stored hashed in the API, held as a CI environment secret, rotated, masked in logs and given to the `site-sync` Decide step and build job only; build jobs get no deploy or DB credential.
+  - `export` is read-only and serves only the live public projection (AD-24), the desired `content_version`, the export schema version and the deployed commit. It cannot read drafts, Owner data, auth data or secrets. Its credential is stored hashed in the API, held as a CI environment secret, masked in logs and given to the `deploy-site` build job only; build jobs get no deploy or DB credential.
   - No CI workflow writes to the API.
   - Post-deploy smoke tests are unauthenticated only (public pages, health, sign-in page renders, 401/404 on protected routes); no Owner credential or TOTP seed exists in any CI environment.
   - Public API endpoints expose no security-sensitive diagnostics (health returns status only).
 
 ### AD-16 — Media
 
-- **Status:** Approved-conditional (gate: SP-M1, SP-M2, V1, V2, Launch restore drill); deletion and reference slots aligned 2026-11-07 (Simplification D, F)
+- **Status:** Approved (amended Simplification 2, 2026-12-09: no ordinary deletion in v1; limits checked in stories 15.1 and 15.2, no SP-M spikes; gate: Launch restore drill)
 - **Binds:** `apps/api` media module, object storage, site builds; FR-33, NFR-SEC-2
 - **Prevents:** malicious or metadata-leaking uploads; draft media becoming public; deleting objects another asset needs; a restored DB referencing unrecoverable masters.
 - **Rule:**
   - Private S3-compatible object storage; only the API holds application storage credentials and authorizes access.
-  - Upload: streamed via the CMS-origin proxy with a hard request-size limit (fallback: short-lived upload to a private `incoming/` prefix, validated server-side before acceptance). File-signature and decoder validation; input pixel limit before decode; auto-orient, then strip metadata; re-encode; raw upload discarded; final dimensions recorded after orientation.
+  - Upload: streamed to the API on its own origin with a hard request-size limit (fallback: short-lived upload to a private `incoming/` prefix, validated server-side before acceptance). File-signature and decoder validation; input pixel limit before decode; auto-orient, then strip metadata; re-encode; raw upload discarded; final dimensions recorded after orientation.
   - Inputs JPEG, PNG, WebP only; no SVG, GIF, HEIC or AVIF input. Provisional limits: 10 MB per upload, 40 MP. Errors are problem documents (413/415/422) that state the supported formats and limits.
   - `media_asset.content_hash` is UNIQUE over the normalized master; an identical normalized result returns the existing asset row.
   - Object keys include the asset ID: `masters/<asset_id>-<sha256>.webp`, `variants/<asset_id>-<sha256>/<w>.webp`. No object is shared by two asset rows; physical deletion touches only the deleted asset's keys.
   - Responsive WebP variants generated at upload (provisional widths 320/640/960/1280/1920); no upscaling, no duplicate variants. AVIF is not generated.
   - Upload lifecycle: row `processing` → objects written → `ready`. Content and references may target only `ready` assets. The orphan sweep deletes only objects of uploads that never reached `ready` (no row, or a row still `processing`) and that are older than a grace period (24 h, provisional).
-  - Deletion is `RESTRICT` while working or live references need the asset. The media bucket keeps object versioning with noncurrent-version retention ≥ the DB backup retention, so every master a retained DB backup references stays recoverable (AD-21); no backup-presence deletion gate.
+  - No ordinary media deletion in v1 (Simplification 2): unreferenced assets stay private and harmless; the orphan sweep for uploads that never reached `ready` stays. Masters and variants are included in the nightly encrypted backup (AD-21). Media published earlier stay covered by the removal and takedown rules (AD-11).
   - Usage-specific alt text, decorative flag and Illustrative label live at the usage site in the body.
-  - Builds include only variants of assets in the export's live set, deduplicated within the build (e.g. `/media/<sha256>/<w>.webp`), addressed through `MediaRef` (AD-24). Public URLs carry no raw metadata or original filenames. Build media follow AD-12's cache and purge policy for content-bearing outputs.
+  - Builds include only variants of assets referenced by the export's live set and authorized with it (AD-9), deduplicated within the build (e.g. `/media/<sha256>/<w>.webp`), addressed through `MediaRef` (AD-24). Public URLs carry no raw metadata or original filenames. Build media follow AD-12's cache and purge policy for content-bearing outputs.
   - Milestone: Launch. The MVP documents the `media_asset` design only.
 
 ### AD-17 — Frontend conventions
@@ -356,7 +340,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Tokens: `packages/public-ui/tokens/tokens.json` (committed, reviewed) is the implementation source of truth, with `reconciledWith` = hash of the DESIGN.md token sections and an explicit `divergences` list with reasons. `tokens.css` (themes via `data-theme` role mapping) and `tokens.ts` are generated and committed; CI regenerates and fails on mismatch. DESIGN.md drift is a non-blocking PR warning and blocks only at the pre-Launch gate unless listed as a reviewed divergence. A `divergences` entry that changes visuals cites a UX handoff or a DESIGN.md update before the pre-Launch gate.
   - Theme: a small pre-paint script applies the stored manual preference, else system; without JS, CSS follows `prefers-color-scheme`; switching only via custom properties. Public site: Dark-only at MVP, Light + switch at Launch. CMS: Dark-only at both milestones.
   - Fonts self-hosted via `next/font/local` (Fira Sans Extra Condensed 800, Fira Sans 400/600, Martian Mono variable; Latin, Cyrillic, Cyrillic Extended). `next/font/local` has no `subsets` option and sets `preload` per call, so delivery is either one full-coverage WOFF2 per weight or several calls sharing one family; the font verdict (epic 6, 6.11) proves the chosen shape and measures the byte cost. Licences and Ukrainian glyph coverage are verified on the self-hosted files before committing them; only critical above-the-fold faces are preloaded.
-  - CSP: aim for a restrictive CSP on the static site; V1 (absorbing SP-F1) compares per-page hash CSP in headers, early meta CSP with ordering verification, and externalizing our bootstrap scripts. Header-only directives stay in HTTP headers. `unsafe-inline` is never an automatic fallback; a limitation is presented for approval. The CMS may use nonce CSP.
+  - CSP: aim for a restrictive CSP on the static site; V1 (absorbing SP-F1) compares per-page hash CSP in headers, early meta CSP with ordering verification, and externalizing our bootstrap scripts. Header-only directives stay in HTTP headers. `unsafe-inline` is never an automatic fallback; a limitation is presented for approval. The static CMS gets its CSP from Fastify response headers (story 8.1).
   - JS budget: measurement-first. SP-F2 measures initial compressed JS and main-thread cost on Homepage, Work index, Project and Case Study; the budget is set afterwards (candidate: framework baseline + 25 KB compressed). Lighthouse version and mobile lab profile pinned, repeated runs, both locales and themes at Launch. Accessibility and interaction quality are never traded for a KB number.
   - Client-side storage on public pages is limited to the locale and theme preferences.
   - JSON-LD and metadata values from content are serialized only through one audited helper that escapes `</script>` sequences and control characters.
@@ -389,13 +373,13 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-18 — Rich-text contract
 
-- **Status:** Approved-conditional (gate: SP-F4; SP-F4a accepted 2026-11-12 with schema rules R1–R6)
+- **Status:** Approved (SP-F4a accepted 2026-11-12 with schema rules R1–R6; amended Simplification 2, 2026-12-09: Markdown-subset editing, SP-F4 removed; the round-trip is tested in story 14.1)
 - **Binds:** `packages/contracts`, `packages/public-ui` renderer, `apps/cms` editor; FR-24, NFR-SEC-2
 - **Prevents:** stored HTML; editor lock-in in persisted content; XSS through links or attributes; silent data loss on conversion.
 - **Rule:**
   - Rich text is stored as a constrained typed JSON tree defined by a Zod schema in `packages/contracts`: explicit node types (paragraphs, subheadings, lists, links, emphasis, inline code), allowed attributes, nesting limits, URL validation and reference validation, enforced server-side. No HTML is stored.
   - The renderer in `packages/public-ui` stays safe against malicious values, links and attributes (no raw HTML injection; link schemes rechecked at render). The schema is not described as eliminating XSS on its own.
-  - The stored schema is independent of any editor library. The editor lives only in `apps/cms`; Tiptap is the preferred candidate, not locked.
+  - The stored schema is independent of any editor. The CMS edits rich text as a Markdown subset (paragraphs, subheadings, lists, links, emphasis, inline code, code blocks, images as `MediaRef` usages with alt text), parsed on Save into this schema and serialized back for editing; raw HTML is rejected, never stored. Tiptap is not used.
   - MVP text fields already use this schema with `paragraph` and `text` nodes only, edited via plain inputs; zero conversion for a later editor is not guaranteed without SP-F4a.
   - SP-F4a result (Owner-accepted 2026-11-12; evidence `../tickets/epic-platform-baseline/evidence/sp-f4a-rich-text.md`): on Tiptap 3.33.1 in Chromium, the paragraph/text subset loads and reads back without text loss when stored bodies are canonical. The stored subset enforces R1–R6:
     - R1: at least one paragraph.
@@ -450,15 +434,15 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-20 — Environments, packaging and delivery
 
-- **Status:** Approved-conditional (gate: V1; amended 2026-11-07, Simplification A, B)
+- **Status:** Approved (amended 2026-11-07, Simplification A, B; amended Simplification 2, 2026-12-09: one API image serves the CMS; `deploy-site`)
 - **Binds:** CI/CD, all deployables; FR-42, NFR-CI-1..2, NFR-A11Y-2, NFR-SEC-4, NFR-COMPAT-1
 - **Prevents:** staging leaking unpublished content; production credentials reaching CI; untested images in production; deploy-order incompatibilities; a site built against an export its code does not understand.
 - **Rule:**
   - Environments: Local, CI, Staging, Production. Staging has production-grade access protection. Staging and Production have separate credentials, databases, storage, encryption secrets and auth configuration. CI uses isolated test data and never inherits Production credentials or content. No per-PR preview environments for the MVP.
-  - `apps/api` and `apps/cms` (Next.js standalone output) ship as OCI images built once in CI, promoted unchanged Staging → Production, deployed by digest, never by mutable tag; config and secrets stay outside images. `apps/site` exists only as deployments produced by `site-sync` (AD-10).
+  - `apps/api` ships as one OCI image that includes the built static `apps/cms` export; built once in CI, promoted unchanged Staging → Production, deployed by digest, never by mutable tag; config and secrets stay outside the image. `apps/site` exists only as deployments produced by `deploy-site` (AD-10).
   - PR gates (blocking): typecheck, lint incl. import boundaries, unit tests, integration tests on real PostgreSQL 17 and 18, Playwright smoke on the Chromium, Firefox and WebKit engines, automated accessibility checks, dependency audit, secret scan, public-bundle composition check. JS size is measured; it gates only once a budget is set. `NEXT_TELEMETRY_DISABLED=1` in CI.
-  - Content builds are deployments too: AD-12's Verify step applies the NFR-CI-1 and NFR-A11Y-2 gates to every `site-sync` build.
-  - Main: build images → migrate Staging (expand-only) → deploy api → deploy cms → `site-sync` (runs only if the API deploy succeeded, so export and site share a commit) → unauthenticated smoke tests. Production: manual approval, same images, same migration steps, same order.
+  - Content builds are deployments too: AD-12's Verify step applies the NFR-CI-1 and NFR-A11Y-2 gates to every `deploy-site` build.
+  - Main: build the image → migrate Staging (expand-only) → deploy api → `deploy-site` (called workflow; runs only if the API deploy succeeded, so export and site share a commit) → unauthenticated smoke tests. Production: manual approval, same image, same migration steps, same order.
   - Export compatibility: export changes are expand/contract (AD-3); the site build validates the export schema version and a mismatch fails safely while the old site keeps serving (AD-24). No contract-window check.
   - AD-22's CI hardening applies to every workflow: the host credential only in a deploy job separate from build and dependency code, actions pinned by commit SHA, no `pull_request_target`.
   - Test artifacts from Staging or Production runs are never uploaded.
@@ -466,7 +450,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-21 — Backups and recovery
 
-- **Status:** Approved-conditional (gate: MV-5, Launch restore drill; amended 2026-11-07, Simplification F)
+- **Status:** Approved-conditional (gate: MV-5 in story 11.7, Launch restore drill; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump)
 - **Binds:** managed PostgreSQL backups, dump job, backup storage, media bucket versioning; NFR-REL-3, NFR-REL-4, LR-5
 - **Prevents:** silent backup failure; one provider holding the only backups; a restore republishing withdrawn content or reviving sessions or pre-restore editor tokens; unrecoverable encryption keys; a restored DB referencing unrecoverable masters.
 - **Rule:**
@@ -474,40 +458,40 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Plus a lightweight scheduled encrypted `pg_dump`, read through the named read-only backup role (AD-22), to independent storage at a separate provider or account; dump retention 30 days (baseline, subject to cost). The job pings an external monitor on success; the monitor emails the Owner when no ping arrives within 26 h.
   - Encryption key escrowed offline (password manager + a second offline copy); never held only in CI or the hosting account.
   - No backup manifests, backup policy endpoint, deletion gates or custom orchestration.
-  - Media (Launch): object versioning on the media bucket with noncurrent-version retention ≥ the DB backup retention (AD-16).
-  - Post-restore: regenerate `db_epoch` (every pre-restore ETag becomes stale, AD-5); revoke all sessions; set `auto_rebuild_enabled` false until the Owner reviews a diff of the restored live set against the deployed site; re-enabling sets `content_version` above the deployed version so the reviewed rebuild passes the deploy check (AD-10). Restore never auto-publishes and never republishes content withdrawn after the restore point.
+  - Media (Launch): masters and variants are copied by the same nightly encrypted backup job.
+  - Post-restore (admin CLI `post-restore`): regenerate `db_epoch` (every pre-restore ETag becomes stale, AD-5); revoke all sessions; raise `content_version` above the deployed version. The Owner reviews the restored live set against the deployed site before pressing Rebuild site; nothing rebuilds automatically, so a restore never auto-publishes and never republishes content withdrawn after the restore point.
   - MVP: DB restore rehearsal into an isolated scratch PostgreSQL before MVP completion (MV-5). Launch: full DB + media drill, documented. Both drills record elapsed time; exceeding NFR-REL-3's 24 h restore target fails the drill. Nothing counts as verified before it is tested.
 
 ### AD-22 — Secrets, observability and operations
 
-- **Status:** Approved-conditional (gate: Launch security gate; CI checklist enforced in the `site-sync` workflow story; amended 2026-11-07, Simplification A, C, F)
+- **Status:** Approved-conditional (gate: Launch security gate; CI checklist enforced in the `deploy-site` workflow (9.15); amended 2026-11-07, Simplification A, C, F; amended 2026-12-09, Simplification 2)
 - **Binds:** all environments, CI, logging, provider accounts; NFR-SEC-3, NFR-SEC-4, NFR-SEC-5, NFR-OPS-1, LR-2, LR-5
 - **Prevents:** secrets or private content in the repository, logs, CI artefacts or caches; health checks that wake and bill free-tier services; unrecoverable credential compromise; dependency code reaching the deploy credential; provider accounts undermining CMS security.
 - **Rule:**
-  - Environment-specific secret inventory, each entry with owner, storage location and rotation procedure: DB credentials per named role (API runtime, migration, backup reader, break-glass), Better Auth secret, TOTP-replay key, object-storage keys (API), backup-storage writer credential, `host-observe`, host deploy credential, `export` credential, `ci-dispatch` (API: workflow dispatch and run-status read on this repository only), a staging-access read credential for external verification reads (staging only), backup encryption key. Least privilege throughout.
-  - Host credentials are split: `host-observe` (held by the API, read-only deployment metadata, AD-11) and the host deploy credential (upload, promote, purge; held only by the `site-sync` deploy job on the protected branch, and the effective root of public content).
+  - Environment-specific secret inventory, each entry with owner, storage location and rotation procedure: DB credentials per named role (API runtime, migration, backup reader, admin CLI), Better Auth secret, object-storage keys (API), backup-storage writer credential, host deploy credential (Pages deploy and deployment deletion), a purge-only zone token, `export` credential, the GitHub dispatch token (fine-grained: Actions read and write on this repository only; held by the API), a staging-access read credential (staging only: the API and the deploy job read the deployed `version.json`), backup encryption key. Least privilege throughout.
+  - Host credentials are narrow: the deploy credential (deploy, delete deployments) and the purge-only token are held only by the `deploy-site` deploy job on the protected branch; the deploy credential is the effective root of public content. The API holds no host credential.
   - Documented incident recovery for a compromised DB credential, host deploy credential, `export` credential, auth secret and backup encryption key.
   - Nothing sensitive is committed, even while private (`.env.example` only). Pre-commit and CI secret scanning; full repository and Git-history audit before any visibility change.
   - Assume the repository may be public: no content in CI logs; workflow inputs carry no content; the only CI artifact is the built public site, uploaded after the public-safety scan with 1-day retention and repository access restrictions; CI caches hold dependencies only (the Next.js build cache is not cached unless proven content-free); the host deploy credential never coexists with dependency or project code (the deploy job runs only a pinned deploy CLI).
-  - CI hardening checklist (former SP-9, enforced in the `site-sync` workflow story): build and deploy jobs split; third-party actions pinned by commit SHA; no `pull_request_target`; credentials scoped per job; no content in logs, artifacts or caches.
+  - CI hardening checklist (enforced in the `deploy-site` workflow, story 9.15): build and deploy jobs split; third-party actions pinned by commit SHA; no `pull_request_target`; credentials scoped per job; no content in logs, artifacts or caches.
   - Dependencies are pinned to exact published versions with a committed lockfile; nothing is installed from, or verified against, an upstream main branch; verification source reads cite the release tag.
   - Provider-account inventory: GitHub, static and API hosts, database, object storage, backup storage, DNS/registrar and the external monitor, each with phishing-resistant MFA where offered, recovery codes stored offline and apart from the CMS backup codes, and a registrar lock on the domain. Checked at the Launch security gate.
   - Launch security gate: the provider-account inventory is checked and NFR-SEC-5 (OWASP ASVS 5.0 L1) is verified before Launch.
   - Logs are structured JSON with redaction of passwords, tokens, cookies, TOTP codes and recovery codes.
-  - Monitoring distinguishes public-site availability, CMS/API availability, backup freshness, site divergence (the 2 h dead-man heartbeat, AD-11) and removal failures. External monitor with email alerts; API checks are low-frequency so they do not wake free-tier services or raise cost. Security alerts (second factor failed after a correct password, post-promotion mismatch, removal failed) use the same external channel with event type and time only.
+  - Monitoring: an external monitor checks public-site availability (Launch) and backup freshness (heartbeat, AD-21), with email alerts; API checks are low-frequency so they do not wake free-tier services. Deployment and removal failures arrive as GitHub failure notifications and in the CMS status (AD-11). Security alert emails are deferred (AD-14).
   - Error tracking is optional; default is logs only.
-  - Short versioned runbooks without secrets: public site update failed or divergent, emergency takedown (AD-11), conventional code rollback (AD-24), break-glass auth, restore, rotation of each secret.
+  - One short versioned ops runbook without secrets (story 11.7, takedown section in 19.3): deployment failed, emergency takedown (AD-11), conventional code rollback (AD-24), credential recovery with the admin CLI, restore, rotation of each secret.
 
 ### AD-23 — Hosting strategy and cost control
 
-- **Status:** Approved-conditional (gate: V1, V2, V3; amended 2026-11-07, Simplification C)
+- **Status:** Approved (amended 2026-11-07, Simplification C; amended Simplification 2, 2026-12-09: API host chosen in story 4.1; production on the same providers)
 - **Binds:** provider selection, all environments; NFR-REL-1, NFR-REL-2
 - **Prevents:** choosing providers from advertised allowances; uncontrolled charges; vendor lock-in; silent runtime downgrades; a stack that has expired or drifted when the Owner returns after a long gap.
 - **Rule:**
   - P0: local dev and MVP staging at about $0/month recurring (excluding domain); staging-only limits accepted if they do not invalidate requirements under verification. P1: cheapest reliable production meeting the PRD; about $20–30/month is an upper planning reference, $0–10 preferred. Production is decided at the Launch gate from measured staging behaviour; no paid production infrastructure provisioned early.
-  - Requirements first (V1: two candidate stacks, progressive elimination, ~12 h cap): AD-12's host pass/fail requirements plus managed PostgreSQL backup window, provider inactivity policies, runtime compatibility, provider-terms compliance and acceptable cost, before any weighted scoring on latency, cost, lock-in and ops effort. The host decision record is presented for explicit Owner approval.
+  - Static host selected by V1 (Cloudflare Pages + Zero Trust Free, 2026-11-26). The API host and PostgreSQL provider are chosen in story 4.1 by deploying to the shortlist (Cloud Run or Render; Neon), recording expected and worst-case cost and inactivity policies in its plan, with Owner approval in that story's PR. Production uses the same providers on a custom domain; no separate production host evaluation.
   - Bursty use: V1 also covers provider inactivity policies (suspension, expiry, deletion) across the Owner's long gaps between uses, credential and token expiry, and dependency drift between bursts handled by automated update PRs.
-  - A host that cannot safely restrict old deployment URLs, remove sensitive content or identify the active deployment's version is rejected, not engineered around.
+  - A host that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around; for Cloudflare Pages the Owner accepted the recorded removal deviation with the AD-11 mitigations and the 19.3 drill (Owner Decision 8, 2026-11-26).
   - Cost control: prefer free plans that reject work rather than bill; billing alerts are not caps; configure available limits on usage-based providers; record expected and plausible worst-case monthly cost; maintain a P0/P1 monthly estimate (requests, compute, memory, storage, network, CI minutes, backups, supporting services).
   - Version gates: targets Node 26 / PostgreSQL 18; hosting gates Node security-supported LTS ≥ 24, PostgreSQL supported major ≥ 17; any deployed fallback is recorded as an explicit decision.
   - Portability: OCI images, standard PostgreSQL, S3 API, plain static files, so moving P0 → P1 is configuration, not a rewrite.
@@ -522,7 +506,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - The export is the live set only, through the public allowlist projection, read in one snapshot transaction together with its `content_version`, and served under the `export` policy (AD-15). It never contains Working Copies.
   - The render-model contract is versioned in `packages/contracts` as the export schema version; each site commit declares the version it consumes. The site build validates the export against its own Zod schema and version; a mismatch fails safely before upload and the old site keeps serving.
   - Export changes are expand/contract (AD-3): the version the previously deployed site commit consumes stays servable until a later release removes it.
-  - Code rollback is conventional: `git revert` and redeploy through the main pipeline; the API image redeployed by its previous digest; host-level promotion of an older site deployment only if no removal or redaction happened since (otherwise revert and rebuild). While an older site deployment is promoted by hand, `auto_rebuild_enabled` stays false until the revert is deployed, or the next run re-promotes the newer build. No CMS rollback UI, rollback window, contract-support window or code-release operations.
+  - Code rollback is conventional: `git revert` and redeploy through the main pipeline; the API image redeployed by its previous digest; host-level promotion of an older site deployment only if no removal or redaction happened since (otherwise revert and rebuild). While an older site deployment is promoted by hand, do not press Rebuild site until the revert is deployed; the deploy job's version check refuses older content regardless. No CMS rollback UI, rollback window, contract-support window or code-release operations.
   - Addressing: render models carry no URL strings for internal targets. Internal links are typed `RouteRef` (kind, locale, slug, ADR number) and media usages are `MediaRef` (asset ID, sha256, dimensions, variant widths). `packages/contracts` owns the path functions (AD-8 scheme, canonical trailing slash, build media path). `packages/public-ui` resolves refs only through an addressing context supplied by the app: `apps/site` gives public paths, `apps/cms` gives Owner-only Preview routes (AD-13).
   - Public projection: the builder emits only fields on an explicit per-type public allowlist in `packages/contracts`. Owner-only fields (NDA flags, governance internals, saved-at/saved-from, Owner notes) and Anonymized employer names never enter render models, the export, metadata or JSON-LD; client islands receive only the fields they render. The build job's scan checks built output for Anonymized employer strings and private-field markers before upload (AD-12).
   - Shared code alone is not proof of FR-28 equality; AD-13's parity suite is.
@@ -533,24 +517,24 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 | --- | --- |
 | DB naming | snake_case, singular table names as in AD-4 (`content_item`, `published_revision`, ...). Content State and other derived facts are generated columns, never written. |
 | TypeScript types | DB types derived from the schema and CI-checked against it (AD-3); API/CMS/site payload shapes come from Zod schemas in `packages/contracts`; no hand-copied duplicates. |
-| Identifiers | References use stable item/asset IDs, never slugs or URLs; render models use `RouteRef`/`MediaRef` (AD-24). Site builds are identified by content version + commit (+ CI run ID in `site_build`). ID generation avoids PG18-only functions (AD-3). |
+| Identifiers | References use stable item/asset IDs, never slugs or URLs; render models use `RouteRef`/`MediaRef` (AD-24). Site builds are identified by content version + commit (in `version.json`). ID generation avoids PG18-only functions (AD-3). |
 | Time | All instants are `timestamptz` from the DB clock, never the app clock; wire format RFC 3339 UTC with milliseconds; deadlines compared in SQL. |
-| Error shape | RFC 9457 problem details with a stable machine-readable `code`. A closed snake_case `ProblemCode` enum in `packages/contracts` is the only source of codes; the API wraps every response, Better Auth included, as problem+json; 401 and 403 carry sub-codes that tell session expiry, insufficient context and step-up apart; the CMS maps non-problem upstream errors to one `upstream_unavailable` code. |
+| Error shape | RFC 9457 problem details with a stable machine-readable `code`. A closed snake_case `ProblemCode` enum in `packages/contracts` is the only source of codes; the API wraps every response, Better Auth included, as problem+json; 401 and 403 carry sub-codes that tell session expiry and a missing MFA stamp apart; the CMS maps non-problem upstream errors to one `upstream_unavailable` code. |
 | HTTP status | 401 before resource lookup; 409 business-rule conflict; 412 stale `If-Match` with `reason` (`saved_elsewhere`, `published`, `discarded`, `unpublished`, `restored`); 413/415/422 upload size/type/validation; 422 validation; 428 missing `If-Match`; 429 throttled, with the retry time (AD-14); 503 retryable lock timeout. |
-| Concurrency | One opaque ETag = (`db_epoch`, `edit_version`); `edit_version` increments in every transaction that changes the item; every mutating item request sends `If-Match` (AD-5). Publication has no locks or fencing beyond the Publish transaction; `site-sync` serialization is best-effort (AD-10). |
-| Visibility status | Derived, never stored (AD-11): Live / Published, updating public site / Not confirmed / Public site update failed + Retry now; removal: requested / verified (date) / failed. One mapping in `packages/contracts`. `site_build` is a log, not a state machine. |
+| Concurrency | One opaque ETag = (`db_epoch`, `edit_version`); `edit_version` increments in every transaction that changes the item; every mutating item request sends `If-Match` (AD-5). Publication has no locks or fencing beyond the Publish transaction; `deploy-site` runs are serialized by one concurrency group plus the deploy job's version check (AD-10). |
+| Visibility status | Derived, never stored (AD-11): Live / Not yet deployed / Deploying / Deployment failed (+ Rebuild site) / Status unavailable; removal: verified (date) / failed — act now. One mapping in `packages/contracts`. |
 | Validation | Two tiers in `packages/contracts` (AD-6, D6). Save: incomplete Drafts allowed, but shape, data types, safe values, size and complexity limits, allowed rich-text nodes and attributes and security invariants are enforced. Publish: required fields, cross-field consistency, references and dependencies, locale rules, NDA restrictions, lifecycle constraints and release invariants. |
 | Content bodies | Per-type `schema_version`; localized locale maps; rich text as the AD-18 tree; upgrades in memory only. |
 | Public URLs | Flat, locale-prefixed, one canonical trailing-slash form, non-localized slugs (AD-8). |
 | Styling | `.module.scss` + CSS custom properties for tokens; `@use`/`@forward` only. |
 | Client storage | Public pages: locale and theme preferences only. CMS: Owner auth cookie only; no tokens in `localStorage`. |
 | Logging | Structured JSON, redacted (passwords, tokens, cookies, TOTP codes, recovery codes); no content in CI logs. |
-| Security events | `security_event` with minimal metadata, 90-day configurable retention, lazy cleanup. |
+| Security events | Structured log events with minimal metadata, no secrets, no table (AD-14). |
 | Config and secrets | Outside images and repository; per-environment stores; `.env.example` only. |
 | Migrations | Hand-written SQL, expand/contract, separate step, explicit `STORED`, timeouts set. |
-| Test types | Vitest unit; integration on real PostgreSQL 17 and 18 (concurrency, lifecycle, RI, migrations); Playwright E2E on Chromium, Firefox and WebKit incl. AU-9 re-auth; permanent suites: Preview parity (SP-6), locale routing (SP-7), OG images (SP-5), the lifecycle and concurrency suite (AD-5), the publication regression suite (V2 scenarios: duplicate and delayed runs, lost dispatch, forced failure, old-run refusal, removal → 404), the epic 7 auth regression suite (SP-A3 remainder); automated accessibility checks in CI and in the build job's Verify step. |
-| Deploy units | api/cms by image digest; site only via `site-sync` builds (AD-10). |
-| Definition of Done (teach-back) | Stories that implement or change AD-1, AD-3..AD-5, AD-7, AD-9..AD-16 or AD-21..AD-22, or introduce a concept new to the Owner, carry a short "can explain it" note: how it works, why it was chosen, important failure scenarios. Trivial work is exempt. `learning-explainer.md` is the architecture-level companion. |
+| Test types | Vitest unit; integration on real PostgreSQL (concurrency, lifecycle, RI, migrations, auth invariants); Playwright on Chromium with `@cross-engine` tags for Firefox and WebKit; standing tests: Preview parity (8.8), locale routing (SP-7), the lifecycle and concurrency suite (AD-5), the auth invariants (AD-14); automated accessibility checks in CI and in the build job's Verify step. Each lives with the story that builds its feature. |
+| Deploy units | The API image (with the static CMS) by digest; the site only via `deploy-site` builds (AD-10). |
+| Definition of Done (learning) | The Owner Learning Summary in each story plan (`definition-of-done.md`), short and proportional to the work. `learning-explainer.md` is the architecture-level companion. |
 | Contribution log | LR-2's honest account of the BMAD and Claude Code contribution is kept in a contribution log (what AI proposed, what the Owner changed or rejected), never in commit trailers (CLAUDE.md forbids AI attribution in commits). |
 | Public evidence | Verification evidence (tests, CI, accessibility, performance) is curated, content-free and published deliberately; raw CI logs are never public evidence. |
 
@@ -560,7 +544,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 | --- | --- | --- |
 | Node.js | 26 LTS | Target; Node 24 LTS is the recorded fallback |
 | TypeScript | 6.0.3 | Latest 6.0.x patch; typescript-eslint peer range is below 6.1; TS 7 not used yet |
-| Starter: create-next-app | pinned with Next.js 16.4.5 | For `apps/site` and `apps/cms` with overrides: no Tailwind, no Cache Components, Agent feedback off, explicit AGENTS.md choice (no collision with the repo's agent instructions), linter per the Deferred ESLint/Biome decision; `NEXT_TELEMETRY_DISABLED=1` in CI. `apps/api` is assembled by hand |
+| Starter: create-next-app | pinned with Next.js 16.4.5 | For `apps/site` and `apps/cms` (both static exports) with overrides: no Tailwind, no Cache Components, Agent feedback off, explicit AGENTS.md choice; `NEXT_TELEMETRY_DISABLED=1` in CI. `apps/api` is assembled by hand |
 | Next.js | 16.4.5 | 16.x line, App Router; Cache Components off (revisit only with the CMS CSP choice) |
 | React | 19.3.1 | 19.x line |
 | Fastify | 5.12.8 | 5.x line |
@@ -573,12 +557,12 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 | Testcontainers | 12.2.1 | Candidate for real-PostgreSQL CI |
 | PostgreSQL | 18.6 | Target; 17.x supported fallback; Neon supports PG 18 (verified 2026-11-06) |
 | better-auth | 1.7.29 | Latest stable 1.7.x release, frozen and pinned exactly at SP-A3 (3.1) Plan start on 2026-12-06 (Owner Decision 2026-12-06; was 1.7.18); npm `latest`, published 2026-11-28 with provenance; tag v1.7.29. Conditional on SP-A3; any later version change re-verifies the critical security invariants before it merges. Defaults by source read at tag v1.7.29 (unchanged from 1.7.18; confirmed in the SP-A3 evidence): `storeBackupCodes` 'encrypted', `accountLockout` 10 attempts / 900 s (configurable); accepts Kysely `^0.28.17 \|\| ^0.29.0`. 1.8 still beta (1.8.0-beta.12), not adopted |
-| otpauth | 9.6.0 | Optional; only if a replay mechanism needs it |
+| otpauth | 9.6.0 | Optional; only if the admin CLI needs it for the TOTP URI |
 | @simplewebauthn/server | 14.0.3 | Optional; WebAuthn later |
-| argon2 / @node-rs/argon2 | 0.45.2 / 2.2.2 | Candidates for Argon2id hashing |
+| argon2 / @node-rs/argon2 | — | Not used (Simplification 2: Better Auth's default hashing) |
 | sharp | 0.35.5 | Image normalization and variants |
 | file-type | 22.3.0 | Candidate for file-signature detection |
-| @tiptap/core | 3.33.0 | Candidate editor (SP-F4) |
+| @tiptap/core | — | Not used (Simplification 2: Markdown-subset editing, AD-18) |
 | react-aria-components | 1.22.1 | Candidate for CMS widgets |
 
 Versions verified 2026-11-06 and revalidated at implementation start. Packages without a verified version (e.g. the Sass compiler) are pinned then. Every dependency is pinned to an exact published version, never to an upstream main branch (AD-22).
@@ -592,43 +576,36 @@ flowchart TB
   visitor["Visitor browser"]
   owner["Owner browser"]
   subgraph public_edge["Public delivery"]
-    host["Public static host / CDN: production deployment + metadata, protected historical deployments"]
+    host["Cloudflare Pages: production deployment + version.json; Access on previews and per-deployment URLs"]
   end
   subgraph owner_side["Owner surface"]
-    cms["CMS origin: apps/cms container (CMS + Preview)"]
-    api["apps/api container (Fastify)"]
+    api["apps/api container (Fastify): /api/* + static CMS and Preview"]
   end
   subgraph data["Private data"]
     pg[("PostgreSQL (provider-managed backups)")]
-    obj[("Private object storage: masters, variants (versioned)")]
+    obj[("Private object storage: masters, variants")]
   end
   subgraph ci["CI: GitHub Actions"]
-    decide["site-sync Decide"]
-    cibuild["Build job: export credential, no deploy or DB credential"]
-    cideploy["Deploy job: host deploy credential only"]
-    cimain["Main pipeline: migrate, deploy api, cms, then site-sync"]
+    cibuild["deploy-site build job: export credential only"]
+    cideploy["deploy-site deploy job: deploy and purge credentials only"]
+    cimain["Main pipeline: migrate, deploy api, then deploy-site"]
   end
-  backup[("Independent dump storage, separate account")]
-  djob["Dump job (pg_dump, read-only role)"]
-  monitor["External monitor (heartbeats, alerts)"]
+  backup[("Independent encrypted backup storage, separate account")]
+  djob["Nightly backup job (pg_dump with read-only role, media copy)"]
+  monitor["External monitor (backup heartbeat, site availability)"]
 
   visitor -->|HTTPS GET static pages| host
-  owner -->|HTTPS, session cookie| cms
-  cms -->|forwards /api/*| api
+  owner -->|HTTPS, session cookie, same origin| api
   api -->|application role| pg
   api --> obj
-  api -->|ci-dispatch: dispatch site-sync, read run status| ci
-  api -->|host-observe: production deployment metadata| host
-  decide -->|export: desired version, schema version, commit| api
-  decide -->|production deployment metadata| host
+  api -->|GitHub token: dispatch deploy-site, read run status| ci
+  api -->|read deployed version.json| host
   cibuild -->|export: live public projection| api
-  cideploy -->|upload, check, promote, purge| host
-  decide -->|in-sync heartbeat, alerts| monitor
+  cideploy -->|version check, deploy, verify, delete superseded, purge| host
   djob -->|dump| pg
-  djob -->|encrypted dump| backup
+  djob -->|encrypted dump and media| backup
   djob -->|heartbeat| monitor
   monitor -->|availability check| host
-  monitor -->|low-frequency health| api
 ```
 
 ### Publication sequence
@@ -636,86 +613,74 @@ flowchart TB
 ```mermaid
 sequenceDiagram
   actor Owner
-  participant CMS as apps/cms
+  participant CMS as CMS (static, served by apps/api)
   participant API as apps/api
   participant DB as PostgreSQL
-  participant SS as site-sync (CI)
-  participant HOST as Public host
+  participant DS as deploy-site (CI, serialized)
+  participant HOST as Cloudflare Pages
   Owner->>CMS: Publish (reviewed ETag, NDA checklist at Launch)
   CMS->>API: POST publish with If-Match (db_epoch, edit_version)
-  API->>DB: one tx: checks (412/422/409), immutable revision from W, live pointer + live refs, slug at first publish, clear W, edit_version++, content_version++, live_content_version
-  API-->>CMS: Published, updating public site
-  API->>SS: dispatch (failure logged; lazy check and hourly run catch up)
-  SS->>API: Decide: desired version, schema version, commit (export credential)
-  SS->>HOST: Decide: production deployment metadata
-  Note over SS: in sync: heartbeat and exit; disabled or 3 failures: alert
-  SS->>API: Build job: fetch export (one snapshot, live public projection)
-  SS->>SS: Build job: Zod + schema version, static export + version.json, Verify gates and public-safety scan
-  SS->>HOST: Deploy job: upload without promoting
-  SS->>HOST: Deploy job: check production version <= ours and commit ancestry, then atomic promote
-  Note over SS,HOST: residual race between check and promote accepted (AD-10)
-  SS->>HOST: verify after promotion, purge removed paths, protect superseded deployments
-  API->>HOST: host-observe: observed version (CMS shows Live when >= live_content_version)
+  API->>DB: one tx: checks (412/422/409), immutable revision from W, live pointer + live refs, slug and ADR numbers at first publish, clear W, edit_version++, content_version++, live_content_version
+  API->>DS: dispatch (attempt and outcome recorded; a failure shows "Not yet deployed")
+  API-->>CMS: Published; status derived from dispatch, run and deployed version
+  DS->>API: build job: fetch current export (export credential)
+  DS->>DS: build job: Zod + schema version, static export + version.json, Verify gates and public-safety scan
+  DS->>HOST: deploy job: read deployed version.json; refuse older version or non-descendant commit
+  DS->>HOST: deploy job: deploy, verify served version.json, delete superseded deployments, purge
+  API->>HOST: read deployed version.json (CMS shows Live when >= live_content_version)
 ```
 
 ### Core entities
 
 ```mermaid
 erDiagram
-  content_item ||--o| project : "subtype"
-  content_item ||--o| case_study : "subtype"
-  content_item ||--o| public_adr : "subtype"
-  content_item ||--o| experience_entry : "subtype"
-  project ||--o{ case_study : "parent of"
-  project ||--o{ public_adr : "parent of"
-  case_study ||--o{ public_adr : "parent of"
+  content_item ||--o| project : "subtype (body holds case-study and ADR sections)"
   content_item ||--o{ published_revision : "has revisions"
   content_item |o--o| published_revision : "live pointer"
   content_item ||--o{ content_reference : "source of (working, live)"
-  content_item ||--o{ content_reference : "target of"
   media_asset ||--o{ content_reference : "target of"
   published_revision ||--o{ nda_confirmation : "authorized by"
   content_item |o--o{ slug_registry : "reserves"
-  content_item ||--o{ removal_record : "removed paths"
-  site_state ||--o{ site_build : "desired version built by"
   framework_user ||--o{ framework_session : "has"
-  framework_session ||--|| session_security_context : "context"
-  framework_user ||--o{ security_event : "subject of"
+  framework_session ||--o| session_mfa_stamp : "MFA verified"
+  framework_user ||--o{ totp_claim : "replay guard"
 ```
+
+The Profile Singleton is a `content_item` without a subtype table (AD-4).
 
 ### Source tree
 
 ```text
 apps/
   site/                 # static-export public Next.js app; builds from one export snapshot
-  cms/                  # dynamic Next.js CMS + Preview; forwards /api/*; editor; no DB credentials
+  cms/                  # static-export Next.js CMS + Preview, served by apps/api; no credentials
   api/                  # Fastify; sole DB owner
     src/domain/         # lifecycle, NDA, references, render-model builder
     src/application/    # use cases, transactions, lock ordering
-    src/adapters/       # http routes + policies, db (Kysely), storage, auth (Better Auth), site-sync dispatch, host metadata
-    src/cli/            # bootstrap and break-glass (trusted environment only)
+    src/adapters/       # http routes + policies, db (Kysely), storage, auth (Better Auth), deploy-site dispatch and status
+    src/cli/            # admin CLI: owner, credentials, sessions, post-restore (trusted environment only)
     migrations/         # hand-written SQL
 packages/
   public-ui/            # public components, compositions, rich-text renderer
     tokens/             # tokens.json (source of truth) + generated tokens.css, tokens.ts
   contracts/            # Zod schemas, render-model/export schema versions, rich-text schema, upgrade functions
-.github/workflows/      # main pipeline, site-sync
+.github/workflows/      # main pipeline, deploy-site, nightly backup
 ```
 
 ## Capability → Architecture Map
 
 | Capability / Area | Lives in | Governed by |
 | --- | --- | --- |
-| FR-1..FR-3, FR-5..FR-11 public identity, profile, case studies, evidence, ADRs | `apps/site`, `packages/public-ui`, render-model builder | AD-1, AD-4, AD-7, AD-12, AD-17, AD-24 |
+| FR-1..FR-3, FR-5..FR-11 public identity, profile, Work index, case studies, evidence, ADRs | `apps/site`, `packages/public-ui`, render-model builder | AD-1, AD-4, AD-12, AD-17, AD-24 |
 | FR-4 deep links | `slug_registry`, build redirects | AD-8 |
 | FR-12..FR-18 localization | `apps/site` routes + head script, contracts, render-model builder | AD-6, AD-19, AD-24 |
 | FR-16 localized metadata and Open Graph | `apps/site` build | AD-19, AD-12 |
-| FR-19..FR-23 access, MFA, throttling, sessions, recovery | `apps/api` auth integration + gate, `apps/cms` | AD-14, AD-15 |
+| FR-19..FR-23 access, MFA, throttling, sessions, recovery | `apps/api` auth integration, gate and admin CLI; `apps/cms` sign-in | AD-14, AD-15 |
 | FR-24..FR-26, FR-30, FR-34 authoring and lifecycle | `apps/api` domain + schema, `apps/cms` | AD-3, AD-4, AD-5, AD-6, AD-18 |
 | FR-27 expiry during editing | `apps/cms` editor, `apps/api` | AD-5, AD-14 |
 | FR-28 Preview | `apps/cms`, render-model builder | AD-13, AD-24 |
-| FR-29 Publish | Publish transaction, `site-sync`, public host, CMS visibility status | AD-10, AD-11, AD-12 |
-| FR-31, FR-32 Unpublish, Delete | lifecycle transactions, `removal_record`, `site-sync`, emergency-takedown runbook | AD-4, AD-7, AD-8, AD-11 |
+| FR-29 Publish | Publish transaction, `deploy-site`, Cloudflare Pages, CMS status | AD-10, AD-11, AD-12 |
+| FR-31, FR-32 Unpublish, Delete | lifecycle transactions, `deploy-site` removal run, emergency-takedown runbook | AD-4, AD-7, AD-8, AD-11 |
 | FR-33 media | `apps/api` media module, object storage | AD-16, AD-21 |
 | FR-35..FR-37 NDA | `apps/api` gates, `nda_confirmation` | AD-9 |
 | FR-38, FR-39 themes, motion | `packages/public-ui`, head script | AD-17 |
@@ -723,10 +688,10 @@ packages/
 | FR-42 restricted staging | environments, host protection | AD-12, AD-20 |
 | FR-43 accessibility statement | `apps/site` | AD-17 |
 | NFR-PERF-1..4, NFR-PE-1..2, NFR-COMPAT-1..2 | `apps/site`, `packages/public-ui`, CI | AD-2, AD-17, AD-20 |
-| NFR-PUB-1 | Publish transaction + `site-sync` | AD-10, Validation Gates V2 |
+| NFR-PUB-1 | Publish transaction + `deploy-site` (non-gating expectation) | AD-10 |
 | NFR-REL-1, NFR-REL-2 | static deployments | AD-1, AD-12, AD-23 |
 | NFR-REL-3, NFR-REL-4 | managed backups, dump job, media versioning | AD-21 |
-| NFR-OPS-1 | external monitor | AD-11, AD-22 |
+| NFR-OPS-1 | external monitor | AD-22 |
 | NFR-A11Y-1..3 | `packages/public-ui`, `apps/cms`, CI, build-job Verify step | AD-12, AD-17, AD-20 |
 | NFR-SEC-1..5 | headers/CSP, renderer, secrets, CI, Launch security gate | AD-14, AD-17, AD-18, AD-20, AD-22 |
 | NFR-CI-1..2 | CI, build-job Verify step | AD-12, AD-20 |
@@ -735,28 +700,31 @@ packages/
 
 ## Validation Gates
 
+**Simplification 2 (2026-12-09):** V2 closed early and did not pass (latency missed; ordering, failure and removal scenarios not run); no further V2 work. V3, SP-F4, SP-5 and SP-M1..M3 are removed; what they checked is verified inside the owning stories. SP-A3's go/no-go passed (2026-12-07); its remaining checks are the auth integration tests (AD-14). Milestone checks that need real infrastructure (NFR-REL-1, staging auth, headers) are listed in `docs/staging-checklist.md`. The removal drill (story 19.3) is added as a Launch gate for NDA-sensitive content. Rows below keep their original wording where unchanged.
+
 SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) and SP-7 have LOCAL results recorded under AD-19 but stay pending until host-verified. SP-F2 has an accepted LOCAL lab result and the approved Launch JS budget recorded under AD-17, and stays pending until host- or field-verified. No other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
 
 | Gate | Proves | Gates | Milestone: blocks / can proceed | On failure |
 | --- | --- | --- | --- | --- |
 | V1 host capabilities (2 candidate stacks, progressive elimination; ~12 h cap) | Atomic or non-partial production deploy; authenticated staging incl. per-deployment URLs; protected or removable historical/per-deployment URLs; the active version identifiable from deployment metadata; standard rollback; practical manual emergency access restriction or takedown; HSTS/CSP/noindex headers and the CSP delivery options (absorbs SP-F1); per-locale 404; managed PostgreSQL backup window; inactivity policies; acceptable cost. Output: the host decision record for Owner approval | AD-1, AD-10, AD-12, AD-17, AD-20, AD-21, AD-23 | MVP. Blocks host-specific integration and the staging host choice. Contracts, UI, tokens, lifecycle proceed | A candidate that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around; next candidate; reopen AD-23 if none passes; CSP limitation presented for approval, no automatic `unsafe-inline` |
-| V2 publish→visible, ordering and failure (~10 h) | ≥ 20 staging runs, p50/p95 Publish commit → production serves the version (closes OQ-2, PRD-H6); lost-dispatch catch-up; duplicate and delayed runs; forced build failure (old site keeps serving, failure shown); an old run re-run refused by the check; unreadable production version → "Not confirmed"; Unpublish purge → 404 on public and historical URLs; emergency takedown timing | AD-1, AD-10, AD-11, AD-12, AD-16 | MVP. Blocks final NFR-PUB-1 and publication-pipeline completion; scenarios become the permanent publication regression suite | Latency miss: caching → PRD revision via PRD-H6 → incremental delivery (reopen AD-10, AD-12). Ordering, failure or removal miss: reopen AD-10 / AD-11 |
-| V3 proxy trust + hash cost (~4 h) | SP-A1: CMS-origin forwarding preserves Cookie, Origin, Sec-Fetch-*, sets no cache; client IP not spoofable. SP-A2: Argon2id memory and latency on the candidate API host | AD-14, AD-23 | MVP. Blocks auth integration through the CMS origin and hashing parameters | Reopen AD-14 topology; adjust hash parameters or host |
-| SP-A3 AU-1 go/no-go (~12 h) | Against the exact pinned better-auth release (1.7.29, the latest stable 1.7.x frozen at Plan start on 2026-12-06; Owner Decision 2026-12-06): A3-1..A3-3 MFA stamp/context only from trusted hooks, unforgeable, enforced on all endpoints; A3-4 raw DB token cannot authenticate; A3-20 full endpoint-policy enumeration; A3-21 TOTP replay under concurrency; A3-22 concurrent backup-code consumption. Every other SP-A3 check (A3-5..A3-19 and the additions: enrolment token required, 2FA-disable blocked, layered throttling and its negative tests) is epic 7's permanent regression suite (story 7.11), which must pass before epic 7 counts as verified and before any Better Auth version change merges. No security check is removed | AD-14, AD-15 | MVP. Go/no-go blocks auth-sensitive implementation; the regression suite blocks epic 7 verification | A3-1..A3-4 or A3-20 fail → reopen AU-1 (Better Auth); A3-21 fail → R1 or upstream fix; A3-22 fail → reopen backup-code storage; a regression-suite failure reopens the corresponding rule |
+| V2 publish→visible (closed early 2026-12-09, not passed) | Measured p50 136.4 s, p95 158.4 s on the old three-job design; scenarios not run | AD-10, AD-11, AD-12 | Closed | Owner selected the PRD-revision rung; NFR-PUB-1 revised; Simplification 2 |
+| V3 proxy trust + hash cost | Removed 2026-12-09: the CMS is same-origin and hashing uses the framework default; proxy trust is verified on staging in 4.1 and 7.4 | AD-14, AD-23 | — | — |
+| SP-A3 AU-1 go/no-go | **Passed 2026-12-07** on better-auth 1.7.29 (A3-1..A3-4, A3-20..A3-22). The remaining invariants are AD-14's auth integration tests in 7.1 and 7.4, required before any Better Auth version change merges | AD-14, AD-15 | Done | A failing invariant test reopens the corresponding AD-14 rule |
 | SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes. **LOCAL lab result 2026-11-28** (spike 6.8, `85844ac`): initial external JS 135,668 B estimated gzip-6, ≈ 99.5 % framework (approximate); NFR-PERF-1 medians within target on Homepage and Project page. Launch JS budget approved: ≤ 160,835 B offline gzip-6. Not host- or field-verified (AD-17 Results) | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
 | SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
 | Font verdict (6.11) | Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
 | SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor. **Accepted 2026-11-12** (Chromium only): no text loss on load, and stored-schema rules R1–R6 are adopted for 1.6 (AD-18) | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
-| SP-F4 editor PoC | Tiptap ↔ schema round-trip, paste, unsupported nodes, keyboard accessibility, Preview and revision compatibility | AD-18 | Launch | Select another editor; schema unchanged |
-| SP-5 Open Graph images | OG images under static export incl. Ukrainian glyphs | AD-19 | Launch (FR-16) | Pre-generation fallback |
-| SP-6 Preview parity | DOM + visual + functional parity harness runs in CI | AD-13, AD-24 | MVP permanent test | Reopen AD-13 / AD-24 |
+| SP-F4 editor PoC | Removed 2026-12-09: Markdown-subset editing; the round-trip is tested in 14.1 | AD-18 | — | — |
+| SP-5 Open Graph images | Removed as a spike 2026-12-09: build-time OG images with a static fallback in 18.1, Ukrainian glyphs checked there | AD-19 | Launch | Static per-locale OG image |
+| SP-6 Preview parity | A CI test in story 8.8 (DOM equality + one visual snapshot per page type) | AD-13, AD-24 | MVP | Reopen AD-13 / AD-24 |
 | SP-7 locale routing L1 | No flash, Back, no-JS, crawler view. **LOCAL result 2026-11-28** (story 6.6, `87a884d`): the permanent suite passes on 3 engines under local option-B emulation. Not host-verified, and no visual no-flash claim (AD-19 Results) | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
-| SP-M1 upload path | Proxy size/time limits, streaming | AD-16 | Launch | Presigned `incoming/` fallback |
-| SP-M2 processing | Memory/CPU per upload at 40 MP, WebP quality, AVIF affordability | AD-16 | Launch | Lower limits; adjust widths/quality |
-| SP-M3 release size | Release size and file count with realistic media; host upload limits; publish→visible latency impact | AD-16, AD-10 | Launch | Move media to a public media bucket with a separate exposure review |
-| NFR-REL-1 drill | API and DB stopped, restart, cache eviction, API redeploy: published pages load completely throughout; framework caching never counted as evidence | AD-1, AD-12 | MVP: epic 9 staging verification, then a permanent drill before Launch | Reopen AD-1 / AD-12 |
-| MV-5 restore rehearsal | A real backup restored into scratch PostgreSQL, integrity checked; `db_epoch` regenerated, all sessions revoked, `auto_rebuild_enabled` false until the Owner reviews the diff of the restored live set against the deployed site; elapsed time recorded against NFR-REL-3's 24 h target | AD-21 | Before MVP completion | Fix backup/restore before MVP sign-off |
+| SP-M1 upload path | Removed as a spike 2026-12-09: size and streaming limits enforced and tested in 15.1 | AD-16 | Launch | Presigned `incoming/` fallback |
+| SP-M2 processing | Removed as a spike 2026-12-09: memory and quality checked in 15.1 at the upload limit | AD-16 | Launch | Lower limits; adjust widths/quality |
+| SP-M3 release size | Removed as a spike 2026-12-09: release size and upload limits checked in 15.2 | AD-16, AD-10 | Launch | Public media bucket with a separate exposure review |
+| NFR-REL-1 check | With the API stopped, the published site loads completely; framework caching never counted as evidence. Run at M1, M3 and before Launch (`docs/staging-checklist.md`) | AD-1, AD-12 | MVP and Launch | Reopen AD-1 / AD-12 |
+| MV-5 restore rehearsal | A real backup restored into scratch PostgreSQL, integrity checked; the CLI `post-restore` step regenerates `db_epoch`, revokes sessions and raises `content_version`; elapsed time recorded against NFR-REL-3's 24 h target (story 11.7) | AD-21 | Before real content is entered | Fix backup/restore before real content |
 | Launch restore drill | Full DB + masters (object versions) restore, integrity, variants regenerated, site rebuilt after Owner diff review and verified (NFR-REL-4); elapsed time within NFR-REL-3's 24 h target | AD-21, AD-16 | Before Launch | Launch blocked; reopen AD-21 |
+| Removal drill (19.3) | Timeboxed: Access path restriction on stale assets, custom-domain purge and deployment deletion remove a published item and its media from every public URL, on the production-relevant configuration | AD-11, AD-12 | Before any NDA-sensitive content is published | NDA-sensitive content stays unpublished; removal safety not claimed |
 | Launch security gate | Provider-account inventory complete (MFA, offline recovery codes, registrar lock); NFR-SEC-5 OWASP ASVS 5.0 L1 verified | AD-22 | Before Launch | Launch blocked until fixed |
 
 Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); SP-4 (a story mitigation); SP-8; SP-9 (its checklist is in the `site-sync` workflow story, AD-22); SP-F1 (absorbed into V1); SP-A1/SP-A2 (now V3); the separate SP-H1 bake-off (the Owner-approved host decision record stays, V1); SP-M3's dependence on the lane (SP-M3 itself stays a Launch gate, above).
@@ -765,17 +733,17 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 
 | Item | Why it can wait | Revisit when |
 | --- | --- | --- |
-| Hosting providers (static host, API, DB, storage, dump storage, monitor) | Requirements-first (Neon PG 18 support verified 2026-11-06); shortlist A Cloudflare static + Cloud Run + Neon + R2, B Netlify + Render paid + Neon + R2, VPS fallback | V1 (MVP staging); production part at the Launch gate |
-| Host-enforced conditional promotion (strict non-regression) | Not required: the check-to-promotion race is an accepted residual risk (AD-10) | A V1 candidate offers it natively; adopt only as configuration |
-| NFR-PUB-1 final value (OQ-2) | Approved target ~1 min (provisional), pending V2 measurement; OQ-2 unresolved; the PRD expected validation before Architecture finalization, a product reconciliation pending as PRD-H6 | V2. On a miss: caching → PRD revision via PRD-H6 → incremental delivery (AD-10) |
-| Version-skew mitigation (client navigation across a deployment switch) | Former SP-4; handled as a story mitigation | The `site-sync` / static-site stories |
-| Caching the Next.js build cache in CI | May contain content | V2 / the `site-sync` workflow story prove it content-free |
+| Hosting providers (API host, DB, storage, dump storage, monitor) | Static host selected (V1); the rest chosen in story 4.1 from the shortlist | Story 4.1; production uses the same providers |
+| Host-enforced conditional promotion | Not needed: `deploy-site` runs are serialized and the deploy job refuses older versions (AD-10) | Never, unless runs stop being serialized |
+| NFR-PUB-1 final value (OQ-2) | Closed 2026-12-09: non-gating ~5-minute expectation (PRD) | — |
+| Version-skew mitigation (client navigation across a deployment switch) | Full reload on a chunk-load error | Story 9.15 |
+| Caching the Next.js build cache in CI | May contain content | Only if `deploy-site` duration becomes a problem and the cache is proven content-free |
 | JS budget number | Measurement-first. Set 2026-11-28 from SP-F2 LOCAL lab data: Launch-only ≤ 160,835 B offline gzip-6 (AD-17 Results); no CI gate yet | Any Next.js or React upgrade (baseline review); the NFR-CI-2 Launch gate |
-| CSP delivery mechanism | Three options under investigation | V1 |
-| Tiptap lock-in | Candidate only | SP-F4 (Launch) |
-| TOTP replay mechanism (R2 vs R1 vs upstream) | R2 is a verification candidate | SP-A3 A3-21 (A3-6 in the epic 7 regression suite) |
-| Password hashing parameters | Host-dependent | V3 (SP-A2) |
-| Throttling thresholds (per-IP, lockout, alert, recovery) and session limits | Provisional defaults inside the approved layered model (AD-14, D9) | Epic 7 regression suite and Playwright/accessibility verification |
+| CSP delivery mechanism | V1 compared options; option B is the local candidate | Story 9.15 on the real host |
+| WYSIWYG editor | Markdown subset at Launch (AD-18) | After Launch, only on real authoring pain |
+| TOTP replay mechanism | Decided: our (user, time step) claim (AD-14) | — |
+| Password hashing | Decided: Better Auth's default (AD-14) | — |
+| Throttling thresholds | Framework defaults (AD-14) | Real evidence of a problem |
 | WebAuthn / passkeys | Optional phishing-resistant upgrade | After MVP, Launch or later |
 | Error tracking service | Default logs only | After the MVP |
 | i18n library | Requirements small | String volume or ICU message needs grow |
@@ -791,16 +759,23 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 | ESLint vs Biome, formatting | Not architecture-critical | Implementation start |
 | Testcontainers vs CI PostgreSQL service | Both meet real-DB testing | Testing-infrastructure decision |
 | Turborepo | No proven need | Actual CI/build needs |
-| Unpublish/Delete in MVP | Owner capacity decision (PRD §6.1); epic 12 MVP-cuttable, Launch Must | Implementation Planning estimate |
+| Unpublish/Delete | Moved to Launch, before real production publication (Simplification 2) | Story 12.1 |
+| Web credential management (password, TOTP, backup codes in the CMS) | CLI-only is enough for one Owner (AD-14) | After Launch |
+| Idle session timeout and step-up re-authentication | Fixed 12 h sessions; no sensitive web operation left (AD-14) | After Launch, if web credential management arrives |
+| Security alert emails, anomaly detection | Logs only (AD-14) | After Launch |
+| Automatic publication catch-up (scheduled runs, retries) | Status, Rebuild site and GitHub notifications suffice (AD-10, AD-11) | Repeated real misses |
+| Ordinary media deletion, orphan clean-up of `ready` assets | Unreferenced private assets are harmless (AD-16) | After Launch |
+| Slug change with per-item redirects | Slugs frozen (AD-8) | After Launch |
+| Separate Case Study and Public ADR types, global ADR numbering, independently published Experience entries | Project sections and the Profile Singleton cover the public experience (AD-4) | After Launch, only on a real need |
 | Backup retention beyond 30-day baseline | Cost vs recovery needs | V1 pricing |
-| MVP schedule (10–15 h/week, ~2-month target) | Not asserted before estimation; the 2-month target is not guaranteed. Governed by the MVP capacity rule below | Implementation Planning critical-path estimate; simplifications applied only if the estimate demands |
+| Schedule | Estimates are not commitments; roadmap in `simplification-proposal-2026-12-09.md` §5 | Milestone reviews |
 
 ### MVP capacity rule (D2; floors restated 2026-11-07)
 
 Implementation Planning estimates the true critical path; the ~2-month target is not guaranteed. An unrealistic target is reported as a schedule or capacity trade-off, never resolved by reducing mandatory security or reliability.
 
-- **Never silently cut (floors):** mandatory MFA and server-side authorization (AD-14, AD-15); CSRF protection (AD-14); public-only builds and historical deployment protection (AD-12); durable publication: transactional publish, durable catch-up with capped retry and alert, best-effort non-regressing promotion with detection, honest visibility status, verified removal, manual emergency takedown (AD-10, AD-11); public availability independent of the API (NFR-REL-1, AD-1); backups with independent failure alerting (AD-21, AD-22); the MVP backend block on sensitive and Commercial publishing (AD-9).
-- **Approved simplify-first examples,** allowed only while every floor guarantee holds: a conditional PostgreSQL 17 CI job, kept only while PG 17 stays an approved fallback (AD-3, AD-23); reduced but meaningful MVP Preview parity (candidate shape: DOM equality plus one Project visual snapshot, full suite at Launch; AD-13); a timeboxed DB restore rehearsal (MV-5); the PRD capacity rule for Unpublish and Delete (PRD §6.1).
+- **Never silently cut (floors, restated 2026-12-09):** mandatory MFA and server-side authorization (AD-14, AD-15); CSRF protection, session revocation, rate limiting, TOTP replay protection and atomic backup-code consumption (AD-14); public-only builds and historical deployment protection (AD-12); publication: transactional publish, serialized deployments that never let a stale artifact replace a newer release, failures detected and shown (including a failed dispatch) with one-click Rebuild site, visibility confirmed against the deployed version, verified removal and the manual emergency takedown with its drill before NDA-sensitive content (AD-10, AD-11); public availability independent of the API, checked (NFR-REL-1, AD-1); backups with independent failure alerting (AD-21, AD-22); the backend block on sensitive and Commercial publishing until the NDA checklist replaces it (AD-9).
+- **Approved simplifications:** Simplification 2 (2026-12-09) applied the capacity rule; further cuts follow the same rule.
 - **Hosts:** a deployment-isolation or removal requirement is never weakened because a host lacks a capability; such a host fails V1 (AD-12, AD-23).
 
 
@@ -823,6 +798,7 @@ D1–D9 were decided at Finalize from the triage (`reviews/triage.md`); E1–E3 
 | E2 | Approved 2026-11-07 (provisional): rollback window of the current + two previous Live code refs, rebuilt against current Live content; contract support window. **Superseded 2026-11-07** by the Simplification: conventional rollback | AD-24 |
 | UX-H9 / UX-H7 | Approved 2026-11-07: UX-H9 for `working_copy_replaced`; UX-H7 extended to queue, repair, code rollback and uncertain outcomes. **Superseded 2026-11-07:** UX-H9 simplified to one 412 with a reason; UX-H7 replaced by removal states and NDA authorized-vs-visible (Open Handoffs) | AD-5, AD-11 |
 | E3 | Approved 2026-11-07 (strengthened): `lease_epoch`, lane-wide `promotion_fence`, H-FENCE-1, repair supersession. **Superseded 2026-11-07** by the Simplification: best-effort checks + post-promotion detection | AD-10, AD-11, AD-12 |
+| Simplification 2 | **Approved by the Owner 2026-12-09** (`../simplification-proposal-2026-12-09.md`, Owner approval section). D1 publication: one serialized `deploy-site` workflow, status, Rebuild site, no automatic catch-up, NFR-PUB-1 non-gating. D2 auth: CLI-only credential management, one MFA stamp, backup code as an ordinary second factor, fixed 12 h sessions, no step-up or `security_event` table. D3: static CMS served by the API. D4: Project with case-study and ADR sections, Profile Singleton, Markdown subset, no media deletion in v1, flat revision-bound NDA approval, frozen slugs. D5: 27-story backlog and the lighter workflow. Supersedes D8 and parts of D9, the 2026-11-07 publication catch-up design, UX-H2, UX-H6 and PRD-H4 | AD-1, AD-4, AD-7..AD-18, AD-20..AD-24, Conventions, Gates, Deferred |
 | Simplification | **Approved by the Owner 2026-11-07.** Publication = one PostgreSQL transaction + an idempotent `site-sync` rebuild with catch-up; CMS visibility derived from desired vs observed version; the check-to-promotion race is an accepted residual risk and no strict non-regression guarantee is claimed unless the host enforces it (AD-10, AD-11 replaced). Supersedes E1 (generation → `db_epoch` + `edit_version`), E2 (CMS rollback → conventional rollback) and E3 (fencing → best-effort checks + detection). D5 amended (commit-differs notice); D7 simplified; floors restated (public-only builds + historical deployment protection; durable publication). Unpublish = transaction + removal record + external verification; manual emergency takedown. Backups = managed + independent encrypted dump; media object versioning. Gates rewritten (V1–V3, reduced SP-A3) | AD-4, AD-5, AD-7..AD-13, AD-15, AD-16, AD-20..AD-24, Gates, Deferred, Conventions |
 
 ## Open Handoffs
@@ -838,19 +814,19 @@ Finalized PRD and UX documents are never silently rewritten; each handoff lands 
 | PRD-H1 | tracked; in the 2026-11-07 PRD Update | `bmad-prd` Update | Addition: optional Owner-authored Project period; Work index sort with first-publish fallback | Before dependent Project stories; latest Launch | Project period field; Work index ordering | Workstream: Project content model |
 | PRD-H2 | tracked; in the 2026-11-07 PRD Update | `bmad-prd` Update | Clarification: Project Evidence Label Commercial or Personal; Commercial ⇒ NDA-sensitive, flag locked | Before dependent Project stories; latest Launch | Project governance fields; MVP NDA backend block | Workstream: Project governance and NDA |
 | PRD-H3 | tracked; in the 2026-11-07 PRD Update | `bmad-prd` Update | Clarification: MVP slugs generated from English title at first Publish, frozen unless changed via Launch Slug field | MVP | First-Publish slug generation (AD-8) | Milestone: MVP |
-| PRD-H4 | tracked; in the 2026-11-07 PRD Update | `bmad-prd` Update | Addition: Public ADR global number at first Publish, never changed, gaps allowed | Launch | Public ADR numbering and URLs | Workstream: Public ADRs (Launch) |
+| PRD-H4 | superseded 2026-12-09 | — | Global ADR numbering replaced by per-Project numbering (Simplification 2, AD-8) | — | — | — |
 | PRD-H5 | superseded 2026-11-07 | — | Superseded by the PRD-FR37 amendment | — | — | — |
-| PRD-H6 | approved | `bmad-prd` Update | OQ-2 / NFR-PUB-1: the PRD expected validation before Architecture finalization; it stays unresolved pending V2, and the result (or the decision ladder's PRD revision) lands here (D3). Not in the 2026-11-07 Update | MVP, at V2 exit | Publication pipeline finalization | Workstream: NFR-PUB-1 (not other MVP work) |
-| PRD-H7 | approved | `bmad-prd` Update | Sensitive-to-Personal transition vs FR-35: a specific FR-35 amendment for the conservative NDA gate presented for Owner approval of the exact wording; conflict awaiting formal reconciliation (D4). Not in the 2026-11-07 Update | Launch, before NDA review stories | NDA review gate stories | Workstream: NDA review (Launch) |
+| PRD-H6 | landed 2026-12-09 | `bmad-prd` Update | NFR-PUB-1 revised to a non-gating ~5-minute expectation after V2 (decision-ladder rung 2) | — | — | — |
+| PRD-H7 | approved; lands in story 16.1 | Story 16.1 | Sensitive-to-Personal transition vs FR-35: the Owner approves the exact FR-35 wording when the checklist is built | Launch | Story 16.1 | NDA checklist |
 | PRD-H8 | approved; in the 2026-11-07 PRD Update | `bmad-prd` Update | FR-12 no-JS locale behaviour: with JavaScript disabled, a stored Ukrainian preference falls back to English; documented as an approved limitation (PB-12) | MVP | Locale routing (SP-7) | Workstream: locale routing |
 | PRD-H9 | approved; in the 2026-11-07 PRD Update | `bmad-prd` Update | Auth uses Better Auth inside our API rather than a hosted identity provider, with the reasons, conditional on the AU-1 gate (SP-A3 go/no-go) | Before auth-sensitive implementation (MVP) | Auth integration stories | None directly; SP-A3 blocks auth-sensitive implementation |
-| Conditional PRD | tracked | `bmad-prd` Update | NFR-PUB-1 revision (rung 2 of the V2 decision ladder, carried through PRD-H6) | Only if V2 misses the target | Publication pipeline finalization | Workstream: NFR-PUB-1 |
-| UX-H5 | replaced 2026-11-07; in the 2026-11-07 UX Update | `bmad-ux` Update | Visibility states: Live / Published, updating public site / Not confirmed (never shown as failed) / Public site update failed with the reason and Retry now (AD-11). No queue, repair or rollback screens | MVP | Publishing status UI; Overview | Milestone: MVP |
-| UX-H7 | replaced 2026-11-07; in the 2026-11-07 UX Update | `bmad-ux` Update | Removal states: Removal requested — still publicly reachable / Removed — verified (date) / Removal failed — act now, with emergency-takedown guidance (AD-11); NDA authorized vs visible (Launch, AD-9); MVP backend block (409) for sensitive or Commercial content | Removal: when Unpublish ships. NDA: Launch. 409: MVP | Removal status UI; NDA review; Publish error handling | Workstreams at their milestones |
+| Conditional PRD | landed 2026-12-09 (as PRD-H6) | — | — | — | — | — |
+| UX-H5 | replaced 2026-12-09 | EXPERIENCE.md change note | Visibility states per AD-11 (Live / Not yet deployed / Deploying / Deployment failed + Rebuild site / Status unavailable) | MVP | Story 9.12 | — |
+| UX-H7 | replaced 2026-12-09 | EXPERIENCE.md change note | Removal states: Removal verified (date) / Removal failed — act now with the emergency-takedown link (AD-11); MVP backend block (409) for sensitive or Commercial publishing until 16.1 | Launch | Stories 12.1, 16.1 | — |
 | UX-H4 | simplified 2026-11-07; in the 2026-11-07 UX Update | `bmad-ux` Update | Reduced to the removal status on the Unpublish flow (states per UX-H7); no Publishing blocking matrix | Only if Unpublish ships in MVP; otherwise Launch | Unpublish UI | Unpublish workstream at its milestone |
 | UX-H9 | simplified 2026-11-07; in the 2026-11-07 UX Update | `bmad-ux` Update | One 412 with a reason (`saved_elsewhere`, `published`, `discarded`, `unpublished`, `restored`): keep local edits; never auto-retry; explicit Owner choice; reload only without unsaved edits (AD-5) | MVP | Editor Save and conflict handling | Workstream: MVP editor conflict UI |
-| UX-H6 | approved; in the 2026-11-07 UX Update | `bmad-ux` Update | Auth surfaces: TOTP enrolment (bootstrap, enrolment token), backup codes shown only at generation or regeneration, step-up re-authentication, session handling (session list, sign out everywhere), restricted recovery ending in a fresh sign-in, in-place re-authentication dialog (D8); "CMS commit differs from site commit" notice (D5, amended) | MVP | Auth, MFA, recovery, session and re-authentication stories; Preview bar | Workstream: MVP auth UI |
+| UX-H6 | superseded 2026-12-09 | EXPERIENCE.md change note | Auth surfaces reduced to sign-in (password, then TOTP or backup code) and sign-out; enrolment, recovery, step-up, session list and the re-authentication dialog are not built (AD-14) | MVP | Story 8.1 | — |
 | UX-H8 | approved; in the 2026-11-07 UX Update | `bmad-ux` Update | MVP Preview failure states and Save-time format-validation display (D6); Launch media upload progress and failure | Preview failure and format errors: MVP. Media: Launch | Preview; editor Save; media upload | Workstreams: MVP Preview and editor; Launch media |
-| UX-H1 | tracked; in the 2026-11-07 UX Update | `bmad-ux` Update | Publish Review NDA block "These live items become NDA-sensitive" with names and links; eight-item checklist unchanged | Launch | Publish Review NDA block | Workstream: NDA review (Launch) |
-| UX-H2 | tracked; in the 2026-11-07 UX Update | `bmad-ux` Update | Parent selector/correction editable only before first publication | Launch (before dependent stories) | Case Study and Public ADR parent selection | Workstream: Case Study and Public ADR authoring |
+| UX-H1 | simplified 2026-12-09 | Story 16.1 | Publish Review NDA block for the item's own sensitive sections and media; eight-item checklist unchanged | Launch | Story 16.1 | — |
+| UX-H2 | superseded 2026-12-09 | — | No item parents (AD-4) | — | — | — |
 | UX-H3 | tracked; in the 2026-11-07 UX Update | `bmad-ux` Update | Reconcile DESIGN.md ADR-row / evidence-bus visuals with EXPERIENCE.md authored-only evidence rows (the only DESIGN.md visual change) | Launch | Evidence board UI | Workstream: evidence board (Launch) |

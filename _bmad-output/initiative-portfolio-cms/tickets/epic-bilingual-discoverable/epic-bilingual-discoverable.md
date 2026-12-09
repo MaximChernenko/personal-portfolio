@@ -4,7 +4,7 @@ title: "The site is fully bilingual and discoverable"
 parent: initiative-portfolio-cms
 covers: [R5, R15, R16, R17, R18, R19, R42, R43, R62]
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -12,7 +12,7 @@ risk: medium
 
 ## Description
 
-Tier-2 indicators, Translation Status Indicator and the incomplete-Tier-1 warning (added to the Publish Review dialog after epic 16's NDA section), localized metadata and Open Graph images (SP-5), sitemaps, canonical and alternate links, Person JSON-LD through the audited helper, and the Launch Slug change with per-item redirects.
+Localized metadata, canonical and hreflang links, sitemap and robots, Person JSON-LD, build-time Open Graph images with a static fallback; Tier-2 indicators, the Translation Status Indicator and the incomplete-Tier-1 warning. The Slug change is deferred until after Launch (Simplification 2).
 
 ## Outcome
 
@@ -37,4 +37,4 @@ The site is fully bilingual and discoverable.
 - Waits on epic-case-studies-adrs because: all public content types.
 - Waits on epic-nda-publishing because: the Publish Review dialog with its NDA section.
 - Gates: SP-5 (none has run; see architecture Validation Gates).
-- Unknown: Requirements and stories are written when this epic is refined. Every story in this epic carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07); significant or unfamiliar work adds a "can explain it" note (C1, architecture Consistency Conventions).
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.

@@ -2,9 +2,10 @@
 name: Portfolio CMS
 status: final
 created: 2026-11-03
-updated: 2026-11-07
+updated: 2026-12-09
 initiative: portfolio-cms
 sources:
+  - ../simplification-proposal-2026-12-09.md
   - ../architecture-portfolio-cms/.working/simplification-2026-11-07.md
   - ../architecture-portfolio-cms/implementation-readiness.md
   - ../prd-portfolio-cms/prd-portfolio-cms.md
@@ -21,6 +22,16 @@ sources:
 How the public portfolio and its single-user CMS behave. Visual specs live in [DESIGN.md](DESIGN.md); tokens are referenced by path (for example `{colors.data}`, `{typography.body}`, `{spacing.target}`) and resolve to DESIGN.md frontmatter (unprefixed colour roles resolve to the active theme). Requirement IDs (FR-, NFR-, LR-, OQ-) refer to the PRD; this spine cites them instead of restating them. Decision history lives in [`.memlog.md`](.memlog.md).
 
 Visual references: [`mockups/engineered-megastructure-v2.html`](mockups/engineered-megastructure-v2.html) (approved V2 public direction; its Case Study section order is superseded by [Page compositions](#page-compositions)); [`mockups/key-cms-editor.html`](mockups/key-cms-editor.html) (editor, desktop and 360/320); [`mockups/key-cms-publish-review.html`](mockups/key-cms-publish-review.html) (Publish Review dialog and sheet); [`mockups/key-cms-preview.html`](mockups/key-cms-preview.html) (Preview bar, Launch and MVP); [`mockups/key-validation-public.html`](mockups/key-validation-public.html) with measured results in [`mockups/key-validation-public.md`](mockups/key-validation-public.md); [`wireframes/ia-2026-11-03.excalidraw`](wireframes/ia-2026-11-03.excalidraw) (authoritative for the site map only; its header frames are superseded). Known mock deviations are listed in DESIGN → Components. They are references, not production code, and **this spine wins on any conflict with a mock or wireframe.**
+
+### Change note: 2026-12-09, approved by the Owner (Simplification 2)
+
+This note applies the Owner-approved Simplification 2 ([decision record](../simplification-proposal-2026-12-09.md), Owner approval section; architecture AD-4, AD-8, AD-11, AD-13, AD-14). It wins over any older text below; the sections it changes are rewritten or carry a pointer here. The public experience is unchanged: Work index, Project pages, substantial Case Studies, separate Public ADR pages, Profile with Experience and Skills, both Locales, both Themes at Launch, and the approved V2 visual identity.
+
+- **Publication statuses (replaces UX-H5):** Live · Not yet deployed · Deploying · Deployment failed · Status unavailable, with **[Rebuild site]**; no automatic retries, no "Not confirmed" wording, no "Retry now". See [Publication visibility and removal statuses](#publication-visibility-and-removal-statuses).
+- **Removal (replaces UX-H7, Launch):** Removal verified ‹date› or Removal failed — act now, from the removal deployment's outcome; no 30-minute timer.
+- **Authentication (replaces UX-H6):** the CMS has sign-in (password, then an authenticator code or a backup code) and Sign out only. Enrolment, restricted recovery, Account security, session list, step-up, the idle warning and the re-authentication dialog are not built; credentials are managed with the admin command-line tool. Sessions last a fixed 12 hours. When a session expires, the editor keeps the unsaved content and says to sign in again in a new tab, then Save.
+- **Content model (Launch):** the Profile Singleton holds the Homepage fields and Experience entries; Case Studies are sections of their Project shown on the Project page; Public ADRs are sections of their Project with their own pages, numbered per Project. No parent selector, no "parent not live" state, no Case Studies or Public ADRs lists. Rich text is edited as a Markdown subset with Preview.
+- **Removed:** the Preview "CMS code differs" notice (D5); media Delete in v1.
 
 ### Change note: 2026-11-07, approved by the Owner
 
@@ -51,8 +62,8 @@ This Update applies the Owner-approved simplification of 2026-11-07 (section I o
 | Homepage | L0 | Entry, header name | Name, professional title, primary expertise, Experience summary (readout bay), featured content | MVP: simple static Homepage. Launch: full Homepage (FR-1, FR-6) |
 | Work | L1 | Header nav | Single index of Projects, newest first | MVP |
 | Project | L2 | Work row, Homepage featured platform (Launch) | Summary, role, outcomes (MVP); Evidence Label, Case Study and Public ADR links, availability (Launch) | MVP (FR-4 for Projects); Launch additions as tagged |
-| Case Study | L3 | Parent Project | Outcome-first narrative (FR-8), key decisions, evidence | Launch |
-| Public ADR | L3 under a Project, L4 under a Case Study | Decision item ADR port, parent's Related records, sibling nav | Context, Decision, Alternatives considered, Consequences (FR-11) | Launch |
+| Case Study | L2 (sections of the Project page) | Its Project | Outcome-first narrative (FR-8), key decisions, evidence; authored as optional sections of the Project (2026-12-09) | Launch |
+| Public ADR | L3 under its Project | Decision item ADR port, the Project's Related records, sibling nav | Context, Decision, Alternatives considered, Consequences (FR-11); own page, numbered within its Project | Launch |
 | Profile | L1 | Header nav, readout bay "Full profile →" | Complete professional record: all Experience Entries, Skills, Education, contact | Launch |
 | Accessibility statement | — | Footer | FR-43 | Should, Launch |
 | "How this site is built" | — | Footer link | Goes to the Portfolio CMS Case Study | Launch |
@@ -87,20 +98,17 @@ Order is top to bottom. Sections that have no content are omitted with no empty 
 
 | Surface | Reached from | Purpose | Milestone |
 |---|---|---|---|
-| Sign-in: password, then the authenticator code (TOTP) | CMS URL, any CMS URL when signed out | Authenticate in two steps; return to the requested page afterwards | MVP |
-| Two-factor setup (enrolment) | Sign-in, "Set up with an enrolment token" | First setup at bootstrap, or replacement through the break-glass procedure: sign in with a CLI-issued enrolment token, add the authenticator, verify a code, store the backup codes, then sign in again ([Authentication surfaces](#authentication-surfaces)) | MVP |
-| Account recovery (restricted) | Sign-in second step, "Use a backup code" | Re-add the authenticator, store new backup codes, sign out every session, then a fresh sign-in. Never opens the CMS | MVP |
-| Account security | Nav | Session list, Sign out everywhere, Regenerate backup codes (step-up required) | MVP |
-| Overview, "What needs you" | Nav; landing page at Launch | Plain linked lists, not the List table: Public site update failed (with Retry now), removals not yet verified or failed, Pending Changes, Drafts, Translations (missing Tier-1 fields), NDA-Sensitive Content whose visible revision has not passed the checklist (LR-4). No dashboards, charts, metrics or analytics | Launch (MVP lands on Projects) |
-| Homepage, Profile | Nav | Singletons: open straight into the editor. Skills and Education are edited inside the Profile editor (FR-7) | Launch |
-| Experience entries, Projects, Case studies, Public ADRs | Nav | Flat per-type lists with a Parent column; each row opens its editor | Projects MVP; others Launch |
+| Sign-in: password, then the authenticator code (TOTP) or a backup code | CMS URL, any CMS URL when signed out | Authenticate in two steps; return to the requested page afterwards. Credentials are managed with the admin command-line tool, not in the CMS (2026-12-09) | MVP |
+| Overview, "What needs you" | Nav; landing page at Launch | Plain linked lists, not the List table: deployments not started or failed (with Rebuild site), removals that failed, Pending Changes, Drafts, Translations (missing Tier-1 fields), NDA-Sensitive Content whose visible revision has not passed the checklist (LR-4). No dashboards, charts, metrics or analytics | Launch (MVP lands on Projects) |
+| Profile | Nav | Singleton: opens straight into the editor. Homepage fields, Experience entries, Skills and Education are edited inside it (FR-5, FR-7) | Launch |
+| Projects | Nav | List with Content State; each row opens its editor, which includes the optional Case Study and Public ADR sections | MVP (sections at Launch) |
 | Editor (per item) | List row, Overview link, Linked content | Item header + state block, action bar, form sections in public page order, Item actions | MVP for Projects |
 | Preview | Action bar | The last saved version rendered through public components, same tab. Targets: the item's own page; Experience Entries and Profile → Profile page (and the Homepage readout); Homepage → Homepage | MVP Projects; Launch all types |
 | Publish Review | Publish in the action bar | Contextual confirmation dialog | MVP confirmation; Launch adds FR-18 warning, the newly sensitive live items block and NDA-safe Publishing Checklist |
 | Media | Nav | Files, alt text, where each is used | Launch |
 | View public site, Sign out | Nav (Sign out always present) | — | MVP |
 
-Nav order (desktop left column; mobile top bar + Menu): Overview; Homepage, Profile; Experience entries, Projects, Case studies, Public ADRs; Media; View public site; Account security; Sign out. [ASSUMPTION] Account security sits directly before Sign out. Parents and children: a parent editor has a **Linked content** section; a child editor shows the parent's state (FR-11). The sign-in form is built from Field and Button.
+Nav order (desktop left column; mobile top bar + Menu): Overview; Profile; Projects; Media; View public site; Sign out (2026-12-09).
 
 ## Voice and Tone
 
@@ -150,16 +158,15 @@ Rules (FR-34): every Content State, destructive action and warning is explained 
 | Save failure | "Could not save. Your changes are still here." + [Try again] |
 | Publish validation | "Fix N fields before publishing" |
 | Stale-write conflict | Banner naming the reason (saved elsewhere / published / discarded / unpublished / restored from a backup) and when; [Copy my changes] / [Keep my version] / [Load the saved version] (wording per reason in Draft copy) |
-| Idle timeout | [Stay signed in] |
 | Parent not live | "Parent ‹type› is ‹state›. Publish it first." (e.g. "Parent project is a Draft. Publish it first.") |
 | New child | "New case study for this project" |
 | Preview bar | "PREVIEW · Not live · Saved HH:MM" + [Back to editor]; document title "Preview – ‹title›" |
 | Preview with unsaved edits | [Save and preview] / [Cancel] |
 | Publish with unsaved edits | [Save and review publish] / [Cancel] |
 | Preview options, mobile | "View options" |
-| Visibility status labels | "Live" · "Published, updating public site" · "Not confirmed" · "Public site update failed" |
+| Visibility status labels | "Live" · "Deploying" · "Not yet deployed" · "Deployment failed" · "Status unavailable" |
 | Live | "Live · published ‹date time› · View live page" |
-| Public site update failed action | [Retry now] |
+| Deployment not started or failed action | [Rebuild site] |
 | Removal status labels | "Removal requested — still publicly reachable" · "Removed — verified ‹date›" · "Removal failed — act now" |
 | Publish refused | "Not published. Nothing changed and your content is kept." + reason (explanations in Draft copy) |
 | Action bar | Save · Preview · Publish / Publish changes |
@@ -185,7 +192,6 @@ Each string is marked `Draft copy — Owner approval required before Launch`. Pl
 | Expired second-factor code | "This code has expired. Get a new code and try again." | — | Draft copy — Owner approval required before Launch |
 | Throttled sign-in or recovery | "Too many attempts. You can try again after ‹HH:MM›." | — | Draft copy — Owner approval required before Launch |
 | Recovery failure | "Recovery could not be completed. Check your details and try again." | — | Draft copy — Owner approval required before Launch |
-| Idle warning (alertdialog) | Title "You will be signed out soon"; body "You will be signed out at ‹HH:MM› because there has been no activity." + [Stay signed in] | — | Draft copy — Owner approval required before Launch |
 | Saving busy state | "Saving…" | — | Draft copy — Owner approval required before Launch |
 | Save validation summary (nothing saved) | "Not saved. Fix N fields. Your content is kept." | — | Draft copy — Owner approval required before Launch |
 | Overview, nothing needs attention | "Nothing needs you right now." | — | Draft copy — Owner approval required before Launch |
@@ -195,10 +201,10 @@ Each string is marked `Draft copy — Owner approval required before Launch`. Pl
 | Live NDA-Sensitive Content never confirmed (LR-4) | "The publicly visible version has not passed the NDA-safe Publishing Checklist. Publish again to confirm it." | — | Draft copy — Owner approval required before Launch |
 | Publish request busy (confirm button) | "Publishing…" (only while the request runs; never a status after it) | — | Draft copy — Owner approval required before Launch |
 | Published, updating public site | "Your published revision is saved. The public site still shows the previous version until it updates." | — | Draft copy — Owner approval required before Launch |
-| Not confirmed | "Published. The CMS cannot read which version the public site serves right now, so it cannot confirm this is live yet." | — | Draft copy — Owner approval required before Launch |
-| Public site update failed, retries left | "The public site update failed: ‹reason›. The public site still shows the previous version and your published revision is kept. It will retry automatically." + [Retry now] | — | Draft copy — Owner approval required before Launch |
-| Public site update failed, automatic retries stopped | "The public site update failed: ‹reason›. Automatic retries have stopped. The public site still shows the previous version and your published revision is kept." + [Retry now] | — | Draft copy — Owner approval required before Launch |
-| Retry now consequence | "Rebuilds the public site from what is already published. No content is changed or needed." | — | Draft copy — Owner approval required before Launch |
+| Status unavailable | "The CMS cannot check the public site right now." | — | Draft copy — Owner approval required before Launch |
+| Not yet deployed | "Your published revision is saved, but no site deployment has started. The public site still shows the previous version." + [Rebuild site] | — | Draft copy — Owner approval required before Launch |
+| Deployment failed | "The site deployment failed. The public site still shows the previous version and your published revision is kept." + [Rebuild site] | — | Draft copy — Owner approval required before Launch |
+| Rebuild site consequence | "Deploys the public site from what is already published. No content is changed or needed." | — | Draft copy — Owner approval required before Launch |
 | Publish refused: MVP sensitive or Commercial block | "Not published. NDA-sensitive and Commercial content cannot be published in this version of the CMS." | — | Draft copy — Owner approval required before Launch |
 | Publish result unknown (connection lost) | "Could not confirm whether Publish went through. Checking the item's current state…" then the actual state | — | Draft copy — Owner approval required before Launch |
 | Unpublish confirmation consequence | "Its pages are removed from the public site at the next update and checked from outside. Until then they are still publicly reachable." | — | Draft copy — Owner approval required before Launch |
@@ -215,16 +221,13 @@ Each string is marked `Draft copy — Owner approval required before Launch`. Pl
 | Preview code differs | "Preview uses newer or different site code than the public site. Layout or behaviour may differ from the published page." | — | Draft copy — Owner approval required before Launch |
 | Upload progress (Launch) | "Uploading ‹file name› – N%" | — | Draft copy — Owner approval required before Launch |
 | Upload failed (Launch) | "Upload failed: ‹reason›. The file was not added." + [Try again] / [Choose another file] | — | Draft copy — Owner approval required before Launch |
-| Enrolment token sign-in | Field "Enrolment token"; hint "Issued by the setup command. Valid for 15 minutes, once." | — | Draft copy — Owner approval required before Launch |
-| Enrolment token expired or used | "This enrolment token is no longer valid. Issue a new one with the setup command." | — | Draft copy — Owner approval required before Launch |
 | Add authenticator | "Scan the QR code, or enter this setup key in your authenticator app:" + key + [Copy setup key]; then "Enter the 6-digit code from the app" | — | Draft copy — Owner approval required before Launch |
 | Backup codes, shown once | "Store these backup codes somewhere separate from your password manager and phone. Each works once. They will not be shown again." + [Copy codes] / [Download codes] + checkbox "I have stored these codes" + [Continue] | — | Draft copy — Owner approval required before Launch |
 | Setup or recovery complete | "Done. Sign in again with your password and the new authenticator code." | — | Draft copy — Owner approval required before Launch |
 | Recovery entry | "Use a backup code" ; "Recovery replaces your authenticator, issues new backup codes and signs out every session. It does not sign you in." | — | Draft copy — Owner approval required before Launch |
 | Recovery progress | "Step N of 3: ‹Add the new authenticator / Store new backup codes / Sign out every session›" | — | Draft copy — Owner approval required before Launch |
 | Lost password or both factors | "Lost your password or every factor? Use the documented break-glass procedure." | — | Draft copy — Owner approval required before Launch |
-| Step-up dialog | Title "Confirm it's you"; body "‹Action› needs a recent sign-in check." + [Confirm] / [Cancel] | — | Draft copy — Owner approval required before Launch |
-| Re-authentication dialog | Title "Sign in again to continue"; body "Your session ended. Your edits on this page are kept." + [Sign in] | — | Draft copy — Owner approval required before Launch |
+| Session expired banner | "Your session has expired. Your edits on this page are kept. Sign in again in a new tab, then Save." | — | Draft copy — Owner approval required before Launch |
 | Session list | "This session" marker; columns Device and browser, Signed in, Last active | — | Draft copy — Owner approval required before Launch |
 | Sign out everywhere | Button "Sign out everywhere"; consequence "Ends every session, including this one." | — | Draft copy — Owner approval required before Launch |
 | Regenerate backup codes | Button "Regenerate backup codes"; consequence "Your current backup codes stop working." | — | Draft copy — Owner approval required before Launch |
@@ -291,7 +294,7 @@ Behavioural rules. Visual specs are in `DESIGN.md → Components` under the same
 | List table | Per-type lists | Columns: Title (link to editor), State, Parent, Ukrainian (Launch), Last saved. Sorted by last saved first. No filters. Below 720px rows stack as labelled pairs instead of scrolling horizontally. |
 | State chip | Lists, Linked content | Shows the Content State in words, never colour-only, using the exact PRD name; the chip may wrap. A visibility or removal status appears as a second chip next to the Content State, never in its place. [ASSUMPTION] Lists show the second chip for every status except Live and Removed — verified, which appear in the state block only. |
 | State explainer | Above every list | "What the states mean" disclosure listing each Content State, visibility status and removal status with its one-line explanation. |
-| State block | Item header | The single status source for the item: Content State + explanation; the visibility status (Published items) or removal status (Unpublished items) beside it with its explanation; on Live, the live link; on Public site update failed, the reason, the automatic-retry line and [Retry now]; on Removal failed, the link to the emergency takedown procedure; [Discard changes] when Pending Changes exist; and (Launch) the NDA lines: the authorization for the current Published Revision (own or inherited), its public visibility as a separate line, and, with Pending Changes, "Not confirmed yet for your pending changes"; or the LR-4 line. Updated in place, but not itself a live region (see live-region policy). No toasts anywhere. |
+| State block | Item header | The single status source for the item: Content State + explanation; the visibility status (Published items) or removal status (Unpublished items) beside it with its explanation; on Live, the live link; on Not yet deployed or Deployment failed, the explanation and [Rebuild site]; on Removal failed, the link to the emergency takedown procedure; [Discard changes] when Pending Changes exist; and (Launch) the NDA lines: the authorization for the current Published Revision (own or inherited), its public visibility as a separate line, and, with Pending Changes, "Not confirmed yet for your pending changes"; or the LR-4 line. Updated in place, but not itself a live region (see live-region policy). No toasts anywhere. |
 | Action bar | Editor | Region "Editor actions". Save, Preview, Publish / Publish changes. Desktop: top under the header; mobile: bottom. Signal on the current primary only: Save while there are unsaved changes, Publish once saved. With unsaved changes, Publish offers [Save and review publish] / [Cancel] and never publishes unsaved local edits (FR-29). Buttons stay on one row at 320. Sticky only within the sticky-chrome budget; not sticky on touch devices while a text field has focus. Save never publishes. |
 | Field | Editor | Label, "Required"/"Optional", tier tag, hint, input, error, in that order. The input's `aria-describedby` includes requirement and tier ("Required to publish · Translate (Tier-1)") and the error. Native `required` is never used (Save accepts incomplete Drafts); `aria-required="true"` only on publish-required fields. Errors are text, associated and announced (FR-26). Save-time validation has two tiers: a format, size, unsafe-value or disallowed rich-text error, or a missing Case Study Class (FR-9), blocks the Save, so nothing is saved and every local edit stays; a missing required field never blocks Save and is checked at Publish. Rich-text fields: Tab and Shift+Tab always leave the field; the toolbar is a labelled toolbar of named buttons with `aria-pressed`; the editable area carries the same label, description and `lang` as a plain field; authored subheadings map to the level directly below the section heading they render under. |
 | EN/УКР field pair | Localized fields | Side by side from `{spacing.bp-wide}`, stacked below; chosen over tabs so missing translations stay visible. `lang="uk"` goes on the Ukrainian input and the "УКР" token only, never on a wrapper that also holds English UI text. |
@@ -300,20 +303,15 @@ Behavioural rules. Visual specs are in `DESIGN.md → Components` under the same
 | Employer Disclosure field | Experience Entry editor (Launch) | Radio group Named / Anonymized (FR-5). When Anonymized, a neutral descriptor is required, with a one-line consequence. Separate from the NDA-Sensitive Content checkbox. |
 | Media field | Editor (Launch) | Explicit choice: meaningful (alt text per locale, required to publish) or decorative (FR-33). Illustrative Evidence Label option for diagrams. Rejected uploads name allowed types and size (provisional limits from Architecture: JPEG, PNG or WebP, up to 10 MB and 40 megapixels). While uploading: a native progress bar labelled with the file name plus the percentage as text; the start, completion and failure are announced through the polite status region, never every percentage step. A failed upload says why, states the file was not added and offers [Try again] / [Choose another file]; focus moves to the failure message. The Media list shows where each file is used; Delete is blocked while referenced. |
 | Linked content | Parent editors (Launch) | Children with state and link; "New case study for this project". |
-| Parent selector | Case Study and Public ADR editors (Launch) | A labelled select of eligible parents (Projects for a Case Study; Projects and Case Studies for a Public ADR), editable only while the item has never been published; the change is saved with Save and follows the normal validation and conflict rules. Its hint states that the parent decides the item's address and NDA inheritance. After the first Publish it becomes status text with a link to the parent: "Parent: ‹title› — fixed after first publication", never a disabled control. |
 | Item actions | End of editor | Unpublish and Delete as neutral buttons, each with a one-line consequence, separate from authoring actions; error style only on the dialog's confirm button. Unavailable actions use `aria-disabled="true"`, stay focusable and are linked to their reason with `aria-describedby`. Not shown for Singletons. |
 | Error summary | Top of editor after a failed Save or Publish validation | "Fix N fields before publishing" (Publish) or the Save summary (Draft copy) when more than one field fails; a single Save error shows on its field only. Focus moves to the summary. Each link moves focus into its input (not only the scroll position) and scrolls so label and error clear the sticky bars. Re-rendered on each attempt; removed once nothing is left to fix. The missing-Case-Study-Class Save block uses the same pattern. |
 | Banner | Editor | In-page, persistent until resolved: stale-write conflict (see [Stale-write conflict](#stale-write-conflict)), parent not live ("Parent ‹type› is ‹state›. Publish it first."). Never auto-dismisses. Banners that appear without user action are announced; banners present at page load are not. Session expiry is a dialog, not a banner. |
-| Dialog | Confirmations, leave warning, blocked operations, idle warning, re-authentication, step-up | See [Dialogs](#interaction-primitives). Title names action + item; plain consequence text referenced by `aria-describedby`. |
+| Dialog | Confirmations, leave warning, blocked operations | See [Dialogs](#interaction-primitives). Title names action + item; plain consequence text referenced by `aria-describedby`. |
 | Publish Review | Publish | One contextual dialog (full-screen sheet on mobile; scrollable) showing only applicable sections, in order: what will happen (for a Commercial Case Study, including the Commercial statement as it will appear); Ukrainian incomplete warning naming missing fields (FR-18); "These live items become NDA-sensitive" (Launch, below); NDA-safe Publishing Checklist (FR-36). Confirm button: "Publish project" / "Publish changes", or "Publish with English fallback" when FR-18 applies. While the synchronous request runs, the confirm button reads "Publishing…" and is `aria-disabled`; the dialog then closes on success, or stays open with the refusal reason on a refusal. Cancel changes nothing. Built as one shell from the MVP so Launch adds sections without rework. |
 | Newly sensitive live items | Publish Review of a parent whose Publish makes live descendants newly NDA-sensitive (Launch) | Section headed "These live items become NDA-sensitive", placed before the checklist: a list naming each affected live item (type, title, state) as a link to its editor. [ASSUMPTION] Following a link leaves the review, which cancels it; nothing is recorded. The eight-item checklist is unchanged; one explicit review covers the parent's revision and each listed live revision, and each gets its own authorization (own or inherited). No item is republished by this. |
 | NDA checklist | Publish Review for NDA-Sensitive Content (Launch) | Fieldset with the 8 FR-36 items verbatim as 8 separate checkboxes, unchecked at the start of every review, no "Check all", bound to the exact Published Revision and checklist version it authorizes. Full-row targets ≥ `{spacing.target}`. "N of 8 confirmed" is the fieldset's only live text (polite, one short phrase per toggle). On an incomplete attempt every unconfirmed box gets `aria-invalid="true"` and `aria-describedby` pointing at the "Confirm all 8 items – N left" message, which exists in the DOM before it is filled. Confirmations made during the same open review survive an incomplete attempt. Never forced into a non-scrolling dialog. States that it does not replace PM/employer approval or legal obligations. |
 | Preview bar | Top of Preview | In normal page flow above the public header, pushing the page down, never overlaying it; at 360 a status line, then a control row. Always CMS Dark tokens, whatever theme is previewed. [Back to editor]. Launch: Theme and Language toggle groups with `aria-pressed` (mobile: under "View options"). The document title keeps the "Preview –" prefix as the persistent marker. Links leaving the item go to live public pages, without the bar. **Code-version notice (D5):** when the CMS build commit differs from the public site's commit, the bar adds a text line "Preview uses newer or different site code than the public site…" (Draft copy), present at page load and not announced; no parity claim is made across versions. [ASSUMPTION] When the public site's commit cannot be read, the bar shows no notice and makes no parity claim. **Failure (UX-H8):** if the page cannot be rendered, the bar stays, its status reads "PREVIEW · Not live · Could not render", and the page area shows only the failure message with its reason, [Try again] and [Back to editor]; never a partial or broken render. Focus moves to the failure message heading. |
-| Re-authentication dialog | Any CMS page when the session has expired (FR-27, D8) | In place over the current page: modal, username kept, password then authenticator code in the same dialog; initial focus on the dialog title. Editor content and unsaved edits stay in the page behind it. On success the dialog closes, focus (and where practical the caret) returns to where it was, and an interrupted Save is retried once only now that a full Owner session exists; it can still meet a [stale-write conflict](#stale-write-conflict). A backup code is not accepted here: "Use a backup code" explains that recovery does not restore this session and offers [Copy my changes] before leaving for recovery. |
-| Step-up dialog | Before a sensitive operation, when the last sign-in check is older than the recent-authentication window (10 min, provisional) | Modal over the page, naming the operation it unlocks. Factors per the Architecture policy. On success it returns to the operation's own confirmation; nothing runs until the Owner confirms it. Cancel returns focus to the trigger and changes nothing. Which operations need step-up is Architecture's list; regenerating backup codes is one. |
 | Session list | Account security (MVP) | Table of active sessions: device and browser, signed in, last active, "This session" marker in text. [Sign out everywhere] ends every session, including this one, after a labelled confirmation, and lands on sign-in. |
-| Backup codes panel | Enrolment, recovery, Account security (MVP) | Codes are shown only at generation or regeneration, as selectable text in a list, with [Copy codes] and [Download codes]; there is no later view. Leaving requires the checkbox "I have stored these codes"; until it is checked, [Continue] is `aria-disabled` with the reason linked. Regenerating from Account security needs step-up and a confirmation stating that the current codes stop working. |
-| Authenticator setup | Enrolment, recovery (MVP) | QR code always paired with the setup key as copyable text ([Copy setup key]); never QR-only. Then a single one-time-code input (`autocomplete="one-time-code"`, paste accepted) to verify. A wrong or expired code says so in text and keeps the setup key on screen. |
 
 ## State Patterns
 
@@ -357,33 +355,36 @@ Unpublished exists only where Unpublish ships (MVP-cuttable; Launch Must). Trans
 
 ### Publication visibility and removal statuses
 
-Statuses, **not** Content States, derived from what the public site actually serves; nothing here is a queue or an operation to manage. Each is shown next to the Content State, never instead of it, always as words (never colour alone).
+Statuses, **not** Content States, derived from the version the public site actually serves plus the deployment's progress (architecture AD-11, rewritten 2026-12-09); nothing here is a queue or an operation to manage. Each is shown next to the Content State, never instead of it, always as words (never colour alone).
 
 **Publication visibility** (Published and Published with Pending Changes items; it describes the published revision, never the Pending Changes):
 
 | Status | Shown when | Explanation (Draft copy) | Actions | Announced |
 |---|---|---|---|---|
-| Published, updating public site | Right after a successful Publish, until the public site serves this version | "Your published revision is saved. The public site still shows the previous version until it updates." | none needed | Polite, when it appears after Publish |
-| Live | The public site serves this version or a later one | "Live · published ‹date time› · View live page" (link to the live page) | View live page | Polite ("Live"), when it changes while the item is open |
-| Not confirmed | The CMS cannot read which version the public site serves | "Published. The CMS cannot read which version the public site serves right now, so it cannot confirm this is live yet." Never shown as failed, never as Live | none | Polite |
-| Public site update failed | The update for this version failed | Reason, "The public site still shows the previous version and your published revision is kept", plus whether automatic retries continue or have stopped | [Retry now]: rebuilds the public site from what is already published; needs no content and no new NDA confirmation; safe to press again | Polite, with the reason |
+| Deploying | A site deployment started after this Publish is queued or running | "Your published revision is saved. The public site still shows the previous version until the deployment finishes." | none needed | Polite, when it appears after an action |
+| Live | The public site serves this version or a later one | "Live · published ‹date time› · View live page" | View live page | Polite ("Live"), when it changes while the item is open |
+| Not yet deployed | The public site serves an older version and no deployment started after this Publish (the request to start one failed or was never made) | "Your published revision is saved, but no site deployment has started. The public site still shows the previous version." | [Rebuild site] | Polite |
+| Deployment failed | The deployment started after this Publish failed | "The site deployment failed. The public site still shows the previous version and your published revision is kept." + link to the failed run | [Rebuild site] | Assertive |
+| Status unavailable | Neither the public site's version nor the deployment status can be read | "The CMS cannot check the public site right now." Never shown as failed, never as Live | none | Polite |
 
-**Removal** (Unpublished items, when Unpublish ships):
+[Rebuild site] deploys the current published content of the whole site and changes no content; it never needs content to be re-entered.
+
+**Removal** (Unpublished items, Launch):
 
 | Status | Shown when | Explanation (Draft copy) | Actions | Announced |
 |---|---|---|---|---|
-| Removal requested — still publicly reachable | Right after Unpublish, until removal is verified from outside | "Its pages are still publicly reachable until the public site update removes them and the removal is verified." | none needed | Polite |
-| Removed — verified ‹date› | Every public address (both locales, old slugs) returns not-found from outside and historical deployment URLs are protected | "Every public address of this item returns not-found, checked from outside on ‹date time›." | none | Polite |
-| Removal failed — act now | Removal not verified within 30 minutes (an external alert is raised at the same time) | "Its pages may still be publicly reachable. Follow the emergency takedown procedure now." | Link to the documented emergency takedown procedure | Assertive (`role="alert"`) when it appears while the item is open; present at page load, it is not announced but sits first in the state block |
+| Removal in progress — still publicly reachable | Right after Unpublish, until the removal deployment finishes | "Its pages are still publicly reachable until the removal deployment finishes and is verified." | none needed | Polite |
+| Removed — verified ‹date› | The removal deployment checked from outside that every public address (both locales, ADR pages, media only it used) returns not-found | "Every public address of this item returns not-found, checked from outside on ‹date time›." | none | Polite |
+| Removal failed — act now | The removal deployment failed or its check found a reachable address | "Its pages may still be publicly reachable. Follow the emergency takedown procedure now." | Link to the emergency takedown procedure; [Rebuild site] | Assertive |
 
 Rules:
-- **No success before Live.** A successful Publish shows "Published, updating public site", never "Live" or a success message, until the public site serves the version (FR-29).
-- **Honest uncertainty.** An unreadable public site gives "Not confirmed", never "failed" and never "Live". "Removal requested" never claims the pages are gone.
-- **Status changes are announced, never move focus.** A status that changes without user action is announced through the editor's polite status region (assertive only for Removal failed) and updates the state block in place; focus stays where it is.
-- **After an Owner action, focus moves to the state block:** after Publish, Unpublish or Retry now, focus moves to the state block's status text (`tabindex="-1"`), since the triggering control may disappear.
-- **Where shown:** state block (full text and actions), lists (second chip), Overview (Launch: failed updates and removals not yet verified or failed, each linked, Retry now beside a failed update).
+- **No success before Live.** A successful Publish never shows "Live" or a success message until the public site serves the version (FR-29).
+- **Honest uncertainty.** "Status unavailable" is never "failed" and never "Live". "Removal in progress" never claims the pages are gone.
+- **Status changes are announced, never move focus.** A status that changes without user action is announced through the editor's status region (assertive only for failures) and updates the state block in place.
+- **After an Owner action, focus moves to the state block:** after Publish, Unpublish or Rebuild site, focus moves to the state block's status text (`tabindex="-1"`).
+- **Where shown:** state block (full text and actions), lists (second chip), Overview (Launch: deployments not started or failed and failed removals, each linked).
 
-Transitions: Publish and Unpublish are synchronous (one request, one result). Retry now and automatic rebuilds act on the whole public site and change no content.
+Transitions: Publish and Unpublish are synchronous (one request, one result). Rebuild site acts on the whole public site and changes no content.
 
 #### State × action matrix
 
@@ -392,17 +393,17 @@ Transitions: Publish and Unpublish are synchronous (one request, one result). Re
 | State | Save | Preview | Publish | Discard | Unpublish | Delete |
 |---|---|---|---|---|---|---|
 | Draft | ✓ | ✓ | ✓ "Publish" | — | — | ✓ (confirmed; blocked while linked, Launch) |
-| Published | ✓ (creates Pending Changes) | ✗ already published; View live page (once Live) | ✗ nothing to publish | — | ✓ (confirmed; blocked by Published Dependants or references, Launch) | ✗ "To delete, unpublish first." |
+| Published | ✓ (creates Pending Changes) | ✗ already published; View live page (once Live) | ✗ nothing to publish | — | ✓ (confirmed; blocked by references, Launch) | ✗ "To delete, unpublish first." |
 | Published with Pending Changes | ✓ | ✓ | ✓ "Publish changes" | ✓ in the state block (confirmed) | ✓ (Pending Changes become the current content) | ✗ "To delete, unpublish first." |
 | Unpublished | ✓ (updates directly) | ✓ | ✓ (reuses its URLs, FR-4) | — | — | ✓ (confirmed; blocked while linked, Launch) |
 | Any visibility or removal status | as its Content State | as its Content State | as its Content State (Publish is synchronous; nothing is in flight) | as its Content State | as its Content State | as its Content State |
 | Singleton (any state) | as its Content State | as its Content State | as its Content State | as its Content State | — | — |
 
-No action is blocked by a visibility or removal status: Save, Preview, Publish and Discard stay available while the public site updates or a removal is pending. [Retry now] lives in the state block, not the action bar.
+No action is blocked by a visibility or removal status: Save, Preview, Publish and Discard stay available while the public site updates or a removal is pending. [Rebuild site] lives in the state block, not the action bar.
 
 Any state with unsaved editor changes: Preview offers [Save and preview] / [Cancel]; Publish offers [Save and review publish] / [Cancel].
 
-**Publish gate order:** (1) unsaved changes → the Save offer above; (2) validation: required English fields and formats (FR-26) → error summary, nothing opens; (3) parent live (FR-11) → banner, Publish unavailable; (4) Publish Review with only its applicable sections; (5) one synchronous Publish request. Its result is one of: **published** (Content State updates, "Published, updating public site", focus to the state block); **refused** with nothing changed and content kept: readiness errors → error summary, the MVP sensitive/Commercial block → refusal message in the Publish Review, a stale write → [stale-write conflict](#stale-write-conflict); or **unknown** after a lost connection: the editor re-reads the item (there are no unsaved edits at this point) and shows its actual state, never a guessed success or failure ([ASSUMPTION] re-read behaviour). Every Publish of NDA-Sensitive Content, including a republish from Unpublished, starts a fresh, unchecked checklist (FR-37); Retry now and automatic rebuilds of the same revision never ask for it again.
+**Publish gate order:** (1) unsaved changes → the Save offer above; (2) validation: required English fields and formats (FR-26) → error summary, nothing opens; (3) Publish Review with only its applicable sections; (4) one synchronous Publish request. Its result is one of: **published** (Content State updates, the publication status shows, focus to the state block); **refused** with nothing changed and content kept: readiness errors → error summary, the MVP sensitive/Commercial block → refusal message in the Publish Review, a stale write → [stale-write conflict](#stale-write-conflict); or **unknown** after a lost connection: the editor re-reads the item (there are no unsaved edits at this point) and shows its actual state, never a guessed success or failure ([ASSUMPTION] re-read behaviour). Every Publish of NDA-Sensitive Content, including a republish from Unpublished, starts a fresh, unchecked checklist (FR-37); Rebuild site never asks for it again for the same revision.
 
 ### Stale-write conflict
 
@@ -418,17 +419,13 @@ One conflict pattern for every rejected write (Save, Publish, Discard, Unpublish
 
 ### Authentication surfaces
 
-MVP (FR-20 to FR-23, FR-27). Method fixed by Architecture: password, then a 6-digit authenticator code (TOTP); backup codes for recovery. Components: Authenticator setup, Backup codes panel, Session list, Step-up dialog, Re-authentication dialog.
+MVP (FR-20 to FR-23, FR-27), rewritten 2026-12-09 (architecture AD-14). Method: password, then a 6-digit authenticator code (TOTP) or a single-use backup code. Setting up the authenticator, rotating backup codes, resetting the password and signing out every session are done with the admin command-line tool, outside the CMS.
 
 | Flow | Steps | Ends in |
 |---|---|---|
-| Two-factor setup (bootstrap or break-glass) | Sign in with username, password and the CLI-issued enrolment token → add the authenticator (QR + copyable setup key) → verify a code → backup codes shown once, "I have stored these codes" | A fresh sign-in with password + code. Setup never opens the CMS by itself |
-| Restricted recovery | "Use a backup code" at the second step → Step 1 of 3 add the new authenticator → Step 2 store the new backup codes (old ones stop working) → Step 3 every session signed out | A fresh sign-in with password + the new code. Recovery never restores ordinary access or the previous page |
-| Step-up | A sensitive operation older than the recent-authentication window opens the Step-up dialog | Back to that operation's confirmation; nothing runs until confirmed |
-| Sessions | Account security lists sessions; Sign out everywhere (confirmed) | Sign-in |
-| Re-authentication | Session expired on any page → dialog in place, page and edits kept | The same page, focus restored; an interrupted Save retried once |
-
-Backup codes are never viewable after they are first shown. Lost password or every factor: the documented break-glass procedure, outside the CMS.
+| Sign-in | Username and password → authenticator code, or "Use a backup code" → backup code | The requested page; a backup code gives an ordinary session |
+| Sign out | Nav "Sign out" | Sign-in |
+| Session expired | Any request after the fixed 12-hour lifetime → a persistent banner "Your session has expired. Sign in again in a new tab, then Save." The page and its unsaved edits stay | After signing in, [Save] sends the interrupted Save with its original version |
 
 ### CMS
 
@@ -437,13 +434,9 @@ Backup codes are never viewable after they are first shown. Lost password or eve
 | Sign-in | Failure (any credential or factor) | One generic message that never reveals which factor or credential was wrong (FR-20). The username is kept. |
 | Sign-in | Second factor: code expired | Says so in text (Draft copy); no time limit beyond the code's own validity. |
 | Sign-in | Throttled or temporarily blocked (FR-21) | Says when the Owner can try again, without revealing which factor was wrong. Thresholds: OQ-4. |
-| Sign-in | Recovery (FR-23) | Restricted: "Use a backup code" at the second step starts recovery, never ordinary access. Three steps, each announced as "Step N of 3" with focus on the step heading: add the new authenticator, store the new backup codes, sign out every session. It ends on "Done. Sign in again…" and a fresh sign-in with password and the new code; it never returns to the requested page directly. Failures stay generic. Lost password or every factor: the documented break-glass procedure (pointer text only). |
-| Sign-in | Enrolment token (bootstrap or break-glass) | "Set up with an enrolment token": username, password and the single-use token (paste accepted). A password alone never opens setup. Then authenticator setup, backup codes shown once, and a fresh sign-in. An expired or used token says so (Draft copy) without revealing anything else. |
-| Account security | Sessions, backup codes | Session list with "This session"; Sign out everywhere (confirmed, lands on sign-in); Regenerate backup codes (step-up, confirmation, codes shown once). |
-| Any CMS page | Step-up needed | Step-up dialog naming the operation; on success back to that operation's confirmation; Cancel changes nothing and returns focus to the trigger. |
+| Sign-in | Backup code (FR-23) | "Use a backup code" at the second step: one input for the code; a used or wrong code gets the generic failure message. A backup code gives an ordinary session. |
 | Sign-in | Signed-out request to a CMS page | After sign-in, return to the requested page. |
-| Session | Idle warning | `alertdialog` opened at least 2 minutes before idle expiry (20 seconds is the hard floor), with [Stay signed in]. The remaining time is plain text, not live (or updated at most once a minute). On [Stay signed in], focus and, where practical, the caret return to where they were. Timing: OQ-4. |
-| Session | Expired | In-place re-authentication dialog (FR-27, D8) that takes focus; never silent. The page and its unsaved edits stay behind it while the browser context exists; no redirect. Username kept; password and authenticator code required. On success focus returns to where it was and an interrupted Save is retried once (it may meet a stale-write conflict). No guarantee only for an Owner-caused reload, a closed tab, a crash or a device failure. |
+| Session | Expired | Persistent `error` banner, announced: "Your session has expired. Sign in again in a new tab, then Save." The page and its unsaved edits stay while the browser context exists; no redirect. After sign-in, Save sends the interrupted Save with its original version; a stale version shows the conflict banner (FR-27). |
 | Overview | Nothing needs attention | [ASSUMPTION] Each empty section is omitted and one line says nothing needs you (Draft copy). |
 | List | Empty | [ASSUMPTION] One line naming the type and a "New ‹type›" action (Draft copy). |
 | Editor | New / Draft | State block: Draft + explanation. |
@@ -454,24 +447,21 @@ Backup codes are never viewable after they are first shown. Lost password or eve
 | Editor | Save validation failed (FR-26) | The Save is refused and nothing is saved; content is always kept. Format, size, unsafe-value and disallowed rich-text errors (URL, Slug and similar) show on their fields; with more than one, the error summary "Not saved. Fix N fields. Your content is kept." takes focus. The Save status keeps "Unsaved changes". A missing Case Study Class blocks Save with the same pattern. Missing required fields never block Save; incomplete Drafts still save. |
 | Editor | Stale-write conflict (412) | See [Stale-write conflict](#stale-write-conflict): reason, local edits kept, no automatic retry, Copy my changes, explicit choice; silent reload only without unsaved edits. |
 | Editor | Publish validation failed | Error summary, focus moves to it, errors associated with fields. Missing required English fields always block (FR-26). |
-| Editor | Parent not live (child item) | Banner "Parent ‹type› is ‹state›. Publish it first."; Publish unavailable with that reason (FR-11). |
-| Editor | Published, updating public site → Live | After a successful Publish the state block shows the new Content State and "Published, updating public site"; it moves to Live only when the public site serves the version, with a link to the live page (FR-29). Target ≤ 1 minute (NFR-PUB-1, provisional). Status changes are announced politely and never move focus. |
-| Editor | Not confirmed | The public site's version cannot be read: "Not confirmed" with its explanation; never failed, never Live. |
-| Editor, list, Overview | Public site update failed | Shown next to the Content State on all three (Overview at Launch) until the public site serves the version: reason, the public site keeps the previous version, the published revision is kept, whether automatic retries continue, and [Retry now]. Retry now needs no content input and no new NDA confirmation; afterwards the status returns to "Published, updating public site" and focus moves to the state block. |
+| Editor | Deploying → Live | After a successful Publish the state block shows the new Content State and the publication status; it moves to Live only when the public site serves the version, with a link to the live page (FR-29). |
+| Editor | Not yet deployed / Status unavailable | Per [Publication visibility and removal statuses](#publication-visibility-and-removal-statuses); Not yet deployed offers [Rebuild site]. |
+| Editor, list, Overview | Deployment failed | Shown next to the Content State on all three (Overview at Launch) until the public site serves the version: the failed run, the previous version still served, the published revision kept, [Rebuild site]. |
 | Editor | Publish refused | Nothing changed, content kept. Readiness errors → error summary; MVP sensitive/Commercial block → refusal message in the Publish Review; stale write → conflict banner; lost connection → the item is re-read and its actual state shown. |
 | Editor | Pending Changes | Explanation + [Discard changes] in the state block; Publish changes in the action bar. |
 | Editor | Live NDA-Sensitive Content never confirmed (LR-4, Launch) | State-block line (Draft copy) and an Overview listing; publishing again runs the checklist. |
-| Editor | Unpublish/Delete blocked (Launch) | Info dialog naming each Published Dependant or referencing item with [Open]; "Nothing was changed"; never cascades (FR-31, FR-32). |
-| Editor | Unpublished: removal statuses | Removal requested — still publicly reachable → Removed — verified ‹date›, or Removal failed — act now after 30 minutes with the emergency takedown link; announced per the status rules; Save, Preview and Publish stay available. |
-| Editor | Parent selector (Case Study, Public ADR; Launch) | Editable only before the first Publish; afterwards status text "Parent: ‹title› — fixed after first publication" with a link. |
+| Editor | Unpublish/Delete blocked (Launch) | Info dialog naming each referencing item with [Open]; "Nothing was changed"; never cascades (FR-31, FR-32). |
+| Editor | Unpublished: removal statuses | Removal in progress → Removed — verified ‹date›, or Removal failed — act now with the emergency takedown link; announced per the status rules; Save, Preview and Publish stay available. |
 | Preview | Unsaved edits | [Save and preview] / [Cancel]; Preview never shows unsaved local edits. |
 | Preview | Fails to render (UX-H8) | Preview bar stays with "PREVIEW · Not live · Could not render"; the page area shows only the failure message with its reason, [Try again] and [Back to editor]; focus moves to the message heading. Saved content is unchanged; nothing partial is shown. |
-| Preview | CMS code differs from the public site's code (D5) | Notice line in the Preview bar (Draft copy), present at load, not announced; no cross-version parity claim. |
 | Publish Review | Incomplete checklist | Activating Publish is a validation attempt, not a request: nothing is sent and no status changes; "Confirm all 8 items – N left"; focus moves to the first unconfirmed item. |
 | Publish Review | Cancel | Nothing changes, nothing is recorded (FR-18, FR-36). |
 | Publish Review | Publish refused after confirmation | Nothing is recorded; the next attempt starts with an unchecked checklist (FR-37). |
-| Publish Review | Public site update fails after a successful Publish (Launch NDA) | The authorization stays bound to that revision and checklist version; "Not publicly visible yet" stays until the revision is visible; Retry now needs no new confirmation. A revision that never became visible is never reported as publicly visible or as published evidence. |
-| Media | Rejected upload / Delete while referenced | Message naming allowed types and size; Delete blocked with the referencing items listed. |
+| Publish Review | Deployment fails after a successful Publish (Launch NDA) | The authorization stays bound to that revision and checklist version; [Rebuild site] needs no new confirmation (FR-37). |
+| Media | Rejected upload | Message naming allowed types and size. There is no media Delete in v1 (2026-12-09). |
 | Media | Uploading / upload failed (Launch, UX-H8) | Progress bar with file name and percentage as text; start, completion and failure announced politely. Failure: reason, "The file was not added.", [Try again] / [Choose another file]; focus to the failure message. |
 
 ## Interaction Primitives
@@ -479,8 +469,8 @@ Backup codes are never viewable after they are first shown. Lost password or eve
 - **Keyboard first-class:** every control is reachable and operable by keyboard in reading order. Nothing depends on hover; touch and keyboard get the same functions.
 - **Focus and sticky chrome:** focus is always visible (`{colors.focus}` ring) and never obscured (2.4.11). All sticky or fixed chrome together (header, compact header, action bar, Preview bar) never prevents reading or interacting with content at 320px, at 400% zoom or with the on-screen keyboard; 25% of the viewport height is the practical budget. When the height is insufficient, sticky is disabled and the controls sit in normal document flow (the action bar above and below the form). The action bar keeps one row of buttons at 320 (a label may wrap inside its button) and is not sticky on touch devices while a text field has focus. The Preview bar is in normal flow. Focus and scroll offsets come from the rendered dimensions, never from token heights; no brittle fixed-height assumptions under zoom or text spacing.
 - **Disclosures** (Contact, Menu, State explainer, View options): a button with `aria-expanded`. Non-modal overlay disclosures (Contact, Menu, View options) close when focus moves outside the trigger/panel group or on an outside click; Escape closes them from anywhere; focus returns to the trigger only when focus was inside the disclosure. In DOM order the panel follows its trigger. Focused controls are never obscured by an open panel.
-- **Dialogs** (CMS only): modal, focus trapped, background `inert`, Escape cancels. Content-first dialogs (Publish Review, blocked-operation, idle warning, re-authentication, step-up) put initial focus on the dialog title (`tabindex="-1"`); short destructive confirmations put it on Cancel. Height is capped to the available viewport with a scrolling content area. Mobile sheets offer an accessible Cancel near the top and at the bottom; there is no close icon. On cancel, focus returns to the trigger. After a successful action, focus moves to the resulting state block or another logical surviving element (list heading after Delete, state block after Discard or Publish), never to a removed element. One dialog at a time. [ASSUMPTION] No dialog opens on top of another; a confirmation inside Publish Review is its final button, not a second dialog.
-- **Live regions:** each editor has one polite status region, present at page load, announcing short deltas only ("Saved 14:32", "Published, updating public site", "Live", "Not confirmed", "Public site update failed: ‹reason›", "Removal requested", "Removed — verified", "Your changes are copied", upload start, completion and failure). The state block is updated but is not a live region. "Unsaved changes" is announced at most once per dirty cycle. Save failure and "Removal failed — act now" use `role="alert"`; session expiry, step-up and the stale-write conflict use a dialog or banner that takes focus. Status changes that arrive without user action never move focus.
+- **Dialogs** (CMS only): modal, focus trapped, background `inert`, Escape cancels. Content-first dialogs (Publish Review, blocked-operation) put initial focus on the dialog title (`tabindex="-1"`); short destructive confirmations put it on Cancel. Height is capped to the available viewport with a scrolling content area. Mobile sheets offer an accessible Cancel near the top and at the bottom; there is no close icon. On cancel, focus returns to the trigger. After a successful action, focus moves to the resulting state block or another logical surviving element (list heading after Delete, state block after Discard or Publish), never to a removed element. One dialog at a time. [ASSUMPTION] No dialog opens on top of another; a confirmation inside Publish Review is its final button, not a second dialog.
+- **Live regions:** each editor has one polite status region, present at page load, announcing short deltas only ("Saved 14:32", "Deploying", "Live", "Not yet deployed", "Deployment failed", "Removal in progress", "Removed — verified", "Your changes are copied", upload start, completion and failure). The state block is updated but is not a live region. "Unsaved changes" is announced at most once per dirty cycle. Save failure, "Deployment failed" and "Removal failed — act now" use `role="alert"`; session expiry and the stale-write conflict use a banner that takes focus. Status changes that arrive without user action never move focus.
 - **Unavailable controls:** `aria-disabled="true"`, still focusable, with the reason linked by `aria-describedby` and visible. Locked values are status text, not disabled inputs.
 - **Links:** same tab everywhere, including external evidence links. Real links for navigation, buttons for actions. Links in text are underlined.
 - **CMS feedback:** persistent and in place (state block, banners, field errors). No toasts, no email or push notifications (FR-29).
@@ -510,7 +500,7 @@ Behavioural. Visual contrast lives in `DESIGN.md → Colors`.
 - **Targets:** every control at least `{spacing.target}` (44px), including the mobile Language Switch and checklist rows.
 - **Reflow, zoom and text spacing:** no loss at 320 CSS px (1.4.10), under browser zoom and with 1.4.12 spacing; every component height is a minimum, text containers never use `overflow: hidden`, the hero may break onto more lines, fluid sizes are rem-based; long Ukrainian values wrap, keys never wrap, nothing truncates; narrow tables stack with preserved semantics.
 - **Motion:** per the motion table; no content flashes more than 3 times per second.
-- **Timing:** idle warning per CMS State Patterns; the absolute session limit must be evaluated against 2.2.1 Timing Adjustable (see Open Questions).
+- **Timing:** sessions have a fixed 12-hour lifetime with no idle timeout (2026-12-09); on expiry the editor keeps unsaved content (FR-27). The fixed limit is evaluated against 2.2.1 Timing Adjustable in the Launch accessibility pass.
 - **Bypass:** a skip link precedes the public header and the CMS nav (2.4.1).
 - **Verification:** UJ-1 to UJ-5 per NFR-A11Y-3 before Launch. Token contrast is not proof of conformance.
 
@@ -564,7 +554,7 @@ The 8 checklist items (copy from FR-36; the PRD wins on any difference):
 | ≥ 1280 | Content capped at `{spacing.page-max}`; bands, rules and grid full-bleed; hero name ≤ 148px | — |
 
 - The header, hero and rail switch points are set by real-font fit in EN and UK, not fixed numbers (see Open Questions).
-- **CMS mobile scope:** from 320px: sign-in including the second factor, two-factor setup, restricted recovery, Account security, step-up and re-authentication dialogs, Overview, lists and states including visibility and removal statuses and Retry now, editing text and saving, conflict and session-expiry recovery, Preview including its failure state, every confirmation including the Ukrainian warning and the NDA-safe Publishing Checklist, translation status. Long-form rich-text authoring and complex media work may be less optimised but must stay usable. Rich text is limited to paragraphs, subheadings, lists, links, emphasis and inline code.
+- **CMS mobile scope:** from 320px: sign-in including the second factor or a backup code, Overview, lists and states including visibility and removal statuses and Rebuild site, editing text and saving, conflict and session-expiry recovery, Preview including its failure state, every confirmation including the Ukrainian warning and the NDA-safe Publishing Checklist, translation status. Long-form rich-text authoring and complex media work may be less optimised but must stay usable. Rich text is a Markdown subset: paragraphs, subheadings, lists, links, emphasis, inline code, code blocks and images (2026-12-09).
 - **Browsers and performance:** NFR-COMPAT-1; NFR-PERF-1 on the four public page types in both themes and locales; no CMS code on public pages (NFR-PERF-3).
 
 ## Inspiration & Anti-patterns
@@ -642,9 +632,9 @@ Failure paths:
 - Publish validation fails: the error summary "Fix N fields before publishing" takes focus and links to each field.
 - Save fails: "Could not save. Your changes are still here." + [Try again].
 - Stale-write conflict: the banner gives the reason (for example "This item was published at 14:10, after you started editing"); their edits stay; they copy them with [Copy my changes], then choose [Keep my version] or [Load the saved version], each confirmed. Nothing retries on its own.
-- Public site update fails: the state block shows "Public site update failed", the reason, that the public site still shows the previous version and the published revision is kept, and whether it retries automatically; [Retry now] rebuilds without asking for any content. It also shows on the list and the Overview.
-- The CMS cannot read the public site's version: "Not confirmed", never "failed" or "Live".
-- Session expires mid-edit: idle warning first; after expiry, the re-authentication dialog opens over the editor; they enter password and code, the dialog closes and their unsaved content is still there.
+- The site deployment fails or never starts: the state block shows "Deployment failed" or "Not yet deployed", that the public site still shows the previous version and the published revision is kept; [Rebuild site] deploys without asking for any content. It also shows on the list and the Overview.
+- The CMS cannot read the public site or the deployment: "Status unavailable", never "failed" or "Live".
+- Session expires mid-edit (fixed 12 hours): a banner says so; their unsaved content stays in the open editor; they sign in again in a new tab, return and Save.
 - Unpublishing a Project (when Unpublish ships): the confirmation says its pages stay publicly reachable until removal is verified; the state block shows "Removal requested — still publicly reachable", then "Removed — verified ‹date›". If removal is not verified within 30 minutes: "Removal failed — act now" with the link to the emergency takedown procedure, and an external alert.
 - Unpublishing a Project with Published Dependants (Launch): the dialog names each affected Case Study and Public ADR with [Open]; "Nothing was changed".
 
@@ -673,10 +663,10 @@ Edges: reviewing item 3, they notice the image shows an internal dashboard and c
 | Tokens and themes | Semantic roles with Dark values, typography, spacing, chamfers, borders; no effects, no toggle | Light under the same roles, effects in reverse cut order, Theme switch | — | — |
 | Public components | Level nav, Work index row (without Evidence Label and availability), slim Title band, Signal plate, Footer (contact), Focus ring, Buttons, Language Availability Indicator whole-item English Fallback notice (FR-15) | Hero Title band, Readout bay, Featured platform, Evidence Label chip, Role/Problem readout pairs, Decision item, ADR port, Key outcome row, Evidence board, Related records, Case Study rail, Mobile TOC, Commercial statement note, ADR decision plate, ADR sibling nav, External marker, Tier-2 boundary and link tags (FR-14) | — | — |
 | Motion | M0 only | M1, M2 (Homepage) | — | — |
-| CMS access | Sign-in (password + authenticator code), throttled state, two-factor setup with an enrolment token, backup codes shown once, restricted recovery ending in a fresh sign-in, Account security (session list, Sign out everywhere, Regenerate backup codes), step-up dialog, in-place re-authentication dialog, Sign out | — | — | — |
+| CMS access | Sign-in (password + authenticator code or backup code), throttled state, session-expired banner, Sign out; credentials managed with the admin command-line tool (2026-12-09) | — | — | — |
 | CMS components | CMS nav, List table, State chip, State explainer, State block, Action bar, Field, EN/УКР field pair, Error summary, Banner, Dialog, Publish Review shell, Item actions (when Unpublish/Delete ship), Preview bar | Checkbox, NDA checklist, Slug field, Employer Disclosure field, Media field, Linked content | — | — |
-| CMS content | Projects list + editor, EN/УКР pairs, state labels (full explanations optional, but the visibility statuses, including no success before Live and Retry now, are required in MVP, FR-29) | Overview, all types, Singletons, Media, Slug field, Linked content, full FR-34 explanations | Light CMS theme (UX decision; post-Launch) | — |
-| CMS lifecycle | Draft, Save, unsaved/leave/failure, stale-write conflict, Save and Publish validation, Pending Changes, visibility statuses with Retry now, Publish refusal (incl. the MVP sensitive/Commercial block), Publish confirmation (early adoption of FR-34; cuttable under the capacity rule; built on the Publish Review shell), Discard confirmation; Unpublish/Delete for Projects with the removal statuses (cuttable; they ship with their confirmations) | Dependency and reference blocking, Preview Theme × Language, Translation Status Indicator, FR-18 warning, NDA flag, checklist, authorized vs publicly visible lines, newly sensitive live items block, LR-4 state, Commercial statement field, Parent selector, media upload progress and failure | — | Complex version history, diff/merge (PRD §7); queue, repair or code-rollback screens |
+| CMS content | Projects list + editor, EN/УКР pairs, state labels (full explanations optional, but the visibility statuses, including no success before Live and Rebuild site, are required in MVP, FR-29) | Overview, all types, Singletons, Media, Slug field, Linked content, full FR-34 explanations | Light CMS theme (UX decision; post-Launch) | — |
+| CMS lifecycle | Draft, Save, unsaved/leave/failure, stale-write conflict, Save and Publish validation, Pending Changes, visibility statuses with Rebuild site, Publish refusal (incl. the MVP sensitive/Commercial block), Publish confirmation (early adoption of FR-34; cuttable under the capacity rule; built on the Publish Review shell), Discard confirmation; Unpublish/Delete moved to Launch (2026-12-09) | Dependency and reference blocking, Preview Theme × Language, Translation Status Indicator, FR-18 warning, NDA flag, checklist, authorized vs publicly visible lines, newly sensitive live items block, LR-4 state, Commercial statement field, Unpublish/Delete with removal statuses, media upload progress and failure | — | Complex version history, diff/merge (PRD §7); queue, repair or code-rollback screens |
 | Preview | Projects, no switches; failure state; code-version notice | All types (Singleton and Experience Entry targets per IA), Theme × Language | — | — |
 | CMS register | Dark, English UI, M0, `{colors.error}` role | Same | — | — |
 
@@ -685,16 +675,16 @@ Edges: reviewing item 3, they notice the image shows an internal dashboard and c
 - **Landed in the 2026-11-07 Update (Owner-approved):** UX-H1, UX-H2, UX-H3, UX-H4 (reduced to removal statuses), UX-H5 and UX-H7 (replaced by visibility and removal statuses), UX-H6, UX-H8, UX-H9 and the D5 notice. This answers OQ-1 (password + TOTP, backup codes, restricted recovery), the UX side of OQ-2 (Publish is synchronous; nothing is blocked while the public site updates), the OQ-4 re-authentication mechanism (in-place dialog), the OQ-5 upload states, the OQ-6 Preview failure state, FR-25 conflict presentation and Save-time format errors (they block the Save). Queue, repair and code-rollback screens are not designed and not needed.
 - **Open after the 2026-11-07 Update (none blocks MVP stories that do not touch them):**
   - Where the emergency takedown procedure lives (link target from "Removal failed — act now").
-  - Whether "Removal failed" also offers Retry now, and where removal status shows if the Owner deletes an Unpublished item before removal is verified.
+  - Whether "Removal failed" also offers Rebuild site (the 2026-12-09 statuses offer it), and where removal status shows if the Owner deletes an Unpublished item before removal is verified.
   - How the CMS refreshes a status while an item stays open (re-derived at load; in-place refresh interval is Architecture's).
-  - Which operations need step-up beyond regenerating backup codes, and whether per-session sign-out is offered besides Sign out everywhere.
-  - Whether editor content survives restricted recovery started from the re-authentication dialog (the dialog offers Copy my changes first), and what happens to an open Publish Review when the session expires.
+  - *(Closed 2026-12-09: no step-up and no session management in the CMS.)*
+  - What happens to an open Publish Review when the session expires. *(Restricted recovery and the re-authentication dialog were removed 2026-12-09.)*
   - Post-restore review while automatic rebuilds are off: no Owner-facing CMS surface is designed; Architecture to confirm it is an operations task.
   - The Preview notice when the public site's commit cannot be read ([ASSUMPTION]: no notice).
 - **Architecture handoffs (earlier, still open):**
   - OQ-2 timing: NFR-PUB-1 (~1 min) stays provisional until the publish-to-visible measurement (V2 gate).
   - OQ-3 public JS budget.
-  - OQ-4 session idle and absolute limits, idle-warning timing, throttling thresholds; the absolute, non-extendable limit must be evaluated against 2.2.1 Timing Adjustable (UX makes no conformance claim; security review included).
+  - OQ-4: sessions are a fixed 12 hours with no idle timeout (2026-12-09); throttling thresholds start at the framework defaults; the absolute, non-extendable limit must be evaluated against 2.2.1 Timing Adjustable (UX makes no conformance claim; security review included).
   - OQ-10 token architecture for two themes, rendering strategy, media storage.
   - FR-38 no-wrong-theme-first mechanism; NFR-PRIV-2 storage of locale and theme preferences; font delivery under NFR-PRIV-1.
   - URL scheme within FR-4 and locale URL reach (PRD ambiguity #3); storage and authoring model for structured key decisions; rich-text editor technology within the Field constraints.

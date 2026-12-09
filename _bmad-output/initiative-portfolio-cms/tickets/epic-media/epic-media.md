@@ -4,7 +4,7 @@ title: "The Owner uploads images that are safe and optimized"
 parent: initiative-portfolio-cms
 covers: [R34, R54]
 after: []
-refined: false
+refined: true
 risk: high
 ---
 
@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-Validated, metadata-stripped, re-encoded uploads with per-asset keys, responsive WebP variants, usage-site alt text, restrict-on-reference deletion, object versioning on the media bucket with noncurrent-version retention at least the DB backup retention (replaces the backup-aware deletion gate), release inclusion, and media backups (R54 Launch part) that epic 19's Launch restore drill uses.
+Validated, metadata-stripped, re-encoded uploads with per-asset keys and responsive WebP variants, usage-site alt text, only referenced and authorized media in builds, owner-only draft media, media in the nightly backup. No ordinary media deletion in v1 (Simplification 2).
 
 ## Outcome
 
@@ -36,5 +36,5 @@ The Owner publishes images safely, and they are optimized for visitors.
 - Waits on epic-backups-restore because: the DB backup retention baseline that media object-version retention must meet.
 - Waits on epic-case-studies-adrs because: content references and dependency protection across types.
 - Gates: SP-M1; SP-M2; SP-M3 (none has run; see architecture Validation Gates).
-- Unknown: Requirements and stories are written when this epic is refined. Every story in this epic carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07); significant or unfamiliar work adds a "can explain it" note (C1, architecture Consistency Conventions).
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). The 72-hour backup-aware deletion gate and backup manifests are replaced by object versioning (AD-21 amended, Simplification F); SP-M3 no longer depends on the lane.

@@ -1,7 +1,9 @@
-# epic-publish-project. Every entry has refine = true (full criteria before it starts).
+# epic-publish-project. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 # Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification A, B, E): durable publication = one Publish transaction +
 # the idempotent site-sync rebuild with catch-up. Entries 1, 2, 3, 4, 7, 8 and 10 are dropped (kept here, status dropped;
 # reasons in the epic's Notes). Build order: 5 -> 6 -> 15 -> 16 -> 17 -> 9 -> 18 -> 11 -> 12 -> 14 -> 19 -> 20 -> 13.
+
+next_id = 21
 
 [[entry]]
 # Dropped 2026-11-07: the UX-H5/H7 replacement landed in the Owner-approved UX Update.
@@ -99,14 +101,14 @@ refine = true
 [[entry]]
 id = 15
 type = "story"
-title = "site-sync workflow and build job with Verify gates and public-safety scan"
-description = "Adds the site-sync GitHub Actions workflow (one concurrency group per environment; called by the main pipeline after the api and cms deploys succeed) and its build job, which holds no deploy or DB credential: fetch the export, Zod-validate it incl. the export schema version (a mismatch fails safely), static export plus version.json, Verify gates (axe, internal links, Anonymized-name and Owner-only-marker scan), artifact upload only after the scan with 1-day retention. Enforces the CI hardening checklist (former SP-9)."
-verify = "A run builds and uploads the artifact from the export; a schema-version mismatch, a serious axe violation, a broken internal link or a planted Anonymized name or Owner-only marker fails before upload; a workflow lint shows split jobs, SHA-pinned actions, no pull_request_target, no content in logs or caches, and no deploy or DB credential in the build job."
+title = "deploy-site workflow: serialized build and deploy to Cloudflare Pages behind Access"
+description = "One deploy-site workflow (workflow_dispatch, and called from the main pipeline after a successful API deploy) in one concurrency group per environment with cancel-in-progress false. Build job, export credential only: fetch the current export, validate its schema version, static export plus version.json, Verify gates (axe baseline, internal links, Anonymized-name and Owner-only-marker scan), artifact only after the scan with 1-day retention; a valid export with zero Projects still builds the Homepage (deferred finding F6). Deploy job, pinned wrangler with deploy and purge-only credentials and no project dependencies: refuse an artifact whose content_version is lower or whose commit is not a descendant of the deployed version.json, deploy, verify the served version.json, delete superseded deployments, purge. Pages _headers for cache policy and security headers including the CSP option, per-locale 404, Access on every preview, per-deployment and alias URL; full reload on a chunk-load error. CI hardening checklist (AD-22). Absorbs 9.11, 9.16, 9.17 and the site parts of 4.3 and 4.4."
+verify = "A run deploys the staging site with an empty live set, and docs/staging-checklist.md records Access refusing unauthenticated requests on the site and its per-deployment URLs, the served headers and per-locale 404s before any content is published; a re-run of an older run is refused by the version and ancestry check (script test plus one observed refusal); a forced build failure keeps the old site; the build job holds no deploy credential (CI wiring test)."
 covers = ["R6", "R8", "R9"]
-after = [6, "6.7", "1.8", "4.5"]
-hitl = false
+after = [6, "6.1", "4.1"]
+hitl = true
 risk = "high"
-refine = true
+refine = false
 notes = [
   "Handoff from 9.6 (Owner, 2026-12-02): the export is GET /api/export with Authorization: Bearer <64 lowercase hex>, over HTTPS only. Any export failure answers a generic 500 or 503 problem with no content; the build job fails without printing response bodies, credentials or content to CI logs, and the deployed site keeps serving.",
   "Handoff from 9.6 (Owner, 2026-12-02): a valid empty live set is 200 with projects: []; the site build must handle it (deferred-work.md, 6.1 zero-Projects; with 9.17).",
@@ -206,14 +208,14 @@ refine = true
 [[entry]]
 id = 12
 type = "story"
-title = "CMS Publish flow, visibility status and Retry now"
-description = "Publish from the editor per EXPERIENCE.md (blocked while unsaved; the 409 NDA/Commercial, 422 readiness and 412 messages) and the item's visibility status block (Live with link, Published updating public site, Not confirmed, Public site update failed with the reason, the automatic retry and Retry now) with its explanations and live-region announcements; never shows Live before the API reports it."
-verify = "Playwright on three engines shows each visibility status with its text, Retry now offered only on failure, the 409 and 422 messages, Publish disabled with unsaved changes, and no Live shown before the API reports it; no serious axe violation."
+title = "Publish from the CMS with honest deployment status and Rebuild site"
+description = "Publish Review and Publish in the CMS. After commit the API dispatches deploy-site and records the attempt and its outcome. The CMS status is derived per AD-11 from the deployed version.json, the run status (read with the same fine-grained GitHub token) and the dispatch outcome: Live, Not yet deployed, Deploying, Deployment failed or Status unavailable, with Rebuild site. Absorbs 9.9 and a reduced 9.18 (no automatic catch-up)."
+verify = "Unit tests for the status mapping, including a failed dispatch; an integration test that a dispatch failure leaves the Publish committed and reported; Playwright for Publish and each status with the GitHub and site reads stubbed at the adapter; on staging one Publish reaches Live, and the NFR-REL-1 check (the site loads with the API stopped) passes, both recorded in docs/staging-checklist.md with the run duration."
 covers = ["R2"]
-after = [5, 9, "8.6", "1.10"]
+after = [15, "8.5"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 14
@@ -240,25 +242,13 @@ risk = "medium"
 refine = true
 
 [[entry]]
-id = 20
-type = "story"
-title = "Emergency takedown runbook and staging drill (non-cuttable)"
-description = "Documents the manual emergency takedown with normal host capabilities (restrict access or block paths in the host dashboard, purge, verify externally, protect historical URLs, repair and rebuild, lift the restriction after normal removal is verified), states the residual exposure beyond our infrastructure, and the Owner drills it on staging with timings before MVP completion."
-verify = "The drill evidence shows a published test page made unreachable on every public and historical URL, verified from outside with cache bypass, within the measured time, then restored after repair; the runbook is versioned and secret-free."
-covers = ["R7", "R8"]
-after = [11, 17]
-hitl = true
-risk = "high"
-refine = true
-
-[[entry]]
 id = 13
 type = "story"
 title = "Staging verification: NFR-REL-1 drill, publication regression suite and latency"
 description = "On staging: the NFR-REL-1 drill (API and DB stopped, restart, cache eviction, API redeploy); the V2 scenario scripts re-run against the product pipeline and kept as the permanent publication regression suite (duplicate and delayed runs, lost dispatch, forced build failure, old-run refusal, Not confirmed, check-race tests with the residual race recorded); at least 20 timed product-pipeline publications with p50/p95 against the provisional target; the Owner lands the PRD-H6 bmad-prd Update with the result (separate authorization)."
 verify = "The evidence records the drill passing, every regression scenario passing, p50/p95 against the provisional target (never claimed met unless it is), the residual race recorded, and the PRD-H6 handoff."
 covers = ["R4", "R5", "R6", "R7"]
-after = [12, 17, 18, 19, 20, "2.2"]
+after = [12, 17, 18, 19, "2.2"]
 hitl = true
 risk = "high"
 refine = true

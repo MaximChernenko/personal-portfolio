@@ -1,0 +1,25 @@
+# epic-case-studies-adrs. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Rich text as a Markdown subset"
+description = "Extends the AD-18 schema (subheadings, lists, links, emphasis, inline code, code blocks, images as MediaRef usages with alt text) and the safe renderer; the CMS edits it as a Markdown subset parsed on Save and serialized back, with raw HTML rejected; link schemes rechecked at render (deferred finding F9)."
+verify = "Unit tests for parse, serialize and round-trip, rejected HTML and unsafe links, and the renderer against malicious values; Playwright for editing and Preview."
+covers = []
+after = ["8.3"]
+hitl = false
+risk = "high"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Case-study sections and Public ADR pages on Project"
+description = "Optional case-study sections on a Project (problem, constraints, role, architecture, Key decisions, evidence links with labels, Commercial statement) rendered outcome-first on the Project page, and ADR sections numbered within the Project at first Publish, each with its own page at /work/<slug>/adr/<n>/ that links back. Preserves the V2 case-study presentation and the Evidence Label rules (FR-8, FR-9, FR-11)."
+verify = "Integration tests for ADR numbering (stable, never reused) and publication with the Project; Playwright for the case-study page and ADR pages in both locales with direct deep links; axe clean."
+covers = []
+after = [1, "13.1"]
+hitl = false
+risk = "high"
+refine = false

@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-apps/cms (Dark, English) lists Projects with Content State and plain-language state and action explanations (R35 MVP part), edits and Saves with unsaved-changes protection, accessible validation (UX-H8), conflict handling for the single 412 and its reasons (UX-H9, simplified 2026-11-07) and in-place re-authentication (FR-27). Preview renders the last saved Working Copy through the API render-model builder (built here for Project, reused by epic 9's export endpoint) and public-ui on the CMS origin, no-store and noindex, with the 'CMS commit differs from site commit' notice (D5, amended) and the reduced MVP parity suite (SP-6); cross-browser Playwright on the CMS. Screens may be built early against mocks typed from packages/contracts; no API security is weakened for them.
+The static CMS (Simplification 2, served by apps/api) lets the Owner sign in, list Projects with their Content State, edit and Save with validation and unsaved-changes protection, handle conflicts, Pending Changes and Discard, and Preview through the render-model builder (8.7, done) and public-ui with a parity test. Built against the real API through the test composition root; no mocks.
 
 ## Outcome
 
@@ -20,32 +20,27 @@ The Owner creates, edits and previews a Project confidently, without losing work
 
 ## Requirements
 
-- R1 (parent R25): the CMS lists Projects with their Content State.
-- R2 (parent R26): explicit Save, unsaved state not by colour alone, leave warning, failed Save keeps content with retry, stale Save never overwrites.
-- R3 (parent R27): each validation error names its field in text, is associated and announced; failures never discard content.
-- R4 (parent R28): after expiry the editor content survives re-authentication and can be saved while the browser context exists.
-- R5 (parent R29): Preview renders the saved non-live content through the public components, Owner-only, no-store and noindex, and never changes the public site.
-- R6 (parent R31): the editor shows Pending Changes and offers Discard with confirmation.
-- R7 (parent R35, MVP part): every Project state and action has a plain-language explanation on screen.
-- R8 (parent R57, R58, CMS part): CMS screens pass on three engines and meet the CMS accessibility baseline.
-- R10 (parent R58; architecture AD-14 auth accessibility floor): the sign-in, enrolment and recovery screens work with password managers and paste, use one OTP input, show no CAPTCHA, keep the username for re-authentication and state retry times.
-- R9 (architecture AD-13, AD-24): one render-model builder in the API domain serves Preview and the export; Preview shows a 'CMS commit differs from site commit' notice (D5, amended 2026-11-07); the reduced parity suite (SP-6) is permanent.
+- R1 (parent R25): the CMS lists Projects with their Content State and plain-language explanations (R35, MVP part).
+- R2 (parent R26): explicit Save, unsaved state not by colour alone, leave warning, a failed Save keeps content, a stale Save never overwrites.
+- R3 (parent R27): each validation error names its field in text, is associated and announced.
+- R4 (parent R28): after expiry the editor content stays and can be saved after signing in again.
+- R5 (parent R29): Preview renders saved non-live content through the public components, Owner-only, no-store, and never changes the public site.
+- R6 (parent R31): Pending Changes are shown, and Discard needs confirmation.
+- R7 (parent R57, R58): CMS screens meet the CMS accessibility baseline (axe clean, keyboard, focus).
+- R8 (AD-13, AD-24): one render-model builder serves Preview and the export; the parity test is permanent.
 
 ## Constraints
 
-- Contract-typed mocks only in development and tests; a CI check proves no mock code reaches the production CMS build; no API security is weakened.
-- CMS is Dark-only and English (UX).
-- Every story carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07; shared DoD in definition-of-done.md); significant or unfamiliar work adds a can-explain-it note.
+- The CMS is Dark-only and English; no API security is weakened for the UI.
+- Stories follow the delivery workflow in CLAUDE.md and definition-of-done.md: compact plan, one review, honest implemented vs verified status.
 
 ## Done when
 
-- Implemented: Project list, editor, Save, the 412 conflict presentation with each reason (UX-H9), validation display (UX-H8), re-authentication dialog (FR-27), Preview via the render-model builder; contract-typed mocks only in development and tests.
-- Verified: Playwright suites (expiry, network errors, re-authentication, each 412 reason, several tabs) against the real API with a real Owner session; reduced SP-6 parity suite passes in CI; Preview responses are private, no-store and noindex; zero serious/critical axe violations; staging run after epics 4 and 7.
-- Teach-back notes exist for the render-model builder and optimistic-concurrency UX.
+- 8.1, 8.3, 8.5 and 8.8 are done.
 
 ## Boundaries
 
-- Not here: Publish UI (epic 9), Unpublish and Delete (epic 12), media (epic 15), Light-theme Preview (epic 17).
+- Publish UI is 9.12; Unpublish and Delete are 12.1; media is epic 15.
 
 ## References
 
@@ -56,6 +51,7 @@ The Owner creates, edits and previews a Project confidently, without losing work
 
 ## Notes
 
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.
 - Waits on epic-project-content-api because: the lifecycle API and ETag contract.
 - Waits on epic-public-project-page because: public-ui Project components.
 - Waits on epic-owner-auth because: a real Owner session; screens before this use contract-typed mocks only.

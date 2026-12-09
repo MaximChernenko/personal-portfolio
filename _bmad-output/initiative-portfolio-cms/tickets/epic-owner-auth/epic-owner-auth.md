@@ -12,41 +12,36 @@ risk: high
 
 ## Description
 
-Better Auth inside apps/api implementing the owner policy: security-context gate with per-context allowlists in front of every route, bootstrap and break-glass CLIs with enrolment tokens, TOTP with replay protection, backup codes and restricted recovery, idle and absolute sessions, CSRF, layered throttling, security_event logging, and the the API behaviour behind the CMS sign-in, enrolment and recovery screens (screens in epic 8; UX-H6, PRD-H9). Recovery and break-glass are documented and drilled on staging before MVP completion. Implementation counts as done only when verification evidence for each AD-14/AD-15 rule is recorded.
+Owner authentication with MFA inside apps/api (Simplification 2, AD-14 rewritten): Better Auth pinned exactly; a small admin CLI manages every credential; the HTTP surface is a fixed allowlist (sign-in, TOTP, backup code, sign-out, get-session); one fail-closed MFA stamp per session; TOTP replay guard; single-use, atomically consumed backup codes; fixed 12-hour sessions; CSRF; framework rate limiting and lockout; structured log events. The SP-A3 invariants become ordinary integration tests.
 
 ## Outcome
 
-Only the Owner can reach the CMS, with MFA, safe recovery and sessions that cannot be hijacked or outlive their limits.
+Only the Owner reaches the CMS, with MFA, and no web request can read or change a credential or factor.
 
 ## Requirements
 
-- R1 (parent R20): only the authenticated Owner in the owner context reaches CMS data or protected operations; every protected operation is authorized on the server.
-- R2 (parent R21): sign-in needs password and TOTP; failure messages never reveal which factor failed.
-- R3 (parent R22): password, MFA and recovery attempts are throttled in layers at thresholds that stay provisional until the regression suite (7.11) fixes them from measurements; security events are logged without secrets.
-- R4 (parent R23): sessions expire at 24 h absolute and 30 min idle (declared activity only); sign-out and credential changes revoke server-side.
-- R5 (parent R24): recovery uses pre-registered backup codes into a restricted context and a CLI break-glass, never email; both documented and drilled.
-- R6 (parent R28, server part): an expired session needs a fresh sign-in; step-up applies to sensitive operations; a backup code never silently restores owner authorization.
-- R7 (parent R58, API part of the auth accessibility floor): auth failures are generic within each step, throttled responses state the retry time, and an expired code or lapsed challenge is distinguishable; the screens themselves are epic 8's story 12.
-- R8 (architecture AD-14): Better Auth pinned exactly, at the version SP-A3 (3.1) froze (1.7.29, 2026-12-06), inside apps/api with only email/password and two-factor; the security context is written only by trusted hooks and enforced by a gate on every route; CSRF per AD-14; the SP-A3 regression suite (R9) passes before any Better Auth version change merges.
-- R9 (architecture Validation Gates SP-A3, amended 2026-11-07; AD-14, AD-15): the SP-A3 checks outside the go/no-go (A3-5..A3-19, enrolment token required, 2FA-disable blocked, layered throttling and its negative tests for distributed attacks, lockout abuse and recovery DoS), plus the go/no-go checks re-run on the product, form a permanent CI regression suite against the product integration; it must pass before epic 7 counts as verified and before any Better Auth version change merges; a failure reopens the corresponding rule.
+- R1 (parent R20): only a session carrying the MFA stamp reaches owner routes; every protected operation is authorized on the server.
+- R2 (parent R21): sign-in needs the password and TOTP or a backup code; failures never reveal which factor failed.
+- R3 (parent R22): rate limiting and a bounded second-factor lockout cover sign-in and both second factors; events are logged without secrets.
+- R4 (parent R23): fixed 12-hour sessions; sign-out and CLI revocation are server-side.
+- R5 (parent R24): recovery with a single-use backup code (password plus one backup code grants an ordinary Owner session, accepted 2026-12-09); factor and password replacement only through the admin CLI; never email.
+- R6 (parent R28, server part): after expiry a fresh sign-in is required; the editor keeps unsaved content (FR-27).
+- R7 (parent R58, API part): generic failures within each step; throttled responses state the retry time; an expired code or lapsed challenge is distinguishable.
+- R8 (AD-14): the allowlist enumeration proves forbidden factor-management endpoints and the existing TOTP secret unreachable over HTTP; the 3.1 recovery finding counts as resolved only when that test passes.
 
 ## Constraints
 
-- No auth bypass in any build; tests use the test composition root (initiative Decision).
-- Implemented vs verified: proxy, session, CSRF, throttling, recovery and break-glass are verified only by staging drills with recorded evidence.
-- No hosted IdP, WebAuthn, multi-user or password-reset email (AD-14, PRD §7).
-- Every story carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07; shared DoD in definition-of-done.md); significant or unfamiliar work adds a can-explain-it note.
+- No auth bypass in any build; tests use the test composition root.
+- No hosted IdP, WebAuthn, multi-user, password-reset email, step-up, idle timeout or web credential management (deferred).
+- Stories follow the delivery workflow in CLAUDE.md and definition-of-done.md: compact plan, one review, honest implemented vs verified status.
 
 ## Done when
 
-- Implementation-complete: owner policy, gate, sign-in, enrolment, TOTP, backup codes, restricted recovery, sessions, CSRF, throttling, security_event logging, bootstrap and break-glass CLIs, CMS auth surfaces (UX-H6); integration and Playwright suites incl. negative tests pass in CI.
-- Verified (separate criterion): the SP-A3 regression suite (7.11) passes; proxy, session, CSRF and throttling behaviour re-checked on staging through the CMS origin; recovery and break-glass drilled on staging and documented; every AD-14/AD-15 rule has recorded evidence. Until then the epic reports implemented, not verified.
-- No auth bypass exists in any build; tests use a test composition root.
-- Teach-back notes exist for sessions, security context, CSRF, throttling and recovery.
+- 7.1 and 7.4 are done; the auth integration tests pass in CI; the staging checks are recorded.
 
 ## Boundaries
 
-- Not here: hosted IdP, WebAuthn, multi-user (Deferred, PRD §7); CMS editor (epic 8).
+- CMS sign-in screens are 8.1.
 
 ## References
 
@@ -56,6 +51,7 @@ Only the Owner can reach the CMS, with MFA, safe recovery and sessions that cann
 
 ## Notes
 
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.
 - Waits on epic-auth-validation because: the SP-A3 AU-1 go/no-go pass (3.1).
 - Waits on epic-publishing-hosting-validation because: V3 (2.9: verified proxy chain and hashing parameters) and the host decision record (2.11).
 - Waits on epic-project-content-api because: the fail-closed route-policy framework that the owner policy plugs into.

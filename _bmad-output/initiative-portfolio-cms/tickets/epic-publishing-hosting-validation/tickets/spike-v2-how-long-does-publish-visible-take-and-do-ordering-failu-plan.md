@@ -261,7 +261,31 @@ Lens `quick`, iteration 0 (2026-12-04). Paths relative to `evidence/v2-harness/`
 
 **Status.** `done`, authorized by the Owner on 2026-12-09 under DoD item 9 and the spike DoD: the acceptance criteria as reduced by that Owner Decision, plus the dated verdict.
 - No new review cycle: the Owner directed the closure straight away. The Phase A Quick review and its triage stand.
-- The PR merge and CI results are recorded at merge time, not here.
+- **PR #45** (`story/2-2-v2-publish-visible`, head `2efd913d35c39130dbcf8f94c3e81303c1fdec59`):
+  - The PR CI run `48353858244` (classifier `full`) passed all ten jobs in 2m25s.
+  - The Owner approved the merge at the reviewed head. Before merging, the head, all ten checks and the mergeability (`MERGEABLE`, `CLEAN`) were reconfirmed.
+  - Merged with a merge commit pinned by `--match-head-commit`, on 2026-12-09 at 16:53:07 UTC, as `c55844f3cde3f2530bfdb6824cde970fdb5805a2`.
+  - The PR also carried the Story 3.1 closure `dca75d0` (through the merge `1cb4b37`).
+- **`main`:** the push run `48354685973` on `c55844f` passed all ten jobs in 3m11s.
+
+  | Job | PR | `main` |
+  | --- | --- | --- |
+  | Change scope | 16s | 16s |
+  | Checks | 1m49s | 1m21s |
+  | Tokens | 17s | 21s |
+  | Secret scan | 10s | 18s |
+  | Dependency audit and public bundle | 30s | 23s |
+  | Integration (PostgreSQL 18) | 1m11s | 1m10s |
+  | Integration (PostgreSQL 17) | 1m9s | 1m19s |
+  | Browser and accessibility (chromium) | 1m28s | 1m31s |
+  | Browser and accessibility (firefox) | 1m32s | 2m48s |
+  | Browser and accessibility (webkit) | 2m1s | 2m39s |
+
+- **Repository:** before deleting anything, every commit was confirmed in `main`. Then:
+  - `story/2-2-v2-publish-visible` was deleted locally and on GitHub;
+  - the local `closure/3-1-sp-a3-done` was deleted;
+  - local `main` was synchronized with `origin/main`.
+- **Preserved:** the reduced-scope verdict and its limitations. `gate_status` stays `pending`, NFR-PUB-1 is not met, and removal safety and the AD-10 and AD-11 host behaviour are not verified.
 
 ## Owner Learning Summary (AI-generated learning material)
 

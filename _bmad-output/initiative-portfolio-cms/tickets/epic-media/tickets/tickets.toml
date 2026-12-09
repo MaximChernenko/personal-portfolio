@@ -1,0 +1,25 @@
+# epic-media. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Media upload and processing"
+description = "Upload streamed to the API with size and pixel limits; file-signature and decoder validation; auto-orient, metadata stripped, re-encoded WebP master and responsive variants with sharp; private bucket keys per asset; usage-site alt text in the CMS. No ordinary media deletion in v1. The former SP-M1 and SP-M2 questions are answered here at the upload limit."
+verify = "Tests for rejected types, sizes and pixel bombs, stripped metadata and the variant set; a measured upload at the limit recorded in the plan; Playwright for upload progress and failure; axe clean."
+covers = []
+after = ["14.1"]
+hitl = false
+risk = "high"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Media in builds, Preview and backups"
+description = "Builds copy only variants referenced by the live set and authorized with it; Preview reads draft media through owner-only, no-store routes; the nightly backup includes masters and variants. Release size and upload limits on the host are checked (former SP-M3)."
+verify = "Tests that unreferenced or draft media never enter a build; Playwright for images in Preview and on the site; a restore check includes media."
+covers = []
+after = [1, "11.7"]
+hitl = false
+risk = "high"
+refine = false

@@ -1,4 +1,4 @@
-# epic-unpublish-delete (MVP-cuttable). Every entry has refine = true (full criteria before it starts).
+# epic-unpublish-delete. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 # Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification D, E): Unpublish transaction + removal record (1), removal
 # verification and states (7), guarded Delete (3), CMS (4), staging verification (5). 6 (UX-H4 landed) and 2 (merged into 1) dropped.
 
@@ -19,14 +19,14 @@ refine = true
 [[entry]]
 id = 1
 type = "story"
-title = "Unpublish transaction with removal record"
-description = "Unpublish (If-Match) is one transaction: refused (409, naming each) while live dependants or inbound references need the item; state Unpublished; live pointer and live references cleared; W materialized from the live body when absent, kept when present; edit_version and content_version incremented; a removal_record listing every public path (both locales, old slugs)."
-verify = "Real-PostgreSQL tests show the transaction atomic, both W cases, the removal_record listing every path, 409 with names for a referenced item, 412 unpublished for a competing stale editor, and Singletons refused."
+title = "Unpublish and Delete with verified removal"
+description = "Unpublish transaction (If-Match; 409 while references need the item; W materialized; versions incremented) and dispatch of deploy-site with the item's public paths (both locales, its ADR pages, media only it used); the run deploys without them, deletes superseded deployments, purges and checks from outside that each path returns 404. CMS confirmations and removal statuses (AD-11). Guarded Delete for Draft or Unpublished items only. Launch scope, before real production publication. Absorbs 12.3, 12.4, 12.5 and 12.7."
+verify = "Integration tests for the transitions, conflicts and Delete guards; Playwright for the confirmations and removal statuses; on staging one Unpublish ends in Removed — verified with every URL returning 404 from outside, recorded in docs/staging-checklist.md."
 covers = ["R1", "R3", "R4"]
-after = ["9.5"]
+after = ["9.12"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 7

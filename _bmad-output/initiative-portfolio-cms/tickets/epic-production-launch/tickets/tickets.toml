@@ -1,0 +1,37 @@
+# epic-production-launch. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Production environment"
+description = "Production on the staging providers: custom domain and registrar lock, production database, Pages project and secrets, manual approval in the main pipeline, the same image and migration steps, and the external uptime monitor."
+verify = "The pipeline deploys production with manual approval; the monitor alerts on a forced failure; the production checks in docs/staging-checklist.md pass."
+covers = []
+after = ["12.1", "11.7"]
+hitl = true
+risk = "high"
+refine = false
+
+[[entry]]
+id = 3
+type = "story"
+title = "Removal safety drill and emergency-takedown runbook"
+description = "Writes the emergency-takedown section of the ops runbook: Access path restriction, deletion of deployments holding the content, purge with the purge-only token, external verification, repair, lifting the restriction. Runs one timeboxed drill on the production-relevant configuration (the production Pages project on the custom domain): publish a test item with media, remove it, and verify from outside that it and its media are unreachable on every URL, including stale assets and pages.dev aliases. The V1 R3 failure and the V2 limits stay recorded; removal safety is claimed only from this evidence. Required before any NDA-sensitive content is published."
+verify = "The runbook exists; the drill evidence (date, configuration, requests, responses) and the Owner's dated verdict are recorded in docs/staging-checklist.md; if the drill fails, NDA-sensitive content stays unpublished and the gap is recorded as a Launch blocker."
+covers = ["R7", "R8"]
+after = ["12.1", 1]
+hitl = true
+risk = "high"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Launch readiness checks"
+description = "The NFR-PERF-1 multi-run gate and link validation in CI, the ASVS 5.0 L1 self-assessment, the provider-account MFA checklist, a Git-history secret audit before any visibility change, the manual accessibility pass (keyboard, VoiceOver, NVDA), the FR-34 review of every state and action, the privacy inventory (NFR-PRIV-1..3), the accessibility statement, and the Launch restore drill (DB and media)."
+verify = "Each check has its dated record; the gates run in CI; open findings are fixed or listed as known issues."
+covers = []
+after = [1, "17.2", "18.1", 3]
+hitl = true
+risk = "high"
+refine = false

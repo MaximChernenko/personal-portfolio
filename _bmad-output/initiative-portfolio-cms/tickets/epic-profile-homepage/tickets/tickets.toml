@@ -1,0 +1,25 @@
+# epic-profile-homepage. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Profile Singleton on the content lifecycle"
+description = "The Profile Singleton (identity, professional title, primary expertise, Homepage fields, Experience entries with Employer Disclosure, Skills, optional Education, contacts) as an expand migration, reusing the Project lifecycle (Save, Pending Changes, Discard, Publish, export, render model) made generic over the two types; CMS form and Preview. Anonymized employers never reach the export."
+verify = "Integration tests for the Singleton lifecycle and its export projection, including an Anonymized employer absent from the export; Playwright for the CMS form, Save and Preview; axe clean."
+covers = []
+after = ["9.12"]
+hitl = false
+risk = "high"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Identity-first Homepage, Work index and Profile page"
+description = "The Launch Homepage from the Profile (hero, readout bay, featured content), the Work index at /work/ (Projects newest first by period, then first publish; the approved empty state), the Profile page with Experience and Skills, and the header Work and Profile cells, including mobile row 2 (deferred findings F2–F5)."
+verify = "Playwright for the Homepage, Work index (order and empty state) and Profile page in both locales, the header nav and contact disclosure, 360 px identity (FR-1); axe clean; the build scan finds no Anonymized employer name."
+covers = []
+after = [1]
+hitl = false
+risk = "medium"
+refine = false
