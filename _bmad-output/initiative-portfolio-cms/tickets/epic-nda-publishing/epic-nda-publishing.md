@@ -4,7 +4,7 @@ title: "NDA-sensitive content is published only after the checklist"
 parent: initiative-portfolio-cms
 covers: [R37, R38, R39]
 after: []
-refined: false
+refined: true
 risk: high
 ---
 
@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-Recursive effectiveSensitivity, the eight-item checklist on every sensitive Publish with review-set tokens; each confirmation is recorded at Publish as the authorization of the exact immutable revision and checklist version, and first public visibility is recorded separately (authorized vs visible; FR-37 amended 2026-11-07, PRD-H5 superseded; UX-H1 landed; PRD-H7 pending), replacing the MVP backend block. Owns the Publish Review dialog's NDA section.
+Sensitive flags on Projects, sections and Experience entries; effectiveSensitivity over the item, its nested sections and media, failing closed; the eight-item checklist at Publish, bound to the exact revision and checklist version; visibility derived from the deployed version; replaces the MVP backend block only once verified (Simplification 2).
 
 ## Outcome
 
@@ -35,5 +35,5 @@ No unconfirmed NDA-sensitive content becomes publicly visible, and only revision
 
 - Waits on epic-case-studies-adrs because: Case Study and ADR parent chains.
 - Waits on epic-media because: media covered by the checklist.
-- Unknown: Requirements and stories are written when this epic is refined. Every story in this epic carries explicit, testable acceptance criteria and a Definition of Done (initiative Decision 2026-11-07); significant or unfamiliar work adds a "can explain it" note (C1, architecture Consistency Conventions).
+- Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Exposure records and confirmations effective only at Live are replaced by authorized vs visible (AD-9 amended; R39 re-derived).

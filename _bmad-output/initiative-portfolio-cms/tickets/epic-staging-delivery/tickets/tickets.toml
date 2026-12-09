@@ -1,16 +1,16 @@
-# epic-staging-delivery. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+# epic-staging-delivery. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 
 [[entry]]
 id = 1
 type = "story"
-title = "Provision staging accounts and resources from the approved decision"
-description = "The Owner creates the approved staging accounts, databases (managed PostgreSQL), storage and DNS with phishing-resistant MFA and usage limits, and records them in the inventory without secrets. Also sets up the external alert channel (email) that AD-22 alerts use"
-verify = "Every staging resource in the decision record exists with MFA and limits on, and the inventory lists it without any secret value."
+title = "Staging: the API, with the static CMS, deployed by digest through the main pipeline"
+description = "Chooses the API host (Cloud Run or Render) and the PostgreSQL provider (Neon) by deploying to them, with expected and worst-case monthly cost and inactivity policies in the plan for the Owner's approval in the PR (absorbs 2.11). The main workflow builds one API image that contains the static CMS export, migrates staging expand-only under the migration role, deploys by digest and runs unauthenticated smoke tests (absorbs 4.2, 4.5). Fastify serves the CMS on the API origin with HTTPS, HSTS, security headers and noindex, and its proxy trust is set to the host's actual proxy hop (absorbs the API parts of 4.3 and 4.4, and 4.7; replaces V3, 2.9). A staging secret inventory table lists owner, storage and rotation (absorbs 4.6). Noindex is never access control: CMS data stays behind the owner policy."
+verify = "The main workflow deploys the API image by digest after an expand-only migration, and a failed migration stops it before any deploy (tested); unauthenticated smoke tests pass; the CMS shell loads from the API origin with HSTS, the security headers and noindex; the client IP the API sees behind the host proxy is checked on staging and recorded in docs/staging-checklist.md; the secret inventory exists; no secret in the repository, image or CI logs."
 covers = ["R1", "R7"]
-after = ["2.11"]
+after = ["5.1"]
 hitl = true
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 2

@@ -1,0 +1,25 @@
+# epic-design-system-themes. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Light theme and theme toggle"
+description = "The Light theme with its own contrast concept, the no-flash theme toggle on the SP-F3 head-script pattern, and Preview theme and locale parameters (AD-13)."
+verify = "Playwright for no wrong-theme first paint and the toggle on three engines; axe in both themes; WCAG 2.2 AA contrast checked per theme."
+covers = []
+after = ["13.2"]
+hitl = false
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Final visual refinement: Homepage, responsive and motion"
+description = "The planned final Homepage visual refinement against V2 (production typography, mobile composition, 320 px reflow) and a responsive and motion pass over every page type at 320, 360 and desktop, with reduced motion honoured and DESIGN.md drift resolved or listed. The Owner reviews screenshots of the shipped build."
+verify = "Playwright layout and reflow checks at 320, 360 and desktop, reduced-motion behaviour, the Owner's dated visual approval in the plan."
+covers = []
+after = [1, "14.2"]
+hitl = true
+risk = "medium"
+refine = false

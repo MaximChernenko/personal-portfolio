@@ -1,16 +1,16 @@
-# epic-owner-auth. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+# epic-owner-auth. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 
 [[entry]]
 id = 1
 type = "story"
-title = "Better Auth integration, bootstrap CLI and enrolment token"
-description = "Integrates better-auth, at the exact version SP-A3 (3.1) froze (1.7.29, 2026-12-06), into Fastify (reviewed SQL migrations, Argon2id hooks), and a trusted-environment CLI that creates the Owner and issues a single-use enrolment token (TTL at most 15 min, stored as a keyed hash)."
-verify = "Tests show the CLI creates exactly one Owner, a token works once and expires, a used or expired token is refused, and the stored value is a keyed hash."
+title = "Owner sign-in with MFA: Better Auth, admin CLI, endpoint allowlist, MFA stamp and replay guard"
+description = "Integrates better-auth at its pinned version into Fastify (reviewed SQL migrations, the framework's default password hashing). A small admin CLI for a trusted environment creates the Owner, sets the password, enrols TOTP, generates or rotates backup codes and revokes sessions, through Better Auth's supported APIs where practical. A gate on /api/auth/* allows only sign-in, TOTP verification, backup-code verification, sign-out and get-session; everything else answers 404 and trustDevice is refused. One MFA stamp per session, written only by the trusted after-hook, is required by the owner policy. TOTP replay guard keyed by (user, time step); single-use, atomically consumed backup codes; the password plus one backup code grants an ordinary Owner session. Triages the SP-A3 findings handed to 7.11. Absorbs 7.2, 7.3, 7.6 and 7.11 (AD-14)."
+verify = "Integration tests on real PostgreSQL: the CLI creates exactly one Owner and enrols TOTP; sign-in needs the password plus TOTP or a backup code; no owner route without the stamp and no endpoint can write it (A3-1..A3-3); the raw stored token does not authenticate (A3-4); the endpoint enumeration shows only the allowlist reachable, get-totp-uri, enable, disable and backup-code generation unreachable, and the existing TOTP secret never returned (A3-20; the 3.1 recovery finding counts as resolved only when this passes); concurrent TOTP replay and concurrent use of one backup code each succeed exactly once (A3-21, A3-22); trustDevice refused; the export credential is refused on owner routes and an Owner session on the export route."
 covers = ["R5", "R8"]
 after = ["3.1", "5.1"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 2
@@ -42,14 +42,14 @@ notes = [
 [[entry]]
 id = 4
 type = "story"
-title = "Session lifetimes, sign-out and invalidation"
-description = "Enforces 24 h absolute and 30 min idle on declared activity routes only, the input-triggered heartbeat, immediate sign-out revocation, invalidation after credential or factor changes, and the host-only cookie."
-verify = "Tests show expiry under passive polling, refresh only on declared activity, a replayed token failing after sign-out, and other sessions revoked after a password change."
+title = "Sessions, CSRF, throttling and logging, checked on staging"
+description = "Fixed 12-hour sessions with no refresh and no idle timeout; immediate revocation on sign-out; CLI revocation of all sessions; signed HttpOnly, Secure, host-only, SameSite=Lax cookie; CSRF per AD-14 (trustedOrigins, Origin and Sec-Fetch-Site checks, JSON bodies and a custom header); Better Auth's rate limiter on with database storage plus the framework's bounded second-factor lockout, with retry times; structured log events without secrets. A short staging check covers cookie attributes, CSRF through the real origin, the client IP used for rate limiting, one CLI factor rotation and one backup-code sign-in. Absorbs 7.5, 7.7, 7.8, 7.12 and 7.13."
+verify = "Tests: expiry at 12 hours, a replayed token fails after sign-out, the CLI revokes all sessions, each CSRF negative is refused and a legitimate request succeeds, one per-IP limit and one lockout test pass with rate limiting enabled, and logs carry no secrets. docs/staging-checklist.md records the staging checks."
 covers = ["R4", "R8"]
-after = [3]
+after = [1, "4.1"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 5

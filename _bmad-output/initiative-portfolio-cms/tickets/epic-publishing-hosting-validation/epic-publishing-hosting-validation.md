@@ -5,6 +5,7 @@ parent: initiative-portfolio-cms
 covers: []
 after: []
 refined: true
+status: done
 risk: high
 ---
 
@@ -59,6 +60,7 @@ The Owner knows, from recorded evidence on real hosts, whether a host can carry 
 
 ## Notes
 
+- Decision: 2026-12-09, Owner (Simplification 2). Epic closed: V1 (2.1) and V2 (2.2) are done with `gate_status` pending as recorded; V3 (2.9) and the host decision record (2.11) are dropped (same-origin CMS, default hashing, API host chosen in 4.1).
 - Decision: 2026-11-07, Owner. Stacks A and B first; the VPS is the fallback only if neither passes the mandatory gates.
 - Decision: 2026-11-07, Sofia (reported to the Owner). SP-A1 and SP-A2 live here, not in epic 3, because the hosting decision needs them (AD-23).
 - Decision: 2026-11-07, Owner. First entry is SP-2 (highest-priority gate, no prerequisites); evidence goes to evidence/ in this folder.

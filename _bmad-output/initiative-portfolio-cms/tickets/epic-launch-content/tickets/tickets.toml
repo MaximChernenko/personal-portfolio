@@ -1,0 +1,25 @@
+# epic-launch-content. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Launch content"
+description = "Real EN and UK content entered on production: Profile, a few honest NDA-safe Projects, the Deep Case Study of this system with 2–3 ADRs, curated evidence and the contribution account (LR-2); every NDA-sensitive item passes the checklist with disclosure confirmed (LR-4). Writing can start now outside the CMS."
+verify = "LR-1 to LR-4 checked on the published content."
+covers = []
+after = ["16.1", "19.1", "19.3"]
+hitl = true
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Launch sign-off"
+description = "Re-runs the performance, link and manual accessibility gates on the real content and checks LR-1 to LR-5; the Owner signs off."
+verify = "The gate results on real content and the Owner's dated sign-off."
+covers = []
+after = [1, "19.2"]
+hitl = true
+risk = "medium"
+refine = false

@@ -5,6 +5,7 @@ parent: initiative-portfolio-cms
 covers: []
 after: []
 refined: true
+status: done
 risk: high
 ---
 
@@ -53,6 +54,7 @@ The Owner knows, from recorded evidence, whether the pinned Better Auth release 
 
 ## Notes
 
+- Decision: 2026-12-09, Owner (Simplification 2). Epic closed: 3.1 passed; groups 2–4 and the verdict stay dropped; the remaining invariants are 7.1 and 7.4 integration tests.
 - Decision: 2026-11-07, Owner. First entry is group 1, the AU-1 go/no-go checks, so a fatal result costs the least effort.
 - Decision: 2026-11-07, Owner (Simplification C; REPLAN by Sofia). Epic re-sliced to one spike (3.1, ~12 h cap, verdict included); total cap 12 h (was 41 h).
 - Dropped: 2026-11-07. Groups 2–4 (3.2–3.4) and the separate verdict (3.5) are removed; A3-21/A3-22 moved into 3.1, the remaining checks into 7.11, the verdict into 3.1. Dependent repointed: 7.1 → 3.1.

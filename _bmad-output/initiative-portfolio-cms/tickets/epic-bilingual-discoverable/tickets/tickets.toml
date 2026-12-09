@@ -1,0 +1,25 @@
+# epic-bilingual-discoverable. Sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md).
+
+[[entry]]
+id = 1
+type = "story"
+title = "SEO: metadata, sitemaps, structured data and Open Graph images"
+description = "Localized titles and descriptions, canonical and hreflang links (deferred finding F10), sitemap and robots, Person JSON-LD through the audited helper, build-time Open Graph images per page with Ukrainian glyphs and a static fallback (former SP-5)."
+verify = "Build tests for the sitemap, canonical and alternate links, JSON-LD validity without Anonymized names, and OG images for both locales."
+covers = []
+after = ["13.2", "14.2"]
+hitl = false
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 2
+type = "story"
+title = "Translation status and Tier-1 warning"
+description = "Tier-2 indicators on English-only content in the Ukrainian interface, the Translation Status Indicator in the CMS, and the incomplete-Tier-1 warning in the Publish Review (FR-14, FR-17, FR-18)."
+verify = "Playwright for each indicator and the warning in both locales; axe clean."
+covers = []
+after = ["13.1"]
+hitl = false
+risk = "medium"
+refine = false

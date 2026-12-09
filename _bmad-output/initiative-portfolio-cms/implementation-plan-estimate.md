@@ -229,3 +229,16 @@ Applying A–D together brings the whole project to roughly 550–950 h. **A 300
 - **First increment (≈ 8–16 h):**
   - 1.1 minimal workspace, then 1.2 CI with secret scanning, then 1.8 and 1.9;
   - in parallel, once you re-approve them: 3.1 SP-A3 go/no-go and 2.1 V1 host capabilities.
+
+## 10. Baseline v3 (2026-12-09, Simplification 2)
+
+Same basis as §9 (risk-scaled ranges, no AI-productivity credit); the current figures are §9 less the completed entries, pro rata. **Estimates, not commitments**; effort tracking stays optional.
+
+| Area | Before | After Simplification 2 |
+|---|---|---|
+| MVP epics 2, 4, 7, 8, 9, 11, 12 | 195–341 h | 86–156 h |
+| Launch epics 13–20, incl. learning | 375–665 h | 235–430 h |
+| **Total remaining** | **≈ 570–1,006 h** | **≈ 321–586 h** |
+
+Backlog: 53 active entries plus 8 unsliced Launch epics became 27 stories to Launch (`tickets.py status`). Calendar observation, not a forecast: epics 1, 5 and 6 (estimated 103–180 h) and three spikes were completed between 2026-11-09 and 2026-12-09, which suggests this basis is pessimistic for AI-assisted work. Milestones and order: `simplification-proposal-2026-12-09.md` §5.
+

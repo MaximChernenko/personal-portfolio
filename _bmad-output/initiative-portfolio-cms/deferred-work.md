@@ -2,6 +2,8 @@
 
 Work deliberately left out of a story, with the reason and what would bring it back.
 
+**Frozen 2026-12-09 (Simplification 2).** Entries below are history. Their still-relevant items are absorbed by the 27 planned stories (for example the Work index F2–F5 in 13.2, the zero-Projects export F6 in 9.15, the canonical link F10 in 18.1, the 3.1 findings in 7.1 and 7.4). New deferrals go into the story plan or a ticket, not here.
+
 ## Pre-commit secret scan (story 2, R4)
 
 - **Deferred on**: 2026-11-09, Owner decision at plan approval of story 2 ("Initial CI workflow with secret scanning").
@@ -254,6 +256,7 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 ## Story 3.1 SP-A3 (2026-12-07, review triage)
 
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-auth-validation/tickets/spike-sp-a3-group-1-are-the-security-context-and-session-token-unf-plan.md`
+  decision: 2026-12-09, Owner (Simplification 2, D2). Addressed by design: credential management is CLI-only and the HTTP allowlist blocks `get-totp-uri`, `enable`, `disable` and backup-code generation in every session. Not verified until 7.1's endpoint-enumeration test shows them unreachable and the existing TOTP secret never returned.
   summary: Owner decision needed. The approved recovery allowlist exposes `/two-factor/get-totp-uri`, which returns the current TOTP secret, while `/two-factor/enable` refuses re-enrolment once TOTP is verified. A backup-code holder can therefore reach `owner` without AD-14's re-enrol/rotate/revoke, and better-auth 1.7.29 has no in-place recovery re-enrolment.
   evidence: better-auth 1.7.29 `dist/plugins/two-factor/totp/index.mjs:70-113` and `dist/plugins/two-factor/index.mjs:185`; triage row 12; evidence "Security finding for the Owner".
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-auth-validation/tickets/spike-sp-a3-group-1-are-the-security-context-and-session-token-unf-plan.md`

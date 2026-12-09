@@ -1,18 +1,18 @@
-# epic-backups-restore. Every entry has refine = true (full criteria before it starts).
+# epic-backups-restore. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 # Re-sliced 2026-11-07 (REPLAN, Owner-approved Simplification F): managed backups (7) + encrypted off-provider dump with heartbeat (1)
 # + offline key (4) + post-restore procedure (6) + MV-5 (5). 2 (manifests) and 3 (heartbeat, merged into 1) are dropped.
 
 [[entry]]
 id = 7
 type = "story"
-title = "Managed PostgreSQL backups configured and recovery window verified"
-description = "The Owner enables the provider's managed backups or PITR on the staging database per the host decision record, records the retention and recovery window, and verifies the restore capability with one provider-side restore into a scratch branch or instance."
-verify = "The evidence shows managed backups on with a recovery window meeting at most 24 h data loss, and a provider restore into scratch completing with its elapsed time recorded."
+title = "Backups, restore rehearsal and the ops runbook"
+description = "Managed PostgreSQL backups or PITR on, the recovery window verified by a provider restore; a nightly encrypted pg_dump through the read-only backup role, plus media masters and variants once they exist, to separate storage that the job cannot delete or overwrite, with a heartbeat to an external monitor that emails after 26 hours of silence; the key escrowed offline; admin CLI post-restore (regenerate db_epoch, revoke sessions, raise content_version; the Owner reviews and then presses Rebuild site); one timed restore into scratch PostgreSQL (MV-5); one short ops runbook covering a failed deployment, rollback, credential recovery with the CLI, restore and secret rotation. Done before real content is entered. Absorbs 11.1, 11.4, 11.5, 11.6 and 9.19."
+verify = "A provider restore verified; a dump restored into scratch PostgreSQL with the elapsed time recorded against 24 hours; the backup credential cannot delete or overwrite (tested); the heartbeat alert fires when pings stop; the post-restore CLI is tested (old ETags rejected, sessions revoked, content_version above the deployed version); the runbook exists."
 covers = ["R1", "R2"]
 after = ["4.1"]
 hitl = true
-risk = "medium"
-refine = true
+risk = "high"
+refine = false
 
 [[entry]]
 id = 1

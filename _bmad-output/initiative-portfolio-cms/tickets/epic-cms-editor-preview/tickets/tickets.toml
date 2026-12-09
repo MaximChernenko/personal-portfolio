@@ -1,16 +1,16 @@
-# epic-cms-editor-preview. DRAFT 2026-11-07 for Owner review. Every entry has refine = true (full criteria before it starts).
+# epic-cms-editor-preview. Re-sliced by Simplification 2 (2026-12-09, ../../simplification-proposal-2026-12-09.md): merged and removed entries are dropped through their plans; survivors have refine = false.
 
 [[entry]]
 id = 1
 type = "story"
-title = "CMS app shell and contract-typed test mocks"
-description = "Builds the apps/cms Dark English shell on epic 4's /api forward, holding no DB credentials, and a mock layer typed from contracts available only in tests and development."
-verify = "The shell renders on three engines with no serious axe violation, and a CI check proves the production build contains no mock module."
+title = "CMS shell on the API origin: sign-in, sign-out and the Project list"
+description = "apps/cms as a Next.js static export served by Fastify, with static-export routing for item IDs resolved here; CSP and noindex from Fastify headers. Sign-in (password, then TOTP or a backup code; password managers and paste work, one OTP input, throttling states the retry time) and sign-out. Project list with Content State and plain-language explanations. No contract-typed mocks: development and tests use the real API through the test composition root. Absorbs 8.2 and a reduced 8.12."
+verify = "Playwright against the real API locally: sign-in with TOTP and with a backup code, the generic failure message, the throttled message, sign-out; the list shows each Content State with its explanation; no serious or critical axe violations; the public-bundle check still finds no CMS code in apps/site."
 covers = ["R8", "R9"]
-after = ["1.6", "4.7", "1.10", "1.8"]
+after = ["7.1", "4.1"]
 hitl = false
 risk = "medium"
-refine = true
+refine = false
 
 [[entry]]
 id = 2
@@ -27,14 +27,14 @@ refine = true
 [[entry]]
 id = 3
 type = "story"
-title = "Project editor with explicit Save and unsaved-changes protection"
-description = "Edits Project fields with explicit Save via If-Match, a text unsaved indicator, a leave warning, and failed Save keeping content with retry."
-verify = "Playwright (mocks) shows the indicator, the leave warning, and content kept with a retry after a failed Save."
+title = "Project editor: Save, validation display, unsaved-changes protection and session expiry"
+description = "Explicit Save, unsaved state not shown by colour alone, leave warning, a failed Save keeps content with a retry, accessible validation display (UX-H8). On a 401 a persistent banner keeps the content until the Owner signs in again and Saves with the original If-Match (FR-27). Absorbs 8.4 and a reduced 8.10."
+verify = "Playwright against the real API: Save, the unsaved indicator, the leave warning, a failed Save keeps content, each validation error named in text and announced, and after expiry the content stays and the later Save succeeds or shows the conflict; axe clean."
 covers = ["R2", "R8"]
-after = [2, "5.3"]
+after = [1, "5.3"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 4
@@ -51,14 +51,14 @@ refine = true
 [[entry]]
 id = 5
 type = "story"
-title = "Conflict handling: one 412 with its reason"
-description = "Presents the single 412 per UX-H9 (simplified 2026-11-07) with its reason (saved_elsewhere, published, discarded, unpublished, restored): local edits kept, no automatic retry with a new ETag, inspect or copy local changes, explicit Owner choice, reload only without unsaved edits."
-verify = "Playwright shows each reason's message, local edits preserved, and no Save sent without the Owner's explicit choice."
+title = "Conflict handling, Pending Changes and Discard in the editor"
+description = "One 412 with its reason (UX-H9): local edits kept, no automatic retry, Copy my changes, an explicit choice. Pending Changes explanation and Discard with confirmation. Absorbs 8.6."
+verify = "Playwright against the real API: each 412 reason across two tabs; Discard with confirmation returns the item to Published; local edits are never lost; axe clean."
 covers = ["R2"]
-after = [4, "5.7"]
+after = [3, "5.7"]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 
 [[entry]]
 id = 6
@@ -87,14 +87,14 @@ refine = true
 [[entry]]
 id = 8
 type = "story"
-title = "Preview on the CMS origin"
-description = "Serves Owner-only Preview of the last saved Working Copy through the builder and public-ui with private, no-store and noindex, the Preview bar, the 'CMS commit differs from site commit' notice (D5, amended 2026-11-07) and the UX-H8 failure state. The notice is built against a no-site-observed state here and fed the observed site commit in 9.14"
-verify = "Tests show unauthenticated Preview refused without revealing existence, headers private no-store and noindex, and the commit-differs notice shown when the commits differ and absent when they match or no site commit is known."
+title = "Preview with a parity test"
+description = "Preview of the last saved Working Copy through the render-model builder (8.7) and public-ui, rendered client-side in the static CMS from an owner-policy, no-store API route, with the UX-H8 failure state. public-ui client-rendering compatibility is resolved here without lowering the public site's rendering or visual quality. Parity: normalized DOM equality with the static page plus one visual snapshot. Absorbs 8.9; no commit-mismatch notice (9.14 removed)."
+verify = "The parity test passes in CI; the Preview route is private, no-store and refused without an Owner session (no content, no existence leak); the failure state renders for publish-tier-invalid content; axe clean."
 covers = ["R5", "R9"]
-after = [7, "6.5", 1]
+after = [7, 1]
 hitl = false
 risk = "high"
-refine = true
+refine = false
 notes = [
   "Handoff from 8.7 (Owner, 2026-11-30, D1, D2, D5): Preview reads the Working Copy and the registry slug itself and passes the slug to the builder. For a never-published item it passes a provisional slug from the slug function. The provisional slug is a Preview concern only: it never reserves a public slug, is never presented as the final public URL, and never resolves to or navigates to a publicly available item that holds the same slug.",
   "Handoff from 8.7 (Owner, 2026-11-30, D2): a builder refusal (including not_publishable for an incomplete Draft) maps to the UX-H8 'Preview could not be shown' state; nothing partial is rendered, and no relaxed render model exists. The reason shown never includes refused content.",
