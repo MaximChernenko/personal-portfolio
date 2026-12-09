@@ -1141,3 +1141,89 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - **Not claimed:** `site-sync`, its retries, Decide or the site build (9.15, 9.17, 9.18); deployment, HTTPS, log access and secret provisioning (4.5, 4.6); and any staging or real-host behaviour.
 - **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows.
 - **Effort:** Owner effort hours not reported.
+
+## Story 3.1: SP-A3 AU-1 go/no-go on better-auth 1.7.29
+
+### 2026-12-06: Refinement and plan decisions
+
+- **AI proposed**:
+  - re-pin better-auth from 1.7.18 to the latest stable 1.7.x at Plan start;
+  - an unguarded positive control for A3-21 and overlap evidence for both concurrency checks;
+  - hand the working notes' extra A3-21/A3-22 properties to 7.11;
+  - an isolated harness on PostgreSQL 18 with a committed lockfile.
+  - At Plan, AI froze **1.7.29** (npm `latest`, SLSA provenance, tag `v1.7.29` at `1e479e3e`, 1.8 still beta) and proposed:
+    - two fresh challenges per A3-21 pair;
+    - runner-only pair barriers;
+    - A3-4 run through the gate and gate-less;
+    - a minimal enrolment-token stand-in.
+- **Owner**:
+  - approved D1–D4 with clarifications (overlap at the consumption boundary, atomicity review, A3-4 on every session path, no deferred property claimed);
+  - tightened AC5/AC6: exactly one success per guarded pair, a single valid-code check, and success judged from observed state;
+  - approved the 1.7.29 freeze, all four plan choices and the full plan.
+
+### 2026-12-06 to 2026-12-07: Harness, checks and review (spike)
+
+- **AI proposed**:
+  - **Harness:** a disposable Fastify 5.12.8 + Kysely 0.29.8 + better-auth 1.7.29 harness (`evidence/sp-a3-harness/`) on PostgreSQL 18.6, containing:
+    - a first-hook, fail-closed gate with a per-context policy map;
+    - an after-hook-only `session_security_context` table;
+    - an R2 claim-before-verify TOTP guard;
+    - a Kysely plugin observing `twoFactor` reads and writes.
+  - **Run 1 (full):** every check passed.
+  - **Reviews:** the bmad-build Quick lens plus the independent AD-14 security review (DoD item 5). 16 findings in total:
+    - patched in one batch:
+      - the `trustDevice` gate stage failed open on a BOM-prefixed body;
+      - the one-challenge A3-22 never contended the backup-code compare-and-swap, so a two-challenge variant was added;
+      - missing positive controls;
+      - the A3-21 guard-decided rule;
+      - a regeneration status check;
+      - evidence wording;
+    - recorded as limitations or 7.11 handover: client-side overlap, cross-scope claims, claim keying and TTL, lockout side effects, absolute lifetime, path probes;
+    - one high-severity design finding for the Owner: the approved recovery allowlist exposes `get-totp-uri`, which returns the current TOTP secret.
+  - **Run 2 (focused, after the patches):** A3-1..A3-3, A3-4, A3-20 and the two-challenge A3-22 passed, with every loser failing at the compare-and-swap (409). Run 1's A3-21 and one-challenge A3-22 were retained, and the A3-21 verdict was re-evaluated under the tightened rule.
+  - **Proposed verdict:** AU-1 confirmed.
+- **Owner** (2026-12-07):
+  - **Verdict:** accepted; **AU-1 confirmed on better-auth 1.7.29**, subject to the recorded limitations and the mandatory downstream security requirements. It is a framework feasibility verdict, not production authentication security approval.
+  - **Evidence:** the retained and newly verified evidence is accepted with its limitations.
+  - **Recovery finding:** recommendation approved, with no implementation in the spike:
+    - no TOTP secret exposure through `get-totp-uri` in recovery;
+    - the current recovery allowlist is not approved for production;
+    - re-enrolment is resolved in epic 7;
+    - AU-1 is not reopened.
+  - **Teach-back:** written by the Owner in the evidence record.
+  - **Scope:** no further experiments, reruns or review cycles. Effort tracking is waived.
+  - **Repository:** commit, push and PR are authorized; the merge waits for a separate Owner approval.
+
+### 2026-12-07: Completion
+
+- **Owner** approved the merge of PR #44 at the reviewed head `f198005417fe8d981e0680cdf0006d77a6d432ff` and authorized marking Spike 3.1 `done`, with `gate_status: passed`: the value the project uses for a passed gate. No new schema value was added, and no historical spike was changed.
+- **AI** carried out the merge and closure:
+  - **Merge:** reconfirmed the head, the ten passing checks and `MERGEABLE`/`CLEAN`, then merged with a merge commit pinned to the head: `d22aa8d1148ac1a9a0e7eea5a1ece8d869473995` (parents `044d575`, `f198005`; merge tree equals the head tree).
+  - **CI:** all ten jobs passed on the PR (run `47717345023`, classifier `full`, 2m38s) and on `main` (run `47717926175`, 2m44s).
+
+    | Job                                  | PR    | `main` |
+    | ------------------------------------ | ----- | ------ |
+    | Change scope                         | 11s   | 13s    |
+    | Checks                               | 2m3s  | 1m34s  |
+    | Tokens                               | 23s   | 23s    |
+    | Secret scan                          | 7s    | 9s     |
+    | Dependency audit and public bundle   | 35s   | 34s    |
+    | Integration (PostgreSQL 18)          | 1m47s | 1m41s  |
+    | Integration (PostgreSQL 17)          | 1m55s | 1m51s  |
+    | Browser and accessibility (chromium) | 1m49s | 2m1s   |
+    | Browser and accessibility (firefox)  | 2m18s | 1m56s  |
+    | Browser and accessibility (webkit)   | 1m53s | 2m24s  |
+
+  - **Repository:** the merged branch is deleted locally and on GitHub, and the temporary worktree is removed. The closure is kept on the local branch `closure/3-1-sp-a3-done` for the next appropriate PR. The V2 checkout and experiment are untouched.
+  - **Preserved:**
+    - the verdict's limitations;
+    - the recovery decision for epic 7;
+    - the mandatory 7.11 handover and the 7.1 defaults;
+    - the deferred items.
+  - **Not claimed:**
+    - production authentication security;
+    - any §7.4 property;
+    - multi-instance behaviour;
+    - any branch-protection property.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows; no standalone documentation PR.
+- **Effort:** waived by the Owner for this spike.

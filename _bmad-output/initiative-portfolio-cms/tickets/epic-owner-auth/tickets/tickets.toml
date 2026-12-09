@@ -4,7 +4,7 @@
 id = 1
 type = "story"
 title = "Better Auth integration, bootstrap CLI and enrolment token"
-description = "Integrates better-auth 1.7.18 into Fastify (reviewed SQL migrations, Argon2id hooks), and a trusted-environment CLI that creates the Owner and issues a single-use enrolment token (TTL at most 15 min, stored as a keyed hash)."
+description = "Integrates better-auth, at the exact version SP-A3 (3.1) froze (1.7.29, 2026-12-06), into Fastify (reviewed SQL migrations, Argon2id hooks), and a trusted-environment CLI that creates the Owner and issues a single-use enrolment token (TTL at most 15 min, stored as a keyed hash)."
 verify = "Tests show the CLI creates exactly one Owner, a token works once and expires, a used or expired token is refused, and the stored value is a keyed hash."
 covers = ["R5", "R8"]
 after = ["3.1", "5.1"]
@@ -115,7 +115,7 @@ refine = true
 id = 11
 type = "story"
 title = "Permanent SP-A3 regression suite and version-pin guard"
-description = "Writes the SP-A3 checks not run in the go/no-go (A3-5..A3-19, enrolment token required, 2FA-disable blocked, layered throttling with its negative tests for distributed attacks, lockout abuse and recovery DoS) as a permanent product regression suite against the real integration, re-runs the go/no-go checks (A3-1..A3-4, A3-20..A3-22) on the product, fixes the throttling thresholds and session limits from the results, and fails CI on any better-auth version change unless the suite passes on it; epic 7 does not count as verified until it passes."
+description = "Writes the SP-A3 checks not run in the go/no-go (A3-5..A3-19, enrolment token required, 2FA-disable blocked, layered throttling with its negative tests for distributed attacks, lockout abuse and recovery DoS) as a permanent product regression suite against the real integration, re-runs the go/no-go checks (A3-1..A3-4, A3-20..A3-22) on the product, verifies the A3-21 and A3-22 properties 3.1 handed over (replay guard: no raw codes stored or logged, HMAC with a dedicated key outside the database, TTL covering the validity window plus skew, safe release on failure, interrupted claims fail closed, new scope on re-enrolment and recovery; backup codes: encrypted storage with algorithm and key source, context limits on generation, viewing, consumption and regeneration, exposure under database-only versus database-plus-key compromise), fixes the throttling thresholds and session limits from the results, and fails CI on any better-auth version change unless the suite passes on it; epic 7 does not count as verified until it passes."
 verify = "The suite runs in CI against the product integration with one test per SP-A3 check (including each negative case), the thresholds are recorded with the measurements behind them, and a PR changing the better-auth version fails unless the suite passes on it."
 covers = ["R8", "R9"]
 after = [2, 3, 6, 8]
