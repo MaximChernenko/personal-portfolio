@@ -1227,3 +1227,36 @@ Entries marked _pending review_ were written by the AI during implementation. Th
     - any branch-protection property.
 - **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows; no standalone documentation PR.
 - **Effort:** waived by the Owner for this spike.
+
+## Spike 2.2: V2 Publish→visible on Cloudflare Pages
+
+### 2026-12-03 to 2026-12-09: Refinement, harness and latency window
+
+- **AI proposed**:
+  - the refinement and plan, with an unattended, auto-stopping scheduler under 450 billed minutes;
+  - a disposable harness in `evidence/v2-harness/`;
+  - G1–G3 provisioning checks;
+  - the budget recalibration from the dry runs.
+- **Owner**:
+  - approved the refinement with Q1–Q8 (2026-12-03);
+  - did every dashboard, token, secret and arming step;
+  - set the 2026-12-16 hard stop at G3;
+  - told Claude not to optimize on the 132 s dry-run reading.
+
+### 2026-12-09: Early closure (reduced scope)
+
+- **AI proposed**:
+  - closing early: 11 of 11 runs, p50 136.4 s and p95 158.4 s, already establish the miss, and the calendar rule was likely unreachable because GitHub cron fired 11 of 34 slots;
+  - dropping the remaining latency, cache-off, watcher and scenario work;
+  - deciding the AC 4 removal test separately;
+  - the cleanup order: collect before deleting anything, `verify-revoked` before deleting the repository.
+- **Owner**:
+  - approved the early closure and also dropped AC 4;
+  - deferred the removal safeguards to the Personal Portfolio Simplification, keeping the V1 removal failure and the stale-cache risk;
+  - selected the PRD revision as the ladder rung;
+  - wrote the teach-back;
+  - revoked both tokens and deleted the Access application and the scratch repository;
+  - authorized `done` (early closure). AI kept `gate_status: pending`, following the V1 precedent, because the gate did not pass.
+- **AI** carried out the scheduler stop, the final collect, the project deletion, the 401 check and the evidence. Every AC is marked met, partial or not run.
+- **Not claimed:** NFR-PUB-1; removal safety; the AD-10 and AD-11 behaviour on the host.
+- **Effort:** not reported.

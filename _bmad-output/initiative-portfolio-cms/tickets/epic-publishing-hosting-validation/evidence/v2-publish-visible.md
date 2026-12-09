@@ -2,7 +2,7 @@
 
 Ticket 2 (V2). Plan: `../tickets/spike-v2-how-long-does-publish-visible-take-and-do-ordering-failu-plan.md`. Harness: `v2-harness/`.
 
-**Status: in progress. Phase A built and verified locally (2026-12-04). G1 authorized 2026-12-04; Phase B (provisioning) complete 2026-12-04; G2 dry runs passed 2026-12-04 (15 billed minutes). G3: scheduler armed 2026-12-04 20:10:21 UTC; unattended window running. Nothing measured yet. Gate: not run, pending.** This record is completed after cleanup, with the measurements, the scenario and removal results, the proposed verdict and an empty Owner verdict.
+**Status: closed early with reduced scope (Owner Decision 2026-12-09).** The latency window ran from 2026-12-04 to 2026-12-09: 11 attempts, all successful. p50 is 136.4 s and p95 is 158.4 s, both over 60.0 s. The ordering, failure and removal scenarios were not run. Every temporary resource is deleted. The G1–G3 sections below are the record as written at the time. The results, the acceptance criteria and the Owner verdict start at "Owner Decision 2026-12-09".
 
 Redaction (AD-22): no account names, identifiers, hostnames, amounts of money or payment details are recorded here. Placeholders: `<scratch-repo>`, `<project>`, `<site>`.
 
@@ -144,3 +144,166 @@ Owner-approved on 2026-12-04, with the absolute stop date 2026-12-16T00:00:00Z.
   The stop writes `stop.json` and disables the workflow. If the self-disable is refused, ticks become 1-minute no-ops until the Owner disables it.
 - **Preliminary result not acted on:** the 132 s dry-run reading changes nothing. The sample is collected under the pinned configuration (Owner instruction).
 - **Mac watcher:** tested in a plain login shell (Node 24.12.0; `sntp` offset 0.0036 s; production cv=2). Its target file is in the gitignored `.state/`.
+
+## Owner Decision 2026-12-09: early closure with reduced scope
+
+On 2026-12-09 the Owner approved closing V2 early with a reduced scope:
+
+1. The measurement stops now. The evidence collected is enough to show that the measured configuration misses the 60-second target.
+2. Not run, and not to be run in V2:
+   - further latency runs and the 5 cache-disabled runs;
+   - the Mac watcher cross-checks;
+   - the ordering and failure scenarios;
+   - the AC 4 removal and Access experiment.
+3. The unverified removal safeguards are deferred to the coming architecture simplification and the implementation work that follows it. The V1 removal failure and the unresolved stale-cache risk stand. Removal safety is **not** verified.
+4. All temporary resources are deleted.
+
+**Why.** The Owner plans to simplify the architecture, the publishing requirements, the backlog and the workflow. All 11 runs took 116–158 s. More runs could only narrow the size of the miss; they could not change it into a pass.
+
+## Latency window (2026-12-04 to 2026-12-09)
+
+**Configuration:**
+- `main` cbb49f1 in `<scratch-repo>`, pinned workload as in G2;
+- dependency cache on;
+- runner image 20261129.29.1 on every job;
+- runner clock offsets (chrony) between −7e-8 s and 8e-6 s.
+
+**Resolution:** about 1 s poll interval, plus 1 s jobs-API timestamps, plus the measured clock offset.
+
+**Percentiles:** nearest rank.
+
+| Attempt | T0 (UTC) | T0→visible (s) | T0→first job | Decide | Build | Deploy | Promotion→visible |
+|---|---|---|---|---|---|---|---|
+| a01 | 12-05 02:58 | 149.0 | 5.0 | 16 | 80 | 46 | 1.1 |
+| a02 | 12-05 12:20 | 132.8 | 4.5 | 16 | 67 | 44 | 1.6 |
+| a03 | 12-05 20:46 | 119.6 | 4.6 | 12 | 60 | 41 | 0.6 |
+| a04 | 12-06 02:29 | 127.0 | 4.3 | 11 | 68 | 41 | 1.2 |
+| a05 | 12-06 12:18 | 146.7 | 5.2 | 17 | 82 | 39 | 2.5 |
+| a06 | 12-06 20:46 | 136.4 | 4.7 | 20 | 66 | 44 | 0.7 |
+| a07 | 12-07 02:43 | 134.5 | 5.3 | 12 | 72 | 43 | 0.5 |
+| a08 | 12-07 13:55 | 141.6 | 5.5 | 15 | 70 | 48 | 7.6 |
+| a09 | 12-08 04:31 | 158.4 | 5.9 | 13 | 96 | 40 | 1.2 |
+| a10 | 12-08 18:52 | 150.8 | 5.1 | 13 | 71 | 57 | 19.6 |
+| a11 | 12-09 05:57 | 115.8 | 5.1 | 15 | 53 | 39 | 0.8 |
+
+**Results, cache on (n = 11):**
+- Success rate: 11 of 11. There were no failed or distorted attempts, so there are no recovery latencies to report.
+- **p50: 136.4 s** (rank 6). Its distribution-free interval, ranks 2–10, is 119.6–150.8 s, at 98.8 % coverage.
+- **p95: 158.4 s** (rank 11). With 11 runs this is the maximum: an estimate, not a bound.
+- Compared with 60.0 s: **p50 > 60.0 s and p95 > 60.0 s.** This is a miss for the measured configuration and workload. It is not proof that 60 s cannot be reached.
+- Cache-disabled runs: 0 of 5, not run.
+
+### Step breakdown
+
+Medians, with p95 in brackets.
+
+| Segment | Median (p95) |
+|---|---|
+| Dispatch call | 1.3 s (1.6 s) |
+| T0 → first job starts | 5.1 s (5.9 s) |
+| Decide job | 15 s (20 s), of which `setup-node` took 6 s and the decision itself 1 s |
+| **Build job** | **70 s (96 s)** |
+| **Deploy job** | **43 s (57 s)** |
+| Promotion → visible | 1.2 s (19.6 s) |
+
+**Build job:**
+- Chromium install for the accessibility gate: **26 s (43 s)**.
+- Static export: 10 s.
+- Dependency-cache restore: 7 s.
+- `setup-node`: 6 s.
+- Dependency install: 3 s.
+- The four Verify gates: about 4.3 s together:
+  - accessibility 4.1 s;
+  - schema 0.10 s;
+  - scan 0.04 s;
+  - links 0.04 s.
+
+**Deploy job:**
+- wrangler install: **12 s (14 s)**.
+- Check and promote: 8 s, of which the upload took 5.7 s.
+- `setup-node`: 6 s.
+- The check-to-promotion window, AD-10's residual race: **6.6 s (8.7 s)**.
+
+**What dominates.** GitHub Actions orchestration, runner and tool setup make up roughly two thirds of the time:
+- queueing, the job gaps and three job setups;
+- three `setup-node` runs;
+- the Chromium and wrangler installs.
+
+The actual work takes about 25 s: building the export, the gates, the upload with promotion, and visibility. Cloudflare serves the new version about 1 s after promotion, most of the time. These shares are approximate: sums of medians are not the median of the sums.
+
+**Not measured by V2.** The product API's path from Publish to dispatch and the export fetch are outside the measurement. The harness's own dispatch call is inside it, timed from T0. **NFR-PUB-1 is not met, verified or established by V2.** OQ-2 stays open for 9.13 and the PRD revision.
+
+### Scheduler reliability (GitHub cron)
+
+The schedule was `23 */3 * * *`. Between the first slot (12-04 21:23 UTC) and the last tick (12-09 05:57 UTC), there were 34 slots:
+- **11 of the 34 slots produced a tick;** 23 had no tick.
+- Each tick started 30–177 min after the slot it is attributed to, with a median of 143 min.
+
+**Calendar rule, not met:**
+- spacing, the per-day limit, off-the-hour starts and the number of dates (5) are met;
+- the UTC windows are not: 00–06 had 5 runs, 12–18 had 3, 18–24 had 3, and **06–12 had 0**.
+
+GitHub's scheduled workflows are best effort, so they cannot serve as a precise scheduler or as the AD-11 catch-up timing mechanism without margin.
+
+**Stop.** The automatic stop never fired; `stop.json` was never written. The scheduler was stopped by hand under the Owner Decision: at 16:29 UTC, `V2_SCHEDULE_ARMED=false` was set and the workflow was disabled. Nothing was queued or running. The workflow's self-disable was therefore never exercised.
+
+## Decision ladder
+
+p50 and p95 both exceed 60.0 s, so the ladder applies: caching, then a PRD revision via PRD-H6, then incremental delivery.
+
+**Rung selected by the Owner: the PRD revision.** The revised publishing requirements are decided in the Personal Portfolio Simplification, not here.
+
+**Caching was not taken as the next rung.** Setup and tool installs dominate the time. Removing them is an estimate, not a measurement, and is not expected to bring a 136 s median under 60 s.
+
+## Cost and cleanup
+
+**Billed GitHub Actions minutes: 71 of 450.** Each job is rounded up to a whole minute and every run is counted once.
+
+| Phase | Minutes |
+|---|---|
+| G2 dry runs | 15 |
+| Latency window (11 ticks, 11 `v2-sync` runs) | 53 |
+| Cleanup (`delete-project`, `list`, `verify-revoked`) | 3 |
+
+By workflow: `v2-sync` 53, `v2-scheduler` 12, `v2-ops` 6.
+
+**Cloudflare: $0.** Only Free plans were used and no paid feature was enabled. This is the cost position the Owner confirmed at G1.
+
+**Owner effort:** not recorded.
+
+| Date (UTC) | Step | Done by | Result |
+|---|---|---|---|
+| 2026-12-09 16:29 | Scheduler disarmed (`V2_SCHEDULE_ARMED=false`) and `v2-scheduler` disabled; 0 runs queued or in progress | Claude (Owner-approved) | Done |
+| 2026-12-09 16:30 | Before any deletion: ledger copied, then the final `collect` (a11 outcome, billing) and `analyze report` | Claude | Done |
+| 2026-12-09 16:30 | `v2-ops delete-project`. The DELETE returned 200; an immediate GET still returned 200. A later `v2-ops list` got 404 "Project not found", and the `pages.dev` hostname no longer resolves | Claude (Owner-approved) | Deleted |
+| 2026-12-09 | Both Cloudflare tokens (`v2-deploy`, `v2-observe`) deleted. The Zero Trust Access application of the preview domain deleted | Owner (dashboard) | Done (Owner-reported) |
+| 2026-12-09 16:40 | `v2-ops verify-revoked`: both tokens got 401 on `/user/tokens/verify`, on the account `tokens/verify` and on the Pages projects list | Claude | **Revoked (401) confirmed** |
+| 2026-12-09 | Final `collect` after the cleanup runs: 71 billed minutes | Claude | Done |
+| 2026-12-09 | `<scratch-repo>` deleted, with its secrets, variable, workflows and `state` ledger | Owner; confirmed by Claude at 16:48 UTC (API 404, absent from the repository list) | Deleted |
+
+The downloaded ledger and the results stay in the gitignored `v2-harness/.state/` and are not committed.
+
+The harness, with its scenario scripts, remains in `v2-harness/` as unexecuted input for 9.13. It is untested against real scenarios.
+
+## Acceptance criteria
+
+| AC | Status | Basis |
+|---|---|---|
+| 1. Latency, at least 20 runs under the calendar rule | **Partial** | 11 of 20 successful runs. The calendar rule is not met (06–12 UTC empty). 0 of 5 cache-disabled runs. The watcher cross-checks were not run. Every attempt is reported, with T0, per-step timings, T_visible, the resolution and the percentile limits. The Verify gates are timed. Enough to establish the miss (Owner Decision 2026-12-09) |
+| 2. Step breakdown and ladder | **Met** | The dominating steps are named and each gate is timed. The exclusions from the product latency are stated. The miss is stated for the measured configuration only. The ladder is laid out and the PRD revision selected. NFR-PUB-1 is not claimed |
+| 3. Ordering and failure scenarios | **Not run** | Owner Decision 2026-12-09. G2 observations only, not scenario results: the read-only version read from deployment metadata (writes refused with 403); production-branch Direct Upload promotes immediately; one re-run deploy was refused by the version and ancestry check. Not established: upload without promotion, conditional promotion, lost dispatch, duplicate, delayed, forced failure, unreadable host, identity after rollback |
+| 4. Removal and Access from outside | **Not run** | Owner Decision 2026-12-09. The V1 removal failure stands: removed files stay public for up to about 7 days on `pages.dev`, with no purge. The stale-cache risk is unresolved. **Removal safety and the Access safeguard against stale copies are not verified.** Cache headers were observed only in G2, for HTML and `version.json` (`public, max-age=0, must-revalidate`) |
+| 5. Wrap-up and cleanup | **Met** | 71 of 450 minutes and $0 Cloudflare. Scheduler stopped. Both tokens revoked, with 401 confirmed. The project, its Access application and `<scratch-repo>` are deleted. Harness stored. Redaction check and gitleaks are clean on this record |
+| 6. Verdict | **Met** | Owner verdict below, dated 2026-12-09 |
+
+## Verdict
+
+**Proposed (Claude):**
+- V2 answers its latency question for the measured configuration: Publish→visible through a three-job GitHub Actions `site-sync` misses 60 s, with p50 136.4 s and p95 158.4 s.
+- The AD-10, AD-11 and AD-12 ordering, failure and removal behaviour stays **unverified**.
+- The host choice is not reopened, because no hard scenario failed: none ran.
+- The V2 gate is **not passed**: `gate_status` stays `pending`.
+
+**Owner verdict, 2026-12-09:** early closure accepted with the reduced scope above. The PRD revision is the selected rung, to be decided in the Personal Portfolio Simplification. Removal safeguards are deferred, and removal safety is not claimed.
+
+**Owner teach-back, 2026-12-09:** "The experiment demonstrates that GitHub Actions orchestration, runner setup and build tooling dominate publishing latency, while Cloudflare promotion itself is fast. GitHub cron delivery is unreliable enough that it cannot be treated as a precise scheduler. The original one-minute publishing requirement is disproportionate to the practical needs of this personal portfolio and should be reconsidered."

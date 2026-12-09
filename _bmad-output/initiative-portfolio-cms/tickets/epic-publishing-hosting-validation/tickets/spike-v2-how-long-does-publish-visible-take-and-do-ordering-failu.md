@@ -154,7 +154,7 @@ Notes refers back to this list.
 - **Evidence** is curated and content-free: no secrets, tokens, account or project identifiers, private hostnames or raw CI logs; redact before writing (AD-22).
 - **Spike code** lives outside the product units. The harness is kept minimal and handed to epic 9 as input, not merged as product code.
 - **Verification class.** Criteria 1 to 5 are an external real-provider gate (the evidence names the host, dates and observations). Criterion 6 is a documented manual check (the Owner's dated verdict).
-- **Status.** `refined: true` means this plan and its criteria are Owner-approved (re-approved 2026-12-03). It never means the experiment ran, the gate passed or the assumption is verified. Evidence status: **not run, gate pending**.
+- **Status.** `refined: true` means this plan and its criteria are Owner-approved (re-approved 2026-12-03). It never means the experiment ran, the gate passed or the assumption is verified. Evidence status (2026-12-09): **closed early with reduced scope, gate not passed** (`gate_status: pending`); see the Notes Decision of 2026-12-09.
 
 ## Acceptance Criteria
 
@@ -239,3 +239,11 @@ Notes refers back to this list.
   - (2) All four AD-12 Verify gates run in minimal representative form, timed with their setup. No product CI reproduction, and the harness never becomes the pipeline.
   - (3) Cache headers and behaviour are observed per output type. Policy design and configuration stay with 9.11.
   - (4) The OQ-2 and PRD-H6 clarification is recorded in the initiative Notes.
+- Decision: 2026-12-09, Owner. Early closure with reduced scope.
+  - The latency window stopped after 11 attempts, all successful: p50 136.4 s, p95 158.4 s, both over 60.0 s. That is enough to establish a miss for the measured configuration.
+  - Not run: further latency runs, the cache-disabled runs, the watcher cross-checks, the AC 3 scenarios and the AC 4 removal and Access test.
+  - AC status: AC 1 partial; AC 2 met; AC 3 and AC 4 not run; AC 5 and AC 6 met.
+  - Ladder rung: the PRD revision, decided in the Personal Portfolio Simplification.
+  - The removal safeguards are deferred to that simplification and the implementation after it. The V1 removal failure and the stale-cache risk stand, and removal safety is not verified.
+  - All temporary resources were deleted; 71 of 450 billed minutes were used.
+  - `gate_status` stays `pending`. Evidence: `evidence/v2-publish-visible.md`.

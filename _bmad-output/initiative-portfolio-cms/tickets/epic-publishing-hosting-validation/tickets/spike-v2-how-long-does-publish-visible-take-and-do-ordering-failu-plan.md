@@ -3,7 +3,7 @@ title: 'V2: how long does Publish→visible take, and do ordering, failure and r
 type: 'chore'
 ticket: '2'
 created: '2026-12-04'
-status: 'built'
+status: 'done'
 baseline_revision: '044d575a36455392d0d80054ea7f66c419549f01'
 route: 'full'
 route_source: 'auto'
@@ -236,28 +236,57 @@ Lens `quick`, iteration 0 (2026-12-04). Paths relative to `evidence/v2-harness/`
 | 15 | Plan status `in-review` contradicts the Build Record's "stays `in-progress`" | low | fix is an edit to this build's plan | rejected (the Build Record is rewritten at presentation) |
 | 16 | `watch.mjs` watches only `version.json`, while T_visible uses two signals | false | `observation.json` keeps `versionFirstMs` separately, so the Mac cross-check compares like with like | rejected |
 
-## Resume Point (2026-12-04, intermediate checkpoint; Story 2.2 stays open)
+## Completion (2026-12-09)
 
-**State.**
-- Phase A built and reviewed. G1, provisioning, G2 (15 billed minutes) and G3 are done.
-- Scheduler armed 2026-12-04 20:10:21 UTC on scratch `main` cbb49f1. The first tick is due at 21:23 UTC.
-- Expected auto-stop about 2026-12-08 00:23 UTC; hard stop 2026-12-16T00:00:00Z; tokens expire 2026-12-20.
-- Evidence so far: `evidence/v2-publish-visible.md` (G1–G3). Nothing on the scratch side is to be changed while the window runs.
+**Owner Decision 2026-12-09: early closure with reduced scope.**
+- The latency window was stopped after 11 attempts.
+- The cache-disabled runs, watcher cross-checks, ordering and failure scenarios and the AC 4 removal and Access test were not run.
+- The removal safeguards are deferred to the Personal Portfolio Simplification and the implementation that follows it.
+- All temporary resources were deleted.
 
-**Remaining, in order (each behind its gate):**
-1. **Measurement collection** (after the auto-stop, before 2026-12-16):
-   - confirm `stop.json`, its reason and the self-disable (if refused, the Owner disables the workflow);
-   - copy the `state` ledger to `.state/`, then run `collect.mjs --repo` and `analyze.mjs report`;
-   - record every attempt, failures, dropped or unrecorded ticks, the calendar rule and billed minutes.
-2. **Mac cross-checks:** the Owner's three `watch.mjs` runs (planned Sat 2026-12-05, 09:23, 15:23 and 18:23 UTC) in `.state/watch-*.json`, compared with each run's `versionFirstMs` and the recorded clock offsets.
-3. **G4** (Owner approval, attended):
-   - before each scenario, `scenario-gate`;
-   - the scenarios: duplicate, forced failure, delayed (600 s hold), old-run re-run, invalid token, rollback with restore, lost dispatch (temporary `v2-catchup.yml`, pushed only with approval);
-   - then the removal: warm the cache, publish without `v2-synthetic-10`, record stale copies, `delete-superseded`, Access save and lift with `mark.mjs` and both observers, including one `/_next/static/…` path.
-4. **Cleanup:** disable the scheduler; `delete-project` unless kept; the Owner revokes both tokens; `verify-revoked` must show 401; a final `collect` for the billed total; the Owner deletes the scratch repository and the Access application.
-5. **Final evidence:** complete `v2-publish-visible.md` against ticket ACs 1–6, with a proposed verdict and an empty Owner verdict; run `redact-check` and `gitleaks`.
-6. **Owner verdict:** dated, with the teach-back and the ladder rung if p50 or p95 > 60.0 s.
-7. **Final BMAD review and closure:**
-   - review the final tree; rerun the plan's Verification;
-   - write the epic and initiative Notes lines, `docs/contribution-log.md` LR-2 and the Owner Learning Summary;
-   - `done` only under `definition-of-done.md` item 9, with the Owner's authorization.
+**Results** (`evidence/v2-publish-visible.md`):
+- 11 of 11 runs succeeded: p50 136.4 s, p95 158.4 s, both over 60.0 s.
+- AC 1 partial; AC 2 met; AC 3 and AC 4 not run; AC 5 and AC 6 met.
+- 71 of 450 billed minutes; $0 Cloudflare.
+- Selected ladder rung: the PRD revision.
+- `gate_status` stays `pending`: the V2 gate is not passed. Removal safety and NFR-PUB-1 are not claimed.
+
+**Cleanup:**
+- scheduler disarmed and disabled;
+- final collect done before any deletion;
+- Pages project deleted (API 404, hostname gone);
+- tokens revoked by the Owner (`verify-revoked`: 401 for both);
+- Access application deleted by the Owner;
+- scratch repository deleted by the Owner.
+
+**Status.** `done`, authorized by the Owner on 2026-12-09 under DoD item 9 and the spike DoD: the acceptance criteria as reduced by that Owner Decision, plus the dated verdict.
+- No new review cycle: the Owner directed the closure straight away. The Phase A Quick review and its triage stand.
+- The PR merge and CI results are recorded at merge time, not here.
+
+## Owner Learning Summary (AI-generated learning material)
+
+1. **What was built.** A disposable `site-sync`-shaped harness in `evidence/v2-harness/`:
+   - the `v2-scheduler` tick raises the desired version and dispatches;
+   - `v2-sync` runs Decide, Build (static export plus the four Verify gates) and Deploy (pre-promotion check, wrangler Direct Upload, observation);
+   - `v2-ops` handles one-off operations;
+   - `collect` and `analyze` turn the jobs API and observation artifacts into a ledger and percentiles.
+
+   It ran in a private scratch repository against a temporary Pages project.
+2. **How it works.**
+   - T0 is taken just before the dispatch call.
+   - Decide reads the production version from the Pages deployment metadata, using a read-only token.
+   - Deploy re-checks the version and ancestry right before promotion.
+   - T_visible is the first poll that shows the new `version.json` and the changed page on production.
+3. **Why this way.**
+   - Unattended, spread-out runs show the delays of real hosted runners.
+   - The arming variable and the stop rules keep the cost bounded.
+   - Separate deploy and observe tokens keep the credential scope narrow.
+4. **What to remember.**
+   - About two thirds of the 136 s median is GitHub orchestration and tool setup: three jobs, `setup-node` three times, the Chromium and wrangler installs. The export, the gates, the upload and Cloudflare's promotion are fast.
+   - GitHub cron fired 11 of 34 slots, 30–177 min late. Treat scheduled workflows as best effort.
+   - A job re-run reuses its old inputs. The ancestry check refused it once in G2.
+   - A Pages project DELETE can return 200 while a GET still finds the project; confirm the deletion later.
+   - Removal by deployment still fails (V1), and Access against stale copies was never tested.
+5. **Verification.**
+   - Done: latency measured from outside on 11 runs; token revocation confirmed by 401; project deletion confirmed by 404 and DNS.
+   - Not verified: the ordering, failure and catch-up behaviour; removal and Access; cache-disabled latency; NFR-PUB-1.
