@@ -1,0 +1,211 @@
+# V2 spike (ticket 2): one-off operations for the dry runs, the attended
+# scenario session, the removal and cleanup. Disposable; runs only in the
+# private scratch repository. Each action is its own job holding only the
+# credential it needs: the observe token for reads, the deploy token for
+# writes, both only for verify-revoked (after the Owner revoked them), none
+# for raise, observe and disable-scheduler.
+name: v2-ops
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options:
+          - list
+          - check-readonly
+          - raise
+          - rollback
+          - observe
+          - delete-superseded
+          - disable-scheduler
+          - delete-project
+          - verify-revoked
+      omit:
+        description: "raise: comma-separated slugs to leave out of the desired version"
+        type: string
+        default: ""
+      deployments_run_id:
+        description: "observe: run id of an earlier `list` whose deployments artifact names the URLs"
+        type: string
+        default: ""
+      observe_paths:
+        description: "observe: comma-separated paths"
+        type: string
+        default: /version.json,/en/work/v2-synthetic-10/,/uk/work/v2-synthetic-10/,/media/v2-synthetic-10.png
+      observe_minutes:
+        description: "observe: minutes to poll (capped at 10)"
+        type: string
+        default: "10"
+
+permissions: {}
+
+env:
+  CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+  CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
+
+jobs:
+  list:
+    if: inputs.action == 'list'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        name: Check out the harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: v2-harness
+      - &node
+        name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: List deployments
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_OBSERVE_TOKEN }}
+        run: node v2-harness/scripts/host.mjs list --out .v2-ops/deployments.json
+      # Private scratch repository, 1-day retention: real URLs for the observers.
+      - name: Upload the deployment list
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployments
+          path: .v2-ops/deployments.json
+          retention-days: 1
+
+  check-readonly:
+    if: inputs.action == 'check-readonly'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - name: The observe token reads and is refused on a write
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_OBSERVE_TOKEN }}
+        run: node v2-harness/scripts/host.mjs check-readonly
+
+  raise:
+    if: inputs.action == 'raise'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - name: Check out the state branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state
+          path: .v2-state
+          persist-credentials: true # pushes desired.json
+      - *node
+      - name: Raise the desired version without dispatching
+        env:
+          OMIT: ${{ inputs.omit }}
+        run: node v2-harness/scripts/scheduler.mjs raise --state-dir .v2-state --omit "$OMIT"
+
+  rollback:
+    if: inputs.action == 'rollback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - name: Roll back to the previous production deployment
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+        run: node v2-harness/scripts/host.mjs rollback
+
+  observe:
+    if: inputs.action == 'observe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read # download the deployments artifact of an earlier list run
+    steps:
+      - *checkout
+      - *node
+      - name: Fetch the deployment list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIST_RUN: ${{ inputs.deployments_run_id }}
+        run: gh run download "$LIST_RUN" --repo "$GITHUB_REPOSITORY" -n deployments -D .v2-ops
+      - name: Observe from the runner (capped at 10 min)
+        env:
+          PATHS: ${{ inputs.observe_paths }}
+          MINUTES: ${{ inputs.observe_minutes }}
+        run: |
+          node v2-harness/scripts/observe.mjs targets --deployments .v2-ops/deployments.json --out .v2-ops/targets.json
+          node v2-harness/scripts/observe.mjs probe --targets .v2-ops/targets.json --paths "$PATHS" \
+            --label "runner-${GITHUB_RUN_ID}" --seconds "$((MINUTES * 60))" --max-seconds 600 --out .v2-ops/observe.json
+      - name: Upload the observation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runner-observation
+          path: .v2-ops/observe.json
+          retention-days: 7
+
+  delete-superseded:
+    if: inputs.action == 'delete-superseded'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - name: Delete every deployment but the canonical one, confirm via the API
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+        run: node v2-harness/scripts/host.mjs delete-superseded
+
+  disable-scheduler:
+    if: inputs.action == 'disable-scheduler'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Disable the scheduler (cleanup step 1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable v2-scheduler.yml --repo "$GITHUB_REPOSITORY" && gh workflow list --all --repo "$GITHUB_REPOSITORY"
+
+  delete-project:
+    if: inputs.action == 'delete-project'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - name: Delete the temporary Pages project
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+        run: node v2-harness/scripts/host.mjs delete-project
+
+  verify-revoked:
+    if: inputs.action == 'verify-revoked'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - name: Both tokens must be refused (401) after the Owner revoked them
+        env:
+          DEPLOY_TOKEN: ${{ secrets.CF_DEPLOY_TOKEN }}
+          OBSERVE_TOKEN: ${{ secrets.CF_OBSERVE_TOKEN }}
+        run: node v2-harness/scripts/host.mjs verify-revoked

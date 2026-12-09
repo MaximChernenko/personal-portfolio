@@ -15,7 +15,7 @@ after = []
 hitl = true
 risk = "high"
 refine = true
-gate_status = "pending" # evidence status, separate from planning approval
+gate_status = "passed" # evidence status, separate from planning approval; SP-A3 verdict accepted 2026-12-07 (AU-1 confirmed)
 timebox_hours = 12
 
 [[entry]]

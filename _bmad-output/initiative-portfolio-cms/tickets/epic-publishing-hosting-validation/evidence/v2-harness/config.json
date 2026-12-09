@@ -1,0 +1,121 @@
+{
+  "spike": "V2 publish-visible (ticket 2)",
+  "versions": {
+    "node": "26.13.0",
+    "pnpm": "12.18.0",
+    "wrangler": "4.171.0",
+    "playwright": "1.65.0",
+    "axeCorePlaywright": "4.14.0",
+    "runner": "ubuntu-24.04"
+  },
+  "snapshot": {
+    "commit": "044d575a36455392d0d80054ea7f66c419549f01",
+    "harnessDir": "v2-harness",
+    "workflows": [
+      "v2-sync.yml",
+      "v2-scheduler.yml",
+      "v2-ops.yml"
+    ],
+    "scenarioOnlyWorkflows": [
+      "v2-catchup.yml"
+    ]
+  },
+  "host": {
+    "productionBranch": "main",
+    "commitMessagePrefix": "cv=",
+    "apiBase": "https://api.cloudflare.com/client/v4"
+  },
+  "schedule": {
+    "cron": "23 */3 * * *",
+    "catchupCron": "3-58/5 * * * *",
+    "stateBranch": "state"
+  },
+  "calendarRule": {
+    "successfulRuns": 20,
+    "minSpacingMinutes": 15,
+    "maxRunsPerUtcDay": 8,
+    "minDistinctUtcDates": 3,
+    "windowHours": 6,
+    "minWindows": 4,
+    "minRunsPerWindow": 3,
+    "calendarDaysMeasure": "distinct UTC calendar dates holding a successful cache-on run"
+  },
+  "caps": {
+    "billedMinutes": 450,
+    "attempts": 35,
+    "calendarDays": 14,
+    "ownerHours": 10,
+    "cloudflareUsd": 0,
+    "tokenMaxLifetimeDays": 16
+  },
+  "cacheOffRuns": 5,
+  "success": {
+    "timeoutMinutes": 15,
+    "pollIntervalMs": 1000,
+    "recoveryPollMinutes": 3,
+    "maxPollMinutes": 15,
+    "recoveryNote": "After the 15-min deadline the Deploy job keeps polling up to recoveryPollMinutes to record a late first observation for the failed attempt's recovery latency; the attempt stays failed. The poll never runs past pollStart + maxPollMinutes (15), so with job setup and the wrangler upload it ends, and observation.json is written, inside the 20-min Deploy timeout. Without a T0 the poll covers 15 min from its start and has no recovery extension."
+  },
+  "calendar": {
+    "stopDate": "2026-12-16T00:00:00Z",
+    "note": "Owner-approved at G3 (2026-12-04): absolute stop 2026-12-16T00:00:00Z, earlier than first tick + 14 days, leaving time for G4 and cleanup before the tokens expire on 2026-12-20. The calendar cap is the earlier of the two."
+  },
+  "budget": {
+    "planningPerAttemptMinutes": 9,
+    "planningDryRunMinutes": 40,
+    "measuredPerAttemptCacheOn": 5,
+    "measuredPerAttemptCacheOff": 5,
+    "failedAttemptAllowance": 1,
+    "reserve": {
+      "planningMinutes": 130,
+      "measuredMinutes": 99,
+      "marginPercent": 15,
+      "items": {
+        "lostDispatch": 15,
+        "duplicate": 12,
+        "delayed": 24,
+        "forcedFailure": 9,
+        "oldRunRerun": 2,
+        "invalidToken": 1,
+        "rollbackAndRestore": 12,
+        "removalWithRunnerObserver": 35,
+        "cleanup": 3
+      },
+      "measuredItems": {
+        "lostDispatch": 12,
+        "duplicate": 6,
+        "delayed": 20,
+        "forcedFailure": 4,
+        "oldRunRerun": 2,
+        "invalidToken": 1,
+        "rollbackAndRestore": 6,
+        "removalWithRunnerObserver": 32,
+        "cleanup": 3
+      },
+      "measuredNote": "Re-estimated at G2 from measured job costs: 86 + 15 % margin = 99 (ceil). Delayed = A (decide 1, build 2, deploy with 600 s hold 11) + 2 raises + B 4."
+    },
+    "measuredAt": "2026-12-04 G2: tick 1 + v2-sync 4 (warm cache: decide 1, build 2, deploy 1); cache-off v2-sync 3 + tick 1 = 4, set to 5 because its build job took 60 s, at the rounding edge"
+  },
+  "workload": {
+    "projects": 10,
+    "slugPrefix": "v2-synthetic",
+    "changedSlug": "v2-synthetic-01",
+    "removalSlug": "v2-synthetic-10",
+    "baseCommitFallback": "0000000000000000000000000000000000000002"
+  },
+  "gates": {
+    "a11yPages": [
+      "/en/",
+      "/uk/",
+      "/en/work/v2-synthetic-01/",
+      "/uk/work/v2-synthetic-02/",
+      "/en/404.html"
+    ]
+  },
+  "removal": {
+    "observerPollMs": 2000,
+    "runnerObserverMaxMinutes": 10,
+    "removalWindowMinutes": 30
+  },
+  "dependencyCacheKey": "v2-deps-1"
+}

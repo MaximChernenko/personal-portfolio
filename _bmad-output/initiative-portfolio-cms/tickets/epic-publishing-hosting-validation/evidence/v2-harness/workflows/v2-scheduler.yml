@@ -1,0 +1,55 @@
+# V2 spike (ticket 2): the auto-stopping latency scheduler. Disposable; runs
+# only in the private scratch repository. Each tick: overlap guard → collect
+# → guard → raise desired N → T0 → dispatch v2-sync (scripts/scheduler.mjs).
+# Stops itself (stop.json + `gh workflow disable`) on completion, the
+# 35-attempt cap, the calendar cap or the budget; once stopped, every later
+# tick is a no-op. No Cloudflare secret in this workflow.
+name: v2-scheduler
+
+on:
+  schedule:
+    # 8 ticks a day, 3 h apart, at :23 (never on the hour), two in each
+    # six-hour UTC window.
+    - cron: "23 */3 * * *"
+  # The single manual tick of the G2 dry run (recorded as a dry run, not an attempt).
+  workflow_dispatch: {}
+
+permissions: {}
+
+# Ticks never run in parallel; never cancelled.
+concurrency:
+  group: v2-scheduler
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    # Not armed until G3: scheduled runs are skipped (0 billed minutes, no
+    # ledger record, no calendar start) until the repository variable
+    # V2_SCHEDULE_ARMED is 'true'. The G2 manual tick runs unarmed.
+    if: github.event_name == 'workflow_dispatch' || vars.V2_SCHEDULE_ARMED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # commit desired.json and the ledger to the state branch
+      actions: write # read runs and jobs, download observations, dispatch v2-sync, self-disable
+    steps:
+      - name: Check out the harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: v2-harness
+      - name: Check out the state branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: state
+          path: .v2-state
+          persist-credentials: true # the tick pushes desired.json and the ledger
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Tick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node v2-harness/scripts/scheduler.mjs tick --state-dir .v2-state

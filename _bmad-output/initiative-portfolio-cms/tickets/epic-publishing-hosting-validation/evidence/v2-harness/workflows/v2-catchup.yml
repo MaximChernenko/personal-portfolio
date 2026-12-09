@@ -1,0 +1,29 @@
+# V2 spike (ticket 2): lost-dispatch scenario only. Committed to the scratch
+# repository for that scenario and removed right after it. A temporary
+# 5-minute schedule calls v2-sync (by dispatch, with no T0 and no pinned state
+# commit), so Decide reads the state branch head and catches up a version
+# that was raised without a dispatch. Dispatching rather than `workflow_call`
+# keeps this job free of any Cloudflare secret and makes each catch-up a
+# normal v2-sync run under its v2-prod concurrency group. When production is
+# already in sync, the dispatched run ends after Decide. Disposable.
+name: v2-catchup
+
+on:
+  schedule:
+    - cron: "3-58/5 * * * *"
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch v2-sync
+    steps:
+      - name: Call v2-sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "schedule delay: tick started $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          gh workflow run v2-sync.yml --repo "$GITHUB_REPOSITORY" --ref main -f attempt_id=catchup -f dep_cache=on

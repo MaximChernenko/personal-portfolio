@@ -1193,3 +1193,70 @@ Entries marked _pending review_ were written by the AI during implementation. Th
   - **Teach-back:** written by the Owner in the evidence record.
   - **Scope:** no further experiments, reruns or review cycles. Effort tracking is waived.
   - **Repository:** commit, push and PR are authorized; the merge waits for a separate Owner approval.
+
+### 2026-12-07: Completion
+
+- **Owner** approved the merge of PR #44 at the reviewed head `f198005417fe8d981e0680cdf0006d77a6d432ff` and authorized marking Spike 3.1 `done`, with `gate_status: passed`: the value the project uses for a passed gate. No new schema value was added, and no historical spike was changed.
+- **AI** carried out the merge and closure:
+  - **Merge:** reconfirmed the head, the ten passing checks and `MERGEABLE`/`CLEAN`, then merged with a merge commit pinned to the head: `d22aa8d1148ac1a9a0e7eea5a1ece8d869473995` (parents `044d575`, `f198005`; merge tree equals the head tree).
+  - **CI:** all ten jobs passed on the PR (run `47717345023`, classifier `full`, 2m38s) and on `main` (run `47717926175`, 2m44s).
+
+    | Job                                  | PR    | `main` |
+    | ------------------------------------ | ----- | ------ |
+    | Change scope                         | 11s   | 13s    |
+    | Checks                               | 2m3s  | 1m34s  |
+    | Tokens                               | 23s   | 23s    |
+    | Secret scan                          | 7s    | 9s     |
+    | Dependency audit and public bundle   | 35s   | 34s    |
+    | Integration (PostgreSQL 18)          | 1m47s | 1m41s  |
+    | Integration (PostgreSQL 17)          | 1m55s | 1m51s  |
+    | Browser and accessibility (chromium) | 1m49s | 2m1s   |
+    | Browser and accessibility (firefox)  | 2m18s | 1m56s  |
+    | Browser and accessibility (webkit)   | 1m53s | 2m24s  |
+
+  - **Repository:** the merged branch is deleted locally and on GitHub, and the temporary worktree is removed. The closure is kept on the local branch `closure/3-1-sp-a3-done` for the next appropriate PR. The V2 checkout and experiment are untouched.
+  - **Preserved:**
+    - the verdict's limitations;
+    - the recovery decision for epic 7;
+    - the mandatory 7.11 handover and the 7.1 defaults;
+    - the deferred items.
+  - **Not claimed:**
+    - production authentication security;
+    - any §7.4 property;
+    - multi-instance behaviour;
+    - any branch-protection property.
+- **Commit timing:** the closure goes into the next appropriate PR as its own first `docs(bmad)` commit, as the CLAUDE.md Branches rule allows; no standalone documentation PR.
+- **Effort:** waived by the Owner for this spike.
+
+## Spike 2.2: V2 Publish→visible on Cloudflare Pages
+
+### 2026-12-03 to 2026-12-09: Refinement, harness and latency window
+
+- **AI proposed**:
+  - the refinement and plan, with an unattended, auto-stopping scheduler under 450 billed minutes;
+  - a disposable harness in `evidence/v2-harness/`;
+  - G1–G3 provisioning checks;
+  - the budget recalibration from the dry runs.
+- **Owner**:
+  - approved the refinement with Q1–Q8 (2026-12-03);
+  - did every dashboard, token, secret and arming step;
+  - set the 2026-12-16 hard stop at G3;
+  - told Claude not to optimize on the 132 s dry-run reading.
+
+### 2026-12-09: Early closure (reduced scope)
+
+- **AI proposed**:
+  - closing early: 11 of 11 runs, p50 136.4 s and p95 158.4 s, already establish the miss, and the calendar rule was likely unreachable because GitHub cron fired 11 of 34 slots;
+  - dropping the remaining latency, cache-off, watcher and scenario work;
+  - deciding the AC 4 removal test separately;
+  - the cleanup order: collect before deleting anything, `verify-revoked` before deleting the repository.
+- **Owner**:
+  - approved the early closure and also dropped AC 4;
+  - deferred the removal safeguards to the Personal Portfolio Simplification, keeping the V1 removal failure and the stale-cache risk;
+  - selected the PRD revision as the ladder rung;
+  - wrote the teach-back;
+  - revoked both tokens and deleted the Access application and the scratch repository;
+  - authorized `done` (early closure). AI kept `gate_status: pending`, following the V1 precedent, because the gate did not pass.
+- **AI** carried out the scheduler stop, the final collect, the project deletion, the 401 check and the evidence. Every AC is marked met, partial or not run.
+- **Not claimed:** NFR-PUB-1; removal safety; the AD-10 and AD-11 behaviour on the host.
+- **Effort:** not reported.

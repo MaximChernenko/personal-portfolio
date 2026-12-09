@@ -19,18 +19,21 @@ gate_status = "pending" # evidence status, separate from planning approval
 timebox_hours = 12
 
 [[entry]]
+# Re-refined 2026-12-03 (Owner-approved): scope narrowed to the selected host after the V1 verdict; see the ticket's Notes.
 id = 2
 type = "spike"
 title = "V2: how long does Publish→visible take, and do ordering, failure and removal behave as designed?"
-description = "On the V1-passing candidate, a throwaway site-sync prototype (dispatch, build with Verify gates, upload, version and ancestry check, atomic promotion, observation) is timed over at least 20 runs and driven through lost dispatch, duplicate and delayed runs, a forced build failure, an old run re-run, an unreadable production version, Unpublish purge to 404 on public and historical URLs, and emergency takedown timing."
-verify = "The V2 evidence record shows at least 20 runs with per-step timings, p50 and p95 against the provisional 1-minute target (never claimed met unless it is), pass/fail per ordering, failure and removal scenario, takedown timing, and the scenario scripts epic 9 reuses as its regression suite."
+description = "On the selected Cloudflare Pages host, a throwaway site-sync prototype in a private scratch repository (pinned snapshot, synthetic 10-Project bilingual content) is timed unattended over at least 20 successful runs from T0 just before dispatch, and driven through lost dispatch, duplicate and delayed runs, a forced build failure, an old run re-run, an unreadable host, identity after rollback, and removal checked against deleted deployments, stale edge copies and an Access path rule, within 10 h of Owner effort, 14 calendar days, 450 billed Actions minutes and $0 Cloudflare cost."
+verify = "The V2 evidence record shows every attempted run, the success rate, recovery latencies and the p50 and p95 of at least 20 successful runs against 60.0 s with their limits, Verify gates included and timed (a miss triggers the ladder, a pass is partial and leaves OQ-2 to 9.13), never claiming NFR-PUB-1; pass/fail per ordering, failure and removal scenario with the host mechanisms; Access timing classified apart from deletion and stale cache, cache headers observed per output type; cost within budget, cleanup done, and the scenario scripts 9.13 reuses."
 covers = ["R2"]
 after = [1, "1.1"]
 hitl = true
 risk = "high"
 refine = true
-gate_status = "pending" # evidence status, separate from planning approval
+gate_status = "pending" # evidence status, separate from planning approval; V2 closed early 2026-12-09 (Owner): latency miss established, AC3/AC4 not run, gate not passed
 timebox_hours = 10
+calendar_cap_days = 14 # from the first measurement run (Owner Decision 2026-12-03)
+actions_budget_minutes = 450 # billed GitHub Actions minutes for the whole spike (Owner Decision 2026-12-03)
 
 [[entry]]
 # Dropped 2026-11-07 (Owner-approved Simplification C): SP-3 absorbed into V1/V2 (no reconciler bound needed).
