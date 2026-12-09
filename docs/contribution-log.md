@@ -1260,3 +1260,15 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **AI** carried out the scheduler stop, the final collect, the project deletion, the 401 check and the evidence. Every AC is marked met, partial or not run.
 - **Not claimed:** NFR-PUB-1; removal safety; the AD-10 and AD-11 behaviour on the host.
 - **Effort:** not reported.
+
+### 2026-12-09: Merge
+
+- **Owner** approved merging PR #45 at the reviewed head `2efd913`.
+- **AI** carried out the merge:
+  - reconfirmed the head, the ten passing checks and `MERGEABLE`/`CLEAN`;
+  - merged with a merge commit pinned to the head: `c55844f3cde3f2530bfdb6824cde970fdb5805a2`.
+- **CI:**
+  - The PR run `48353858244` (classifier `full`, 2m25s) passed all ten jobs.
+  - The `main` run `48354685973` (3m11s) passed all ten jobs. Job times are in the plan's Completion section.
+- **Repository:** the merged V2 branch and the local `closure/3-1-sp-a3-done` were deleted after their commits were confirmed in `main`.
+- **Commit timing:** this record goes into the next appropriate PR as its own `docs(bmad)` commit.
