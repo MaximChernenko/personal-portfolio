@@ -1,10 +1,17 @@
 // Production composition root (story 5.1): the security frame plus the
 // production routes: `GET /api/health` (public), the Project routes (owner,
-// story 5.2) and `GET /api/export` (export, story 9.6). It never imports test
+// story 5.2), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
+// is set, the static CMS export (public, story 4.1). It never imports test
 // code (src/testing/), statically or dynamically.
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { buildApp } from "#api/adapters/http/app.js";
+import {
+  CmsStaticError,
+  cmsStaticRoutes,
+  loadCmsExport,
+  type CmsFile,
+} from "#api/adapters/http/cms-static.js";
 import { parseDigest } from "#api/adapters/http/export-credential.js";
 import { exportRoutes } from "#api/adapters/http/export.js";
 import { healthRoutes } from "#api/adapters/http/health.js";
@@ -15,6 +22,10 @@ import { projectRoutes } from "#api/adapters/http/projects.js";
 export const DATABASE_URL_VARIABLE = "DATABASE_URL";
 export const API_COMMIT_VARIABLE = "API_COMMIT_SHA";
 export const EXPORT_CREDENTIAL_DIGEST_VARIABLE = "EXPORT_CREDENTIAL_SHA256";
+export const TRUST_PROXY_HOPS_VARIABLE = "TRUST_PROXY_HOPS";
+export const CMS_STATIC_DIR_VARIABLE = "CMS_STATIC_DIR";
+export const PORT_VARIABLE = "PORT";
+export const HOST_VARIABLE = "HOST";
 
 /** Startup failure for invalid configuration. Names the variable, never its value. */
 export class ConfigurationError extends Error {
@@ -82,22 +93,90 @@ export function exportCredentialDigest(env: NodeJS.ProcessEnv): Buffer {
   return digest;
 }
 
+/**
+ * TRUST_PROXY_HOPS: how many proxies in front of the API append to
+ * `X-Forwarded-For`, a single digit 0–9; unset or empty means 0 (trust no
+ * header). Set to the hop count measured on the host (story 4.1, README
+ * "Staging"), never assumed.
+ */
+export function trustProxyHops(env: NodeJS.ProcessEnv): number {
+  const value = env[TRUST_PROXY_HOPS_VARIABLE];
+  if (value === undefined || value === "") return 0;
+  if (!/^[0-9]$/.test(value)) {
+    throw new ConfigurationError(
+      `${TRUST_PROXY_HOPS_VARIABLE} must be a single digit from 0 to 9.`,
+    );
+  }
+  return Number(value);
+}
+
+/**
+ * CMS_STATIC_DIR: the directory of the static CMS export, loaded into memory.
+ * Unset or empty serves no CMS (local API development and tests); set, it
+ * must hold a servable export, or startup fails naming the variable and,
+ * where there is one, the file.
+ */
+export async function cmsFiles(
+  env: NodeJS.ProcessEnv,
+): Promise<readonly CmsFile[]> {
+  const dir = env[CMS_STATIC_DIR_VARIABLE];
+  if (dir === undefined || dir === "") return [];
+  try {
+    return await loadCmsExport(dir);
+  } catch (error) {
+    if (error instanceof CmsStaticError) {
+      throw new ConfigurationError(
+        `${CMS_STATIC_DIR_VARIABLE} ${error.message}.`,
+      );
+    }
+    throw new ConfigurationError(
+      `${CMS_STATIC_DIR_VARIABLE} could not be read.`,
+    );
+  }
+}
+
+export interface ListenOptions {
+  readonly port: number;
+  readonly host: string;
+}
+
+/**
+ * PORT (default 3001; an integer 1–65535) and HOST (default `localhost`; the
+ * image sets `0.0.0.0`).
+ */
+export function listenOptions(env: NodeJS.ProcessEnv): ListenOptions {
+  const port = env[PORT_VARIABLE] || "3001";
+  if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535) {
+    throw new ConfigurationError(
+      `${PORT_VARIABLE} must be an integer from 1 to 65535.`,
+    );
+  }
+  return { port: Number(port), host: env[HOST_VARIABLE] || "localhost" };
+}
+
 export interface ProductionDeps {
   readonly database: Database;
   /** The commit the API runs, for the export envelope. */
   readonly commit: string;
+  /** The static CMS files, served at the root; none by default. */
+  readonly cms?: readonly CmsFile[];
 }
 
-/** The production routes, under `/api`. Closing the app ends the pool. */
+/**
+ * The production routes: the API under `/api`, the CMS files at the root.
+ * Closing the app ends the pool.
+ */
 export function productionRoutes({
   database,
   commit,
+  cms = [],
 }: ProductionDeps): FastifyPluginAsync {
   return async (app) => {
     app.addHook("onClose", () => database.destroy());
     await app.register(healthRoutes, { prefix: "/api" });
     await app.register(projectRoutes({ database }), { prefix: "/api" });
     await app.register(exportRoutes({ database, commit }), { prefix: "/api" });
+    await app.register(cmsStaticRoutes(cms));
   };
 }
 
@@ -110,15 +189,18 @@ export async function buildProductionApp({
   env,
   logStream,
 }: ProductionAppOptions): Promise<FastifyInstance> {
-  // Every variable is checked before the pool exists.
+  // Every variable is checked, and the CMS loaded, before the pool exists.
   const url = databaseUrl(env);
   const commit = apiCommit(env);
   const digest = exportCredentialDigest(env);
+  const hops = trustProxyHops(env);
+  const cms = await cmsFiles(env);
   const database = createDatabase(url);
   try {
     return await buildApp({
-      routes: productionRoutes({ database, commit }),
+      routes: productionRoutes({ database, commit, cms }),
       exportCredentialDigest: digest,
+      trustProxyHops: hops,
       logStream,
     });
   } catch (error) {
@@ -140,4 +222,39 @@ export function startupFailureLine(error: unknown): string {
     return JSON.stringify({ msg: error.message });
   }
   return JSON.stringify({ msg: "startup failed", err: serializeError(error) });
+}
+
+/** What `closeOnSignals` needs of a process. */
+export interface SignalSource {
+  once(signal: "SIGTERM" | "SIGINT", listener: () => void): unknown;
+}
+
+/**
+ * On the first SIGTERM (Cloud Run's shutdown notice) or SIGINT, stops
+ * accepting connections, lets in-flight requests finish and ends the pool
+ * (`app.close()`), then calls `exit` with 0, or 1 when closing failed.
+ */
+export function closeOnSignals(
+  app: Pick<FastifyInstance, "close" | "log">,
+  source: SignalSource,
+  exit: (code: number) => void,
+): void {
+  let closing = false;
+  const close = (): void => {
+    if (closing) return;
+    closing = true;
+    app.close().then(
+      () => exit(0),
+      (error: unknown) => {
+        try {
+          app.log.error({ err: error }, "shutdown failed");
+        } catch {
+          // Logging is best effort.
+        }
+        exit(1);
+      },
+    );
+  };
+  source.once("SIGTERM", close);
+  source.once("SIGINT", close);
 }

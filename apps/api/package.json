@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist",
+    "migrations"
+  ],
   "imports": {
     "#api/*": {
       "types": "./src/*",
@@ -15,7 +19,7 @@
     "start": "node dist/server.js",
     "migrate": "node dist/adapters/db/migrate.js",
     "db:types": "DB_TYPES_WRITE=1 vitest run --root ../.. --config vitest.integration.config.mts apps/api/src/adapters/db/types.integration.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.build-tests.json"
   },
   "dependencies": {
     "@portfolio/contracts": "workspace:*",

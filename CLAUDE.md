@@ -10,7 +10,7 @@
 
 Warm-cache gates are fast: format, lint, typecheck, unit tests and build take 1–2 s each, and the full three-engine `test:e2e` takes under 10 s. What costs is tool calls, long output and screenshots read into context, so scope those, not the fast gates.
 
-- **While iterating**, run only what covers the change: one fast gate per call is fine, or `pnpm exec playwright test --project=site-chromium e2e/site/<spec>.ts` after `pnpm --filter @portfolio/<app> build`. Playwright serves the built output, and the CMS server needs an existing `apps/cms/.next`.
+- **While iterating**, run only what covers the change: one fast gate per call is fine, or `pnpm exec playwright test --project=site-chromium e2e/site/<spec>.ts` after `pnpm --filter @portfolio/<app> build`. Playwright serves the built output, and the CMS server needs an existing `apps/cms/out`.
 - **Once the code is stable**, run the full gate as one command in CI order, and read only the failing step's output:
   `pnpm build:contracts && pnpm format:check && pnpm lint && pnpm lint:motion && pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:build && pnpm build && pnpm tokens:check && pnpm check:workflows && pnpm audit:deps && pnpm check:bundle && pnpm test:e2e`
   `pnpm audit:deps` needs network access to the npm registry; `pnpm check:bundle` runs Next.js's analyzer on `apps/site` and needs the contracts build.

@@ -1,0 +1,33 @@
+# The image build context (story 4.1) is an allowlist: only the manifests and
+# sources the API image needs. Everything else, including .git, env files,
+# node_modules, build output and docs, never reaches the build.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+# Both Next.js apps read the declared browser targets by walking up to it.
+!.browserslistrc
+!apps/api/package.json
+!apps/api/tsconfig.json
+!apps/api/tsconfig.build.json
+!apps/api/src/
+!apps/api/migrations/
+!apps/cms/package.json
+!apps/cms/tsconfig.json
+!apps/cms/next.config.ts
+!apps/cms/app/
+!apps/cms/public/
+!apps/site/package.json
+!packages/contracts/
+!packages/public-ui/
+**/node_modules
+**/dist
+**/.next
+**/out
+**/*.tsbuildinfo
+**/.env*
+**/*.test.ts
+**/*.test.tsx
+apps/api/src/testing/
+apps/api/src/adapters/db/fixtures/
+apps/api/src/adapters/db/test-harness.ts

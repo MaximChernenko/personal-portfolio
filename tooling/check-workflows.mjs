@@ -1,6 +1,13 @@
 // Workflow-hardening check (AD-20, AD-22). Run with `pnpm check:workflows`.
-// Checks every .github/workflows/*.yml (and *.yaml) file against five rules and
-// prints one `<file>: <rule>` line per violation. Exits 1 if any are found.
+// Checks every .github/workflows/*.yml (and *.yaml) file against the rules
+// below and prints one `<file>: <rule>` line per violation. Exits 1 if any
+// are found.
+//
+// The cloud-credential rules (story 4.1) keep dependency and repository code
+// away from deploy credentials: `id-token: write` is granted per job, never
+// workflow-wide; once a job has obtained a cloud credential it checks out
+// nothing and runs no package manager or image build; and a job in a
+// deployment environment that can obtain one checks out nothing at all.
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +19,21 @@ export const RULES = {
   uploadArtifact: "upload-artifact-action",
   cache: "cache-other-than-dependencies",
   telemetry: "next-telemetry-not-disabled",
+  idTokenWorkflowLevel: "id-token-write-at-workflow-level",
+  checkoutAfterCredential: "checkout-after-cloud-credential",
+  codeAfterCredential: "repository-code-after-cloud-credential",
+  environmentJobChecksOut: "environment-credential-job-checks-out",
 };
+
+// Actions that turn the job's OIDC token into a cloud credential.
+const CLOUD_AUTH_ACTIONS = new Set([
+  "google-github-actions/auth",
+  "aws-actions/configure-aws-credentials",
+  "azure/login",
+]);
+// Commands that run dependency or repository code on the runner.
+const RUNS_REPOSITORY_CODE =
+  /(^|[\s;&|(])(pnpm|npm|npx|yarn|corepack|bun)(\s|$)|docker\s+(buildx\s+)?build\b/m;
 
 const FULL_SHA = /@[0-9a-f]{40}$/;
 const DEPENDENCY_CACHES = new Set(["npm", "pnpm"]);
@@ -96,7 +117,49 @@ export function checkWorkflow(text) {
     }
   }
 
+  if (grantsIdToken(workflow.permissions)) {
+    add(RULES.idTokenWorkflowLevel, "workflow-level permissions");
+  }
+  for (const [jobId, job] of Object.entries(workflow.jobs ?? {})) {
+    if (job && typeof job === "object") checkCredentialJob(jobId, job, add);
+  }
+
   return violations;
+}
+
+function grantsIdToken(permissions) {
+  if (permissions === "write-all") return true;
+  return (
+    typeof permissions === "object" &&
+    permissions !== null &&
+    permissions["id-token"] === "write"
+  );
+}
+
+/** The cloud-credential rules for one job. */
+function checkCredentialJob(jobId, job, add) {
+  const steps = (job.steps ?? []).filter((s) => s && typeof s === "object");
+  const isCheckout = (step) =>
+    typeof step.uses === "string" &&
+    actionName(step.uses) === "actions/checkout";
+  if (job.environment !== undefined && grantsIdToken(job.permissions)) {
+    for (const step of steps.filter(isCheckout)) {
+      add(RULES.environmentJobChecksOut, `${step.uses} in job "${jobId}"`);
+    }
+  }
+  const auth = steps.findIndex(
+    (step) =>
+      typeof step.uses === "string" &&
+      CLOUD_AUTH_ACTIONS.has(actionName(step.uses)),
+  );
+  if (auth === -1) return;
+  for (const step of steps.slice(auth + 1)) {
+    const where = `step "${step.name ?? step.uses ?? "unnamed"}" in job "${jobId}"`;
+    if (isCheckout(step)) add(RULES.checkoutAfterCredential, where);
+    if (typeof step.run === "string" && RUNS_REPOSITORY_CODE.test(step.run)) {
+      add(RULES.codeAfterCredential, where);
+    }
+  }
 }
 
 /**

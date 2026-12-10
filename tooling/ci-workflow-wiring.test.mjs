@@ -225,6 +225,23 @@ const envString = (text, ctx) => {
 
 // --- Scenarios ---------------------------------------------------------------
 
+// The staging delivery chain (story 4.1), in order.
+const STAGING_JOBS = [
+  "staging-image",
+  "staging-migrate",
+  "staging-deploy",
+  "staging-smoke",
+];
+// Every job that checks the commit; the image job needs them all.
+const CHECK_JOBS = [
+  "checks",
+  "e2e",
+  "integration",
+  "secret-scan",
+  "supply-chain",
+  "tokens",
+];
+
 /**
  * The context a job that `needs: scope` sees.
  * @param {object} o event, the scope job's result and output, cancellation
@@ -311,6 +328,7 @@ describe("the jobs", () => {
         "secret-scan",
         "supply-chain",
         "tokens",
+        ...STAGING_JOBS,
       ].sort(),
     );
   });
@@ -633,5 +651,234 @@ describe("the scope job's shell", () => {
 
   it("writes full on a push without running the classifier", () => {
     expect(run({ event: "push", out: "docs-only\n" })).toBe("scope=full\n");
+  });
+});
+
+describe("the staging delivery chain (story 4.1)", () => {
+  const needsOf = (jobId) => [ci.jobs[jobId].needs ?? []].flat();
+
+  /**
+   * Walks the chain as GitHub would: each check job ends with `checks`
+   * (default success), each staging job runs when its `if` holds given its
+   * needed jobs' results and outputs, and then ends with `results[jobId]`
+   * (default success) and `outputs[jobId]`. A job that does not run is
+   * skipped, which makes `success()` false for the jobs that need it.
+   */
+  function simulate({
+    event = "push",
+    ref = "refs/heads/main",
+    checks = {},
+    results = {},
+    outputs = {},
+  } = {}) {
+    const final = {};
+    for (const jobId of CHECK_JOBS) {
+      final[jobId] = { result: checks[jobId] ?? "success", outputs: {} };
+    }
+    for (const jobId of STAGING_JOBS) {
+      const needs = Object.fromEntries(
+        needsOf(jobId).map((id) => [id, final[id]]),
+      );
+      const ctx = {
+        github: { event_name: event, ref, sha: "0123abcd" },
+        needs,
+        $status: {
+          success: Object.values(needs).every((n) => n.result === "success"),
+          failure: Object.values(needs).some((n) => n.result === "failure"),
+          cancelled: false,
+        },
+      };
+      final[jobId] = condition(ci.jobs[jobId].if, ctx)
+        ? {
+            result: results[jobId] ?? "success",
+            outputs: outputs[jobId] ?? {},
+          }
+        : { result: "skipped", outputs: {} };
+    }
+    return Object.fromEntries(
+      STAGING_JOBS.map((jobId) => [jobId, final[jobId].result]),
+    );
+  }
+
+  // What each job reports when it ran and found its commit current.
+  const CURRENT = {
+    "staging-migrate": { current: "true" },
+    "staging-deploy": { deployed: "true", url: "https://x.run.app" },
+  };
+  const ALL_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "success"]));
+  const NONE_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "skipped"]));
+
+  it("chains image, migrate, deploy and smoke, after every check job", () => {
+    expect(needsOf("staging-image").sort()).toEqual([...CHECK_JOBS].sort());
+    expect(needsOf("staging-migrate")).toEqual(["staging-image"]);
+    expect(needsOf("staging-deploy").sort()).toEqual([
+      "staging-image",
+      "staging-migrate",
+    ]);
+    expect(needsOf("staging-smoke")).toEqual(["staging-deploy"]);
+  });
+
+  it("runs the whole chain on a push to main when every check passes", () => {
+    expect(simulate({ outputs: CURRENT })).toEqual(ALL_RUN);
+  });
+
+  it("never runs on a pull request, or on a push to another ref", () => {
+    for (const scenario of [
+      { event: "pull_request", ref: "refs/pull/42/merge" },
+      { event: "pull_request", ref: "refs/heads/main" },
+      { event: "push", ref: "refs/heads/feature" },
+      { event: "workflow_dispatch", ref: "refs/heads/main" },
+    ]) {
+      expect(
+        simulate({ ...scenario, outputs: CURRENT }),
+        JSON.stringify(scenario),
+      ).toEqual(NONE_RUN);
+    }
+  });
+
+  it("builds nothing when any check job fails, is skipped or is cancelled", () => {
+    for (const jobId of CHECK_JOBS) {
+      for (const result of ["failure", "skipped", "cancelled"]) {
+        expect(
+          simulate({ checks: { [jobId]: result }, outputs: CURRENT }),
+          `${jobId} ${result}`,
+        ).toEqual(NONE_RUN);
+      }
+    }
+  });
+
+  it("skips migrate, deploy and smoke when the image job fails", () => {
+    expect(
+      simulate({ results: { "staging-image": "failure" }, outputs: CURRENT }),
+    ).toEqual({ ...NONE_RUN, "staging-image": "failure" });
+  });
+
+  it("skips deploy and smoke when the migration fails, whatever it reported", () => {
+    for (const current of ["true", "false", undefined]) {
+      expect(
+        simulate({
+          results: { "staging-migrate": "failure" },
+          outputs: { ...CURRENT, "staging-migrate": { current } },
+        }),
+        String(current),
+      ).toEqual({
+        ...NONE_RUN,
+        "staging-image": "success",
+        "staging-migrate": "failure",
+      });
+    }
+  });
+
+  it("skips deploy and smoke when migrate found the run superseded", () => {
+    for (const current of ["false", "", undefined, "TRUE "]) {
+      expect(
+        simulate({ outputs: { ...CURRENT, "staging-migrate": { current } } }),
+        String(current),
+      ).toEqual({
+        ...NONE_RUN,
+        "staging-image": "success",
+        "staging-migrate": "success",
+      });
+    }
+  });
+
+  it("skips smoke when the deploy fails or did not deploy", () => {
+    expect(
+      simulate({ results: { "staging-deploy": "failure" }, outputs: CURRENT }),
+    ).toEqual({
+      ...ALL_RUN,
+      "staging-deploy": "failure",
+      "staging-smoke": "skipped",
+    });
+    expect(
+      simulate({
+        outputs: { ...CURRENT, "staging-deploy": { deployed: "false" } },
+      }),
+    ).toEqual({ ...ALL_RUN, "staging-smoke": "skipped" });
+  });
+
+  it("uses no status function or continue-on-error anywhere in the chain", () => {
+    const statusCall = new RegExp(`\\b(${STATUS_FUNCTIONS.join("|")})\\s*\\(`);
+    for (const jobId of STAGING_JOBS) {
+      const job = ci.jobs[jobId];
+      expect(String(job.if), jobId).not.toMatch(statusCall);
+      expect(job["continue-on-error"], jobId).toBeUndefined();
+      for (const step of job.steps) {
+        expect(String(step.if ?? ""), `${jobId}: ${step.name}`).not.toMatch(
+          statusCall,
+        );
+        expect(
+          step["continue-on-error"],
+          `${jobId}: ${step.name}`,
+        ).toBeUndefined();
+      }
+    }
+  });
+
+  it("grants id-token: write only to the image, migrate and deploy jobs", () => {
+    for (const [jobId, job] of Object.entries(ci.jobs)) {
+      const expected = [
+        "staging-image",
+        "staging-migrate",
+        "staging-deploy",
+      ].includes(jobId)
+        ? { contents: "read", "id-token": "write" }
+        : undefined;
+      expect(job.permissions, jobId).toEqual(expected);
+    }
+    expect(ci.permissions).toEqual({ contents: "read" });
+  });
+
+  it("puts only migrate and deploy in the staging environment, each in its own non-cancelling group", () => {
+    for (const jobId of STAGING_JOBS) {
+      const inEnvironment = ["staging-migrate", "staging-deploy"].includes(
+        jobId,
+      );
+      expect(ci.jobs[jobId].environment, jobId).toBe(
+        inEnvironment ? "staging" : undefined,
+      );
+      expect(ci.jobs[jobId].concurrency, jobId).toEqual(
+        inEnvironment
+          ? { group: jobId, "cancel-in-progress": false }
+          : undefined,
+      );
+    }
+  });
+
+  it("checks the head of main before migrate's and deploy's credentialed steps", () => {
+    for (const jobId of ["staging-migrate", "staging-deploy"]) {
+      const [first, ...rest] = ci.jobs[jobId].steps;
+      expect(first.id, jobId).toBe("head");
+      expect(first.run, jobId).toContain(
+        '"repos/$GITHUB_REPOSITORY/commits/main"',
+      );
+      for (const step of rest) {
+        expect(step.if, `${jobId}: ${step.name}`).toBe(
+          "steps.head.outputs.current == 'true'",
+        );
+      }
+    }
+  });
+
+  it("deploys the image job's digest and verifies the serving revision runs it", () => {
+    const deploy = ci.jobs["staging-deploy"];
+    expect(deploy.env.IMAGE).toBe("${{ needs.staging-image.outputs.image }}");
+    expect(ci.jobs["staging-migrate"].env.IMAGE).toBe(
+      "${{ needs.staging-image.outputs.image }}",
+    );
+    const run = deploy.steps.find((s) => s.name === "Deploy by digest").run;
+    for (const flag of [
+      '--image "$IMAGE"',
+      "--cpu 1 --memory 512Mi",
+      "--min-instances 0 --max-instances 1",
+      "--concurrency 80 --timeout 30 --cpu-throttling",
+      '--set-secrets "DATABASE_URL=staging-database-url:latest"',
+    ]) {
+      expect(run, flag).toContain(flag);
+    }
+    expect(run).not.toContain("allow-unauthenticated");
+    const verify = deploy.steps.find((s) => s.id === "verify").run;
+    expect(verify).toContain('[ "$image" = "$IMAGE" ]');
+    expect(verify).toContain(".percent == 100");
   });
 });
