@@ -18,6 +18,9 @@ import path from "node:path";
 import { LOCALES } from "@portfolio/contracts";
 
 const out = path.resolve(process.argv[2] ?? "out");
+// NO_PROJECTS_PARAM in app/site-export.ts (this script runs as plain Node and
+// cannot import TypeScript); the empty-export build test checks the result.
+const NO_PROJECTS_PARAM = "_no-projects";
 
 function must(file) {
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -43,6 +46,19 @@ try {
   );
   for (const nextRoute of ["404", "_not-found"]) {
     fs.rmSync(path.join(out, nextRoute), { recursive: true, force: true });
+  }
+  // An export with no Project builds one reserved, not-found parameter
+  // (NO_PROJECTS_PARAM in app/[locale]/work/[slug]/page.tsx, story 9.15):
+  // its output goes, and so does the then-empty work/ directory.
+  for (const locale of LOCALES) {
+    const work = path.join(out, locale, "work");
+    fs.rmSync(path.join(work, NO_PROJECTS_PARAM), {
+      recursive: true,
+      force: true,
+    });
+    if (fs.existsSync(work) && fs.readdirSync(work).length === 0) {
+      fs.rmSync(work, { recursive: true });
+    }
   }
 } catch (error) {
   fs.rmSync(out, { recursive: true, force: true });

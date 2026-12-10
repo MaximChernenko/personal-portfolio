@@ -87,12 +87,37 @@ describe("checkWorkflow", () => {
     expect(rules(workflow({ on }))).toEqual([RULES.pullRequestTarget]);
   });
 
-  it("rejects actions/upload-artifact even when pinned", () => {
+  it("rejects a plain actions/upload-artifact even when pinned", () => {
     const violations = checkWorkflow(
       workflow({ steps: `- uses: actions/upload-artifact@${SHA}` }),
     );
     expect(violations.map((v) => v.rule)).toEqual([RULES.uploadArtifact]);
     expect(violations[0].detail).toContain("actions/upload-artifact@");
+  });
+
+  it("allows only one encrypted .gpg file kept for 1 day (story 9.15)", () => {
+    const upload = (...lines) =>
+      rules(
+        workflow({
+          steps: [
+            `- uses: actions/upload-artifact@${SHA}`,
+            "  with:",
+            ...lines.map((line) => `    ${line}`),
+          ].join("\n"),
+        }),
+      );
+    expect(
+      upload("path: ${{ runner.temp }}/site.tar.gpg", "retention-days: 1"),
+    ).toEqual([]);
+    for (const lines of [
+      ["path: ${{ runner.temp }}/site.tar.gpg", "retention-days: 2"],
+      ["path: ${{ runner.temp }}/site.tar.gpg"],
+      ["path: apps/site/out", "retention-days: 1"],
+      ["path: out/*.gpg", "retention-days: 1"],
+      ["path: |", "  a.gpg", "  b", "retention-days: 1"],
+    ]) {
+      expect(upload(...lines), lines.join(" ")).toEqual([RULES.uploadArtifact]);
+    }
   });
 
   it.each(["actions/cache", "actions/cache/save", "actions/cache/restore"])(

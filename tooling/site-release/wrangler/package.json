@@ -1,0 +1,8 @@
+{
+  "name": "deploy-site-wrangler",
+  "private": true,
+  "description": "The deploy-site deploy job's only dependency: wrangler, pinned with its whole tree by package-lock.json and installed with `npm ci --ignore-scripts` (story 9.15, AD-22).",
+  "dependencies": {
+    "wrangler": "4.171.0"
+  }
+}

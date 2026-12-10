@@ -1,0 +1,512 @@
+name: deploy-site
+
+# The only way the site reaches Cloudflare Pages (story 9.15; AD-10, AD-12,
+# AD-20, AD-22; README "Staging > Site"). Staging only for now.
+# - workflow_dispatch: the Owner (Actions tab), later the API's dispatch and
+#   Rebuild site (9.12). `fail_build` is the forced-build-failure drill.
+# - workflow_call: the main pipeline, after a successful API deploy.
+# Every run, however started, is in the one concurrency group below and is
+# never cancelled while it runs, so runs never overlap; each build job fetches
+# the current export when it starts. `queue: max` (GitHub, 2026-05-07) keeps
+# up to 100 pending runs in FIFO order instead of a newer pending run
+# cancelling an older one, so no dispatched run ends as cancelled.
+#
+# Build job (environment staging-site-build): the export credential and the
+# artifact key, never a deploy or database credential. Deploy job (environment
+# staging-site-deploy): the Pages deploy token, the Access read token and the
+# artifact key; it installs only the locked wrangler and runs no repository
+# code. The repository is public, so logs show no content (no response body,
+# build or wrangler output, path or slug) and the one artifact, the verified
+# site, is encrypted (Owner Decision, 2026-12-10) and kept for 1 day.
+# tooling/deploy-site-wiring.test.mjs pins this shape and runs the version
+# and ancestry decision step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fail_build:
+        description: "Drill: fail the build after its gates, before upload (the deployed site must keep serving)"
+        type: boolean
+        default: false
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+concurrency:
+  group: deploy-site-staging
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging-site-build
+    permissions:
+      contents: read
+    env:
+      SITE_EXPORT_URL: ${{ vars.SITE_EXPORT_URL }}
+    steps:
+      - name: Check the configuration
+        run: |
+          [[ "$SITE_EXPORT_URL" =~ ^https://[a-z0-9.-]+/api/export$ ]] || {
+            echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (README \"Staging > Site\")."
+            exit 1
+          }
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build contracts
+        run: pnpm build:contracts
+
+      - name: Install Chromium for the accessibility gate
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
+      # The credential reaches curl on stdin, never on a command line. Any
+      # failure answers a generic problem with no content (9.6); the body is
+      # never printed either way, and a failed run deploys nothing.
+      - name: Fetch the export
+        env:
+          SITE_EXPORT_CREDENTIAL: ${{ secrets.SITE_EXPORT_CREDENTIAL }}
+        run: |
+          [[ "$SITE_EXPORT_CREDENTIAL" =~ ^[0-9a-f]{64}$ ]] || {
+            echo "::error::SITE_EXPORT_CREDENTIAL is not set or is not 64 lowercase hex characters."
+            exit 1
+          }
+          export_file="$RUNNER_TEMP/export.json"
+          status="$(printf 'header = "Authorization: Bearer %s"\n' "$SITE_EXPORT_CREDENTIAL" |
+            curl --config - --silent --proto '=https' --tlsv1.2 --max-time 90 \
+              --output "$export_file" --write-out '%{http_code}' "$SITE_EXPORT_URL")" || status="no response"
+          if [ "$status" != "200" ]; then
+            rm -f "$export_file"
+            echo "::error::The export answered: $status (body withheld). Nothing is deployed; the site keeps serving."
+            exit 1
+          fi
+
+      # The site build validates the whole export with Zod; this step only
+      # names a schema-version mismatch, which the withheld build log would hide.
+      - name: Check the export schema version
+        run: |
+          # shellcheck disable=SC2016 # the ${...} are JavaScript template literals
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { EXPORT_SCHEMA_VERSION } from "@portfolio/contracts";
+            let data;
+            try { data = JSON.parse(readFileSync(process.argv[1], "utf8")); } catch { data = null; }
+            const version = data?.exportSchemaVersion;
+            const content = data?.contentVersion;
+            if (!Number.isInteger(version) || !Number.isInteger(content)) {
+              console.log("::error::The export is not a JSON export object.");
+              process.exit(1);
+            }
+            if (version !== EXPORT_SCHEMA_VERSION) {
+              console.log(`::error::Export schema version ${version}; this site commit consumes ${EXPORT_SCHEMA_VERSION}. Nothing is deployed; the site keeps serving.`);
+              process.exit(1);
+            }
+            console.log(`Export: schema version ${version}, content version ${content}.`);
+          ' "$RUNNER_TEMP/export.json"
+
+      # `next build` lists every generated route and its errors can quote
+      # content, so its output stays on the runner (AD-22).
+      - name: Build the site
+        run: |
+          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
+            echo "::error::The site build failed; its output is withheld because it can name content. Reproduce it locally from the export. Nothing is deployed; the site keeps serving."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/build.log"
+
+      - name: Prepare the release
+        run: |
+          node tooling/site-release/release.mjs --out apps/site/out \
+            --export "$RUNNER_TEMP/export.json" --commit "$GITHUB_SHA" \
+            --dest "$RUNNER_TEMP/release" --environment staging
+          rm -f "$RUNNER_TEMP/export.json"
+
+      - name: Verify gates (links, public-safety scan, accessibility)
+        env:
+          SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
+        run: node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release"
+
+      - name: Forced build failure (drill)
+        if: ${{ inputs.fail_build == true }}
+        run: |
+          echo "::error::fail_build drill: the build stops before upload; the deployed site must keep serving."
+          exit 1
+
+      # Only a release that passed every gate is encrypted and uploaded.
+      - name: Encrypt the release
+        env:
+          SITE_ARTIFACT_KEY: ${{ secrets.SITE_ARTIFACT_KEY }}
+        run: |
+          [[ "$SITE_ARTIFACT_KEY" =~ ^[0-9a-f]{64}$ ]] || {
+            echo "::error::SITE_ARTIFACT_KEY is not set or is not 64 lowercase hex characters."
+            exit 1
+          }
+          tar -C "$RUNNER_TEMP/release" -cf - . |
+            gpg --batch --quiet --yes --pinentry-mode loopback --passphrase-fd 3 \
+              --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/site.tar.gpg" 3<<<"$SITE_ARTIFACT_KEY"
+          rm -rf "$RUNNER_TEMP/release"
+
+      - name: Upload the encrypted release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar.gpg
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging-site-deploy
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      CF_API: https://api.cloudflare.com/client/v4
+    steps:
+      - name: Check the configuration
+        run: |
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ACCOUNT_ID must be 32 hex characters."; exit 1; }
+          [[ "$PAGES_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]] || { echo "::error::PAGES_PROJECT is not a Pages project name."; exit 1; }
+          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin."; exit 1; }
+          [ -z "$CLOUDFLARE_ZONE_ID" ] || [[ "$CLOUDFLARE_ZONE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ZONE_ID must be empty or 32 hex characters."; exit 1; }
+
+      # Exactly three files: the wrangler manifest and lockfile and .nvmrc
+      # (no cone mode, which would add every root file); nothing is run.
+      - name: Check out the wrangler lockfile
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /tooling/site-release/wrangler/package.json
+            /tooling/site-release/wrangler/package-lock.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The whole tree is pinned by package-lock.json; no install script runs.
+      - name: Install wrangler
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix tooling/site-release/wrangler
+
+      - name: Download the encrypted release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/artifact
+
+      - name: Decrypt the release
+        id: artifact
+        env:
+          SITE_ARTIFACT_KEY: ${{ secrets.SITE_ARTIFACT_KEY }}
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt "$RUNNER_TEMP/artifact/site.tar.gpg" 3<<<"$SITE_ARTIFACT_KEY" |
+            tar -C "$RUNNER_TEMP/release" -xf -
+          version_file="$RUNNER_TEMP/release/version.json"
+          jq -e '(.contentVersion | type == "number" and . >= 0 and . == floor)
+            and (.commit | type == "string" and test("^[0-9a-f]{40}$"))' "$version_file" >/dev/null || {
+            echo "::error::The release's version.json is invalid."
+            exit 1
+          }
+          echo "version=$(jq -r .contentVersion "$version_file")" >>"$GITHUB_OUTPUT"
+          echo "commit=$(jq -r .commit "$version_file")" >>"$GITHUB_OUTPUT"
+
+      # Staging must never be public: deploy nothing unless Access already
+      # refuses unauthenticated requests on the site (any 200 or error fails).
+      # A per-deployment hostname that does not exist yet has no certificate
+      # (TLS fails, observed 2026-12-10), so the new deployment's own URL is
+      # checked right after the upload, before anything else.
+      - name: Check that Access refuses unauthenticated requests
+        run: |
+          refused() {
+            local status location
+            read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
+              --write-out '%{http_code} %{redirect_url}\n' "$2" || echo "error -")
+            if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+              echo "Access refuses an unauthenticated request to $1 ($status)."
+            else
+              echo "::error::$1 answered $status to an unauthenticated request. Nothing is deployed."
+              exit 1
+            fi
+          }
+          refused "the site root" "$SITE_ORIGIN/"
+          refused "version.json" "$SITE_ORIGIN/version.json"
+          refused "an unknown path" "$SITE_ORIGIN/deploy-site-check/"
+
+      # The deployed identity: the Pages project's canonical deployment, and
+      # if there is one, the version.json it serves, read through Access with
+      # the read-only service token and a cache-busting query. Anything
+      # unreadable stops the run: it is never treated as "nothing deployed".
+      - name: Read the deployed version
+        id: deployed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          project_file="$RUNNER_TEMP/project.json"
+          status="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+            curl --config - --silent --max-time 30 --output "$project_file" --write-out '%{http_code}' \
+              "$CF_API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT")" || status="no response"
+          if [ "$status" != "200" ] || ! jq -e '.success == true and (.result | type == "object" and has("canonical_deployment"))' "$project_file" >/dev/null; then
+            echo "::error::Reading the Pages project failed ($status)."
+            exit 1
+          fi
+          if jq -e '.result.canonical_deployment == null' "$project_file" >/dev/null; then
+            echo "Nothing is deployed yet."
+            echo "state=none" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          served="$RUNNER_TEMP/served-version.json"
+          status="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" |
+            curl --config - --silent --proto '=https' --max-time 30 --header 'Cache-Control: no-cache' \
+              --output "$served" --write-out '%{http_code}' \
+              "$SITE_ORIGIN/version.json?deploy-site=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")" || status="no response"
+          if [ "$status" != "200" ] || ! jq -e '(.contentVersion | type == "number" and . >= 0 and . == floor)
+            and (.commit | type == "string" and test("^[0-9a-f]{40}$"))' "$served" >/dev/null 2>&1; then
+            echo "::error::The deployed version.json cannot be read ($status); refusing to deploy over an unknown version."
+            exit 1
+          fi
+          {
+            echo "state=known"
+            echo "version=$(jq -r .contentVersion "$served")"
+            echo "commit=$(jq -r .commit "$served")"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Compare commits
+        id: compare
+        if: steps.deployed.outputs.state == 'known'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYED_COMMIT: ${{ steps.deployed.outputs.commit }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+        run: |
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$DEPLOYED_COMMIT...$ARTIFACT_COMMIT" --jq .status 2>/dev/null)" || status="unknown"
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+
+      # The version and ancestry check (AD-10). It reads only its environment,
+      # so tooling/deploy-site-wiring.test.mjs runs this exact script.
+      - name: Refuse a stale release
+        id: decide
+        env:
+          DEPLOYED_STATE: ${{ steps.deployed.outputs.state }}
+          DEPLOYED_VERSION: ${{ steps.deployed.outputs.version }}
+          DEPLOYED_COMMIT: ${{ steps.deployed.outputs.commit }}
+          ARTIFACT_VERSION: ${{ steps.artifact.outputs.version }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+          COMPARE_STATUS: ${{ steps.compare.outputs.status }}
+        run: |
+          refuse() {
+            echo "::error title=Refused::$1 Nothing is deployed; the site keeps serving content version $DEPLOYED_VERSION."
+            exit 1
+          }
+          [[ "$ARTIFACT_VERSION" =~ ^[0-9]+$ && "$ARTIFACT_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+            refuse "The release identity is invalid."
+          if [ "$DEPLOYED_STATE" = "none" ]; then
+            echo "First deployment: content version $ARTIFACT_VERSION at ${ARTIFACT_COMMIT:0:12}."
+            exit 0
+          fi
+          [ "$DEPLOYED_STATE" = "known" ] || refuse "The deployed version is unknown."
+          [[ "$DEPLOYED_VERSION" =~ ^[0-9]+$ && "$DEPLOYED_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
+            refuse "The deployed identity is invalid."
+          if ((10#$ARTIFACT_VERSION < 10#$DEPLOYED_VERSION)); then
+            refuse "The release holds content version $ARTIFACT_VERSION, older than the deployed $DEPLOYED_VERSION."
+          fi
+          if [ "$ARTIFACT_COMMIT" != "$DEPLOYED_COMMIT" ]; then
+            case "$COMPARE_STATUS" in
+              ahead) ;;
+              behind | diverged) refuse "The release commit ${ARTIFACT_COMMIT:0:12} does not descend from the deployed ${DEPLOYED_COMMIT:0:12} ($COMPARE_STATUS)." ;;
+              *) refuse "The ancestry of ${ARTIFACT_COMMIT:0:12} and the deployed ${DEPLOYED_COMMIT:0:12} is unknown." ;;
+            esac
+          fi
+          echo "Deploying content version $ARTIFACT_VERSION at ${ARTIFACT_COMMIT:0:12} over $DEPLOYED_VERSION at ${DEPLOYED_COMMIT:0:12}."
+
+      # A production-branch upload is promoted atomically (V1 C4, V2). The
+      # commit and content version go in explicitly, so wrangler reads no Git
+      # state; its output names files, so it stays on the runner.
+      - name: Deploy to Pages
+        working-directory: tooling/site-release/wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ARTIFACT_VERSION: ${{ steps.artifact.outputs.version }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          if ! node_modules/.bin/wrangler pages deploy "$RUNNER_TEMP/release" --project-name "$PAGES_PROJECT" \
+            --branch main --commit-hash "$ARTIFACT_COMMIT" --commit-message "cv=$ARTIFACT_VERSION" \
+            --commit-dirty=true >"$RUNNER_TEMP/wrangler.log" 2>&1; then
+            echo "::error::wrangler pages deploy failed; its output is withheld because it names files. The previous deployment keeps serving."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/wrangler.log"
+
+      # The project's canonical deployment must now carry the release commit;
+      # Access must refuse its per-deployment URL before anything else runs.
+      - name: Read the new deployment
+        id: canonical
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+        run: |
+          project_file="$RUNNER_TEMP/project.json"
+          status="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+            curl --config - --silent --max-time 30 --output "$project_file" --write-out '%{http_code}' \
+              "$CF_API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT")" || status="no response"
+          [ "$status" = "200" ] || { echo "::error::Reading the Pages project failed ($status)."; exit 1; }
+          jq -e --arg c "$ARTIFACT_COMMIT" '.result.canonical_deployment.deployment_trigger.metadata.commit_hash == $c' \
+            "$project_file" >/dev/null || {
+            echo "::error::The canonical deployment does not carry the release commit."
+            exit 1
+          }
+          id="$(jq -r .result.canonical_deployment.id "$project_file")"
+          url="$(jq -r .result.canonical_deployment.url "$project_file")"
+          [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::No canonical deployment id."; exit 1; }
+          [[ "$url" =~ ^https://[a-z0-9]+\.[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::Unexpected deployment URL shape."; exit 1; }
+          {
+            echo "id=$id"
+            echo "url=$url"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Check that Access refuses the new deployment's URL
+        env:
+          DEPLOYMENT_URL: ${{ steps.canonical.outputs.url }}
+        run: |
+          read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
+            --write-out '%{http_code} %{redirect_url}\n' "$DEPLOYMENT_URL/" || echo "error -")
+          if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+            echo "Access refuses an unauthenticated request to the new deployment's URL ($status)."
+          else
+            echo "::error::The new deployment's URL answered $status to an unauthenticated request."
+            exit 1
+          fi
+
+      # Neither the upload nor a green run proves visibility (AD-11): the
+      # served version.json must equal the release's, read through Access with
+      # cache bypass, polled for up to about 2 minutes.
+      - name: Verify the served version
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          ARTIFACT_VERSION: ${{ steps.artifact.outputs.version }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+        run: |
+          served="$RUNNER_TEMP/served-version.json"
+          for attempt in $(seq 1 24); do
+            status="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" |
+              curl --config - --silent --proto '=https' --max-time 15 --header 'Cache-Control: no-cache' \
+                --output "$served" --write-out '%{http_code}' \
+                "$SITE_ORIGIN/version.json?deploy-site=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt")" || status="no response"
+            if [ "$status" = "200" ] && jq -e --argjson v "$ARTIFACT_VERSION" --arg c "$ARTIFACT_COMMIT" \
+              '.contentVersion == $v and .commit == $c' "$served" >/dev/null 2>&1; then
+              echo "Served: content version $ARTIFACT_VERSION at ${ARTIFACT_COMMIT:0:12} (poll $attempt)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The site does not serve the release's version.json (last answer: $status)."
+          exit 1
+
+      # Every deployment but the one now serving is deleted, so no older
+      # per-deployment URL holds removed content (AD-12; V1 Owner Decisions 6
+      # and 8). Rollback is revert and redeploy (AD-24). The serving
+      # deployment is read again first, so a deployment made since is never
+      # deleted as superseded.
+      - name: Delete superseded deployments
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CANONICAL: ${{ steps.canonical.outputs.id }}
+        run: |
+          api() {
+            printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+              curl --config - --silent --max-time 30 --output "$RUNNER_TEMP/api.json" --write-out '%{http_code}' "$@"
+          }
+          project="$CF_API/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT"
+          status="$(api "$project")" || status="no response"
+          if [ "$status" != "200" ] || ! jq -e --arg id "$CANONICAL" '.result.canonical_deployment.id == $id' "$RUNNER_TEMP/api.json" >/dev/null; then
+            echo "::error::The serving deployment changed during this run ($status); nothing is deleted."
+            exit 1
+          fi
+          ids=()
+          for page in $(seq 1 51); do
+            if [ "$page" = 51 ]; then
+              echo "::error::More than 50 pages of deployments; nothing is deleted."
+              exit 1
+            fi
+            status="$(api "$project/deployments?page=$page")" || status="no response"
+            [ "$status" = "200" ] || { echo "::error::Listing deployments failed ($status)."; exit 1; }
+            mapfile -t found < <(jq -r '.result[].id' "$RUNNER_TEMP/api.json")
+            [ "${#found[@]}" -eq 0 ] && break
+            ids+=("${found[@]}")
+          done
+          deleted=0
+          for id in "${ids[@]}"; do
+            [ "$id" = "$CANONICAL" ] && continue
+            status="$(api --request DELETE "$project/deployments/$id?force=true")" || status="no response"
+            [ "$status" = "200" ] || { echo "::error::Deleting a superseded deployment failed ($status)."; exit 1; }
+            deleted=$((deleted + 1))
+          done
+          echo "Deleted $deleted superseded deployment(s); 1 serving."
+
+      # AD-12: purge on the custom domain's zone with the purge-only token.
+      # pages.dev has no purge (V1); staging has no zone.
+      - name: Purge the cache
+        env:
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_ZONE_ID" ]; then
+            echo "::notice title=No purge::No custom-domain zone is configured; pages.dev has no purge, so removed files can stay in edge caches for up to about 7 days (V1 R3)."
+            exit 0
+          fi
+          status="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_PURGE_TOKEN" |
+            curl --config - --silent --max-time 30 --output "$RUNNER_TEMP/purge.json" --write-out '%{http_code}' \
+              --request POST --header 'Content-Type: application/json' --data '{"purge_everything":true}' \
+              "$CF_API/zones/$CLOUDFLARE_ZONE_ID/purge_cache")" || status="no response"
+          if [ "$status" != "200" ] || ! jq -e '.success == true' "$RUNNER_TEMP/purge.json" >/dev/null; then
+            echo "::error::The purge failed ($status)."
+            exit 1
+          fi
+          echo "Purged the zone."
+
+      - name: Record the deployment
+        env:
+          ARTIFACT_VERSION: ${{ steps.artifact.outputs.version }}
+          ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
+        run: |
+          {
+            echo "### deploy-site"
+            echo "Serving content version $ARTIFACT_VERSION at \`$ARTIFACT_COMMIT\`; Access refuses unauthenticated requests; superseded deployments deleted."
+          } >>"$GITHUB_STEP_SUMMARY"
