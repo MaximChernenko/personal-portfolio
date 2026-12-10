@@ -18,17 +18,20 @@ import { ProjectPage } from "@portfolio/public-ui";
 import { dictionary, documentTitle } from "@/app/dictionaries";
 import { otherLocale, routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
-import { siteExport } from "@/app/site-export";
+import { NO_PROJECTS_PARAM, siteExport } from "@/app/site-export";
 import { SitePageHeader } from "@/app/site-header";
 
 export const dynamicParams = false;
 
 export function generateStaticParams(): { slug: string }[] {
-  return siteExport().projects.map(({ slug }) => ({ slug }));
+  const { projects } = siteExport();
+  if (projects.length === 0) return [{ slug: NO_PROJECTS_PARAM }];
+  return projects.map(({ slug }) => ({ slug }));
 }
 
 /** The Project's page in `locale`, checked against this route's path. */
 function localePage(locale: Locale, slug: string) {
+  if (slug === NO_PROJECTS_PARAM) notFound();
   const project = siteExport().projects.find((p) => p.slug === slug);
   if (!project) notFound();
   const page = project.locales[locale];

@@ -3,6 +3,9 @@
 // below and prints one `<file>: <rule>` line per violation. Exits 1 if any
 // are found.
 //
+// `actions/upload-artifact` is refused unless it uploads one encrypted `.gpg`
+// file with `retention-days: 1` (story 9.15).
+//
 // The cloud-credential rules (story 4.1) keep dependency and repository code
 // away from deploy credentials: `id-token: write` is granted per job, never
 // workflow-wide; once a job has obtained a cloud credential it checks out
@@ -105,7 +108,9 @@ export function checkWorkflow(text) {
     const where = `${entry.uses} in job "${entry.jobId}"`;
     const name = actionName(entry.uses);
     if (!isPinned(entry.uses)) add(RULES.unpinnedAction, where);
-    if (name === "actions/upload-artifact") add(RULES.uploadArtifact, where);
+    if (name === "actions/upload-artifact" && !isEncryptedOneDayUpload(entry)) {
+      add(RULES.uploadArtifact, where);
+    }
     if (name === "actions/cache" || name.startsWith("actions/cache/")) {
       add(RULES.cache, where);
     }
@@ -125,6 +130,18 @@ export function checkWorkflow(text) {
   }
 
   return violations;
+}
+
+// The one artifact a workflow may upload (story 9.15, AD-22, Owner Decision
+// 2026-12-10: the repository is public): a single encrypted `.gpg` file kept
+// for 1 day. Anything else, including a directory or a glob, is refused.
+function isEncryptedOneDayUpload(entry) {
+  const upload = entry.with ?? {};
+  return (
+    String(upload["retention-days"]) === "1" &&
+    typeof upload.path === "string" &&
+    /^[^\n*?]+\.gpg$/.test(upload.path.trim())
+  );
 }
 
 function grantsIdToken(permissions) {

@@ -230,6 +230,7 @@ const STAGING_JOBS = [
   "staging-image",
   "staging-migrate",
   "staging-deploy",
+  "deploy-site",
   "staging-smoke",
 ];
 // Every job that checks the commit; the image job needs them all.
@@ -708,14 +709,15 @@ describe("the staging delivery chain (story 4.1)", () => {
   const ALL_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "success"]));
   const NONE_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "skipped"]));
 
-  it("chains image, migrate, deploy and smoke, after every check job", () => {
+  it("chains image, migrate, deploy, deploy-site and smoke, after every check job", () => {
     expect(needsOf("staging-image").sort()).toEqual([...CHECK_JOBS].sort());
     expect(needsOf("staging-migrate")).toEqual(["staging-image"]);
     expect(needsOf("staging-deploy").sort()).toEqual([
       "staging-image",
       "staging-migrate",
     ]);
-    expect(needsOf("staging-smoke")).toEqual(["staging-deploy"]);
+    expect(needsOf("deploy-site")).toEqual(["staging-deploy"]);
+    expect(needsOf("staging-smoke")).toEqual(["staging-deploy", "deploy-site"]);
   });
 
   it("runs the whole chain on a push to main when every check passes", () => {
@@ -782,19 +784,34 @@ describe("the staging delivery chain (story 4.1)", () => {
     }
   });
 
-  it("skips smoke when the deploy fails or did not deploy", () => {
+  it("skips deploy-site and smoke when the deploy fails or did not deploy", () => {
     expect(
       simulate({ results: { "staging-deploy": "failure" }, outputs: CURRENT }),
     ).toEqual({
       ...ALL_RUN,
       "staging-deploy": "failure",
+      "deploy-site": "skipped",
       "staging-smoke": "skipped",
     });
     expect(
       simulate({
         outputs: { ...CURRENT, "staging-deploy": { deployed: "false" } },
       }),
-    ).toEqual({ ...ALL_RUN, "staging-smoke": "skipped" });
+    ).toEqual({
+      ...ALL_RUN,
+      "deploy-site": "skipped",
+      "staging-smoke": "skipped",
+    });
+  });
+
+  it("skips smoke when deploy-site fails (AD-20 order)", () => {
+    expect(
+      simulate({ results: { "deploy-site": "failure" }, outputs: CURRENT }),
+    ).toEqual({
+      ...ALL_RUN,
+      "deploy-site": "failure",
+      "staging-smoke": "skipped",
+    });
   });
 
   it("uses no status function or continue-on-error anywhere in the chain", () => {
@@ -803,7 +820,7 @@ describe("the staging delivery chain (story 4.1)", () => {
       const job = ci.jobs[jobId];
       expect(String(job.if), jobId).not.toMatch(statusCall);
       expect(job["continue-on-error"], jobId).toBeUndefined();
-      for (const step of job.steps) {
+      for (const step of job.steps ?? []) {
         expect(String(step.if ?? ""), `${jobId}: ${step.name}`).not.toMatch(
           statusCall,
         );
@@ -823,7 +840,9 @@ describe("the staging delivery chain (story 4.1)", () => {
         "staging-deploy",
       ].includes(jobId)
         ? { contents: "read", "id-token": "write" }
-        : undefined;
+        : jobId === "deploy-site"
+          ? { contents: "read" }
+          : undefined;
       expect(job.permissions, jobId).toEqual(expected);
     }
     expect(ci.permissions).toEqual({ contents: "read" });

@@ -6,6 +6,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type Export, exportSchema } from "@portfolio/contracts";
 
+/**
+ * The one Project-route parameter built when the export has no Project
+ * (deferred finding F6, story 9.15): `output: "export"` fails a route that
+ * generates none, so a valid empty live set would otherwise block the whole
+ * site, Homepage included. It is not a valid slug (`slugSchema` has no
+ * underscore), the route renders not-found for it, and
+ * scripts/finalize-export.mjs deletes its output (the same literal there).
+ */
+export const NO_PROJECTS_PARAM = "_no-projects";
+
 /** The environment variable that names the export file. It has no default. */
 export const SITE_EXPORT_FILE = "SITE_EXPORT_FILE";
 

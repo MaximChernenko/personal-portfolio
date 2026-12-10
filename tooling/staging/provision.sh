@@ -19,8 +19,9 @@
 #                                         the pipeline's variables
 #
 # Order: gcp, neon, probe, github. Each step can be re-run; `neon` rotates
-# both database passwords and `github` keeps an existing export digest unless
-# ROTATE_EXPORT_CREDENTIAL=1.
+# both database passwords and `github` keeps an existing export digest. The
+# export credential is rotated by tooling/site-release/provision.sh github
+# (story 9.15), which also stores it for deploy-site.
 #
 # Environment:
 #   GCP_PROJECT_ID       all steps
@@ -369,9 +370,12 @@ provision_github() {
   local existing
   existing="$(gh variable get EXPORT_CREDENTIAL_SHA256 --repo "$repo" \
     --env "$ENVIRONMENT" 2>/dev/null || true)"
-  if [ -z "$existing" ] || [ "${ROTATE_EXPORT_CREDENTIAL:-0}" = "1" ]; then
-    # Only the digest is kept. Nothing uses the credential before 9.15, which
-    # rotates it (README "API > Export credential and rotation").
+  if [ "${ROTATE_EXPORT_CREDENTIAL:-0}" = "1" ]; then
+    die "rotate the export credential with tooling/site-release/provision.sh github (story 9.15)"
+  fi
+  if [ -z "$existing" ]; then
+    # A first digest only, so the API can start; the credential is discarded
+    # and tooling/site-release/provision.sh github rotates it for deploy-site.
     local credential digest
     credential="$(openssl rand -hex 32)"
     digest="$(printf '%s' "$credential" | shasum -a 256 | cut -d' ' -f1)"

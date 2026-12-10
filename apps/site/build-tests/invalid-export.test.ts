@@ -77,6 +77,34 @@ describe("build:export with an invalid export", () => {
   });
 });
 
+describe("build:export with a valid empty live set (story 9.15, F6)", () => {
+  it("builds the Homepage and the not-found bodies, and no Project output", () => {
+    const { status, output } = buildWith("empty", (data) => {
+      data.projects = [];
+    });
+    expect(status, output).toBe(0);
+    for (const file of [
+      "index.html",
+      "404.html",
+      "en/index.html",
+      "uk/index.html",
+      "en/404.html",
+      "uk/404.html",
+    ]) {
+      expect(existsSync(path.join(OUT_DIR, file)), file).toBe(true);
+    }
+    for (const locale of ["en", "uk"]) {
+      expect(existsSync(path.join(OUT_DIR, locale, "work"))).toBe(false);
+    }
+    // The reserved parameter leaves no trace in any output file.
+    const reserved = spawnSync("grep", ["-rl", "_no-projects", OUT_DIR], {
+      encoding: "utf8",
+    });
+    expect(reserved.stdout).toBe("");
+    rmSync(OUT_DIR, { recursive: true, force: true });
+  });
+});
+
 describe("finalize-export", () => {
   it("fails on a missing <locale>/404/index.html and leaves no out/", () => {
     // A finished export without the Ukrainian not-found route.

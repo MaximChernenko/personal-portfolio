@@ -249,6 +249,17 @@ jobs:
       - name: Install Playwright browser
         run: ${{ matrix.install }}
 
+      # The deploy-site release tooling on the fixture export (story 9.15):
+      # the release this commit would deploy gets the same Verify gates
+      # (links, public-safety scan, axe, status and CSP on every page), on
+      # this job's engine. The release stays on the runner.
+      - name: Release dry run
+        run: |
+          node tooling/site-release/release.mjs --out apps/site/out \
+            --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
+            --dest "$RUNNER_TEMP/release" --environment staging
+          node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --browser "$E2E_ENGINE"
+
       # Includes the permanent SP-7 locale-routing suite (story 6.6,
       # e2e/site/locale-routing.spec.ts) and the not-found suite (every URL
       # and the export checks on Chromium, one URL per not-found body on
@@ -653,10 +664,22 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed $IMAGE as $revision at $url" >> "$GITHUB_STEP_SUMMARY"
 
-  # Unauthenticated only (AD-15): no credential of any kind in this job.
+  # The site, built from the export of the API just deployed (story 9.15,
+  # AD-20): the called workflow holds its own environments, credentials and
+  # concurrency group (deploy-site-staging), shared with every dispatched run.
+  deploy-site:
+    name: Deploy site
+    needs: staging-deploy
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-deploy.outputs.deployed == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-site.yml
+
+  # Unauthenticated only (AD-15): no credential of any kind in this job. After
+  # the site (AD-20 order: deploy api, deploy-site, smoke).
   staging-smoke:
     name: Staging smoke
-    needs: staging-deploy
+    needs: [staging-deploy, deploy-site]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-deploy.outputs.deployed == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

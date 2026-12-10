@@ -1,0 +1,299 @@
+// The Verify gates of a deploy-site release (story 9.15; AD-12, AD-20,
+// AD-24), run in the build job before the release is encrypted and uploaded:
+// 1. internal links: every root-relative or relative href/src in every HTML
+//    file resolves to a file of the release (AD-8 trailing-slash routes to
+//    <dir>/index.html);
+// 2. public-safety scan: no Owner-only field marker (a serialized key such as
+//    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
+// 3. accessibility baseline: axe (the product's tags, serious and critical
+//    block, e2e/support/axe.ts) on every page, each 404 body requested at an
+//    unknown path of its locale, served with V1's host rules; a wrong status,
+//    a CSP violation or a page error blocks too.
+//
+//   node tooling/site-release/verify.mjs --dir <release> [--browser <engine>]
+//     [--show-paths]
+//
+// --browser is chromium (default), firefox or webkit: CI's e2e jobs run this
+// dry run on the fixture release with their own engine.
+//
+// The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
+// entry per line (the build environment's secret; it may be absent until
+// anonymized names exist). CI logs are public (AD-22): findings name a file
+// by its number in the sorted file list and a term by its number, never a
+// path or a term; --show-paths is for a local run only.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { PROJECT_FIELDS, projectRenderModelSchema } from "@portfolio/contracts";
+import { htmlFiles } from "./csp.mjs";
+import { createStaticHost } from "./static-host.mjs";
+
+const TEXT = /\.(?:html|txt|json|js|mjs|css|xml|svg|webmanifest|map)$/i;
+
+/** Every file under `dir`, relative, sorted. */
+export function allFiles(dir, rel = "") {
+  const files = [];
+  for (const entry of fs.readdirSync(path.join(dir, rel), {
+    withFileTypes: true,
+  })) {
+    const file = path.posix.join(rel, entry.name);
+    if (entry.isDirectory()) files.push(...allFiles(dir, file));
+    else files.push(file);
+  }
+  return files.sort();
+}
+
+const ATTR = /\s(?:href|src)="([^"]*)"/g;
+
+/** Whether `ref`, found in release file `from`, resolves to a file. */
+export function resolves(dir, from, ref) {
+  const clean = ref.split("#")[0].split("?")[0];
+  if (clean === "") return true;
+  const base = `/${path.posix.dirname(from)}/`.replace(/^\/\.\//, "/");
+  let target;
+  try {
+    target = decodeURIComponent(new URL(clean, `http://site${base}`).pathname);
+  } catch {
+    return false;
+  }
+  const candidates = target.endsWith("/")
+    ? [path.join(dir, target, "index.html")]
+    : [path.join(dir, target), path.join(dir, target, "index.html")];
+  return candidates.some((c) => fs.existsSync(c) && fs.statSync(c).isFile());
+}
+
+/** Gate 1. Returns { checked, findings: [{ file, detail }] }. */
+export function checkLinks(dir) {
+  const findings = [];
+  let checked = 0;
+  for (const file of htmlFiles(dir)) {
+    const html = fs.readFileSync(path.join(dir, file), "utf8");
+    for (const [, ref] of html.matchAll(ATTR)) {
+      // External, protocol-relative, fragment-only and data: references.
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref)) continue;
+      checked += 1;
+      if (!resolves(dir, file, ref)) {
+        findings.push({ file, detail: "broken internal link" });
+      }
+    }
+  }
+  if (checked === 0) {
+    findings.push({ file: ".", detail: "no internal link: not a built site" });
+  }
+  return { checked, findings };
+}
+
+/**
+ * Owner-only field names that must never be serialized into public output
+ * (AD-24): every Project field outside the public render model, plus the
+ * Owner-only and internal names of the data model in both spellings.
+ */
+export function ownerOnlyMarkers() {
+  const publicKeys = new Set(Object.keys(projectRenderModelSchema.shape));
+  const fields = Object.keys(PROJECT_FIELDS).filter(
+    (name) => !publicKeys.has(name) && PROJECT_FIELDS[name].group !== "body",
+  );
+  const internal = [
+    "governance",
+    "ndaEffectiveSensitive",
+    "nda_effective_sensitive",
+    "nda_sensitive",
+    "editVersion",
+    "edit_version",
+    "dbEpoch",
+    "db_epoch",
+    "workingCopy",
+    "working_copy",
+    "savedAt",
+    "saved_at",
+    "savedFrom",
+    "saved_from",
+    "ownerNotes",
+    "owner_notes",
+  ];
+  return [...new Set([...fields, ...internal])];
+}
+
+/** A serialized key `name`: "name": in JSON or HTML, \"name\": in RSC data. */
+function keyPattern(name) {
+  return new RegExp(`\\\\?"${name}\\\\?"\\s*:`);
+}
+
+/**
+ * Gate 2. `markers` are matched as serialized keys, `denylist` entries as
+ * case-insensitive substrings. Returns { scanned, findings }; a finding names
+ * the file and the term's number, never the term.
+ */
+export function scanFiles(dir, { markers, denylist }) {
+  const patterns = markers.map(keyPattern);
+  const needles = denylist.map((entry) => entry.toLowerCase());
+  const findings = [];
+  let scanned = 0;
+  for (const file of allFiles(dir).filter((f) => TEXT.test(f))) {
+    scanned += 1;
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    patterns.forEach((pattern, index) => {
+      if (pattern.test(text)) {
+        findings.push({ file, detail: `Owner-only marker #${index}` });
+      }
+    });
+    const lower = text.toLowerCase();
+    needles.forEach((needle, index) => {
+      if (lower.includes(needle)) {
+        findings.push({ file, detail: `denylist entry #${index}` });
+      }
+    });
+  }
+  return { scanned, findings };
+}
+
+/** Denylist entries from SITE_SCAN_DENYLIST: one per line, blanks ignored. */
+export function denylistFrom(value) {
+  return (value ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+/** The URL and status the a11y gate requests for one HTML file. */
+export function pageRequest(file) {
+  const unknown = "__release-verify-unknown/";
+  if (file === "404.html") return { route: `/${unknown}`, status: 404 };
+  const notFound = /^([a-z]{2})\/404\.html$/.exec(file);
+  if (notFound) return { route: `/${notFound[1]}/${unknown}`, status: 404 };
+  if (file === "index.html") return { route: "/", status: 200 };
+  if (file.endsWith("/index.html")) {
+    return { route: `/${file.slice(0, -"index.html".length)}`, status: 200 };
+  }
+  return { route: `/${file}`, status: 200 };
+}
+
+// Source: e2e/support/axe.ts (story 1.8, AD-20).
+const AXE_TAGS = [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa",
+  "best-practice",
+];
+const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
+
+export const BROWSERS = ["chromium", "firefox", "webkit"];
+
+/** Gate 3, on one Playwright engine. Returns { pages, findings }. */
+export async function checkPages(dir, engine = "chromium") {
+  if (!BROWSERS.includes(engine)) {
+    throw new Error(`--browser must be one of ${BROWSERS.join(", ")}`);
+  }
+  const playwright = await import("@playwright/test");
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const server = createStaticHost(dir);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await playwright[engine].launch();
+  const files = htmlFiles(dir);
+  const findings = [];
+  try {
+    for (const file of files) {
+      const { route, status } = pageRequest(file);
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const problems = [];
+      page.on("console", (message) => {
+        if (/content.security.policy/i.test(message.text())) {
+          problems.push("CSP violation");
+        }
+      });
+      page.on("pageerror", () => problems.push("page error"));
+      // Playwright's errors quote the URL, which can hold a slug: a failure
+      // becomes a generic finding against the file number.
+      try {
+        const response = await page.goto(origin + route, {
+          waitUntil: "load",
+        });
+        if (response?.status() !== status) {
+          problems.push(`HTTP ${response?.status()}, expected ${status}`);
+        }
+        const results = await new AxeBuilder({ page })
+          .withTags(AXE_TAGS)
+          .analyze();
+        for (const violation of results.violations) {
+          if (BLOCKING_IMPACTS.has(violation.impact ?? "")) {
+            problems.push(`axe [${violation.impact}] ${violation.id}`);
+          }
+        }
+      } catch {
+        problems.push("navigation or analysis failed");
+      }
+      for (const detail of new Set(problems)) findings.push({ file, detail });
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  return { pages: files.length, findings };
+}
+
+/** One line per finding, the file named by number unless `showPaths`. */
+export function report(gate, findings, files, showPaths) {
+  return findings.map(({ file, detail }) => {
+    const name = showPaths ? file : `file #${files.indexOf(file)}`;
+    return `${gate}: ${name}: ${detail}`;
+  });
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: {
+      dir: { type: "string" },
+      browser: { type: "string", default: "chromium" },
+      "show-paths": { type: "boolean", default: false },
+    },
+  });
+  if (!values.dir) throw new Error("--dir is required");
+  const dir = path.resolve(values.dir);
+  const files = allFiles(dir);
+  const show = values["show-paths"];
+  const lines = [];
+
+  const links = checkLinks(dir);
+  console.log(`links: ${links.checked} internal references checked`);
+  lines.push(...report("links", links.findings, files, show));
+
+  const markers = ownerOnlyMarkers();
+  const denylist = denylistFrom(process.env.SITE_SCAN_DENYLIST);
+  const scan = scanFiles(dir, { markers, denylist });
+  console.log(
+    `scan: ${scan.scanned} text files, ${markers.length} Owner-only markers, ${denylist.length} denylist entries`,
+  );
+  lines.push(...report("scan", scan.findings, files, show));
+
+  const pages = await checkPages(dir, values.browser);
+  console.log(
+    `pages: ${pages.pages} pages checked on ${values.browser} (axe, status, CSP)`,
+  );
+  lines.push(...report("pages", pages.findings, files, show));
+
+  if (lines.length > 0) {
+    for (const line of lines) console.error(line);
+    throw new Error(`${lines.length} finding(s): the release is not uploaded`);
+  }
+  console.log("verify: all gates passed");
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    // An unexpected error can quote a path; it is shown only with
+    // --show-paths (a local run).
+    const detail = error instanceof Error ? error.message : String(error);
+    const local = process.argv.includes("--show-paths");
+    const known = detail.endsWith("the release is not uploaded");
+    console.error(
+      `verify: ${local || known ? detail : "failed (details withheld; rerun locally with --show-paths)"}`,
+    );
+    process.exit(1);
+  });
+}
