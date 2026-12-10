@@ -1,11 +1,15 @@
 // Production wiring (story 5.1, AC4): health answers status only, and with
 // the database unreachable (port 9 refuses), so it never needs it.
 // DATABASE_URL, API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (story 9.6,
-// criterion 12) are checked at startup and never printed.
+// criterion 12) are checked at startup and never printed. TRUST_PROXY_HOPS,
+// CMS_STATIC_DIR, PORT and HOST, and the shutdown on SIGTERM (story 4.1).
+import { EventEmitter } from "node:events";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoutePolicyError } from "#api/adapters/http/policies.js";
+import { writeCmsFixture, type CmsFixture } from "#api/testing/cms-fixture.js";
 import {
   TEST_API_COMMIT,
   TEST_EXPORT_CREDENTIAL_SHA256,
@@ -13,7 +17,9 @@ import {
 } from "#api/testing/test-app.js";
 import {
   buildProductionApp,
+  closeOnSignals,
   ConfigurationError,
+  listenOptions,
   startupFailureLine,
 } from "./production.js";
 
@@ -50,8 +56,17 @@ async function startupError(
   return error;
 }
 
+const fixtures: CmsFixture[] = [];
+/** A CMS fixture removed after the test. */
+function cmsDir(files?: Parameters<typeof writeCmsFixture>[0]): string {
+  const fixture = writeCmsFixture(files);
+  fixtures.push(fixture);
+  return fixture.dir;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const fixture of fixtures.splice(0)) fixture.remove();
 });
 
 describe("health with the database unreachable (AC4)", () => {
@@ -174,6 +189,170 @@ describe("API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (criterion 12)", () => {
   it("valid values start the app", async () => {
     const app = await buildProductionApp({ env: VALID, logStream: silent });
     await app.close();
+  });
+});
+
+describe("TRUST_PROXY_HOPS", () => {
+  const message = "TRUST_PROXY_HOPS must be a single digit from 0 to 9.";
+
+  it.each(["10", "-1", "1.0", " 1", "1 ", "one", "01"])(
+    "%j fails startup naming the variable only",
+    async (value) => {
+      const error = await startupError(
+        { ...VALID, TRUST_PROXY_HOPS: value },
+        [],
+      );
+      expect((error as Error).message).toBe(message);
+    },
+  );
+
+  it.each([undefined, "", "0", "1", "9"])("%j is accepted", async (value) => {
+    const app = await buildProductionApp({
+      env: { ...VALID, TRUST_PROXY_HOPS: value },
+      logStream: silent,
+    });
+    await app.close();
+  });
+});
+
+describe("CMS_STATIC_DIR", () => {
+  it("serves the export at the root, with the security headers", async () => {
+    const fixture = writeCmsFixture();
+    try {
+      const app = await buildProductionApp({
+        env: { ...VALID, CMS_STATIC_DIR: fixture.dir },
+        logStream: silent,
+      });
+      const response = await app.inject("/");
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
+      expect(response.headers["x-robots-tag"]).toBe("noindex, nofollow");
+      expect((await app.inject("/api/health")).statusCode).toBe(200);
+      await app.close();
+    } finally {
+      fixture.remove();
+    }
+  });
+
+  it("unset or empty serves no CMS", async () => {
+    for (const value of [undefined, ""]) {
+      const app = await buildProductionApp({
+        env: { ...VALID, CMS_STATIC_DIR: value },
+        logStream: silent,
+      });
+      expect((await app.inject("/")).statusCode).toBe(404);
+      await app.close();
+    }
+  });
+
+  it.each([
+    [
+      "missing",
+      () => path.join(cmsDir({}), "missing"),
+      "CMS_STATIC_DIR is not a directory.",
+    ],
+    [
+      "without index.html",
+      () => cmsDir({ "a.html": "x" }),
+      "CMS_STATIC_DIR has no index.html.",
+    ],
+    [
+      "with an unsafe name",
+      () => cmsDir({ "index.html": "x", ".env": "x" }),
+      'CMS_STATIC_DIR unsafe file name: ".env".',
+    ],
+    [
+      "with an unknown extension",
+      () => cmsDir({ "index.html": "x", "a.map": "x" }),
+      "CMS_STATIC_DIR unsupported file type: a.map.",
+    ],
+    [
+      "with an api/ path",
+      () => cmsDir({ "index.html": "x", "api/index.html": "x" }),
+      "CMS_STATIC_DIR a file under api/ would shadow the API: api/index.html.",
+    ],
+  ])(
+    "%s fails startup naming the variable and file",
+    async (_name, dir, message) => {
+      const error = await startupError({ ...VALID, CMS_STATIC_DIR: dir() }, []);
+      expect((error as Error).message).toBe(message);
+      expect(startupFailureLine(error)).toBe(JSON.stringify({ msg: message }));
+    },
+  );
+});
+
+describe("listenOptions", () => {
+  it("defaults to port 3001 on localhost", () => {
+    expect(listenOptions({})).toEqual({ port: 3001, host: "localhost" });
+    expect(listenOptions({ PORT: "", HOST: "" })).toEqual({
+      port: 3001,
+      host: "localhost",
+    });
+  });
+
+  it("reads PORT and HOST", () => {
+    expect(listenOptions({ PORT: "8080", HOST: "0.0.0.0" })).toEqual({
+      port: 8080,
+      host: "0.0.0.0",
+    });
+    expect(listenOptions({ PORT: "65535" }).port).toBe(65535);
+  });
+
+  it.each(["0", "65536", "080", "8080 ", "x", "-1", "1e3"])(
+    "PORT %j is refused naming the variable",
+    (port) => {
+      expect(() => listenOptions({ PORT: port })).toThrow(
+        new ConfigurationError("PORT must be an integer from 1 to 65535."),
+      );
+    },
+  );
+});
+
+describe("closeOnSignals", () => {
+  function setup(close: () => Promise<void>) {
+    const source = new EventEmitter();
+    const exits: number[] = [];
+    const app = {
+      close: vi.fn(close),
+      log: { error: vi.fn() },
+    };
+    closeOnSignals(
+      app as unknown as Parameters<typeof closeOnSignals>[0],
+      source,
+      (code) => exits.push(code),
+    );
+    return { source, exits, app };
+  }
+
+  it.each(["SIGTERM", "SIGINT"])(
+    "%s closes the app once, then exits 0",
+    async (signal) => {
+      const { source, exits, app } = setup(async () => undefined);
+      source.emit(signal);
+      source.emit(signal);
+      source.emit(signal === "SIGTERM" ? "SIGINT" : "SIGTERM");
+      await vi.waitFor(() => expect(exits).toEqual([0]));
+      expect(app.close).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("exits 1 when closing fails", async () => {
+    const { source, exits, app } = setup(async () => {
+      throw new Error("close failed");
+    });
+    source.emit("SIGTERM");
+    await vi.waitFor(() => expect(exits).toEqual([1]));
+    expect(app.log.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes a real app: in-flight work ends and the pool is destroyed", async () => {
+    const app = await buildProductionApp({ env: VALID, logStream: silent });
+    const source = new EventEmitter();
+    const exits: number[] = [];
+    closeOnSignals(app, source, (code) => exits.push(code));
+    source.emit("SIGTERM");
+    await vi.waitFor(() => expect(exits).toEqual([0]));
+    await expect(app.inject("/api/health")).rejects.toThrow();
   });
 });
 

@@ -176,6 +176,9 @@ describe("areaOf", () => {
       "packages/contracts/src/index.ts",
       "apps/site/fixtures/site-export.json",
       "apps/site/fixtures/new-fixture.json",
+      // The API's CMS export loader and its build test on a real CMS build.
+      "apps/api/src/adapters/http/cms-static.ts",
+      "apps/api/build-tests/cms-export.test.ts",
       // Root and tooling files steer every job.
       "package.json",
       "pnpm-lock.yaml",
@@ -487,8 +490,22 @@ describe("dependency tripwires", () => {
     for (const file of tracked("apps").filter((f) =>
       f.includes("/build-tests/"),
     )) {
-      expect(areaOf(file), file).toBe("frontend");
+      expect(["frontend", "full"], file).toContain(areaOf(file));
     }
+  });
+
+  it("runs the CMS export check when either the CMS or the API's loader changes", () => {
+    // apps/api/build-tests/cms-export.test.ts builds apps/cms and loads the
+    // export with the loader (story 4.1). It runs in the build regression
+    // step: frontend scope covers CMS changes, and the loader and the test
+    // are shared, so a backend-only change to either runs everything.
+    const test = "apps/api/build-tests/cms-export.test.ts";
+    expect(read(test)).toContain("loadCmsExport");
+    expect(read(test)).toContain('"../../cms"');
+    expect(areaOf(test)).toBe("full");
+    expect(read(test)).toContain("#api/adapters/http/cms-static.js");
+    expect(areaOf("apps/api/src/adapters/http/cms-static.ts")).toBe("full");
+    expect(areaOf("apps/cms/next.config.ts")).toBe("frontend");
   });
 
   it("reads no file across the backend and frontend sides by relative path", () => {

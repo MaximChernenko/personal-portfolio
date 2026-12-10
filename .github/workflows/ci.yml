@@ -388,3 +388,291 @@ jobs:
       - name: Public bundle composition
         if: ${{ !cancelled() }}
         run: pnpm check:bundle
+
+  # --- Staging delivery (story 4.1; AD-20, AD-22; README "Staging") ---------
+  # On a push to main only, after every check job above has passed: build the
+  # API image once, migrate staging expand-only with that image, deploy it by
+  # digest, then run unauthenticated smoke checks. A failed or skipped job
+  # skips everything after it; no condition here uses a status function.
+  # Credentials come from Workload Identity Federation, per job and short
+  # lived; only these three jobs get `id-token: write`. The image job holds
+  # the push credential only after `docker build` has finished; the migrate
+  # and deploy jobs check out nothing and run no repository code on the
+  # runner (migrate runs the built image, with no credential mounted).
+  # Migrate and deploy each skip, with a notice, when a newer commit is
+  # already the head of main; each has its own concurrency group, so runs
+  # never migrate or deploy at the same time and a newer run's job replaces
+  # an older pending one.
+  staging-image:
+    name: Staging image
+    needs: [checks, e2e, integration, secret-scan, supply-chain, tokens]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_AR_REPOSITORY: ${{ vars.GCP_AR_REPOSITORY }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+    steps:
+      - name: Check the configuration
+        run: |
+          missing=""
+          for name in GCP_PROJECT_ID GCP_REGION GCP_AR_REPOSITORY GCP_WIF_PROVIDER; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Repository variables not set:$missing (README \"Staging\")."
+            exit 1
+          fi
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Dependency code runs only inside this build; no Google credential
+      # exists yet. The job's id-token permission puts the OIDC request
+      # variables in every step's environment, but build containers never
+      # inherit the host's (no --build-arg or --secret here); they are also
+      # removed from the build client's own environment.
+      - name: Build the image
+        run: |
+          image="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$GCP_AR_REPOSITORY/api"
+          tag="$image:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
+            docker build --pull --platform linux/amd64 --tag "$tag" .
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Authenticate to Google Cloud (image push)
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: gha-image-push@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      # The tag is unique per run attempt (the repository's tags are
+      # immutable); the digest is what every later job uses.
+      - name: Push the image
+        id: push
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          registry="${IMAGE%%/*}"
+          printf '%s' "$ACCESS_TOKEN" | docker login --username oauth2accesstoken --password-stdin "https://$registry"
+          docker push "$TAG"
+          docker logout "https://$registry"
+          ref="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$TAG" | grep -F "$IMAGE@sha256:" | head -n 1)"
+          if ! [[ "$ref" =~ ^[a-z0-9.-]+-docker\.pkg\.dev/[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::No registry digest for the pushed image."
+            exit 1
+          fi
+          echo "image=$ref" >> "$GITHUB_OUTPUT"
+          echo "Pushed $ref" >> "$GITHUB_STEP_SUMMARY"
+
+  staging-migrate:
+    name: Staging migrate
+    needs: staging-image
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: staging
+    concurrency:
+      group: staging-migrate
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      current: ${{ steps.head.outputs.current }}
+    env:
+      IMAGE: ${{ needs.staging-image.outputs.image }}
+    steps:
+      - name: Check that this commit is still the head of main
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Superseded::main is at $head; this run neither migrates nor deploys staging."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Authenticate to Google Cloud (image pull)
+        id: auth
+        if: steps.head.outputs.current == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: gha-image-pull@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Pull the image
+        if: steps.head.outputs.current == 'true'
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          if ! [[ "$IMAGE" =~ ^[a-z0-9.-]+-docker\.pkg\.dev/[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The image job gave no digest reference."
+            exit 1
+          fi
+          registry="${IMAGE%%/*}"
+          printf '%s' "$ACCESS_TOKEN" | docker login --username oauth2accesstoken --password-stdin "https://$registry"
+          docker pull "$IMAGE"
+          docker logout "https://$registry"
+
+      # Expand-only migrations (AD-3) as portfolio_migrator, from the image
+      # just built. Only the migration URL enters the container: no checkout,
+      # no registry or cloud credential, read-only file system. A failure
+      # fails this job, and deploy and smoke are skipped.
+      - name: Migrate staging
+        if: steps.head.outputs.current == 'true'
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.STAGING_MIGRATION_DATABASE_URL }}
+        run: |
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+            -e MIGRATION_DATABASE_URL "$IMAGE" node dist/adapters/db/migrate.js
+
+  staging-deploy:
+    name: Staging deploy
+    needs: [staging-image, staging-migrate]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-migrate.outputs.current == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      deployed: ${{ steps.verify.outputs.deployed }}
+      url: ${{ steps.verify.outputs.url }}
+    env:
+      IMAGE: ${{ needs.staging-image.outputs.image }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+      STAGING_URL: ${{ vars.STAGING_URL }}
+      TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
+      EXPORT_CREDENTIAL_SHA256: ${{ vars.EXPORT_CREDENTIAL_SHA256 }}
+    steps:
+      - name: Check that this commit is still the head of main
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Superseded::main is at $head; this run does not deploy staging."
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the configuration
+        if: steps.head.outputs.current == 'true'
+        run: |
+          missing=""
+          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not set:$missing (README \"Staging\")."
+            exit 1
+          fi
+          [[ "$TRUST_PROXY_HOPS" =~ ^[0-9]$ ]] || { echo "::error::TRUST_PROXY_HOPS must be 0-9."; exit 1; }
+          [[ "$EXPORT_CREDENTIAL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::EXPORT_CREDENTIAL_SHA256 must be 64 lowercase hex."; exit 1; }
+          [[ "$STAGING_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::STAGING_URL must be an https:// origin."; exit 1; }
+
+      - name: Authenticate to Google Cloud (deploy)
+        if: steps.head.outputs.current == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: gha-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        if: steps.head.outputs.current == 'true'
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          version: "595.0.0"
+
+      # The settings below are passed on each deploy; --set-env-vars and
+      # --set-secrets replace, never merge. Anything not passed here (ingress,
+      # startup CPU boost, execution environment, ...) keeps the provisioned
+      # value, and the allUsers invoker binding is set once, at provisioning.
+      - name: Deploy by digest
+        if: steps.head.outputs.current == 'true'
+        run: |
+          gcloud run deploy "$CLOUD_RUN_SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --image "$IMAGE" \
+            --service-account "api-staging@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --port 8080 --cpu 1 --memory 512Mi \
+            --min-instances 0 --max-instances 1 \
+            --concurrency 80 --timeout 30 --cpu-throttling \
+            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256" \
+            --set-secrets "DATABASE_URL=staging-database-url:latest" \
+            --quiet
+
+      # The ready revision that serves 100 % of traffic runs exactly this
+      # digest, and the service answers at STAGING_URL.
+      - name: Verify the serving revision
+        id: verify
+        if: steps.head.outputs.current == 'true'
+        run: |
+          service="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
+          revision="$(jq -r '.status.latestReadyRevisionName' <<<"$service")"
+          jq -e --arg revision "$revision" '
+            .status.latestCreatedRevisionName == $revision
+            and ([.status.traffic[] | select(.percent == 100 and .revisionName == $revision)] | length == 1)
+          ' <<<"$service" >/dev/null || { echo "::error::Revision $revision is not the latest or does not serve 100 % of traffic."; exit 1; }
+          image="$(gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json | jq -r '.spec.containers[0].image')"
+          [ "$image" = "$IMAGE" ] || { echo "::error::Revision $revision runs $image, not $IMAGE."; exit 1; }
+          url="$(jq -r '.status.url' <<<"$service")"
+          [ "$url" = "$STAGING_URL" ] || { echo "::error::The service URL $url is not STAGING_URL."; exit 1; }
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed $IMAGE as $revision at $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # Unauthenticated only (AD-15): no credential of any kind in this job.
+  staging-smoke:
+    name: Staging smoke
+    needs: staging-deploy
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-deploy.outputs.deployed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Smoke checks
+        env:
+          STAGING_URL: ${{ needs.staging-deploy.outputs.url }}
+        run: node tooling/staging-smoke.mjs "$STAGING_URL"

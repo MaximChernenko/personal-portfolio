@@ -23,6 +23,10 @@
 // Decision 5): an option-B CSP copy of the export with V1's host rules
 // (slash 301, nearest-locale 404). That is LOCAL emulation, never host
 // verification (4.4, 9.17, 9.13).
+//
+// The CMS is a static export (story 4.1) that the API serves in deployment;
+// here e2e/support/static-dir.mjs serves apps/cms/out directly, so the
+// browser tests never start the API or need its database.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
@@ -31,6 +35,7 @@ const CI = Boolean(process.env.CI);
 const SITE_URL = "http://127.0.0.1:3100";
 const CMS_URL = "http://127.0.0.1:3101";
 const SITE_OUT = "apps/site/out";
+const CMS_OUT = "apps/cms/out";
 // Gitignored: the option-B copy the static host serves.
 const SITE_HOST_DIR = "e2e/.static-host/site";
 
@@ -108,6 +113,11 @@ const PROJECTS =
 if (PROJECTS.length === 0) {
   throw new Error(`E2E_ENGINE=${SELECTED_ENGINE} selects no project.`);
 }
+const SERVES_CMS = PROJECTS.some((project) => project.testDir === "e2e/cms");
+// As for the site: a missing CMS export fails here, not as a timeout.
+if (SERVES_CMS && !existsSync(path.join(__dirname, CMS_OUT, "index.html"))) {
+  throw new Error(`${CMS_OUT}/index.html not found: run \`pnpm build\` first.`);
+}
 
 export default defineConfig({
   testDir: "e2e",
@@ -141,11 +151,11 @@ export default defineConfig({
       port: 3100,
       reuseExistingServer: false,
     },
-    ...(PROJECTS.some((project) => project.testDir === "e2e/cms")
+    ...(SERVES_CMS
       ? [
           {
             name: "cms",
-            command: "pnpm --dir apps/cms exec next start -p 3101 -H 127.0.0.1",
+            command: `node e2e/support/static-dir.mjs --dir ${CMS_OUT} --port 3101`,
             port: 3101,
             reuseExistingServer: false,
           },

@@ -30,7 +30,14 @@ const DENIED_ROOTS = ["apps/", "packages/", "e2e/", "tooling/", ".github/"];
 
 // Read by more than one side, so a change runs everything. API unit and
 // integration tests read the site's fixture export (project render model).
-const SHARED_ROOTS = ["packages/contracts/", "apps/site/fixtures/"];
+// The API serves the CMS export: its loader and the build test that runs it
+// on a fresh apps/cms build (story 4.1) run in every scope that builds.
+const SHARED_ROOTS = [
+  "packages/contracts/",
+  "apps/site/fixtures/",
+  "apps/api/build-tests/",
+  "apps/api/src/adapters/http/cms-static.ts",
+];
 const BACKEND_ROOTS = ["apps/api/"];
 const FRONTEND_ROOTS = [
   "apps/site/",

@@ -163,3 +163,134 @@ describe("checkWorkflowDir", () => {
     expect(checkWorkflowDir(path.join(dir, "missing"), dir)).toEqual([]);
   });
 });
+
+describe("cloud-credential rules (story 4.1)", () => {
+  const AUTH = `google-github-actions/auth@${SHA}`;
+  const CHECKOUT = `actions/checkout@${SHA}`;
+
+  // One job; `head` holds its keys, `steps` its steps, one YAML line each.
+  function job({ head = [], steps = [], permissions = "" } = {}) {
+    return [
+      "on:\n  push:\n    branches: [main]",
+      "permissions:",
+      "  contents: read",
+      permissions,
+      "env:",
+      '  NEXT_TELEMETRY_DISABLED: "1"',
+      "jobs:",
+      "  deploy:",
+      "    runs-on: ubuntu-24.04",
+      ...head.map((line) => `    ${line}`),
+      "    steps:",
+      ...steps.map((line) => `      ${line}`),
+    ].join("\n");
+  }
+  const ID_TOKEN = ["permissions:", "  contents: read", "  id-token: write"];
+
+  it("accepts a build job that checks out and builds before authenticating", () => {
+    const text = job({
+      head: ID_TOKEN,
+      steps: [
+        `- uses: ${CHECKOUT}`,
+        "- run: docker build -t x .",
+        `- uses: ${AUTH}`,
+        "- run: docker push x",
+      ],
+    });
+    expect(checkWorkflow(text)).toEqual([]);
+  });
+
+  it("accepts an environment job that runs an image after authenticating", () => {
+    const text = job({
+      head: ["environment: staging", ...ID_TOKEN],
+      steps: [
+        `- uses: ${AUTH}`,
+        "- run: docker pull x && docker run --rm x node dist/migrate.js",
+      ],
+    });
+    expect(checkWorkflow(text)).toEqual([]);
+  });
+
+  it("rejects id-token: write at the workflow level", () => {
+    expect(rules(job({ permissions: "  id-token: write" }))).toEqual([
+      RULES.idTokenWorkflowLevel,
+    ]);
+  });
+
+  it("rejects write-all at the workflow level", () => {
+    const text = job().replace(
+      "permissions:\n  contents: read",
+      "permissions: write-all",
+    );
+    expect(rules(text)).toEqual([RULES.idTokenWorkflowLevel]);
+  });
+
+  it("rejects a checkout after the cloud credential", () => {
+    const violations = checkWorkflow(
+      job({
+        head: ID_TOKEN,
+        steps: [
+          `- uses: ${AUTH}`,
+          `- name: Late checkout`,
+          `  uses: ${CHECKOUT}`,
+        ],
+      }),
+    );
+    expect(violations).toEqual([
+      {
+        rule: RULES.checkoutAfterCredential,
+        detail: 'step "Late checkout" in job "deploy"',
+      },
+    ]);
+  });
+
+  it.each([
+    "pnpm install --frozen-lockfile",
+    "npm ci",
+    "npx something",
+    "yarn",
+    "corepack enable",
+    "cd app && pnpm build",
+    "docker build -t x .",
+    "docker buildx build .",
+  ])("rejects `%s` after the cloud credential", (command) => {
+    expect(
+      rules(
+        job({
+          head: ID_TOKEN,
+          steps: [`- uses: ${AUTH}`, `- run: ${command}`],
+        }),
+      ),
+    ).toEqual([RULES.codeAfterCredential]);
+  });
+
+  it("does not flag words that merely contain a package manager's name", () => {
+    expect(
+      rules(
+        job({
+          head: ID_TOKEN,
+          steps: [`- uses: ${AUTH}`, "- run: echo pnpm-free; ls snpm/"],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("rejects any checkout in an environment job that can get a cloud credential", () => {
+    expect(
+      rules(
+        job({
+          head: ["environment: staging", ...ID_TOKEN],
+          steps: [`- uses: ${CHECKOUT}`, `- uses: ${AUTH}`],
+        }),
+      ),
+    ).toEqual([RULES.environmentJobChecksOut]);
+  });
+
+  it("allows a checkout in an environment job without id-token: write", () => {
+    expect(
+      rules(
+        job({ head: ["environment: staging"], steps: [`- uses: ${CHECKOUT}`] }),
+      ),
+    ).toEqual([]);
+  });
+});

@@ -1,6 +1,8 @@
 // Permanent route enumeration (story 5.1, AC6). On the production wiring:
 // every recorded route has a valid policy, the public routes are exactly the
-// list below, every GET has its generated HEAD twin, and every other route
+// list below (plus one route per file of the static CMS export when
+// CMS_STATIC_DIR is set, story 4.1), every GET has its generated HEAD twin,
+// and every other route
 // answers the same 401 for two filled-in parameter values, with and without
 // bogus credentials, without a pool connection. Routes later stories add are
 // covered automatically; adding a public route means editing the list here.
@@ -15,6 +17,10 @@ import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { POLICIES, routePolicyTable } from "#api/adapters/http/policies.js";
 import { problemBody } from "#api/adapters/http/problem.js";
 import { buildProductionApp } from "./production.js";
+import {
+  CMS_FIXTURE_ROUTES,
+  writeCmsFixture,
+} from "#api/testing/cms-fixture.js";
 import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
@@ -161,6 +167,34 @@ describe("route enumeration (AC6)", () => {
     ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
     await app.close();
+  });
+
+  it("production wiring with the CMS export: only its files are added as public routes", async () => {
+    const fixture = writeCmsFixture();
+    try {
+      const app = await buildProductionApp({
+        env: { ...productionTestEnv(UNREACHABLE), CMS_STATIC_DIR: fixture.dir },
+        logStream: silent,
+      });
+      await assertRoutePolicies(app, [
+        ...PRODUCTION_PUBLIC,
+        ...CMS_FIXTURE_ROUTES,
+      ]);
+      // The protected routes are exactly those of production without the CMS.
+      const plain = await buildProductionApp({
+        env: productionTestEnv(UNREACHABLE),
+        logStream: silent,
+      });
+      const protectedRoutes = (instance: FastifyInstance) =>
+        routePolicyTable(instance)
+          .filter((route) => route.policy !== "public")
+          .map((route) => `${label(route)} ${route.policy}`);
+      expect(protectedRoutes(app)).toEqual(protectedRoutes(plain));
+      await plain.close();
+      await app.close();
+    } finally {
+      fixture.remove();
+    }
   });
 
   it("test root: the same check, with protected routes in nested plugins", async () => {

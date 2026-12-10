@@ -25,6 +25,7 @@ import type {
 } from "fastify";
 import { formatEtag, type ItemVersion } from "./etag.js";
 import { routePattern } from "./logging.js";
+import { SECURITY_HEADERS } from "./security-headers.js";
 
 export const PROBLEM_CONTENT_TYPE = "application/problem+json; charset=utf-8";
 
@@ -223,7 +224,9 @@ function writeRawProblem(
     return reply;
   }
   const body = problemBody("internal_error");
+  // `onSend` is bypassed here, so the security headers are written directly.
   raw.writeHead(problemStatus("internal_error"), {
+    ...SECURITY_HEADERS,
     "content-type": PROBLEM_CONTENT_TYPE,
     "content-length": Buffer.byteLength(body),
   });
@@ -285,6 +288,9 @@ export function handleFrameworkError(
   } catch {
     // Logging is best effort.
   }
+  // This reply skips the root `onSend` hooks, so it sets the security
+  // headers itself.
+  reply.headers(SECURITY_HEADERS);
   sendProblem(reply, code);
 }
 
