@@ -321,7 +321,18 @@ describe("the call from the main pipeline (AD-20)", () => {
     expect(job.needs).toBe("staging-deploy");
     expect(job.if).toBe(ci.jobs["staging-smoke"].if);
     expect(job.permissions).toEqual({ contents: "read" });
-    expect(job.secrets).toBeUndefined();
+    // Environment secrets reach a called job only when the caller passes
+    // them (main run 48627309075 failed without this): every name either job
+    // references, passed by name, and declared by the called workflow.
+    const used = [
+      ...new Set([...secretsOf(build), ...secretsOf(deploy)]),
+    ].sort();
+    expect(Object.keys(job.secrets).sort()).toEqual(used);
+    for (const name of used) {
+      expect(job.secrets[name]).toBe(`\${{ secrets.${name} }}`);
+    }
+    expect(Object.keys(site.on.workflow_call.secrets).sort()).toEqual(used);
+    expect(job.environment).toBeUndefined();
     expect(ci.jobs["staging-smoke"].needs).toEqual([
       "staging-deploy",
       "deploy-site",
