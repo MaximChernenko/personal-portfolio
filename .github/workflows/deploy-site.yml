@@ -28,7 +28,19 @@ on:
         description: "Drill: fail the build after its gates, before upload (the deployed site must keep serving)"
         type: boolean
         default: false
-  workflow_call: {}
+  # A called workflow gets no secret the caller does not pass, environment
+  # secrets included (they resolve to empty strings). The main pipeline
+  # passes each by name; the caller has no environment, so each resolves only
+  # inside the job whose environment holds it.
+  workflow_call:
+    secrets:
+      SITE_EXPORT_CREDENTIAL: { required: false }
+      SITE_SCAN_DENYLIST: { required: false }
+      SITE_ARTIFACT_KEY: { required: false }
+      CLOUDFLARE_API_TOKEN: { required: false }
+      CF_ACCESS_CLIENT_ID: { required: false }
+      CF_ACCESS_CLIENT_SECRET: { required: false }
+      CLOUDFLARE_PURGE_TOKEN: { required: false }
 
 permissions:
   contents: read

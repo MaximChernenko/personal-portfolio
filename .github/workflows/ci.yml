@@ -674,6 +674,18 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-site.yml
+    # By name only: a called job reads an environment secret only when the
+    # caller passes it (GitHub "Reuse workflows"). This job has no
+    # environment, so each value comes from the called job's own environment
+    # (staging-site-build or staging-site-deploy), never from this one.
+    secrets:
+      SITE_EXPORT_CREDENTIAL: ${{ secrets.SITE_EXPORT_CREDENTIAL }}
+      SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
+      SITE_ARTIFACT_KEY: ${{ secrets.SITE_ARTIFACT_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
 
   # Unauthenticated only (AD-15): no credential of any kind in this job. After
   # the site (AD-20 order: deploy api, deploy-site, smoke).
