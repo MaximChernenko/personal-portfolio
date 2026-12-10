@@ -3,7 +3,7 @@ title: 'Staging: the API, with the static CMS, deployed by digest through the ma
 type: 'feature'
 ticket: '1'
 created: '2026-12-10'
-status: 'built'
+status: 'done'
 baseline_revision: '2f12ccac556bc56efa9c30a0d00be207c23cd296'
 route: 'full'
 route_source: 'auto'
@@ -75,7 +75,7 @@ context:
 - [x] `tooling/ci-workflow-wiring.test.mjs` -- staging jobs never run on a PR; a failed migrate (or image) skips deploy and smoke; no status function overrides it.
 - [x] `tooling/staging/provision.sh`, `tooling/staging/neon-roles.sql` -- reviewed, idempotent provisioning commands (APIs, Artifact Registry and its cleanup policy, service accounts, WIF, Secret Manager, the Cloud Run service, invoker, spend cap, budget) and the role SQL. The Owner or Claude runs them once the accounts exist.
 - [x] `README.md` -- a "Staging" section with the topology, the provisioning order, the secret inventory table (owner, storage, rotation) and the rotation steps. Update the epic-4 pointers.
-- [ ] `docs/staging-checklist.md` -- record the 4.1 rows only from real evidence. *(Open: no real run yet. A "Staging pipeline" row was added; every 4.1 record stays `—`.)*
+- [x] `docs/staging-checklist.md` -- record the 4.1 rows only from real evidence. *(Recorded 2026-12-10 from `main` run 48594831440 and checks against the live service.)*
 - [x] `simplification-proposal-2026-12-09.md` -- the one-line closure: "merged as 2f12cca (PR #46), main CI 48369426786 green".
 
 **Acceptance Criteria:**
@@ -179,12 +179,17 @@ Routine choices made during implementation (2026-12-10), none changing the froze
   - Database, as `portfolio_api` with the real runtime URL from Secret Manager: psql (`verify-full`) and node-postgres (`verify-full`, TLS 1.3, certificate authorized; local Node 24, the image runs Node 26) connect through the pooler. Both roles are plain (no superuser, CREATEROLE, CREATEDB, BYPASSRLS, memberships); `portfolio` is owned by `portfolio_migrator`; `portfolio_api` has CONNECT only (no CREATE, TEMP or `public` CREATE); no tables yet.
   - Spend cap (set by the Owner in the console, 2026-12-10, reported by the Owner): budget `portfolio-staging-cloud-run-cap`, "Spend cap enforcement", project `personal-portfolio-staging`, service Cloud Run, $5 monthly, status "Configured", notifications at 50/80/100 %; the console states an enforced cap resets at the start of each month and resumes paused services. The $5 alerts-only budget stays alongside it. Enforcement itself is untested.
   - GitHub: environment `staging` restricted to branch `main`; one environment secret (`STAGING_MIGRATION_DATABASE_URL`); environment variables `CLOUD_RUN_SERVICE`, `STAGING_URL`, `TRUST_PROXY_HOPS=1`, `EXPORT_CREDENTIAL_SHA256`; repository variables `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_AR_REPOSITORY`, `GCP_WIF_PROVIDER`.
-- **Not verified (needs the first real `main` run after merge):**
-  - The four staging jobs: WIF token exchange, push, the migrator's login as `portfolio_migrator` (its password exists only in the GitHub secret), migrations on Neon, the deploy by digest and the smoke checks.
-  - The deployed API's headers, 404s and `request.ip` on the real host.
-  - Whether `docker image inspect` reports the registry digest on the hosted runner.
-  - Spend cap enforcement (configured, never triggered).
-  - All of these go to `docs/staging-checklist.md`, from real evidence only; every 4.1 row is still "—".
+- **Deployment verification (2026-12-10, `main` run 48594831440 at merge commit d3e51d9, all 14 jobs green):**
+  - Staging image: built, then pushed as `api@sha256:536a9fe83f5f879ccf500653c7adcea237948e186f74691a7a6608c091af56a7` (tag `<sha>-48594831440-1`); `docker image inspect` reported the registry digest on the hosted runner.
+  - Staging migrate: head of `main` confirmed; applied 0001–0006 as `portfolio_migrator` on the Neon direct host. Read back as `portfolio_api`: 6 tables in `public`, the ledger in `portfolio_migrations`, no `public` CREATE for the API role.
+  - Staging deploy: revision `portfolio-api-staging-00002-tm5`, Ready, serving 100 %, image equal to the pushed digest; `api-staging` identity, 1 vCPU, 512 MiB, max 1, concurrency 80, timeout 30 s, CPU throttling; env `API_COMMIT_SHA=d3e51d9…`, `TRUST_PROXY_HOPS=1`, `EXPORT_CREDENTIAL_SHA256`, `DATABASE_URL` from `staging-database-url:latest`.
+  - Staging smoke: 7/7 in CI; rerun from outside against both service URLs: passed. Headers observed on `/`, a 401 and a 404: HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, COOP/CORP, `X-Robots-Tag: noindex, nofollow`, the CSP. `/_next/static/` assets are immutable; `/index.html` and `/projects` are the guard's 404.
+  - Logs: the run log holds no secret (gitleaks matched only the image tag and the export digest); the revision's application logs are info-level only, and its warnings are request logs of the expected 401/404s.
+  - Client IP: the probe's header shape plus `TRUST_PROXY_HOPS=1` on the revision plus `trust-proxy.test.ts`, as the acceptance criterion defines; `request.ip` itself is not observable without product diagnostics, which the plan forbids; 7.4 observes it through rate limiting.
+  - Recorded in `docs/staging-checklist.md` (Staging pipeline; the 4.1 parts of Served headers and 404s, and Proxy trust and client IP).
+- **Still open, outside 4.1:** spend-cap enforcement (configured, never triggered); the 9.15 and 7.4 parts of the shared checklist rows.
+
+**Closure:** `done` 2026-12-10, merged as d3e51d9 (PR #47); `main` CI 48594831440 green, including the four staging jobs.
 
 ### Owner Learning Summary (AI-generated)
 
