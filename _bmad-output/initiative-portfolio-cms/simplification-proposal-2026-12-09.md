@@ -1,6 +1,6 @@
 # Personal Portfolio Simplification: proposal for Owner decision
 
-Date: 2026-12-09. Branch: `chore/portfolio-simplification`. Status: **approved by the Owner on 2026-12-09 with the clarifications below, and applied.** This file is the decision record; the rules themselves now live in the canonical documents (PRD change log 2026-12-09, EXPERIENCE.md change note, architecture "Simplification 2", CLAUDE.md "Delivery workflow", `definition-of-done.md`, `tickets.toml`). Sections 1–9 below are the proposal as approved, kept unchanged.
+Date: 2026-12-09. Branch: `chore/portfolio-simplification`. Status: **approved by the Owner on 2026-12-09 with the clarifications below, and applied;** merged as 2f12cca (PR #46), main CI 48369426786 green. This file is the decision record; the rules themselves now live in the canonical documents (PRD change log 2026-12-09, EXPERIENCE.md change note, architecture "Simplification 2", CLAUDE.md "Delivery workflow", `definition-of-done.md`, `tickets.toml`). Sections 1–9 below are the proposal as approved, kept unchanged.
 
 ## Owner approval (2026-12-09)
 
