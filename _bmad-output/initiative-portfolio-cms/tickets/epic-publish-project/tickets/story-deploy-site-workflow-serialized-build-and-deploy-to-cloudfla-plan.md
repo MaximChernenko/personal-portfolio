@@ -3,7 +3,7 @@ title: 'deploy-site workflow: serialized build and deploy to Cloudflare Pages be
 type: 'feature'
 ticket: '15'
 created: '2026-12-10'
-status: 'review'
+status: 'done'
 baseline_revision: 'd3e51d9'
 route: 'full'
 risk: 'high'
@@ -93,7 +93,15 @@ Final tree, 2026-12-10, local (macOS, Node 24.12.0 locally; CI pins `.nvmrc`):
 - `fail_build` drill, run 48629999558: the build failed at "Forced build failure (drill)", 0 artifacts, deploy job skipped; afterwards deployment 2499fc27 (the one run 48629300136 deployed, which a later deploy would have deleted) still served content version 0 at 45fb6e0 (Owner session read). Criterion 3 met.
 - Real-host headers and 404s (Owner One-time PIN session, read-only, session token deleted afterwards): recorded in `docs/staging-checklist.md`. **F11 fails on the real host:** `/en/404`, `/uk/404`, `/404` answer 200 with the not-found body; the `.html` and trailing-slash forms 308 to them. Proposed fix (Owner decision): release-written `_redirects` sending `/404`, `/en/404`, `/uk/404` to their Homepage; unverified until deployed.
 
-**Pending (external):** the `main` pipeline's called `deploy-site` passing end to end (needs PR #49's secret passing); the F11 404-status fix or an Owner acceptance; an observed stale re-run refusal once a second `main` commit exists (criterion 2, row "Stale re-run refused"); whether called and dispatched runs share the queue (needs concurrent runs).
+- PR #49 merged as 15d57ac (pinned to 74706ed, 2026-12-10). `main` run 48631562155: all 16 jobs passed; the called `deploy-site` built content version 0 (gates passed), Access refused anonymous requests before and after the upload, the deploy job read the deployed `version.json` (0 at 45fb6e0) through the service token, accepted the descendant commit, served 0 at 15d57ac on the first poll, deleted 1 superseded deployment; then smoke passed. Criteria 1 and 4 met; secret forwarding verified (0 repository secrets, owner is a user, the caller has no environment).
+- Shared concurrency group (`queue: max`), real-provider check: while the called `deploy-site` of run 48631562155 ran (19:47:54–19:49:45 UTC), two runs dispatched at 19:48:08 and 19:48:10 both stayed pending, neither cancelled; they ran after it in FIFO order (48632428574 19:49:51–19:52:15, then 48632435072 19:52:19–19:54:06), each deploying the same commit (allowed) and deleting the one superseded deployment.
+- Owner decisions 2026-12-10: F11 (extensionless `/en/404`, `/uk/404`, `/404` answer 200 on Pages) accepted as a staging limitation and deferred to 18.1 (SEO), no `_redirects` workaround; unknown paths keep the localized 404 with status 404. Non-secret identifiers in Actions logs (account id, project and deployment hostnames, API URL) accepted; no secrets added to mask them. The 18.1 ticket does not mention F11 yet (Owner or PO to add).
+
+- Stale re-run, real provider (criterion 2): once `main` had moved to 15d57ac, re-running only the Deploy job of run 48629300136 (built at 45fb6e0, artifact unexpired) was refused at "Refuse a stale release" (`behind`); nothing was uploaded. With the unit-tested decision script, criterion 2 is met.
+
+**Acceptance status:** criteria 1–4 each have real-provider or CI evidence (above and `docs/staging-checklist.md`). Open, outside the criteria: F11 (deferred to 18.1), removal safety (19.3). The Owner confirmed `done` on 2026-12-10.
+
+**Closure:** `done` 2026-12-10, merged as 45fb6e0 (PR #48) and 15d57ac (PR #49, called-workflow secrets and evidence); `main` CI 48631562155 green, including the called `deploy-site` and smoke. Follow-ups outside 9.15: F11 in 18.1 (ticket note added), removal safety in 19.3.
 
 ## Owner Learning Summary
 
