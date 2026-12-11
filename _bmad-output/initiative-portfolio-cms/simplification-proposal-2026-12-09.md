@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. Branch: `chore/portfolio-simplification`. Status: **approved by the Owner on 2026-12-09 with the clarifications below, and applied;** merged as 2f12cca (PR #46), main CI 48369426786 green. This file is the decision record; the rules themselves now live in the canonical documents (PRD change log 2026-12-09, EXPERIENCE.md change note, architecture "Simplification 2", CLAUDE.md "Delivery workflow", `definition-of-done.md`, `tickets.toml`). Sections 1–9 below are the proposal as approved, kept unchanged.
 
+Progress (2026-12-10): **M1 Staging usable reached.** 4.1 is done (PR #47, d3e51d9) and 9.15 is done (PRs #48 and #49, 15d57ac; `main` CI 48631562155 green with the called `deploy-site`); the first site runs proved Access, headers and 404s on staging (`docs/staging-checklist.md`). Two checklist rows tagged M1 belong to later stories: NFR-REL-1 (9.12) and the rate-limiting half of proxy trust (7.4). F11 (extensionless 404 paths answer 200 on Pages) is deferred to 18.1. Next on the critical path: M2, starting with 7.1.
+
 ## Owner approval (2026-12-09)
 
 All five decisions (D1–D5), the S5 changes, the story dispositions, the roadmap and the documentation rules are approved, with these clarifications. Where each now lives:

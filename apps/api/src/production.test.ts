@@ -3,6 +3,7 @@
 // DATABASE_URL, API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (story 9.6,
 // criterion 12) are checked at startup and never printed. TRUST_PROXY_HOPS,
 // CMS_STATIC_DIR, PORT and HOST, and the shutdown on SIGTERM (story 4.1).
+// BETTER_AUTH_SECRET and AUTH_ORIGIN are required (story 7.1).
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -188,6 +189,58 @@ describe("API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (criterion 12)", () => {
 
   it("valid values start the app", async () => {
     const app = await buildProductionApp({ env: VALID, logStream: silent });
+    await app.close();
+  });
+});
+
+describe("BETTER_AUTH_SECRET and AUTH_ORIGIN (story 7.1)", () => {
+  const SECRET = "BETTER_AUTH_SECRET";
+  const ORIGIN = "AUTH_ORIGIN";
+  const secretMessage = `${SECRET} must be at least 32 bytes.`;
+  const originMessage = `${ORIGIN} must be an https:// origin (http:// only for a loopback host) with no path.`;
+
+  it.each([
+    [SECRET, "unset", undefined, `${SECRET} is not set.`],
+    [SECRET, "empty", "", `${SECRET} is not set.`],
+    [SECRET, "31 bytes", "s".repeat(31), secretMessage],
+    [ORIGIN, "unset", undefined, `${ORIGIN} is not set.`],
+    [ORIGIN, "empty", "", `${ORIGIN} is not set.`],
+    [ORIGIN, "not a URL", "cms.example.org", originMessage],
+    [ORIGIN, "http on a public host", "http://cms.example.org", originMessage],
+    [ORIGIN, "a path", "https://cms.example.org/cms", originMessage],
+    [ORIGIN, "a trailing slash", "https://cms.example.org/", originMessage],
+    [ORIGIN, "a query", "https://cms.example.org?x=1", originMessage],
+    [ORIGIN, "upper case", "https://CMS.example.org", originMessage],
+    [ORIGIN, "credentials", "https://u:p@cms.example.org", originMessage],
+    [ORIGIN, "another scheme", "ftp://cms.example.org", originMessage],
+  ])(
+    "%s %s fails startup naming the variable only",
+    async (variable, _name, value, message) => {
+      const error = await startupError({ ...VALID, [variable]: value }, [
+        variable === SECRET ? (value ?? "") : "",
+      ]);
+      expect((error as Error).message).toBe(message);
+      expect(startupFailureLine(error)).toBe(JSON.stringify({ msg: message }));
+    },
+  );
+
+  it("never prints the secret", async () => {
+    const planted = `planted-${randomUUID()}`.slice(0, 20);
+    await startupError({ ...VALID, BETTER_AUTH_SECRET: planted }, [planted]);
+  });
+
+  it.each([
+    ["a 32-byte secret, multibyte included", { [SECRET]: "é".repeat(16) }],
+    ["https", { [ORIGIN]: "https://cms.example.org" }],
+    ["https with a port", { [ORIGIN]: "https://cms.example.org:8443" }],
+    ["http on localhost", { [ORIGIN]: "http://localhost:3001" }],
+    ["http on 127.0.0.1", { [ORIGIN]: "http://127.0.0.1:3001" }],
+    ["http on [::1]", { [ORIGIN]: "http://[::1]:3001" }],
+  ])("%s is accepted", async (_name, overrides) => {
+    const app = await buildProductionApp({
+      env: { ...VALID, ...overrides },
+      logStream: silent,
+    });
     await app.close();
   });
 });

@@ -1,0 +1,493 @@
+// The admin CLI's commands on real PostgreSQL (story 7.1; Owner Decisions 3
+// and 4), on portfolio_admin, against the test root's HTTP surface. Covers
+// the acceptance criteria: concurrent `owner create`, failures after the
+// first write, revocation by every credential command, and the admin role's
+// reach (auth tables only).
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { sql, type Kysely } from "kysely";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { CREDENTIAL_LOCK_KEY } from "#api/adapters/auth/credential-marker.js";
+import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import { migrate, MIGRATOR_ROLE } from "#api/adapters/db/migrator.js";
+import {
+  ADMIN_ROLE,
+  API_ROLE,
+  createTestDatabase,
+  migrationsWith,
+  query,
+  removeDir,
+  type TestDatabase,
+} from "#api/adapters/db/test-harness.js";
+import {
+  adminHandle,
+  cookieFrom,
+  enrolmentCode,
+  OWNER_EMAIL,
+  OWNER_PASSWORD,
+  ownerSession,
+  printedBackupCodes,
+  printedUri,
+  ScriptedIo,
+  SESSION_COOKIE,
+  signIn,
+  verify,
+  type AdminHandle,
+} from "#api/testing/owner-fixture.js";
+import { buildTestApp } from "#api/testing/test-app.js";
+import { codeFromUri } from "#api/testing/totp.js";
+import {
+  AdminError,
+  createOwner,
+  enrolTotp,
+  revokeSessions,
+  rotateBackupCodes,
+  setPassword,
+} from "./owner-admin.js";
+
+const NEW_PASSWORD = "another long passphrase";
+
+let db: TestDatabase;
+let dir: string;
+let database: Database;
+let app: FastifyInstance;
+let admin: AdminHandle;
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+  dir = await migrationsWith();
+  await migrate({
+    connection: db.as(MIGRATOR_ROLE),
+    migrationsDir: dir,
+    lockTimeout: "5s",
+    statementTimeout: "30s",
+  });
+  database = createDatabase(db.url(API_ROLE));
+  app = await buildTestApp({
+    database,
+    lookups: { count: 0 },
+    logStream: { write: () => undefined },
+  });
+  admin = adminHandle(db.url(ADMIN_ROLE));
+});
+
+afterAll(async () => {
+  await app?.close();
+  await database?.destroy();
+  await admin?.destroy();
+  await db?.drop();
+  if (dir) await removeDir(dir);
+});
+
+/** Every test starts without an Owner. */
+beforeEach(async () => {
+  await query(db.admin(), `DELETE FROM "user"; DELETE FROM verification`);
+});
+
+async function count(table: string): Promise<number> {
+  const { rows } = await query<{ n: number }>(
+    db.admin(),
+    `SELECT count(*)::int AS n FROM ${table}`,
+  );
+  return rows[0].n;
+}
+
+/** The auth tables' row counts. */
+async function authRows() {
+  return {
+    user: await count(`"user"`),
+    account: await count("account"),
+    twoFactor: await count(`"twoFactor"`),
+    session: await count(`"session"`),
+    stamp: await count("session_mfa"),
+  };
+}
+
+const NOTHING = { user: 0, account: 0, twoFactor: 0, session: 0, stamp: 0 };
+
+/** Creates the Owner and returns what the CLI printed. */
+async function create(): Promise<{ uri: string; backupCodes: string[] }> {
+  const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], [enrolmentCode]);
+  await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
+  return {
+    uri: printedUri(io.output),
+    backupCodes: printedBackupCodes(io.output),
+  };
+}
+
+/** Two stamped sessions, one per factor, signed in over HTTP. */
+async function twoSessions(uri: string, backupCode: string): Promise<string[]> {
+  const totp = await ownerSession(app, uri, -1);
+  const { challenge } = await signIn(app);
+  const response = await verify(app, "backup-code", challenge, backupCode);
+  const backup = cookieFrom(response, SESSION_COOKIE);
+  expect(backup).toBeDefined();
+  expect(await count("session_mfa")).toBe(2);
+  return [totp, backup as string];
+}
+
+async function ownerStatus(cookie: string): Promise<number> {
+  return (await app.inject({ url: "/api/projects", headers: { cookie } }))
+    .statusCode;
+}
+
+describe("owner create", () => {
+  it("creates one fully enrolled Owner; prints the URI, then 10 backup codes; leaves no session", async () => {
+    const io = new ScriptedIo(
+      [OWNER_PASSWORD, OWNER_PASSWORD],
+      [
+        (output) => {
+          // Codes are not printed before the factor is verified.
+          expect(printedBackupCodes(output)).toEqual([]);
+          return enrolmentCode(output);
+        },
+      ],
+    );
+    await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
+    expect(printedBackupCodes(io.output)).toHaveLength(10);
+    expect(await authRows()).toEqual({
+      ...NOTHING,
+      user: 1,
+      account: 1,
+      twoFactor: 1,
+    });
+    const { rows } = await query(
+      db.admin(),
+      `SELECT u."twoFactorEnabled" AS enabled, t.verified, a."providerId" AS provider
+         FROM "user" u JOIN "twoFactor" t ON t."userId" = u.id
+         JOIN account a ON a."userId" = u.id`,
+    );
+    expect(rows).toEqual([
+      { enabled: true, verified: true, provider: "credential" },
+    ]);
+    // The CLI's output never holds a session cookie or token.
+    expect(io.output).not.toContain(SESSION_COOKIE);
+  });
+
+  it("two concurrent runs: exactly one enrolled Owner; the other exits with an error, leaving nothing", async () => {
+    const run = () => {
+      const io = new ScriptedIo(
+        [OWNER_PASSWORD, OWNER_PASSWORD],
+        [enrolmentCode],
+      );
+      return createOwner(admin.deps(io), {
+        email: OWNER_EMAIL,
+        name: "Owner",
+      }).then(
+        () => "created",
+        (error: unknown) => error,
+      );
+    };
+    for (let round = 0; round < 5; round++) {
+      await query(db.admin(), `DELETE FROM "user"`);
+      const outcomes = await Promise.all([run(), run()]);
+      expect(outcomes.filter((outcome) => outcome === "created")).toHaveLength(
+        1,
+      );
+      const failure = outcomes.find((outcome) => outcome !== "created");
+      expect(failure).toBeInstanceOf(AdminError);
+      expect((failure as Error).message).toBe("An Owner already exists.");
+      expect(await authRows()).toEqual({
+        ...NOTHING,
+        user: 1,
+        account: 1,
+        twoFactor: 1,
+      });
+    }
+  });
+
+  it("a second Owner is refused, with a different email too", async () => {
+    await create();
+    const io = new ScriptedIo(
+      [OWNER_PASSWORD, OWNER_PASSWORD],
+      [enrolmentCode],
+    );
+    await expect(
+      createOwner(admin.deps(io), { email: "other@example.org", name: "X" }),
+    ).rejects.toThrow("An Owner already exists.");
+    expect(await count(`"user"`)).toBe(1);
+  });
+
+  it("an Owner left without a factor (a hard kill) is refused with the way out", async () => {
+    await create();
+    await query(db.admin(), `UPDATE "user" SET "twoFactorEnabled" = false`);
+    const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], []);
+    await expect(
+      createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" }),
+    ).rejects.toThrow(
+      "An Owner exists without a second factor: run `totp enrol` to finish it.",
+    );
+    expect(await count(`"user"`)).toBe(1);
+  });
+
+  it("the account insert is refused after the user row is written: no user remains", async () => {
+    await query(db.admin(), `REVOKE INSERT ON account FROM ${ADMIN_ROLE}`);
+    try {
+      const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], []);
+      await expect(
+        createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" }),
+      ).rejects.toThrow("Creating the Owner failed.");
+    } finally {
+      await query(db.admin(), `GRANT INSERT ON account TO ${ADMIN_ROLE}`);
+    }
+    expect(await authRows()).toEqual(NOTHING);
+  });
+
+  it.each([
+    ["the enrolment is aborted at the code prompt", []],
+    ["three wrong codes", ["000000", "000001", "000002"]],
+  ])("%s: no user remains", async (_name, lines) => {
+    const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], lines);
+    await expect(
+      createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" }),
+    ).rejects.toBeInstanceOf(Error);
+    expect(await authRows()).toEqual(NOTHING);
+    expect(await count("totp_claim")).toBe(0);
+  });
+
+  it.each([
+    ["mismatched passwords", [OWNER_PASSWORD, "something else entirely"]],
+    ["a short password", ["short", "short"]],
+  ])("%s: refused before any write", async (_name, secrets) => {
+    const io = new ScriptedIo(secrets, []);
+    await expect(
+      createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" }),
+    ).rejects.toBeInstanceOf(AdminError);
+    expect(await authRows()).toEqual(NOTHING);
+  });
+});
+
+describe("credential commands revoke every session first and last", () => {
+  it("password set: the old password stops working, the new one works; no session or stamp remains", async () => {
+    const { uri, backupCodes } = await create();
+    const sessions = await twoSessions(uri, backupCodes[0]);
+    const io = new ScriptedIo([NEW_PASSWORD, NEW_PASSWORD]);
+    await setPassword(admin.deps(io));
+    expect(await count(`"session"`)).toBe(0);
+    expect(await count("session_mfa")).toBe(0);
+    for (const cookie of sessions) expect(await ownerStatus(cookie)).toBe(401);
+    expect((await signIn(app)).response.statusCode).toBe(401);
+    expect((await signIn(app, NEW_PASSWORD)).response.statusCode).toBe(200);
+  });
+
+  it("password set revokes pending sign-in challenges: one obtained before cannot be completed after", async () => {
+    const { uri } = await create();
+    const { challenge } = await signIn(app);
+    expect(challenge).toBeDefined();
+    const io = new ScriptedIo([NEW_PASSWORD, NEW_PASSWORD]);
+    await setPassword(admin.deps(io));
+    const response = await verify(app, "totp", challenge, codeFromUri(uri, -1));
+    expect(response.statusCode).toBe(401);
+    expect(cookieFrom(response, SESSION_COOKIE)).toBeUndefined();
+    expect(await count(`"session"`)).toBe(0);
+    expect(await count("verification")).toBe(0);
+  });
+
+  it("password set failing after its first write: no session remains, the password is unchanged", async () => {
+    const { uri, backupCodes } = await create();
+    await twoSessions(uri, backupCodes[0]);
+    await query(db.admin(), `REVOKE UPDATE ON account FROM ${ADMIN_ROLE}`);
+    try {
+      const io = new ScriptedIo([NEW_PASSWORD, NEW_PASSWORD]);
+      await expect(setPassword(admin.deps(io))).rejects.toThrow(
+        "Setting the password failed.",
+      );
+    } finally {
+      await query(db.admin(), `GRANT UPDATE ON account TO ${ADMIN_ROLE}`);
+    }
+    expect(await count(`"session"`)).toBe(0);
+    expect((await signIn(app)).response.statusCode).toBe(200);
+  });
+
+  it("totp enrol: a new factor; the old one, its codes and every session are gone", async () => {
+    const { uri, backupCodes } = await create();
+    const sessions = await twoSessions(uri, backupCodes[0]);
+    const io = new ScriptedIo([OWNER_PASSWORD], [enrolmentCode]);
+    await enrolTotp(admin.deps(io));
+    const next = printedUri(io.output);
+    expect(next).not.toBe(uri);
+    expect(await count(`"session"`)).toBe(0);
+    for (const cookie of sessions) expect(await ownerStatus(cookie)).toBe(401);
+    // The old authenticator and backup codes no longer verify.
+    const old = await signIn(app);
+    expect(
+      (await verify(app, "totp", old.challenge, codeFromUri(uri, -1)))
+        .statusCode,
+    ).toBe(401);
+    const oldCode = await signIn(app);
+    expect(
+      (await verify(app, "backup-code", oldCode.challenge, backupCodes[1]))
+        .statusCode,
+    ).toBe(401);
+    // The new ones do.
+    const session = await ownerSession(app, next, -1);
+    expect(await ownerStatus(session)).toBe(200);
+    const fresh = await signIn(app);
+    const code = printedBackupCodes(io.output)[0];
+    expect(
+      (await verify(app, "backup-code", fresh.challenge, code)).statusCode,
+    ).toBe(200);
+  });
+
+  it("totp enrol aborted after removing the factor: no session remains and sign-in fails closed", async () => {
+    const { uri, backupCodes } = await create();
+    await twoSessions(uri, backupCodes[0]);
+    const io = new ScriptedIo([OWNER_PASSWORD], []);
+    await expect(enrolTotp(admin.deps(io))).rejects.toBeInstanceOf(Error);
+    expect(await count(`"session"`)).toBe(0);
+    const { response } = await signIn(app);
+    expect(response.statusCode).toBe(401);
+    expect(await count(`"session"`)).toBe(0);
+  });
+
+  it("totp enrol with a wrong current password changes nothing", async () => {
+    const { uri, backupCodes } = await create();
+    await twoSessions(uri, backupCodes[0]);
+    const io = new ScriptedIo(["not the password"], []);
+    await expect(enrolTotp(admin.deps(io))).rejects.toThrow(
+      "The password is not correct.",
+    );
+    expect(await count(`"session"`)).toBe(2);
+    expect(await count(`"twoFactor"`)).toBe(1);
+  });
+
+  it("backup-codes rotate: the old codes stop working, the new ones work; no session remains", async () => {
+    const { uri, backupCodes } = await create();
+    const sessions = await twoSessions(uri, backupCodes[0]);
+    const io = new ScriptedIo([OWNER_PASSWORD]);
+    await rotateBackupCodes(admin.deps(io));
+    const rotated = printedBackupCodes(io.output);
+    expect(rotated).toHaveLength(10);
+    expect(rotated.some((code) => backupCodes.includes(code))).toBe(false);
+    expect(await count(`"session"`)).toBe(0);
+    for (const cookie of sessions) expect(await ownerStatus(cookie)).toBe(401);
+    const old = await signIn(app);
+    expect(
+      (await verify(app, "backup-code", old.challenge, backupCodes[1]))
+        .statusCode,
+    ).toBe(401);
+    const fresh = await signIn(app);
+    expect(
+      (await verify(app, "backup-code", fresh.challenge, rotated[0]))
+        .statusCode,
+    ).toBe(200);
+    // TOTP is untouched.
+    expect(await ownerStatus(await ownerSession(app, uri, 0))).toBe(200);
+  });
+
+  it("backup-codes rotate failing after its first write: no session remains, the old codes still work", async () => {
+    const { uri, backupCodes } = await create();
+    await twoSessions(uri, backupCodes[0]);
+    await query(db.admin(), `REVOKE UPDATE ON "twoFactor" FROM ${ADMIN_ROLE}`);
+    const io = new ScriptedIo([OWNER_PASSWORD]);
+    try {
+      await expect(rotateBackupCodes(admin.deps(io))).rejects.toThrow(
+        "Generating backup codes failed.",
+      );
+    } finally {
+      await query(db.admin(), `GRANT UPDATE ON "twoFactor" TO ${ADMIN_ROLE}`);
+    }
+    expect(await count(`"session"`)).toBe(0);
+    expect(printedBackupCodes(io.output)).toEqual([]);
+    const { challenge } = await signIn(app);
+    expect(
+      (await verify(app, "backup-code", challenge, backupCodes[1])).statusCode,
+    ).toBe(200);
+  });
+
+  it("sessions revoke: every session and stamp is gone", async () => {
+    const { uri, backupCodes } = await create();
+    const sessions = await twoSessions(uri, backupCodes[0]);
+    await revokeSessions(admin.deps(new ScriptedIo()));
+    expect(await count(`"session"`)).toBe(0);
+    expect(await count("session_mfa")).toBe(0);
+    for (const cookie of sessions) expect(await ownerStatus(cookie)).toBe(401);
+  });
+
+  it("every command but owner create needs an Owner", async () => {
+    for (const command of [
+      setPassword,
+      enrolTotp,
+      rotateBackupCodes,
+      revokeSessions,
+    ]) {
+      await expect(
+        command(admin.deps(new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD]))),
+      ).rejects.toThrow("No Owner exists.");
+    }
+  });
+});
+
+describe("password set racing a password sign-in (credential marker)", () => {
+  /** Waits until `count` sessions of the API or admin role wait on an advisory lock. */
+  async function parked(count: number): Promise<void> {
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const { rows } = await query<{ n: number }>(
+        db.admin(),
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND usename = ANY($1)
+            AND wait_event_type = 'Lock' AND wait_event = 'advisory'`,
+        [[API_ROLE, ADMIN_ROLE]],
+      );
+      if (rows[0].n >= count) return;
+      if (Date.now() > deadline) throw new Error(`only ${rows[0].n} parked`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
+  it("forced overlap, 5 pairs: the old password's challenge never yields a stamped session", async () => {
+    const { uri } = await create();
+    const passwords = Array.from(
+      { length: 6 },
+      (_, index) => `rotating passphrase ${index}`,
+    );
+    passwords[0] = OWNER_PASSWORD;
+    for (let pair = 0; pair < 5; pair++) {
+      const [current, next] = [passwords[pair], passwords[pair + 1]];
+      await query(db.admin(), "DELETE FROM totp_claim");
+      let signing:
+        | Promise<{ response: LightMyRequestResponse; challenge?: string }>
+        | undefined;
+      let setting: Promise<void> | undefined;
+      // Both the sign-in's post-check and the CLI's first revocation wait
+      // behind the held lock, then run together.
+      await (admin.database.db as Kysely<unknown>)
+        .transaction()
+        .execute(async (trx) => {
+          await sql`SELECT pg_advisory_xact_lock(${CREDENTIAL_LOCK_KEY})`.execute(
+            trx,
+          );
+          signing = signIn(app, current);
+          setting = setPassword(admin.deps(new ScriptedIo([next, next])));
+          await parked(2);
+        });
+      await setting;
+      const { challenge } = await (signing as NonNullable<typeof signing>);
+      if (challenge !== undefined) {
+        const response = await verify(app, "totp", challenge, codeFromUri(uri));
+        expect(response.statusCode, `pair ${pair}`).toBe(401);
+      }
+      expect(await count(`"session"`), `pair ${pair}`).toBe(0);
+      expect(await count("session_mfa"), `pair ${pair}`).toBe(0);
+    }
+    // Control: the codes work; the new password signs in.
+    await query(db.admin(), "DELETE FROM totp_claim");
+    const { challenge } = await signIn(app, passwords[5]);
+    const response = await verify(app, "totp", challenge, codeFromUri(uri));
+    expect(response.statusCode).toBe(200);
+  });
+});
+
+describe("portfolio_admin reaches the auth tables only", () => {
+  it.each([
+    "SELECT 1 FROM content_item",
+    "SELECT 1 FROM published_revision",
+    "SELECT 1 FROM site_state",
+    "SELECT 1 FROM slug_registry",
+    "INSERT INTO content_item (type) VALUES ('project')",
+  ])("%s is refused", async (statement) => {
+    await expect(query(db.as(ADMIN_ROLE), statement)).rejects.toMatchObject({
+      code: "42501",
+    });
+  });
+});

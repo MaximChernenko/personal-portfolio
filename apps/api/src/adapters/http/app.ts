@@ -1,8 +1,8 @@
 // The security frame both composition roots use (story 5.1). It takes only the
-// routes, the export credential's digest (required; story 9.6), the number of
-// trusted proxy hops (story 4.1) and, for tests, a log destination: no
-// authenticator, identity, policy map or override, so no root can weaken a
-// policy.
+// routes, the export credential's digest (required; story 9.6), the owner
+// check (required; story 7.1), the number of trusted proxy hops (story 4.1)
+// and, for tests, a log destination: no identity, policy map or override, so
+// no root can weaken a policy.
 import Fastify, {
   type FastifyInstance,
   type FastifyPluginAsync,
@@ -12,7 +12,7 @@ import {
   redactChildBindings,
   type LogStream,
 } from "./logging.js";
-import { installRoutePolicies } from "./policies.js";
+import { installRoutePolicies, type OwnerAuthenticated } from "./policies.js";
 import {
   handleError,
   handleFrameworkError,
@@ -24,6 +24,11 @@ export interface BuildAppOptions {
   readonly routes: FastifyPluginAsync;
   /** SHA-256 digest of the one export credential (32 bytes). */
   readonly exportCredentialDigest: Buffer;
+  /**
+   * The `owner` policy's check (story 7.1): the request carries a signed
+   * session cookie of a live session with an MFA stamp. Required.
+   */
+  readonly ownerAuthenticated: OwnerAuthenticated;
   /**
    * Proxies in front of the API whose `X-Forwarded-For` entry is trusted
    * (story 4.1; AD-14): `request.ip` is the address that many hops back from
@@ -47,6 +52,7 @@ export interface BuildAppOptions {
 export async function buildApp({
   routes,
   exportCredentialDigest,
+  ownerAuthenticated,
   trustProxyHops = 0,
   logStream,
 }: BuildAppOptions): Promise<FastifyInstance> {
@@ -67,7 +73,7 @@ export async function buildApp({
     allowErrorHandlerOverride: false,
   });
   redactChildBindings(app.log);
-  installRoutePolicies(app, { exportCredentialDigest });
+  installRoutePolicies(app, { exportCredentialDigest, ownerAuthenticated });
   installProblemHandling(app);
   installSecurityHeaders(app);
   // The same error handler one level down, around the routes. When sending a

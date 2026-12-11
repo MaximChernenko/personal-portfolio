@@ -11,6 +11,9 @@ after = ["13.2", "14.2"]
 hitl = false
 risk = "medium"
 refine = false
+notes = [
+  "Follow-up from 9.15 (deferred finding F11, Owner 2026-12-10): on Cloudflare Pages the extensionless /en/404, /uk/404 and /404 answer 200 with the not-found body (pretty URLs), and the .html and trailing-slash forms 308 to them (docs/staging-checklist.md, Served headers and 404s). Accepted as a staging limitation; no _redirects workaround was added. Settle it here, with the noindex decision for the not-found bodies, while every genuinely unknown path keeps answering its localized 404 with HTTP status 404.",
+]
 
 [[entry]]
 id = 2

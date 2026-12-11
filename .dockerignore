@@ -5,6 +5,7 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!.pnpmfile.cjs
 # Both Next.js apps read the declared browser targets by walking up to it.
 !.browserslistrc
 !apps/api/package.json

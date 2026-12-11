@@ -38,6 +38,7 @@ function fixture(files?: Parameters<typeof writeCmsFixture>[0]): string {
 async function serve(dir: string): Promise<FastifyInstance> {
   const app = await buildApp({
     exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
+    ownerAuthenticated: async () => false,
     logStream: { write: () => undefined },
     routes: cmsStaticRoutes(await loadCmsExport(dir)),
   });

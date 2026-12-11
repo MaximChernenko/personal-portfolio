@@ -17,11 +17,25 @@
 #                                         -Host and -Proto, then deletes it
 #   tooling/staging/provision.sh github   the `staging` environment (main only) and
 #                                         the pipeline's variables
+#   tooling/staging/provision.sh auth     the auth secret (story 7.1): Secret
+#                                         Manager `staging-auth-secret`, generated
+#                                         once, readable by the runtime account
+#   tooling/staging/provision.sh admin-role
+#                                         the admin CLI's role portfolio_admin
+#                                         (neon-admin-role.sql) and its URL in
+#                                         Secret Manager `staging-admin-database-url`,
+#                                         readable by the Owner only (story 7.1)
 #
-# Order: gcp, neon, probe, github. Each step can be re-run; `neon` rotates
-# both database passwords and `github` keeps an existing export digest. The
-# export credential is rotated by tooling/site-release/provision.sh github
-# (story 9.15), which also stores it for deploy-site.
+# Order: gcp, neon, probe, github, then auth and admin-role (both before the
+# first pipeline run that migrates 0007_owner_auth.sql, whose grants name
+# portfolio_admin, and deploys an API that requires BETTER_AUTH_SECRET). Each
+# step can be re-run; `neon` rotates both database passwords and `github`
+# keeps an existing export digest. `auth` and `admin-role` are targeted: they
+# never touch the other roles' credentials, `auth` adds no version when one
+# exists, and `admin-role` sets the role's password only when it creates the
+# role (or with ROTATE_ADMIN_PASSWORD=1). The export credential is rotated by
+# tooling/site-release/provision.sh github (story 9.15), which also stores it
+# for deploy-site.
 #
 # Environment:
 #   GCP_PROJECT_ID       all steps
@@ -36,6 +50,11 @@
 #   TRUST_PROXY_HOPS     github: the hop count the probe measured
 #   BUDGET_AMOUNT        gcp: monthly budget in the billing account's
 #                        currency, default 5
+#   OWNER_PRINCIPAL      auth, admin-role: the IAM member that may read the
+#                        auth secret and the admin URL to run the admin CLI,
+#                        default `user:` + the active gcloud account
+#   ROTATE_ADMIN_PASSWORD  admin-role: 1 sets a new portfolio_admin password
+#                        and stores a new URL version (rotation)
 #
 # Secrets are never printed, passed as arguments or written to files: they
 # are read with `read -rs` or generated into variables and piped to the
@@ -47,6 +66,8 @@ REGION="europe-west3"
 AR_REPOSITORY="portfolio"
 SERVICE="portfolio-api-staging"
 SECRET="staging-database-url"
+AUTH_SECRET="staging-auth-secret"
+ADMIN_URL_SECRET="staging-admin-database-url"
 WIF_POOL="github"
 WIF_PROVIDER="github-actions"
 ENVIRONMENT="staging"
@@ -248,8 +269,7 @@ fully cover egress without Direct VPC egress (README "Staging > Cost").
 EOF
 }
 
-provision_neon() {
-  need GCP_PROJECT_ID GITHUB_REPOSITORY NEON_DIRECT_HOST
+check_neon_host() {
   case "$NEON_DIRECT_HOST" in
   ep-*.neon.tech) ;;
   *) die "NEON_DIRECT_HOST must be the direct endpoint host (ep-….neon.tech)" ;;
@@ -257,16 +277,16 @@ provision_neon() {
   case "$NEON_DIRECT_HOST" in
   *-pooler.*) die "NEON_DIRECT_HOST must be the direct host, not the pooler" ;;
   esac
-  local pooled_host="${NEON_DIRECT_HOST/./-pooler.}"
+}
 
-  # Before any password changes: the migration URL is stored there below.
-  ensure_environment
-
-  local PGHOST="$NEON_DIRECT_HOST"
-  local PGUSER="${NEON_OWNER_ROLE:-neondb_owner}"
-  local PGDATABASE="${NEON_OWNER_DATABASE:-neondb}"
-  local PGSSLMODE="verify-full"
-  # The postgres image has no CA store, so the host's bundle is mounted.
+# Sets and exports the psql connection variables for the Neon owner role
+# (the password read without echo) and NEON_CA_BUNDLE, the host's CA bundle
+# the postgres image mounts (it has no CA store of its own).
+neon_owner_connection() {
+  PGHOST="$NEON_DIRECT_HOST"
+  PGUSER="${NEON_OWNER_ROLE:-neondb_owner}"
+  PGDATABASE="${NEON_OWNER_DATABASE:-neondb}"
+  PGSSLMODE="verify-full"
   local bundle="${CA_BUNDLE:-}"
   if [ -z "$bundle" ]; then
     for bundle in /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt; do
@@ -274,11 +294,52 @@ provision_neon() {
     done
   fi
   [ -f "$bundle" ] || die "no CA bundle found; set CA_BUNDLE"
-  local PGPASSWORD
+  NEON_CA_BUNDLE="$bundle"
   echo "Password of the Neon role $PGUSER (not echoed):"
   read -rs PGPASSWORD
   [ -n "$PGPASSWORD" ] || die "no password given"
   export PGHOST PGUSER PGDATABASE PGSSLMODE PGPASSWORD
+}
+
+# The IAM member that runs the admin CLI (OWNER_PRINCIPAL, else the active
+# gcloud account).
+owner_principal() {
+  if [ -n "${OWNER_PRINCIPAL:-}" ]; then
+    echo "$OWNER_PRINCIPAL"
+    return
+  fi
+  local account
+  account="$(gcloud config get-value account 2>/dev/null)"
+  [ -n "$account" ] || die "no active gcloud account; set OWNER_PRINCIPAL"
+  echo "user:$account"
+}
+
+# Creates a Secret Manager secret in the region when missing.
+ensure_secret() {
+  local name="$1"
+  if ! gcloud secrets describe "$name" "$(project_args)" >/dev/null 2>&1; then
+    gcloud secrets create "$name" "$(project_args)" \
+      --replication-policy=user-managed --locations="$REGION"
+  fi
+}
+
+# Whether the secret has an enabled version.
+has_enabled_version() {
+  [ -n "$(gcloud secrets versions list "$1" "$(project_args)" \
+    --filter='state=ENABLED' --limit=1 --format='value(name)')" ]
+}
+
+provision_neon() {
+  need GCP_PROJECT_ID GITHUB_REPOSITORY NEON_DIRECT_HOST
+  check_neon_host
+  local pooled_host="${NEON_DIRECT_HOST/./-pooler.}"
+
+  # Before any password changes: the migration URL is stored there below.
+  ensure_environment
+
+  local PGHOST PGUSER PGDATABASE PGSSLMODE PGPASSWORD NEON_CA_BUNDLE
+  neon_owner_connection
+  local bundle="$NEON_CA_BUNDLE"
   PORTFOLIO_MIGRATOR_PASSWORD="$(openssl rand -hex 32)"
   PORTFOLIO_API_PASSWORD="$(openssl rand -hex 32)"
   export PORTFOLIO_MIGRATOR_PASSWORD PORTFOLIO_API_PASSWORD
@@ -385,13 +446,92 @@ provision_github() {
   echo "== Done."
 }
 
+provision_auth() {
+  need GCP_PROJECT_ID
+  local owner
+  owner="$(owner_principal)"
+
+  step "Secret $AUTH_SECRET (the API's BETTER_AUTH_SECRET)"
+  ensure_secret "$AUTH_SECRET"
+  gcloud secrets add-iam-policy-binding "$AUTH_SECRET" "$(project_args)" \
+    --member="serviceAccount:$(sa_email api-staging)" \
+    --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+  # The admin CLI runs with the same secret, from the Owner's machine.
+  gcloud secrets add-iam-policy-binding "$AUTH_SECRET" "$(project_args)" \
+    --member="$owner" \
+    --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+  if has_enabled_version "$AUTH_SECRET"; then
+    echo "== $AUTH_SECRET already has a version; it is kept (rotation: README \"Secret inventory\")."
+  else
+    # 32 random bytes, base64: generated into the pipe, never a variable,
+    # an argument or a file.
+    openssl rand -base64 32 | tr -d '\n' |
+      gcloud secrets versions add "$AUTH_SECRET" "$(project_args)" --data-file=-
+  fi
+  echo "== Done."
+}
+
+provision_admin_role() {
+  need GCP_PROJECT_ID NEON_DIRECT_HOST
+  check_neon_host
+  local owner rotate=off
+  owner="$(owner_principal)"
+  [ "${ROTATE_ADMIN_PASSWORD:-0}" = "1" ] && rotate=on
+
+  step "Secret $ADMIN_URL_SECRET (readable by $owner only)"
+  ensure_secret "$ADMIN_URL_SECRET"
+  gcloud secrets add-iam-policy-binding "$ADMIN_URL_SECRET" "$(project_args)" \
+    --member="$owner" \
+    --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+  # Refuse when a service account can read it.
+  local policy
+  policy="$(gcloud secrets get-iam-policy "$ADMIN_URL_SECRET" "$(project_args)" \
+    --format=json)"
+  if grep -q '"serviceAccount:' <<<"$policy"; then
+    die "a service account can read $ADMIN_URL_SECRET; remove its binding"
+  fi
+
+  local PGHOST PGUSER PGDATABASE PGSSLMODE PGPASSWORD NEON_CA_BUNDLE
+  neon_owner_connection
+  PORTFOLIO_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+  PORTFOLIO_ADMIN_ROTATE="$rotate"
+  export PORTFOLIO_ADMIN_PASSWORD PORTFOLIO_ADMIN_ROTATE
+
+  step "Role portfolio_admin (neon-admin-role.sql, run by psql from $PSQL_IMAGE)"
+  local outcome
+  outcome="$(docker run --rm -i -v "$NEON_CA_BUNDLE:/tmp/ca.pem:ro" \
+    -e PGSSLROOTCERT=/tmp/ca.pem \
+    -e PGHOST -e PGUSER -e PGDATABASE -e PGSSLMODE -e PGPASSWORD \
+    -e PORTFOLIO_ADMIN_PASSWORD -e PORTFOLIO_ADMIN_ROTATE \
+    "$PSQL_IMAGE" psql -X -f - <"$HERE/neon-admin-role.sql")"
+  unset PGPASSWORD
+  echo "$outcome"
+  case "$outcome" in
+  *"portfolio_admin: created"* | *"portfolio_admin: password rotated"*)
+    step "Admin URL (direct host, portfolio_admin) -> Secret Manager $ADMIN_URL_SECRET"
+    printf 'postgresql://portfolio_admin:%s@%s/portfolio?sslmode=verify-full' \
+      "$PORTFOLIO_ADMIN_PASSWORD" "$NEON_DIRECT_HOST" |
+      gcloud secrets versions add "$ADMIN_URL_SECRET" "$(project_args)" --data-file=-
+    ;;
+  *"portfolio_admin: exists, password unchanged"*)
+    has_enabled_version "$ADMIN_URL_SECRET" ||
+      die "portfolio_admin exists but $ADMIN_URL_SECRET has no version; re-run with ROTATE_ADMIN_PASSWORD=1"
+    ;;
+  *) die "unexpected output from neon-admin-role.sql" ;;
+  esac
+  unset PORTFOLIO_ADMIN_PASSWORD PORTFOLIO_ADMIN_ROTATE
+  echo "== Done."
+}
+
 case "${1:-}" in
 gcp) provision_gcp ;;
 neon) provision_neon ;;
 probe) provision_probe ;;
 github) provision_github ;;
+auth) provision_auth ;;
+admin-role) provision_admin_role ;;
 *)
-  echo "usage: $0 gcp | neon | probe | github" >&2
+  echo "usage: $0 gcp | neon | probe | github | auth | admin-role" >&2
   exit 2
   ;;
 esac

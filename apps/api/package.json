@@ -18,11 +18,14 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "migrate": "node dist/adapters/db/migrate.js",
+    "admin": "node dist/cli/admin.js",
     "db:types": "DB_TYPES_WRITE=1 vitest run --root ../.. --config vitest.integration.config.mts apps/api/src/adapters/db/types.integration.test.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build-tests.json"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.29",
     "@portfolio/contracts": "workspace:*",
+    "better-auth": "1.7.29",
     "fastify": "5.12.8",
     "kysely": "0.29.8",
     "pg": "8.23.1"

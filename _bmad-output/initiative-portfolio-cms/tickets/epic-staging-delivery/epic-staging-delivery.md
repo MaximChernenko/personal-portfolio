@@ -6,6 +6,7 @@ covers: [R44, R61, R63, R66]
 after: [epic-publishing-hosting-validation]
 refined: true
 risk: high
+status: done
 ---
 
 # Restricted staging environment and delivery pipeline

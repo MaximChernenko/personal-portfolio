@@ -5,11 +5,12 @@
 //
 // It serves the production routes plus `/__test` probes on the same security
 // frame, so the fail-closed guard can be exercised on owner and export routes.
-// There is no authenticator: owner probes are unreachable here exactly as in
-// production, and the export route and probe are reachable only with the
-// export credential, as in production (story 9.6). The credential is random
-// per test process (`TEST_EXPORT_CREDENTIAL`); the test root holds only its
-// digest. There is no `public` twin of the export handler.
+// It uses the real auth stack (story 7.1): owner probes are reachable only
+// with a stamped Owner session, exactly as in production, and the export
+// route and probe only with the export credential (story 9.6). The auth
+// secret and the export credential are random per test process
+// (`TEST_AUTH_SECRET`, `TEST_EXPORT_CREDENTIAL`); the test root holds only the
+// credential's digest. There is no `public` twin of the export handler.
 //
 // It also serves the production Project handlers as `public` routes under
 // `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
@@ -29,7 +30,7 @@ import {
   jsonBodiesOnly,
   projectHandlers,
 } from "#api/adapters/http/projects.js";
-import { productionRoutes } from "#api/production.js";
+import { ownerAuth, productionRoutes } from "#api/production.js";
 
 export const TEST_PREFIX = "/__test";
 
@@ -41,18 +42,26 @@ export const TEST_EXPORT_CREDENTIAL_SHA256 = createHash("sha256")
   .update(TEST_EXPORT_CREDENTIAL, "utf8")
   .digest("hex");
 
+/** This test process's auth secret: 32 random bytes, base64url. */
+export const TEST_AUTH_SECRET = randomBytes(32).toString("base64url");
+
+/** The origin the test root's auth trusts; requests send it as `Origin`. */
+export const TEST_AUTH_ORIGIN = "http://localhost";
+
 /** The commit the test root's export reports. */
 export const TEST_API_COMMIT = randomBytes(20).toString("hex");
 
 /**
  * A valid production environment for `buildProductionApp`: the database URL,
- * the test commit and the test credential's digest.
+ * the test commit, the test credential's digest and the test auth settings.
  */
 export function productionTestEnv(databaseUrl: string): NodeJS.ProcessEnv {
   return {
     DATABASE_URL: databaseUrl,
     API_COMMIT_SHA: TEST_API_COMMIT,
     EXPORT_CREDENTIAL_SHA256: TEST_EXPORT_CREDENTIAL_SHA256,
+    BETTER_AUTH_SECRET: TEST_AUTH_SECRET,
+    AUTH_ORIGIN: TEST_AUTH_ORIGIN,
   };
 }
 
@@ -348,14 +357,20 @@ function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
 }
 
 /** The production routes plus the `/__test` probes, on the same frame. */
-export function buildTestApp(options: TestAppOptions) {
+export async function buildTestApp(options: TestAppOptions) {
+  const auth = await ownerAuth(options.database, {
+    secret: TEST_AUTH_SECRET,
+    origin: TEST_AUTH_ORIGIN,
+  });
   return buildApp({
     logStream: options.logStream,
     exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
+    ownerAuthenticated: auth.ownerAuthenticated,
     routes: async (app) => {
       await app.register(
         productionRoutes({
           database: options.database,
+          ownerAuth: auth,
           commit: TEST_API_COMMIT,
         }),
       );

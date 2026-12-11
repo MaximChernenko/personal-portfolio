@@ -4,10 +4,13 @@
 // hook, body parsing, validation, handler or pool connection, and reads the
 // policy recorded at validation, not the live config. Story 9.6: the guard
 // serves export routes to the export credential only, and its export
-// refusals carry `cache-control: no-store`.
+// refusals carry `cache-control: no-store`. Story 7.1: the guard serves owner
+// routes only when the required owner check resolves `true`; `false` is the
+// same 401, and a failed check is a 500 that never reaches the route.
 import { createHash, randomBytes } from "node:crypto";
 import Fastify, {
   type FastifyPluginAsync,
+  type FastifyRequest,
   type RouteHandlerMethod,
 } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -31,7 +34,11 @@ const ok: RouteHandlerMethod = async () => ({ ok: true });
 const silent = { write: () => undefined };
 const CREDENTIAL = randomBytes(32).toString("hex");
 const DIGEST = createHash("sha256").update(CREDENTIAL).digest();
-const POLICY_OPTIONS = { exportCredentialDigest: DIGEST };
+const notOwner = async () => false;
+const POLICY_OPTIONS = {
+  exportCredentialDigest: DIGEST,
+  ownerAuthenticated: notOwner,
+};
 
 const databases: Database[] = [];
 afterEach(async () => {
@@ -44,10 +51,14 @@ function unreachableDatabase(): Database {
   return database;
 }
 
-function build(routes: FastifyPluginAsync) {
+function build(
+  routes: FastifyPluginAsync,
+  ownerAuthenticated: (request: FastifyRequest) => Promise<boolean> = notOwner,
+) {
   return buildApp({
     routes,
     exportCredentialDigest: DIGEST,
+    ownerAuthenticated,
     logStream: silent,
   });
 }
@@ -262,13 +273,17 @@ describe("valid policies", () => {
       undefined as unknown as Buffer,
     ]) {
       expect(() =>
-        installRoutePolicies(Fastify(), { exportCredentialDigest: digest }),
+        installRoutePolicies(Fastify(), {
+          exportCredentialDigest: digest,
+          ownerAuthenticated: notOwner,
+        }),
       ).toThrow(/^the export credential digest must be 32 bytes$/);
     }
     const digest = Buffer.from(DIGEST);
     const app = await buildApp({
       routes,
       exportCredentialDigest: digest,
+      ownerAuthenticated: notOwner,
       logStream: silent,
     });
     // Overwriting the caller's buffer, even with another credential's digest,
@@ -285,6 +300,70 @@ describe("valid policies", () => {
     });
     expect(other.statusCode).toBe(401);
     await app.close();
+  });
+
+  it("requires the owner check", () => {
+    for (const check of [undefined, null, true, "owner"]) {
+      expect(() =>
+        installRoutePolicies(Fastify(), {
+          exportCredentialDigest: DIGEST,
+          ownerAuthenticated: check as never,
+        }),
+      ).toThrow(/^the owner check is required$/);
+    }
+  });
+
+  it("serves owner routes, HEAD and POST included, only when the check resolves true (story 7.1)", async () => {
+    const seen: string[] = [];
+    let answer: unknown = true;
+    const app = await build(routes, async (request) => {
+      seen.push(`${request.method} ${request.url}`);
+      return answer as boolean;
+    });
+    for (const method of ["GET", "HEAD", "POST"] as const) {
+      const response = await app.inject({ method, url: "/owner" });
+      expect(response.statusCode, method).toBe(200);
+    }
+    // Only `true` opens the route: truthy values do not.
+    for (answer of [false, 1, "true", {}, undefined]) {
+      const response = await app.inject("/owner");
+      expect(response.statusCode, String(answer)).toBe(401);
+      expect(response.body).toBe(problemBody("unauthenticated"));
+    }
+    // Public and export routes never consult it.
+    seen.length = 0;
+    answer = true;
+    await app.inject("/public");
+    expect((await app.inject("/export")).statusCode).toBe(401);
+    expect(seen).toEqual([]);
+    await app.close();
+  });
+
+  it("a failed owner check answers 500 and never reaches the route (story 7.1)", async () => {
+    let ran = 0;
+    const handler: RouteHandlerMethod = async () => {
+      ran += 1;
+      return { ok: true };
+    };
+    const failing: [string, (request: FastifyRequest) => Promise<boolean>][] = [
+      ["rejects", async () => Promise.reject(new Error("database down"))],
+      [
+        "throws synchronously",
+        (() => {
+          throw new Error("boom");
+        }) as never,
+      ],
+    ];
+    for (const [name, check] of failing) {
+      const app = await build(async (instance) => {
+        instance.get("/owner", { config: { policy: "owner" } }, handler);
+      }, check);
+      const response = await app.inject("/owner");
+      expect(response.statusCode, name).toBe(500);
+      expect(response.body).toBe(problemBody("internal_error"));
+      await app.close();
+    }
+    expect(ran).toBe(0);
   });
 
   it("mutating a record routePolicyTable returned does not change the recorded policy", async () => {

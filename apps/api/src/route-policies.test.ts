@@ -1,7 +1,8 @@
 // Permanent route enumeration (story 5.1, AC6). On the production wiring:
 // every recorded route has a valid policy, the public routes are exactly the
 // list below (plus one route per file of the static CMS export when
-// CMS_STATIC_DIR is set, story 4.1), every GET has its generated HEAD twin,
+// CMS_STATIC_DIR is set, story 4.1), every GET but the auth mount's
+// get-session (story 7.1: HEAD stays unmatched) has its generated HEAD twin,
 // and every other route
 // answers the same 401 for two filled-in parameter values, with and without
 // bogus credentials, without a pool connection. Routes later stories add are
@@ -26,8 +27,22 @@ import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };
 
-/** The only public routes production may serve. */
-const PRODUCTION_PUBLIC = ["GET /api/health", "HEAD /api/health"];
+/**
+ * The only public routes production may serve: health, and the five Owner
+ * sign-in routes (story 7.1; every other `/api/auth/*` path is unmatched).
+ */
+const PRODUCTION_PUBLIC = [
+  "GET /api/health",
+  "HEAD /api/health",
+  "POST /api/auth/sign-in/email",
+  "POST /api/auth/two-factor/verify-totp",
+  "POST /api/auth/two-factor/verify-backup-code",
+  "POST /api/auth/sign-out",
+  "GET /api/auth/get-session",
+];
+
+/** GET routes registered without a HEAD twin, on purpose. */
+const WITHOUT_HEAD = new Set(["GET /api/auth/get-session"]);
 
 /** The test root's public probes, on top of production's. */
 const TEST_PUBLIC = [
@@ -95,6 +110,10 @@ async function assertRoutePolicies(
 
   const keys = new Set(table.map(label));
   for (const route of table.filter((r) => r.method === "GET")) {
+    if (WITHOUT_HEAD.has(label(route))) {
+      expect(keys, label(route)).not.toContain(`HEAD ${route.url}`);
+      continue;
+    }
     expect(keys, `HEAD twin of ${label(route)}`).toContain(`HEAD ${route.url}`);
   }
 
@@ -140,7 +159,7 @@ afterEach(async () => {
 });
 
 describe("route enumeration (AC6)", () => {
-  it("production wiring: every route has a policy, only health is public, the rest is 401", async () => {
+  it("production wiring: every route has a policy, only health and the five auth routes are public, the rest is 401", async () => {
     const app = await buildProductionApp({
       env: productionTestEnv(UNREACHABLE),
       logStream: silent,

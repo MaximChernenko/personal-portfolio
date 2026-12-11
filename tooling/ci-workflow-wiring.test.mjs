@@ -891,10 +891,16 @@ describe("the staging delivery chain (story 4.1)", () => {
       "--cpu 1 --memory 512Mi",
       "--min-instances 0 --max-instances 1",
       "--concurrency 80 --timeout 30 --cpu-throttling",
-      '--set-secrets "DATABASE_URL=staging-database-url:latest"',
+      '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest"',
+      ',AUTH_ORIGIN=$STAGING_URL"',
     ]) {
       expect(run, flag).toContain(flag);
     }
+    // The auth secret reaches the service from Secret Manager only, never as
+    // a plain environment variable or a workflow value (story 7.1).
+    expect(run).not.toMatch(/BETTER_AUTH_SECRET=\$/);
+    expect(run).not.toContain("secrets.BETTER_AUTH_SECRET");
+    expect(deploy.env.STAGING_URL).toBe("${{ vars.STAGING_URL }}");
     expect(run).not.toContain("allow-unauthenticated");
     const verify = deploy.steps.find((s) => s.id === "verify").run;
     expect(verify).toContain('[ "$image" = "$IMAGE" ]');

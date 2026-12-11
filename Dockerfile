@@ -13,8 +13,9 @@ WORKDIR /repo
 
 # Manifests first: the frozen install of the API and the CMS (and the
 # workspace packages they use) is cached until a manifest or the lockfile
-# changes.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# changes. The install hooks (.pnpmfile.cjs) are part of the lockfile's
+# inputs: a frozen install refuses to run without them.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
 COPY apps/api/package.json apps/api/
 COPY apps/cms/package.json apps/cms/
 COPY apps/site/package.json apps/site/

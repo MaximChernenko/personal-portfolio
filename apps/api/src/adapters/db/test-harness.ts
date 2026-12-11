@@ -3,7 +3,7 @@
 // Reads only TEST_DATABASE_ADMIN_URL, which must point at a throwaway,
 // loopback-bound server with `trust` auth (README, "Integration tests"). It is
 // Vitest's globalSetup for the integration suite: `setup` checks the URL and
-// bootstraps the two roles once, so an unset or unsafe variable fails the run
+// bootstraps the three roles once, so an unset or unsafe variable fails the run
 // before any test connects. Before any role change, CREATE DATABASE or DROP
 // DATABASE, `assertExpectedCluster` refuses a server holding databases other
 // than postgres, template0, template1 and pf_test_*. Tests work only in
@@ -24,6 +24,8 @@ import {
 
 export const ADMIN_URL_VARIABLE = "TEST_DATABASE_ADMIN_URL";
 export const API_ROLE = "portfolio_api";
+/** The admin CLI's role (story 7.1): the auth tables only. */
+export const ADMIN_ROLE = "portfolio_admin";
 export const FIXTURES_DIR = fileURLToPath(
   new URL("fixtures/", import.meta.url),
 );
@@ -146,12 +148,12 @@ export async function assertExpectedCluster(
   }
 }
 
-/** Vitest globalSetup: checks the URL and the server, then creates the two roles once. */
+/** Vitest globalSetup: checks the URL and the server, then creates the three roles once. */
 export async function setup(): Promise<void> {
   const config = adminConfig();
   await waitUntilReady(config);
   await assertExpectedCluster(config);
-  for (const role of [MIGRATOR_ROLE, API_ROLE]) {
+  for (const role of [MIGRATOR_ROLE, API_ROLE, ADMIN_ROLE]) {
     // Identifiers are fixed constants, never input.
     await query(
       config,
