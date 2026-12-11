@@ -1,4 +1,18 @@
 export {
+  AUTH_LIMITS,
+  type BackupCodeVerifyRequest,
+  type SessionResponse,
+  type SignInRequest,
+  type TotpVerifyRequest,
+  backupCodeVerifyRequestSchema,
+  sessionResponseSchema,
+  signInRequestSchema,
+  signInResponseSchema,
+  signOutResponseSchema,
+  totpVerifyRequestSchema,
+  verifyResponseSchema,
+} from "./auth.js";
+export {
   CONTENT_ITEM_ID_MAX,
   CONTENT_STATES,
   type ContentState,

@@ -25,6 +25,22 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Account {
+  accessToken: string | null;
+  accessTokenExpiresAt: Timestamp | null;
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  id: string;
+  idToken: string | null;
+  password: string | null;
+  providerId: string;
+  refreshToken: string | null;
+  refreshTokenExpiresAt: Timestamp | null;
+  scope: string | null;
+  updatedAt: Timestamp;
+  userId: string;
+}
+
 export interface ContentItem {
   content_state: GeneratedAlways<string>;
   discarded_at: Timestamp | null;
@@ -64,6 +80,23 @@ export interface PublishedRevision {
   slug: string;
 }
 
+export interface Session {
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: string;
+  ipAddress: string | null;
+  token: string;
+  updatedAt: Timestamp;
+  userAgent: string | null;
+  userId: string;
+}
+
+export interface SessionMfa {
+  method: string;
+  session_id: string;
+  verified_at: Generated<Timestamp>;
+}
+
 export interface SiteState {
   content_version: Generated<Int8>;
   db_epoch: Generated<string>;
@@ -76,11 +109,55 @@ export interface SlugRegistry {
   type: string;
 }
 
+export interface TotpClaim {
+  claimed_at: Generated<Timestamp>;
+  code_mac: Buffer;
+  two_factor_id: string;
+  user_id: string;
+}
+
+export interface TwoFactor {
+  backupCodes: string;
+  failedVerificationCount: number | null;
+  id: string;
+  lockedUntil: Timestamp | null;
+  secret: string;
+  userId: string;
+  verified: boolean | null;
+}
+
+export interface User {
+  createdAt: Generated<Timestamp>;
+  email: string;
+  emailVerified: boolean;
+  id: string;
+  image: string | null;
+  name: string;
+  twoFactorEnabled: boolean | null;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Verification {
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: string;
+  identifier: string;
+  updatedAt: Generated<Timestamp>;
+  value: string;
+}
+
 export interface DB {
+  account: Account;
   content_item: ContentItem;
   content_reference: ContentReference;
   project: Project;
   published_revision: PublishedRevision;
+  session: Session;
+  session_mfa: SessionMfa;
   site_state: SiteState;
   slug_registry: SlugRegistry;
+  totp_claim: TotpClaim;
+  twoFactor: TwoFactor;
+  user: User;
+  verification: Verification;
 }

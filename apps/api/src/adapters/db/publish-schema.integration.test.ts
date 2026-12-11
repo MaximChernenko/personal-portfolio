@@ -666,6 +666,16 @@ async function migrationsBefore0006(): Promise<string> {
   return before;
 }
 
+/** A migrations directory holding 0001–0006 only (later files are other stories'). */
+async function migrationsThrough0006(): Promise<string> {
+  const through = await migrationsWith();
+  dirs.push(through);
+  for (const name of await readdir(through)) {
+    if (name > MIGRATION) await unlink(path.join(through, name));
+  }
+  return through;
+}
+
 async function freshAt0005(): Promise<TestDatabase> {
   const fresh = await createTestDatabase();
   scratch.push(fresh);
@@ -791,9 +801,10 @@ describe("the migration (criterion 14)", () => {
       });
       // Both hold their table locks and wait on their rows.
       await waitsOnLock(target, API_ROLE, 2);
+      const through0006 = await migrationsThrough0006();
       const migrating = migrate({
         connection: target.as(MIGRATOR_ROLE),
-        migrationsDir: dir,
+        migrationsDir: through0006,
         lockTimeout: "5s",
         statementTimeout: "30s",
       });

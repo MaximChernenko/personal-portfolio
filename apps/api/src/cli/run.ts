@@ -1,0 +1,250 @@
+// The admin CLI's argument parsing, configuration and terminal (story 7.1);
+// the entry point is admin.ts, the commands owner-admin.ts.
+import process, { stdin, stdout, stderr } from "node:process";
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+import type { Kysely } from "kysely";
+import { createAuth } from "#api/adapters/auth/auth.js";
+import { createDatabase } from "#api/adapters/db/client.js";
+import { authOrigin, authSecret, ConfigurationError } from "#api/production.js";
+import {
+  AdminError,
+  createOwner,
+  enrolTotp,
+  revokeSessions,
+  rotateBackupCodes,
+  setPassword,
+  type AdminDeps,
+  type AdminIo,
+} from "./owner-admin.js";
+
+export const ADMIN_DATABASE_URL_VARIABLE = "ADMIN_DATABASE_URL";
+
+export const USAGE = `Usage: admin <command>
+
+  owner create --email <address> [--name <name>]
+  password set
+  totp enrol
+  backup-codes rotate
+  sessions revoke
+
+Environment: ADMIN_DATABASE_URL, BETTER_AUTH_SECRET, AUTH_ORIGIN.`;
+
+export type Command =
+  | {
+      readonly kind: "owner-create";
+      readonly email: string;
+      readonly name: string;
+    }
+  | { readonly kind: "password-set" }
+  | { readonly kind: "totp-enrol" }
+  | { readonly kind: "backup-codes-rotate" }
+  | { readonly kind: "sessions-revoke" };
+
+/** The command an argument list names, or `undefined` for anything else. */
+export function parseCommand(args: readonly string[]): Command | undefined {
+  const [noun, verb, ...rest] = args;
+  const words = `${noun ?? ""} ${verb ?? ""}`;
+  if (words === "owner create") {
+    let email: string | undefined;
+    let name = "Owner";
+    for (let index = 0; index < rest.length; index += 2) {
+      const value = rest[index + 1];
+      if (value === undefined) return undefined;
+      if (rest[index] === "--email") email = value;
+      else if (rest[index] === "--name") name = value;
+      else return undefined;
+    }
+    return email === undefined
+      ? undefined
+      : { kind: "owner-create", email, name };
+  }
+  if (rest.length > 0) return undefined;
+  switch (words) {
+    case "password set":
+      return { kind: "password-set" };
+    case "totp enrol":
+      return { kind: "totp-enrol" };
+    case "backup-codes rotate":
+      return { kind: "backup-codes-rotate" };
+    case "sessions revoke":
+      return { kind: "sessions-revoke" };
+    default:
+      return undefined;
+  }
+}
+
+/** ADMIN_DATABASE_URL: a postgres:// or postgresql:// URL. */
+export function adminDatabaseUrl(env: NodeJS.ProcessEnv): string {
+  const value = env[ADMIN_DATABASE_URL_VARIABLE];
+  if (!value) {
+    throw new ConfigurationError(`${ADMIN_DATABASE_URL_VARIABLE} is not set.`);
+  }
+  if (!/^postgres(ql)?:\/\//i.test(value)) {
+    throw new ConfigurationError(
+      `${ADMIN_DATABASE_URL_VARIABLE} must be a postgres:// or postgresql:// URL.`,
+    );
+  }
+  return value;
+}
+
+export async function runCommand(
+  command: Command,
+  deps: AdminDeps,
+): Promise<void> {
+  switch (command.kind) {
+    case "owner-create":
+      return createOwner(deps, command);
+    case "password-set":
+      return setPassword(deps);
+    case "totp-enrol":
+      return enrolTotp(deps);
+    case "backup-codes-rotate":
+      return rotateBackupCodes(deps);
+    case "sessions-revoke":
+      return revokeSessions(deps);
+  }
+}
+
+/** The signals that interrupt the CLI. */
+export const INTERRUPT_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/** What the terminal needs of the process: its streams and its signals. */
+export interface TerminalProcess {
+  readonly stdin: NodeJS.ReadableStream & { isTTY?: boolean };
+  readonly stdout: NodeJS.WritableStream;
+  once(
+    signal: (typeof INTERRUPT_SIGNALS)[number],
+    listener: () => void,
+  ): unknown;
+  removeListener(signal: string, listener: () => void): unknown;
+}
+
+export interface TerminalIo extends AdminIo {
+  /** Whether an interrupt aborted the prompts. */
+  readonly interrupted: boolean;
+  close(): void;
+}
+
+/**
+ * The terminal, with hidden input for secrets. Ctrl-C (which readline
+ * swallows in raw mode), SIGINT, SIGTERM and SIGHUP abort the pending prompt
+ * and every later one, so the command's own cleanup runs (`createOwner`
+ * deletes a partly created Owner; the final revocation runs) instead of the
+ * process waiting or dying mid-command.
+ */
+export function terminalIo(process: TerminalProcess): TerminalIo {
+  const { stdin, stdout } = process;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  let muted = false;
+  const output = new Writable({
+    write(chunk, encoding, callback) {
+      if (!muted) stdout.write(chunk, encoding);
+      callback();
+    },
+  });
+  const rl = createInterface({
+    input: stdin,
+    output,
+    terminal: stdin.isTTY === true,
+  });
+  rl.on("SIGINT", abort);
+  for (const signal of INTERRUPT_SIGNALS) process.once(signal, abort);
+  const ask = (prompt: string) =>
+    rl.question(prompt, { signal: controller.signal });
+  return {
+    async secret(prompt) {
+      if (stdin.isTTY !== true) {
+        throw new AdminError(
+          "Secrets are read only from an interactive terminal.",
+        );
+      }
+      stdout.write(prompt);
+      muted = true;
+      try {
+        return await ask("");
+      } finally {
+        muted = false;
+        stdout.write("\n");
+      }
+    },
+    line: (prompt) => ask(prompt),
+    print: (text) => {
+      stdout.write(`${text}\n`);
+    },
+    get interrupted() {
+      return controller.signal.aborted;
+    },
+    close: () => {
+      for (const signal of INTERRUPT_SIGNALS) {
+        process.removeListener(signal, abort);
+      }
+      rl.close();
+    },
+  };
+}
+
+/**
+ * The refusal when stdin and stdout are not both terminals: the CLI prints
+ * the otpauth URI and backup codes, which must never land in a pipe or file.
+ */
+export function terminalRefusal(
+  stdinTTY: boolean | undefined,
+  stdoutTTY: boolean | undefined,
+): string | undefined {
+  return stdinTTY === true && stdoutTTY === true
+    ? undefined
+    : "The admin CLI runs only in an interactive terminal: stdin and stdout must both be a terminal, never a pipe or a file.";
+}
+
+export async function main(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<number> {
+  const command = parseCommand(args);
+  if (command === undefined) {
+    stderr.write(`${USAGE}\n`);
+    return 1;
+  }
+  const refusal = terminalRefusal(stdin.isTTY, stdout.isTTY);
+  if (refusal !== undefined) {
+    stderr.write(`${refusal}\n`);
+    return 1;
+  }
+  let url: string;
+  let secret: string;
+  let origin: string;
+  try {
+    url = adminDatabaseUrl(env);
+    secret = authSecret(env);
+    origin = authOrigin(env);
+  } catch (error) {
+    stderr.write(
+      `${error instanceof ConfigurationError ? error.message : "Configuration failed."}\n`,
+    );
+    return 1;
+  }
+  const database = createDatabase(url);
+  const io = terminalIo(process);
+  try {
+    const db = database.db as Kysely<unknown>;
+    await runCommand(command, {
+      auth: createAuth({ db, secret, origin }),
+      db,
+      io,
+    });
+    return 0;
+  } catch (error) {
+    const message = io.interrupted
+      ? "Interrupted."
+      : error instanceof AdminError
+        ? error.message
+        : "The command failed.";
+    stderr.write(`${message}\n`);
+    return 1;
+  } finally {
+    io.close();
+    await database.destroy();
+  }
+}

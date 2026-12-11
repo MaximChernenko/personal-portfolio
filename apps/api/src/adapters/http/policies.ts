@@ -2,8 +2,10 @@
 // one policy as `config.policy`:
 //
 // - `public`: served to anyone.
-// - `owner`: denied with the same 401 `unauthenticated` for every request
-//   until owner authentication exists (epic 7).
+// - `owner`: served only when the required owner check (story 7.1,
+//   owner-session.ts) resolves `true`: a signed session cookie naming a live
+//   session with an MFA stamp. `false` is the same 401 `unauthenticated`; a
+//   rejected check goes to the root error handler (500), never to the route.
 // - `export`: served only to a request presenting the read-only export
 //   credential (story 9.6): exactly one `Authorization: Bearer <credential>`
 //   header whose SHA-256 digest equals the configured one. Every other
@@ -16,9 +18,10 @@
 // every request, answers unmatched requests with 404 and enforces the recorded
 // policy (never the live `config`, which a later hook could change) before
 // body parsing, validation, child hooks, handlers or the database.
-// The only input is the export credential's digest, which is required: there
-// is no authenticator, callback, identity, policy map or override.
-import type { FastifyInstance } from "fastify";
+// The only inputs are the export credential's digest and the owner check,
+// both required: there is no identity, policy map or override, and neither
+// input can serve a route of the other policy.
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
   DIGEST_BYTES,
   matches,
@@ -75,19 +78,28 @@ function declaredPolicy(config: unknown, route: string): Policy {
   return policy;
 }
 
+/**
+ * Whether a request is the Owner's (story 7.1). Reads only the session
+ * cookie; rejects on any error.
+ */
+export type OwnerAuthenticated = (request: FastifyRequest) => Promise<boolean>;
+
 export interface RoutePolicyOptions {
   /** SHA-256 digest of the one export credential: exactly 32 bytes. */
   readonly exportCredentialDigest: Buffer;
+  /** The `owner` policy's check; required. */
+  readonly ownerAuthenticated: OwnerAuthenticated;
 }
 
 /**
  * Installs the validating recorder and the guard. Call it on a fresh root
  * instance before anything else, so the guard is the first `onRequest` hook
- * and no route predates the recorder. Throws when the digest is not 32 bytes.
+ * and no route predates the recorder. Throws when the digest is not 32 bytes
+ * or the owner check is not a function.
  */
 export function installRoutePolicies(
   app: FastifyInstance,
-  { exportCredentialDigest }: RoutePolicyOptions,
+  { exportCredentialDigest, ownerAuthenticated }: RoutePolicyOptions,
 ): void {
   if (tables.has(app)) {
     throw new Error("route policies are already installed on this instance");
@@ -97,6 +109,9 @@ export function installRoutePolicies(
     exportCredentialDigest.length !== DIGEST_BYTES
   ) {
     throw new Error("the export credential digest must be 32 bytes");
+  }
+  if (typeof ownerAuthenticated !== "function") {
+    throw new Error("the owner check is required");
   }
   // A private copy: a caller mutating its buffer cannot change the guard.
   const digest = Buffer.from(exportCredentialDigest);
@@ -144,6 +159,32 @@ export function installRoutePolicies(
       url === undefined ? undefined : table.get(routeKey(request.method, url));
     if (recorded?.policy === "public") {
       done();
+      return;
+    }
+    if (recorded?.policy === "owner") {
+      // Only a resolved `true` lets the request on; `done` runs once, and
+      // never after a reply. A rejection goes to the root error handler.
+      let check: Promise<boolean>;
+      try {
+        check = ownerAuthenticated(request);
+      } catch (error) {
+        done(error as Error);
+        return;
+      }
+      check.then(
+        (owner) => {
+          if (owner === true) {
+            done();
+            return;
+          }
+          sendProblem(reply, "unauthenticated");
+        },
+        (error: unknown) => {
+          done(
+            error instanceof Error ? error : new Error("owner check failed"),
+          );
+        },
+      );
       return;
     }
     if (recorded?.policy === "export") {

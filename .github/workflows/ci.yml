@@ -627,7 +627,9 @@ jobs:
           version: "595.0.0"
 
       # The settings below are passed on each deploy; --set-env-vars and
-      # --set-secrets replace, never merge. Anything not passed here (ingress,
+      # --set-secrets replace, never merge. AUTH_ORIGIN is the service's own
+      # origin and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
+      # `provision.sh auth`); the API refuses to start without either. Anything not passed here (ingress,
       # startup CPU boost, execution environment, ...) keeps the provisioned
       # value, and the allUsers invoker binding is set once, at provisioning.
       - name: Deploy by digest
@@ -640,8 +642,8 @@ jobs:
             --port 8080 --cpu 1 --memory 512Mi \
             --min-instances 0 --max-instances 1 \
             --concurrency 80 --timeout 30 --cpu-throttling \
-            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256" \
-            --set-secrets "DATABASE_URL=staging-database-url:latest" \
+            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL" \
+            --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest" \
             --quiet
 
       # The ready revision that serves 100 % of traffic runs exactly this
