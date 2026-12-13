@@ -38,7 +38,11 @@ import {
   type TestDatabase,
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
-import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  productionTestEnv,
+  TEST_CSRF_HEADERS,
+} from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -804,7 +808,11 @@ describe("production wiring", () => {
               ...request,
               method: "PUT",
               url,
-              headers: { ...request.headers, ...credentials },
+              headers: {
+                ...request.headers,
+                ...credentials,
+                ...TEST_CSRF_HEADERS,
+              },
             });
             const headers: Record<string, unknown> = { ...response.headers };
             delete headers.date;

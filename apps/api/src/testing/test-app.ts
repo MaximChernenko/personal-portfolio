@@ -11,12 +11,15 @@
 // secret and the export credential are random per test process
 // (`TEST_AUTH_SECRET`, `TEST_EXPORT_CREDENTIAL`); the test root holds only the
 // credential's digest. There is no `public` twin of the export handler.
+// The rate limiter is off unless a test opts in with production's constant
+// (story 7.4); the CSRF guard is always on, with the test origin.
 //
 // It also serves the production Project handlers as `public` routes under
 // `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
 // real create, read, Save, Discard and Publish paths over HTTP while
 // production keeps them `owner`.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { CSRF_HEADER } from "@portfolio/contracts";
 import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
 import type { Database } from "#api/adapters/db/client.js";
@@ -47,6 +50,16 @@ export const TEST_AUTH_SECRET = randomBytes(32).toString("base64url");
 
 /** The origin the test root's auth trusts; requests send it as `Origin`. */
 export const TEST_AUTH_ORIGIN = "http://localhost";
+
+/**
+ * The CMS's CSRF headers (story 7.4): the test origin and the fixed custom
+ * header. A state-changing request on an owner or auth route needs them to
+ * reach its policy.
+ */
+export const TEST_CSRF_HEADERS: Readonly<Record<string, string>> = {
+  origin: TEST_AUTH_ORIGIN,
+  [CSRF_HEADER.name]: CSRF_HEADER.value,
+};
 
 /** The commit the test root's export reports. */
 export const TEST_API_COMMIT = randomBytes(20).toString("hex");
@@ -80,6 +93,14 @@ export interface TestAppOptions {
   readonly database: Database;
   readonly lookups: Lookups;
   readonly logStream?: LogStream;
+  /**
+   * The rate limiter's switch (story 7.4): off by default here, so unrelated
+   * tests share 127.0.0.1 freely. The throttling tests pass production's
+   * `AUTH_RATE_LIMIT`.
+   */
+  readonly rateLimit?: boolean;
+  /** Trusted proxy hops, as production's TRUST_PROXY_HOPS; default 0. */
+  readonly trustProxyHops?: number;
 }
 
 /** Valid problems a public probe sends as-is, with an `x-probe` header. */
@@ -361,11 +382,14 @@ export async function buildTestApp(options: TestAppOptions) {
   const auth = await ownerAuth(options.database, {
     secret: TEST_AUTH_SECRET,
     origin: TEST_AUTH_ORIGIN,
+    rateLimit: options.rateLimit ?? false,
   });
   return buildApp({
     logStream: options.logStream,
     exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
     ownerAuthenticated: auth.ownerAuthenticated,
+    csrfOrigin: TEST_AUTH_ORIGIN,
+    trustProxyHops: options.trustProxyHops,
     routes: async (app) => {
       await app.register(
         productionRoutes({

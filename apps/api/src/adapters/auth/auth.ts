@@ -14,8 +14,19 @@
 //   configured `AUTH_ORIGIN` only.
 // - The client IP comes from one header that the HTTP mount sets from
 //   Fastify's `request.ip` (auth-routes.ts); the mount never forwards a
-//   client's copy, so the framework's rate limiter (on under
-//   NODE_ENV=production, memory storage) keys on the address Fastify trusts.
+//   client's copy, so the framework's rate limiter keys on the address
+//   Fastify trusts. IPv6 addresses are grouped by /64 (the default, written
+//   out).
+// - Throttling (story 7.4): the rate limiter's switch is a required argument,
+//   never an environment default. Production passes `true` (production.ts,
+//   `AUTH_RATE_LIMIT`, a code constant); only the test root passes `false` by
+//   default, and the throttling tests pass production's constant. Storage is
+//   the `rateLimit` table (0008), so the limit holds across instances and
+//   restarts; the framework's defaults are written out (100 requests per
+//   10 s; its own rules: `/sign-in*` and `/two-factor/*` 3 per 10 s). The
+//   framework prunes expired rows lazily, when a key's window resets.
+//   The two-factor lockout is set explicitly at the framework defaults: 10
+//   consecutive failed verifications lock the factor for 900 s.
 // - Telemetry and the framework's console logger are off: its messages can
 //   echo request values, and the logging contract (logging.ts) admits none.
 //
@@ -35,6 +46,27 @@ export const CLIENT_IP_HEADER = "x-portfolio-client-ip";
 /** Fixed session lifetime, in seconds (AD-14 Option A: 12 h, no refresh). */
 export const SESSION_LIFETIME_SECONDS = 12 * 60 * 60;
 
+/**
+ * The rate limiter's settings (story 7.4; AD-14): the framework defaults,
+ * written out, with database storage. `enabled` comes from `createAuth`'s
+ * required `rateLimit` argument.
+ */
+export const RATE_LIMIT_SETTINGS = {
+  storage: "database",
+  window: 10,
+  max: 100,
+} as const;
+
+/** IPv6 addresses share a rate-limit bucket per /64 (the default). */
+export const IPV6_SUBNET = 64;
+
+/** The two-factor lockout (story 7.4; AD-14): the framework defaults. */
+export const ACCOUNT_LOCKOUT = {
+  enabled: true,
+  maxFailedAttempts: 10,
+  durationSeconds: 900,
+} as const;
+
 /** The issuer an authenticator app shows for the TOTP entry. */
 export const TOTP_ISSUER = "Portfolio CMS";
 
@@ -45,9 +77,17 @@ export interface AuthConfig {
   readonly secret: string;
   /** AUTH_ORIGIN: the CMS/API origin, e.g. `https://cms.example.org`. */
   readonly origin: string;
+  /**
+   * Whether the rate limiter is on. Required: production passes
+   * `AUTH_RATE_LIMIT` (`true`); there is no environment default.
+   */
+  readonly rateLimit: boolean;
 }
 
-export function createAuth({ db, secret, origin }: AuthConfig) {
+export function createAuth({ db, secret, origin, rateLimit }: AuthConfig) {
+  if (typeof rateLimit !== "boolean") {
+    throw new Error("the rate-limit switch is required");
+  }
   const hooks = authHooks({ db, claimKey: deriveClaimKey(secret) });
   return betterAuth({
     appName: TOTP_ISSUER,
@@ -63,16 +103,21 @@ export function createAuth({ db, secret, origin }: AuthConfig) {
       disableSessionRefresh: true,
       cookieCache: { enabled: false },
     },
+    rateLimit: { enabled: rateLimit, ...RATE_LIMIT_SETTINGS },
     plugins: [
       twoFactor({
         issuer: TOTP_ISSUER,
         backupCodeOptions: { storeBackupCodes: "encrypted" },
+        accountLockout: { ...ACCOUNT_LOCKOUT },
       }),
     ],
     hooks,
     advanced: {
       disableOriginCheck: false,
-      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      ipAddress: {
+        ipAddressHeaders: [CLIENT_IP_HEADER],
+        ipv6Subnet: IPV6_SUBNET,
+      },
     },
     telemetry: { enabled: false },
     logger: { disabled: true },

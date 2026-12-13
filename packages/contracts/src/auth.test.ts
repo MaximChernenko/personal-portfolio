@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   backupCodeVerifyRequestSchema,
+  CSRF_HEADER,
   sessionResponseSchema,
   signInRequestSchema,
   totpVerifyRequestSchema,
@@ -75,5 +76,11 @@ describe("sessionResponseSchema", () => {
         sessionResponseSchema.safeParse({ ...session, ...extra }).success,
       ).toBe(false);
     }
+  });
+});
+
+describe("CSRF_HEADER (story 7.4)", () => {
+  it("is a fixed, lowercase custom header with a fixed value", () => {
+    expect(CSRF_HEADER).toEqual({ name: "x-portfolio-csrf", value: "1" });
   });
 });

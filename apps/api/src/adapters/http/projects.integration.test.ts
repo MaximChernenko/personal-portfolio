@@ -34,7 +34,11 @@ import {
   type TestDatabase,
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
-import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  productionTestEnv,
+  TEST_CSRF_HEADERS,
+} from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -486,7 +490,8 @@ describe("production wiring (AC3)", () => {
         ]) {
           const response = await production.inject({
             ...request,
-            headers: { ...request.headers, ...headers },
+            // The CSRF headers let a mutation reach its policy (story 7.4).
+            headers: { ...request.headers, ...headers, ...TEST_CSRF_HEADERS },
           });
           const responseHeaders: Record<string, unknown> = {
             ...response.headers,

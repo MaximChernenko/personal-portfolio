@@ -49,6 +49,7 @@ import {
   buildTestApp,
   TEST_AUTH_ORIGIN,
   TEST_AUTH_SECRET,
+  TEST_CSRF_HEADERS,
   TEST_EXPORT_CREDENTIAL,
 } from "#api/testing/test-app.js";
 import { codeFromUri, secretFromUri } from "#api/testing/totp.js";
@@ -56,6 +57,8 @@ import { AUTH_ROUTES } from "./auth-routes.js";
 import { problemBody } from "./problem.js";
 
 const OWNER_ROUTE = "/api/projects";
+/** The CMS's CSRF headers (story 7.4), for requests without a JSON body. */
+const CSRF_PASS = TEST_CSRF_HEADERS;
 const PAIRS = 5;
 
 let db: TestDatabase;
@@ -242,7 +245,7 @@ describe("sign-in (I/O matrix)", () => {
     const out = await app.inject({
       method: "POST",
       url: `${AUTH}/sign-out`,
-      headers: { origin: TEST_AUTH_ORIGIN, cookie: session },
+      headers: { ...CSRF_PASS, cookie: session },
     });
     expect(out.statusCode).toBe(200);
     expect(out.json()).toEqual({ signedOut: true });
@@ -320,7 +323,7 @@ describe("strict bodies (I/O matrix)", () => {
     const form = await app.inject({
       method: "POST",
       url: `${AUTH}/sign-in/email`,
-      headers: { origin: TEST_AUTH_ORIGIN, "content-type": "text/plain" },
+      headers: { ...CSRF_PASS, "content-type": "text/plain" },
       payload: `email=${OWNER_EMAIL}`,
     });
     expect(form.statusCode).toBe(415);
@@ -444,6 +447,7 @@ describe("endpoint enumeration (A3-20)", () => {
       db: database.db as never,
       secret: TEST_AUTH_SECRET,
       origin: TEST_AUTH_ORIGIN,
+      rateLimit: false,
     });
     const paths = frameworkEndpoints(auth.api as Record<string, unknown>);
     // The framework routes far more than five endpoints, among them the ones
@@ -586,7 +590,7 @@ describe("credentials that must not authenticate (A3-4; AD-15)", () => {
     const inBody = await app.inject({
       method: "POST",
       url: OWNER_ROUTE,
-      headers: { "content-type": "application/json" },
+      headers: sameOrigin(),
       payload: JSON.stringify({ token: raw }),
     });
     expect(inBody.statusCode).toBe(401);
@@ -626,7 +630,7 @@ describe("credentials that must not authenticate (A3-4; AD-15)", () => {
     }
   });
 
-  it("a foreign Origin is refused on the verifications", async () => {
+  it("a foreign Origin is refused on the verifications by the CSRF guard (story 7.4)", async () => {
     const { challenge } = await signIn(app);
     const response = await app.inject({
       method: "POST",
@@ -639,6 +643,30 @@ describe("credentials that must not authenticate (A3-4; AD-15)", () => {
     });
     expect(response.statusCode).toBe(403);
     expect(await count(`"session"`)).toBe(0);
+  });
+
+  it("behind the guard, Better Auth's own origin check still refuses a foreign Origin (second layer)", async () => {
+    const session = await ownerSession(app, uri);
+    const auth = createAuth({
+      db: database.db as never,
+      secret: TEST_AUTH_SECRET,
+      origin: TEST_AUTH_ORIGIN,
+      rateLimit: false,
+    });
+    // Straight to the framework, bypassing the route guard.
+    const response = await auth.handler(
+      new Request(`${TEST_AUTH_ORIGIN}${AUTH}/sign-out`, {
+        method: "POST",
+        headers: {
+          origin: "https://evil.example",
+          cookie: session,
+          "content-type": "application/json",
+        },
+        body: "{}",
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await count(`"session"`)).toBe(1);
   });
 });
 

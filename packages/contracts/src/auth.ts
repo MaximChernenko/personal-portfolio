@@ -15,6 +15,20 @@ export const AUTH_LIMITS = {
   passwordMaxLength: 256,
 } as const;
 
+/**
+ * The fixed custom request header (story 7.4; AD-14 CSRF). The API refuses
+ * every state-changing request on the auth routes and the Owner's routes
+ * (`POST`, `PUT`, `PATCH`, `DELETE`) with `403 forbidden` unless it carries
+ * this header with exactly this value, an `Origin` equal to the CMS/API
+ * origin, and no `Sec-Fetch-Site: cross-site`. A cross-site page cannot set
+ * a custom header without a CORS preflight, which the API never grants. The
+ * header grants nothing by itself: every route still applies its own policy.
+ */
+export const CSRF_HEADER = {
+  name: "x-portfolio-csrf",
+  value: "1",
+} as const;
+
 /** `POST /api/auth/sign-in/email`: the first factor. */
 export const signInRequestSchema = z.strictObject({
   email: z.string().min(1).max(AUTH_LIMITS.emailMaxLength),

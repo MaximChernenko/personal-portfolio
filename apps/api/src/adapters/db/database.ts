@@ -80,6 +80,13 @@ export interface PublishedRevision {
   slug: string;
 }
 
+export interface RateLimit {
+  count: number;
+  id: string;
+  key: string;
+  lastRequest: Int8;
+}
+
 export interface Session {
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
@@ -152,6 +159,7 @@ export interface DB {
   content_reference: ContentReference;
   project: Project;
   published_revision: PublishedRevision;
+  rateLimit: RateLimit;
   session: Session;
   session_mfa: SessionMfa;
   site_state: SiteState;

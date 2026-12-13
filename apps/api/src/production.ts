@@ -220,6 +220,14 @@ export function listenOptions(env: NodeJS.ProcessEnv): ListenOptions {
   return { port: Number(port), host: env[HOST_VARIABLE] || "localhost" };
 }
 
+/**
+ * The rate limiter is on in every deployed environment (story 7.4; AD-14): a
+ * code constant, never an environment switch. The admin CLI passes it too
+ * (in-process calls are never throttled), and the throttling tests build the
+ * app with this same constant.
+ */
+export const AUTH_RATE_LIMIT = true;
+
 /** Better Auth and what the routes and the owner check need of it. */
 export interface OwnerAuth {
   readonly auth: Auth;
@@ -230,13 +238,20 @@ export interface OwnerAuth {
   readonly db: Kysely<unknown>;
 }
 
+export interface OwnerAuthSettings {
+  readonly secret: string;
+  readonly origin: string;
+  /** The rate limiter's switch: `AUTH_RATE_LIMIT` in production. */
+  readonly rateLimit: boolean;
+}
+
 /** Better Auth on the API's database, with its cookie names and owner check. */
 export async function ownerAuth(
   database: Database,
-  { secret, origin }: { readonly secret: string; readonly origin: string },
+  { secret, origin, rateLimit }: OwnerAuthSettings,
 ): Promise<OwnerAuth> {
   const db = database.db as Kysely<unknown>;
-  const auth = createAuth({ db, secret, origin });
+  const auth = createAuth({ db, secret, origin, rateLimit });
   const cookies = await authCookieNames(auth);
   return {
     auth,
@@ -301,11 +316,16 @@ export async function buildProductionApp({
   const cms = await cmsFiles(env);
   const database = createDatabase(url);
   try {
-    const auth = await ownerAuth(database, { secret, origin });
+    const auth = await ownerAuth(database, {
+      secret,
+      origin,
+      rateLimit: AUTH_RATE_LIMIT,
+    });
     return await buildApp({
       routes: productionRoutes({ database, ownerAuth: auth, commit, cms }),
       exportCredentialDigest: digest,
       ownerAuthenticated: auth.ownerAuthenticated,
+      csrfOrigin: origin,
       trustProxyHops: hops,
       logStream,
     });

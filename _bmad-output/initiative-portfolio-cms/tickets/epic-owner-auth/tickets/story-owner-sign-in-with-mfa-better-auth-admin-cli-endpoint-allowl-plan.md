@@ -3,7 +3,7 @@ title: 'Owner sign-in with MFA: Better Auth, admin CLI, endpoint allowlist, MFA 
 type: 'feature'
 ticket: '1'
 created: '2026-12-11'
-status: 'built'
+status: 'done'
 baseline_revision: '15d57ac6e7482c0c41682fc7ab7a0ed9596ae9fe'
 route: 'full'
 route_source: 'auto'
@@ -181,3 +181,7 @@ Quick lens (context-free subagent) plus the orchestrator's own diff reading (mar
 - **Staging provisioning (executed 2026-12-11, Owner-approved):** `provision.sh auth` created `staging-auth-secret` v1 (44-char base64, europe-west3), accessor `api-staging` and the Owner only. `provision.sh admin-role` (Neon owner password via a hidden macOS dialog piped to `read -rs`) created `portfolio_admin` and `staging-admin-database-url` v1, readable by the Owner only. Verified as `portfolio_admin`: plain role (no superuser, createdb, createrole, replication, bypassrls, memberships), no table grants, no schema USAGE, no TEMP until 0007. Existing roles untouched; staging `/api/health` 200. Recorded in `docs/staging-checklist.md` ("Owner auth configuration"), after the separate 9.15 closure commit dd38714.
 - **Final verification:** full CI-order gate on PG 18.6 exit 0 (unit 1859, integration 569, build 9, e2e 276; `audit:deps` 5 pre-existing dev-only findings); PG 17.12 integration 569 passed.
 - **Pending:** real authenticator-app check by the Owner with the CLI (after 0007 reaches staging).
+
+## Closure (2026-12-11)
+
+`done`, confirmed by the Owner on 2026-12-11. Merged as ccc5c47 (PR #50: dd38714 the 9.15 closure, 0e8e8d2 the story), pinned to the approved head. `main` run 48864766940: all 16 jobs passed; Staging migrate applied `0007_owner_auth.sql` (1 migration); Staging deploy put revision `portfolio-api-staging-00005-hr5` (100 % of traffic, `API_COMMIT_SHA` ccc5c47) on `AUTH_ORIGIN` = `STAGING_URL` and `BETTER_AUTH_SECRET` from `staging-auth-secret:latest`; Deploy site (build and deploy) and Staging smoke passed. Deployed grants match 0007 (README "Roles"). Staging Owner created with the admin CLI from the Owner's machine (secrets in process memory only); a real-authenticator sign-in through the staging origin passed (details in `docs/staging-checklist.md`, "Owner auth configuration"). Owner Decisions 1–10 and the accepted residuals (backup-code false 409 and burned code, coincidental TOTP refusal, hard-kill partial Owner recovered by `totp enrol`, failed `totp enrol` leaving no factor) stand as recorded above. Follow-ups outside 7.1: cookie attributes, CSRF negatives, throttling and logging on the real origin, and one CLI rotation on staging (7.4); the CMS sign-in UI (8.1).

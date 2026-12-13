@@ -21,6 +21,7 @@ async function ipFor(
   const app = await buildApp({
     exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
     ownerAuthenticated: async () => false,
+    csrfOrigin: "http://localhost",
     trustProxyHops,
     logStream: { write: () => undefined },
     routes: async (scope) => {

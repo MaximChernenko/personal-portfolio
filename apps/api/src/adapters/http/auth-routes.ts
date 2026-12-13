@@ -26,6 +26,13 @@
 // response is `no-store`. A sign-in that yields a session (an account with no
 // verified factor: an aborted enrolment) is refused and its session deleted,
 // so no session without a second factor ever leaves the API.
+//
+// Story 7.4: a rate-limited request answers `429 rate_limited` with the
+// framework's retry time as `Retry-After`; a verification refused by the
+// two-factor lockout (which sends no retry time) gets `Retry-After` from the
+// factor's `lockedUntil`. Each sign-in, verification and sign-out logs one
+// structured event per outcome (auth-events.ts). The CSRF guard in front of
+// these routes is the route guard's (csrf.ts, policies.ts).
 import {
   backupCodeVerifyRequestSchema,
   signInRequestSchema,
@@ -33,9 +40,15 @@ import {
   type ProblemCode,
   type SessionResponse,
 } from "@portfolio/contracts";
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import type { Kysely } from "kysely";
+import type {
+  FastifyPluginAsync,
+  FastifyReply,
+  FastifyRequest,
+  onResponseHookHandler,
+} from "fastify";
+import { sql, type Kysely } from "kysely";
 import {
+  ACCOUNT_LOCKOUT,
   AUTH_BASE_PATH,
   CLIENT_IP_HEADER,
   type Auth,
@@ -49,6 +62,12 @@ import {
   allowedCookieHeader,
   setCookieName,
 } from "#api/adapters/auth/cookies.js";
+import {
+  logAuthEvent,
+  outcomeOfStatus,
+  type AuthEvent,
+  type SecondFactorMethod,
+} from "./auth-events.js";
 import {
   sendProblem,
   sendValidationProblem,
@@ -107,6 +126,38 @@ export function authProblemCode(status: number): ProblemCode {
 
 const RETRY_SECONDS = /^[0-9]{1,6}$/;
 
+/**
+ * The `Retry-After` seconds of a lockout refusal: until `lockedUntil`, on the
+ * API's clock (the framework judges the lock on it), rounded up, and at least
+ * 1 and at most the lockout's duration. A lock that has just lapsed (or a
+ * missing one) says 1: retry now.
+ */
+export function lockoutRetrySeconds(
+  lockedUntil: Date | null,
+  now: number,
+): number {
+  const remaining =
+    lockedUntil === null ? 0 : Math.ceil((lockedUntil.getTime() - now) / 1000);
+  return Math.min(
+    ACCOUNT_LOCKOUT.durationSeconds,
+    Math.max(1, Number.isFinite(remaining) ? remaining : 1),
+  );
+}
+
+/** The latest `lockedUntil` of the factor (single Owner), or `null`. */
+async function lockedUntil(db: Kysely<unknown>): Promise<Date | null> {
+  const { rows } = await sql<{ locked_until: Date | null }>`
+    SELECT max("lockedUntil") AS locked_until FROM "twoFactor"
+  `.execute(db);
+  return rows[0]?.locked_until ?? null;
+}
+
+/** The event a route logs, and its second-factor method. */
+interface RouteEvent {
+  readonly event: AuthEvent;
+  readonly method?: SecondFactorMethod;
+}
+
 /** What the routes need of a contracts (Zod) schema. */
 interface BodySchema<T> {
   safeParse(
@@ -130,6 +181,20 @@ export function authRoutes({
   const sessionOnly = [cookies.session];
   const challengeOnly = [cookies.twoFactor];
   const passedCookies = [cookies.session, cookies.twoFactor];
+  /** How a request's 429 came about: the rate limiter or the lockout. */
+  const throttles = new WeakMap<FastifyRequest, "throttled" | "locked">();
+
+  /** A route's `onResponse` hook: its one event line for this outcome. */
+  function eventHook({ event, method }: RouteEvent): onResponseHookHandler {
+    return (request, reply, done) => {
+      const outcome = outcomeOfStatus(reply.statusCode, throttles.get(request));
+      logAuthEvent(request.log, event, outcome, method);
+      if (outcome === "success" && method === "backup_code") {
+        logAuthEvent(request.log, "auth.backup_code.used", outcome, method);
+      }
+      done();
+    };
+  }
 
   async function forward(
     request: FastifyRequest,
@@ -164,11 +229,12 @@ export function authRoutes({
     return { response, body: parsed };
   }
 
-  function relayError(
+  async function relayError(
     request: FastifyRequest,
     reply: FastifyReply,
     response: Response,
-  ): FastifyReply {
+    lockout = false,
+  ): Promise<FastifyReply> {
     const code = authProblemCode(response.status);
     if (code === "internal_error") {
       request.log.error(
@@ -179,7 +245,22 @@ export function authRoutes({
     if (code === "rate_limited") {
       const retry = response.headers.get("x-retry-after");
       if (retry !== null && RETRY_SECONDS.test(retry)) {
+        // The rate limiter's refusal, with its retry time.
+        throttles.set(request, "throttled");
         reply.header("retry-after", retry);
+      } else if (lockout) {
+        // The two-factor lockout's refusal, which carries no retry time.
+        throttles.set(request, "locked");
+        try {
+          const seconds = lockoutRetrySeconds(
+            await lockedUntil(db),
+            Date.now(),
+          );
+          reply.header("retry-after", String(seconds));
+        } catch (error) {
+          // Still refused, only without the retry time.
+          request.log.error({ err: error }, "lockout retry time unavailable");
+        }
       }
     }
     return sendProblem(reply, code);
@@ -214,7 +295,11 @@ export function authRoutes({
 
     app.post(
       "/sign-in/email",
-      { config: { policy: "public" }, bodyLimit: AUTH_BODY_LIMIT },
+      {
+        config: { policy: "public" },
+        bodyLimit: AUTH_BODY_LIMIT,
+        onResponse: eventHook({ event: "auth.sign_in.password" }),
+      },
       async (request, reply) => {
         const body = parsedBody(signInRequestSchema, request, reply);
         if (body === undefined) return reply;
@@ -252,10 +337,21 @@ export function authRoutes({
       },
     );
 
-    const verify = (path: string, schema: BodySchema<{ code: string }>) =>
+    const verify = (
+      path: string,
+      schema: BodySchema<{ code: string }>,
+      method: SecondFactorMethod,
+    ) =>
       app.post(
         path,
-        { config: { policy: "public" }, bodyLimit: AUTH_BODY_LIMIT },
+        {
+          config: { policy: "public" },
+          bodyLimit: AUTH_BODY_LIMIT,
+          onResponse: eventHook({
+            event: "auth.sign_in.second_factor",
+            method,
+          }),
+        },
         async (request, reply) => {
           const body = parsedBody(schema, request, reply);
           if (body === undefined) return reply;
@@ -266,17 +362,25 @@ export function authRoutes({
             challengeOnly,
             body,
           );
-          if (!response.ok) return relayError(request, reply, response);
+          if (!response.ok) return relayError(request, reply, response, true);
           relayCookies(reply, response);
           return reply.send({ signedIn: true });
         },
       );
-    verify("/two-factor/verify-totp", totpVerifyRequestSchema);
-    verify("/two-factor/verify-backup-code", backupCodeVerifyRequestSchema);
+    verify("/two-factor/verify-totp", totpVerifyRequestSchema, "totp");
+    verify(
+      "/two-factor/verify-backup-code",
+      backupCodeVerifyRequestSchema,
+      "backup_code",
+    );
 
     app.post(
       "/sign-out",
-      { config: { policy: "public" }, bodyLimit: AUTH_BODY_LIMIT },
+      {
+        config: { policy: "public" },
+        bodyLimit: AUTH_BODY_LIMIT,
+        onResponse: eventHook({ event: "auth.sign_out" }),
+      },
       async (request, reply) => {
         const { response } = await forward(
           request,
