@@ -38,7 +38,11 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
 import { seedProject, type SeededState } from "#api/testing/lifecycle-seed.js";
-import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  productionTestEnv,
+  TEST_CSRF_HEADERS,
+} from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -931,7 +935,7 @@ describe("production wiring", () => {
         { method: "HEAD" as const },
         {
           method: "PUT" as const,
-          headers: { ...JSON_HEADERS, "if-match": etag },
+          headers: { ...JSON_HEADERS, "if-match": etag, ...TEST_CSRF_HEADERS },
           payload: JSON.stringify(EDIT),
         },
       ]) {

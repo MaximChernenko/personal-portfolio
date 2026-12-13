@@ -1,6 +1,6 @@
 // The security frame both composition roots use (story 5.1). It takes only the
 // routes, the export credential's digest (required; story 9.6), the owner
-// check (required; story 7.1), the number of trusted proxy hops (story 4.1)
+// check (required; story 7.1), the CSRF origin (required; story 7.4), the number of trusted proxy hops (story 4.1)
 // and, for tests, a log destination: no identity, policy map or override, so
 // no root can weaken a policy.
 import Fastify, {
@@ -30,6 +30,11 @@ export interface BuildAppOptions {
    */
   readonly ownerAuthenticated: OwnerAuthenticated;
   /**
+   * AUTH_ORIGIN (story 7.4): the only `Origin` the CSRF guard lets a
+   * state-changing request on an owner or auth route carry. Required.
+   */
+  readonly csrfOrigin: string;
+  /**
    * Proxies in front of the API whose `X-Forwarded-For` entry is trusted
    * (story 4.1; AD-14): `request.ip` is the address that many hops back from
    * the socket. 0, the default, trusts no header and uses the socket address.
@@ -53,6 +58,7 @@ export async function buildApp({
   routes,
   exportCredentialDigest,
   ownerAuthenticated,
+  csrfOrigin,
   trustProxyHops = 0,
   logStream,
 }: BuildAppOptions): Promise<FastifyInstance> {
@@ -73,7 +79,11 @@ export async function buildApp({
     allowErrorHandlerOverride: false,
   });
   redactChildBindings(app.log);
-  installRoutePolicies(app, { exportCredentialDigest, ownerAuthenticated });
+  installRoutePolicies(app, {
+    exportCredentialDigest,
+    ownerAuthenticated,
+    csrfOrigin,
+  });
   installProblemHandling(app);
   installSecurityHeaders(app);
   // The same error handler one level down, around the routes. When sending a

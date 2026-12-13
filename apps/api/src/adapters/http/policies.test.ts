@@ -8,6 +8,7 @@
 // routes only when the required owner check resolves `true`; `false` is the
 // same 401, and a failed check is a 500 that never reaches the route.
 import { createHash, randomBytes } from "node:crypto";
+import { CSRF_HEADER } from "@portfolio/contracts";
 import Fastify, {
   type FastifyPluginAsync,
   type FastifyRequest,
@@ -17,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import {
   buildTestApp,
+  TEST_CSRF_HEADERS,
   TEST_EXPORT_CREDENTIAL,
   type Lookups,
 } from "#api/testing/test-app.js";
@@ -35,9 +37,14 @@ const silent = { write: () => undefined };
 const CREDENTIAL = randomBytes(32).toString("hex");
 const DIGEST = createHash("sha256").update(CREDENTIAL).digest();
 const notOwner = async () => false;
+const CSRF_ORIGIN = "https://cms.example.org";
+/** Headers that pass the CSRF guard (story 7.4) of `build`'s apps. */
+const CSRF_OK = { origin: CSRF_ORIGIN, [CSRF_HEADER.name]: CSRF_HEADER.value };
+
 const POLICY_OPTIONS = {
   exportCredentialDigest: DIGEST,
   ownerAuthenticated: notOwner,
+  csrfOrigin: CSRF_ORIGIN,
 };
 
 const databases: Database[] = [];
@@ -59,6 +66,7 @@ function build(
     routes,
     exportCredentialDigest: DIGEST,
     ownerAuthenticated,
+    csrfOrigin: CSRF_ORIGIN,
     logStream: silent,
   });
 }
@@ -213,7 +221,8 @@ describe("valid policies", () => {
     const app = await build(routes);
     for (const url of ["/owner", "/export"]) {
       for (const method of ["GET", "HEAD", "POST"] as const) {
-        const response = await app.inject({ method, url });
+        // With the CSRF headers, so a POST reaches the policy (story 7.4).
+        const response = await app.inject({ method, url, headers: CSRF_OK });
         expect(response.statusCode, `${method} ${url}`).toBe(401);
         expect(response.headers["content-type"]).toBe(PROBLEM_CONTENT_TYPE);
         expect(response.headers["cache-control"]).toBe(
@@ -243,7 +252,7 @@ describe("valid policies", () => {
       const response = await app.inject({
         method,
         url: "/owner",
-        headers: { authorization },
+        headers: { authorization, ...CSRF_OK },
       });
       expect(response.statusCode, method).toBe(401);
       expect(response.headers["cache-control"]).toBeUndefined();
@@ -276,6 +285,7 @@ describe("valid policies", () => {
         installRoutePolicies(Fastify(), {
           exportCredentialDigest: digest,
           ownerAuthenticated: notOwner,
+          csrfOrigin: CSRF_ORIGIN,
         }),
       ).toThrow(/^the export credential digest must be 32 bytes$/);
     }
@@ -284,6 +294,7 @@ describe("valid policies", () => {
       routes,
       exportCredentialDigest: digest,
       ownerAuthenticated: notOwner,
+      csrfOrigin: CSRF_ORIGIN,
       logStream: silent,
     });
     // Overwriting the caller's buffer, even with another credential's digest,
@@ -308,6 +319,7 @@ describe("valid policies", () => {
         installRoutePolicies(Fastify(), {
           exportCredentialDigest: DIGEST,
           ownerAuthenticated: check as never,
+          csrfOrigin: CSRF_ORIGIN,
         }),
       ).toThrow(/^the owner check is required$/);
     }
@@ -321,7 +333,11 @@ describe("valid policies", () => {
       return answer as boolean;
     });
     for (const method of ["GET", "HEAD", "POST"] as const) {
-      const response = await app.inject({ method, url: "/owner" });
+      const response = await app.inject({
+        method,
+        url: "/owner",
+        headers: CSRF_OK,
+      });
       expect(response.statusCode, method).toBe(200);
     }
     // Only `true` opens the route: truthy values do not.
@@ -391,7 +407,11 @@ describe("valid policies", () => {
       // POST has no generated HEAD twin (the GET case is the next test).
       instance.post("/mutated", { config: { policy: "owner" } }, ok);
     });
-    const response = await app.inject({ method: "POST", url: "/mutated" });
+    const response = await app.inject({
+      method: "POST",
+      url: "/mutated",
+      headers: CSRF_OK,
+    });
     expect(response.statusCode).toBe(401);
     expect(response.body).toBe(problemBody("unauthenticated"));
     await app.close();
@@ -526,7 +546,7 @@ describe("Protected, unauthenticated, database unreachable (AC2)", () => {
           await app.inject({
             method: "POST",
             url: "/__test/owner/items",
-            headers: { ...body.headers, ...credentials },
+            headers: { ...body.headers, ...credentials, ...TEST_CSRF_HEADERS },
             payload: body.payload,
           }),
         );

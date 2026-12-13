@@ -1,5 +1,6 @@
 export {
   AUTH_LIMITS,
+  CSRF_HEADER,
   type BackupCodeVerifyRequest,
   type SessionResponse,
   type SignInRequest,

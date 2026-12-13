@@ -18,10 +18,16 @@
 // every request, answers unmatched requests with 404 and enforces the recorded
 // policy (never the live `config`, which a later hook could change) before
 // body parsing, validation, child hooks, handlers or the database.
-// The only inputs are the export credential's digest and the owner check,
-// both required: there is no identity, policy map or override, and neither
-// input can serve a route of the other policy.
+// The only inputs are the export credential's digest, the owner check and
+// the CSRF origin, all required: there is no identity, policy map or
+// override, and neither credential can serve a route of the other policy.
+//
+// Story 7.4: before any policy is applied, the guard refuses a
+// state-changing request on an `owner` route or an auth route that fails the
+// CSRF rule (csrf.ts) with `403 forbidden`. That check reads headers only and
+// only refuses; a request that passes it still meets its route's policy.
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { csrfAllowed, csrfGuarded } from "./csrf.js";
 import {
   DIGEST_BYTES,
   matches,
@@ -89,17 +95,24 @@ export interface RoutePolicyOptions {
   readonly exportCredentialDigest: Buffer;
   /** The `owner` policy's check; required. */
   readonly ownerAuthenticated: OwnerAuthenticated;
+  /** AUTH_ORIGIN, the only `Origin` a guarded mutation may carry (csrf.ts). */
+  readonly csrfOrigin: string;
 }
 
 /**
  * Installs the validating recorder and the guard. Call it on a fresh root
  * instance before anything else, so the guard is the first `onRequest` hook
- * and no route predates the recorder. Throws when the digest is not 32 bytes
- * or the owner check is not a function.
+ * and no route predates the recorder. Throws when the digest is not 32 bytes,
+ * the owner check is not a function or the CSRF origin is not a non-empty
+ * string.
  */
 export function installRoutePolicies(
   app: FastifyInstance,
-  { exportCredentialDigest, ownerAuthenticated }: RoutePolicyOptions,
+  {
+    exportCredentialDigest,
+    ownerAuthenticated,
+    csrfOrigin,
+  }: RoutePolicyOptions,
 ): void {
   if (tables.has(app)) {
     throw new Error("route policies are already installed on this instance");
@@ -112,6 +125,9 @@ export function installRoutePolicies(
   }
   if (typeof ownerAuthenticated !== "function") {
     throw new Error("the owner check is required");
+  }
+  if (typeof csrfOrigin !== "string" || csrfOrigin === "") {
+    throw new Error("the CSRF origin is required");
   }
   // A private copy: a caller mutating its buffer cannot change the guard.
   const digest = Buffer.from(exportCredentialDigest);
@@ -157,6 +173,15 @@ export function installRoutePolicies(
     const url = request.routeOptions.url;
     const recorded =
       url === undefined ? undefined : table.get(routeKey(request.method, url));
+    if (
+      recorded !== undefined &&
+      csrfGuarded(request.method, recorded) &&
+      !csrfAllowed(request.headers, csrfOrigin)
+    ) {
+      // Refused before the owner check and before any database work.
+      sendProblem(reply, "forbidden");
+      return;
+    }
     if (recorded?.policy === "public") {
       done();
       return;

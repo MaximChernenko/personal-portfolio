@@ -2,11 +2,13 @@
 // in-process with a scripted terminal, and the five auth routes over HTTP
 // with an authenticator computed from the printed otpauth URI. Excluded from
 // the build, like everything under src/testing/.
+import { CSRF_HEADER } from "@portfolio/contracts";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import type { Kysely } from "kysely";
 import { createAuth } from "#api/adapters/auth/auth.js";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import type { AdminDeps, AdminIo } from "#api/cli/owner-admin.js";
+import { AUTH_RATE_LIMIT } from "#api/production.js";
 import { TEST_AUTH_ORIGIN, TEST_AUTH_SECRET } from "./test-app.js";
 import { codeFromUri } from "./totp.js";
 
@@ -82,6 +84,7 @@ export function adminHandle(url: string): AdminHandle {
     db,
     secret: TEST_AUTH_SECRET,
     origin: TEST_AUTH_ORIGIN,
+    rateLimit: AUTH_RATE_LIMIT,
   });
   return {
     database,
@@ -119,10 +122,14 @@ export function cookieFrom(
 export const SESSION_COOKIE = "better-auth.session_token";
 export const CHALLENGE_COOKIE = "better-auth.two_factor";
 
-/** Same-origin request headers of the CMS. */
+/**
+ * Same-origin request headers of the CMS: its `Origin`, the fixed CSRF header
+ * (story 7.4) and a JSON body type.
+ */
 export function sameOrigin(cookie?: string): Record<string, string> {
   return {
     origin: TEST_AUTH_ORIGIN,
+    [CSRF_HEADER.name]: CSRF_HEADER.value,
     "content-type": "application/json",
     ...(cookie === undefined ? {} : { cookie }),
   };

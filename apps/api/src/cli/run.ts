@@ -1,12 +1,20 @@
 // The admin CLI's argument parsing, configuration and terminal (story 7.1);
-// the entry point is admin.ts, the commands owner-admin.ts.
+// the entry point is admin.ts, the commands owner-admin.ts. Story 7.4 (Owner
+// Decision 2): each command ends with one structured JSON line on the local
+// stderr, `{"time","event":"cli.<command>","outcome"}`, carrying no value
+// (no email, password, code, URI or URL). Nothing is sent anywhere else.
 import process, { stdin, stdout, stderr } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import type { Kysely } from "kysely";
 import { createAuth } from "#api/adapters/auth/auth.js";
 import { createDatabase } from "#api/adapters/db/client.js";
-import { authOrigin, authSecret, ConfigurationError } from "#api/production.js";
+import {
+  AUTH_RATE_LIMIT,
+  authOrigin,
+  authSecret,
+  ConfigurationError,
+} from "#api/production.js";
 import {
   AdminError,
   createOwner,
@@ -72,6 +80,30 @@ export function parseCommand(args: readonly string[]): Command | undefined {
     default:
       return undefined;
   }
+}
+
+/** The event name of each command (story 7.4). */
+export const CLI_EVENTS: Record<Command["kind"], string> = {
+  "owner-create": "cli.owner_create",
+  "password-set": "cli.password_set",
+  "totp-enrol": "cli.totp_enrol",
+  "backup-codes-rotate": "cli.backup_codes_rotate",
+  "sessions-revoke": "cli.sessions_revoke",
+};
+
+export type CliOutcome = "success" | "failure" | "interrupted";
+
+/** The one JSON line a command's end writes to stderr; no value of the command. */
+export function cliEventLine(
+  command: Command,
+  outcome: CliOutcome,
+  now: Date = new Date(),
+): string {
+  return JSON.stringify({
+    time: now.toISOString(),
+    event: CLI_EVENTS[command.kind],
+    outcome,
+  });
 }
 
 /** ADMIN_DATABASE_URL: a postgres:// or postgresql:// URL. */
@@ -207,9 +239,13 @@ export async function main(
     stderr.write(`${USAGE}\n`);
     return 1;
   }
+  const event = (outcome: CliOutcome): void => {
+    stderr.write(`${cliEventLine(command, outcome)}\n`);
+  };
   const refusal = terminalRefusal(stdin.isTTY, stdout.isTTY);
   if (refusal !== undefined) {
     stderr.write(`${refusal}\n`);
+    event("failure");
     return 1;
   }
   let url: string;
@@ -223,6 +259,7 @@ export async function main(
     stderr.write(
       `${error instanceof ConfigurationError ? error.message : "Configuration failed."}\n`,
     );
+    event("failure");
     return 1;
   }
   const database = createDatabase(url);
@@ -230,10 +267,11 @@ export async function main(
   try {
     const db = database.db as Kysely<unknown>;
     await runCommand(command, {
-      auth: createAuth({ db, secret, origin }),
+      auth: createAuth({ db, secret, origin, rateLimit: AUTH_RATE_LIMIT }),
       db,
       io,
     });
+    event("success");
     return 0;
   } catch (error) {
     const message = io.interrupted
@@ -242,6 +280,7 @@ export async function main(
         ? error.message
         : "The command failed.";
     stderr.write(`${message}\n`);
+    event(io.interrupted ? "interrupted" : "failure");
     return 1;
   } finally {
     io.close();

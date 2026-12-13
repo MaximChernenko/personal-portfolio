@@ -4,6 +4,8 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
   adminDatabaseUrl,
+  CLI_EVENTS,
+  cliEventLine,
   parseCommand,
   terminalIo,
   terminalRefusal,
@@ -111,5 +113,44 @@ describe("terminalIo", () => {
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
     expect(io.interrupted).toBe(true);
     io.close();
+  });
+});
+
+describe("cliEventLine (story 7.4)", () => {
+  const at = new Date("2026-12-13T12:00:00.000Z");
+
+  it("names every command's event", () => {
+    expect(CLI_EVENTS).toEqual({
+      "owner-create": "cli.owner_create",
+      "password-set": "cli.password_set",
+      "totp-enrol": "cli.totp_enrol",
+      "backup-codes-rotate": "cli.backup_codes_rotate",
+      "sessions-revoke": "cli.sessions_revoke",
+    });
+  });
+
+  it("is one JSON line with time, event and outcome, and never a value", () => {
+    const line = cliEventLine(
+      { kind: "owner-create", email: "o@example.org", name: "Max" },
+      "success",
+      at,
+    );
+    expect(line).not.toContain("\n");
+    expect(JSON.parse(line)).toEqual({
+      time: "2026-12-13T12:00:00.000Z",
+      event: "cli.owner_create",
+      outcome: "success",
+    });
+    expect(line).not.toContain("o@example.org");
+    expect(line).not.toContain("Max");
+    for (const outcome of ["failure", "interrupted"] as const) {
+      expect(
+        JSON.parse(cliEventLine({ kind: "totp-enrol" }, outcome, at)),
+      ).toEqual({
+        time: "2026-12-13T12:00:00.000Z",
+        event: "cli.totp_enrol",
+        outcome,
+      });
+    }
   });
 });

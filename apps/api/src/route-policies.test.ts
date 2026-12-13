@@ -11,6 +11,11 @@
 // The same check runs on the test root so the 401 loop is not vacuous while
 // production has no protected route, and there it also proves the recorder
 // sees routes in nested plugins and their HEAD twins.
+//
+// Story 7.4: the 401 loop sends the CMS's CSRF headers; without them every
+// state-changing owner and auth route answers 403 first. And no GET route
+// changes state: production's GET and HEAD routes are exactly the reviewed
+// read-only inventory below, so a new one fails here until it is reviewed.
 import type { FastifyInstance } from "fastify";
 import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +27,12 @@ import {
   CMS_FIXTURE_ROUTES,
   writeCmsFixture,
 } from "#api/testing/cms-fixture.js";
-import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
+import { csrfGuarded } from "#api/adapters/http/csrf.js";
+import {
+  buildTestApp,
+  productionTestEnv,
+  TEST_CSRF_HEADERS,
+} from "#api/testing/test-app.js";
 
 const UNREACHABLE = "postgres://probe@127.0.0.1:9/probe";
 const silent = { write: () => undefined };
@@ -39,6 +49,27 @@ const PRODUCTION_PUBLIC = [
   "POST /api/auth/two-factor/verify-backup-code",
   "POST /api/auth/sign-out",
   "GET /api/auth/get-session",
+];
+
+/**
+ * Production's GET and HEAD routes, each reviewed as read-only (story 7.4,
+ * AD-14 "no state change on GET"): health; get-session, whose only writes
+ * are the framework deleting a session it finds expired and, with the rate
+ * limiter on, its `rateLimit` bookkeeping (insert or compare-and-set of the
+ * caller's window, plus the lazy prune of expired rows), both accepted; the
+ * Project list and item reads; the export. Static CMS files are added per file when
+ * CMS_STATIC_DIR is set and only read memory.
+ */
+const PRODUCTION_READS = [
+  "GET /api/health",
+  "HEAD /api/health",
+  "GET /api/auth/get-session",
+  "GET /api/projects",
+  "HEAD /api/projects",
+  "GET /api/projects/:id",
+  "HEAD /api/projects/:id",
+  "GET /api/export",
+  "HEAD /api/export",
 ];
 
 /** GET routes registered without a HEAD twin, on purpose. */
@@ -125,7 +156,7 @@ async function assertRoutePolicies(
         const response = await app.inject({
           method: route.method as "GET",
           url: fillParams(route.url, value),
-          headers,
+          headers: { ...headers, ...TEST_CSRF_HEADERS },
         });
         const where = `${route.method} ${fillParams(route.url, value)}`;
         expect(response.statusCode, where).toBe(401);
@@ -147,6 +178,20 @@ async function assertRoutePolicies(
         reference ??= { headers: responseHeaders, body: response.body };
         expect(responseHeaders, where).toEqual(reference.headers);
       }
+    }
+  }
+  // Without the CSRF headers, every state-changing owner or auth route is
+  // refused with 403 before its policy (story 7.4).
+  for (const route of table.filter((r) => csrfGuarded(r.method, r))) {
+    for (const headers of CREDENTIALS) {
+      const response = await app.inject({
+        method: route.method as "POST",
+        url: fillParams(route.url, PARAM_VALUES[0]),
+        headers: { ...headers, "content-type": "application/json" },
+        payload: "{}",
+      });
+      expect(response.statusCode, label(route)).toBe(403);
+      expect(response.body, label(route)).toBe(problemBody("forbidden"));
     }
   }
   expect(connect).not.toHaveBeenCalled();
@@ -185,6 +230,27 @@ describe("route enumeration (AC6)", () => {
       "POST /api/projects/:id/publish owner",
     ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
+    await app.close();
+  });
+
+  it("production wiring: no GET route changes state (the reviewed read-only inventory, story 7.4)", async () => {
+    const app = await buildProductionApp({
+      env: productionTestEnv(UNREACHABLE),
+      logStream: silent,
+    });
+    const reads = routePolicyTable(app)
+      .filter((route) => route.method === "GET" || route.method === "HEAD")
+      .map(label);
+    expect(reads.sort()).toEqual([...PRODUCTION_READS].sort());
+    // Every other route is a state-changing method, and the CSRF guard
+    // covers each one but the export's (none today).
+    const writes = routePolicyTable(app).filter(
+      (route) => route.method !== "GET" && route.method !== "HEAD",
+    );
+    expect(writes.length).toBeGreaterThan(0);
+    for (const route of writes) {
+      expect(csrfGuarded(route.method, route), label(route)).toBe(true);
+    }
     await app.close();
   });
 

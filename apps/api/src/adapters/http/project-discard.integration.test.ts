@@ -38,7 +38,11 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import { buildProductionApp } from "#api/production.js";
 import { seedProject, type SeededState } from "#api/testing/lifecycle-seed.js";
-import { buildTestApp, productionTestEnv } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  productionTestEnv,
+  TEST_CSRF_HEADERS,
+} from "#api/testing/test-app.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
 
 const PROJECTS = "/__test/api/projects";
@@ -1018,7 +1022,7 @@ describe("production wiring", () => {
       const response = await production.inject({
         method: "POST",
         url: `/api/projects/${id}/discard`,
-        headers: { "if-match": etag },
+        headers: { "if-match": etag, ...TEST_CSRF_HEADERS },
       });
       expect(response.statusCode).toBe(401);
       expect(response.body).toBe(problemBody("unauthenticated"));

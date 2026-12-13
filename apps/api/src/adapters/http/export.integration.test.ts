@@ -62,6 +62,7 @@ import {
   buildTestApp,
   productionTestEnv,
   TEST_API_COMMIT,
+  TEST_CSRF_HEADERS,
   TEST_EXPORT_CREDENTIAL,
   TEST_EXPORT_CREDENTIAL_SHA256,
   type Lookups,
@@ -549,7 +550,8 @@ describe("authorization (criteria 1 and 2)", () => {
       const response = await env.app.inject({
         method: route.method as "GET",
         url: route.url.replace(/:[A-Za-z0-9_]+/g, "1"),
-        headers: AUTHORIZED,
+        // The CSRF headers let a mutation reach its policy (story 7.4).
+        headers: { ...AUTHORIZED, ...TEST_CSRF_HEADERS },
       });
       expect(response.statusCode, `${route.method} ${route.url}`).toBe(401);
       if (route.method !== "HEAD") {
