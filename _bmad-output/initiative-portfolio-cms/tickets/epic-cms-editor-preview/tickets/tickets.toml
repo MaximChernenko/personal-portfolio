@@ -11,6 +11,9 @@ after = ["7.1", "4.1"]
 hitl = false
 risk = "medium"
 refine = false
+notes = [
+  "Handoff from 7.4 (Owner, 2026-12-13): the API refuses with 403 every state-changing request (any method but GET and HEAD) on /api/auth/* and on owner routes unless its Origin equals AUTH_ORIGIN exactly, it has no Sec-Fetch-Site: cross-site, and it carries the custom header. The CMS client must import CSRF_HEADER from @portfolio/contracts (never a copied literal) and send it on every such request, bodyless ones such as sign-out included.",
+]
 
 [[entry]]
 id = 2
