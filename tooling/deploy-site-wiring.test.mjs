@@ -147,6 +147,13 @@ describe("the build job", () => {
     expect(site).toContain('>"$RUNNER_TEMP/build.log" 2>&1');
   });
 
+  it("links the footer's Admin link to this environment's CMS: the export's origin (story 8.1 follow-up)", () => {
+    const site = build.steps[stepIndex(build, "Build the site")].run;
+    expect(site).toContain('SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/"');
+    // The origin it is cut from is the checked SITE_EXPORT_URL of the job.
+    expect(build.env.SITE_EXPORT_URL).toBe("${{ vars.SITE_EXPORT_URL }}");
+  });
+
   it("fails the drill only when dispatched with fail_build", () => {
     const drill = build.steps[stepIndex(build, "Forced build failure (drill)")];
     expect(drill.if).toBe("${{ inputs.fail_build == true }}");

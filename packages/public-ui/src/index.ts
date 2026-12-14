@@ -26,6 +26,7 @@ export { TickScale, type TickScaleProps } from "#components/tick-scale";
 export { TitleBand, type TitleBandProps } from "#components/title-band";
 export {
   SiteFooter,
+  type SiteFooterAdminLink,
   type SiteFooterContact,
   type SiteFooterLink,
   type SiteFooterProps,

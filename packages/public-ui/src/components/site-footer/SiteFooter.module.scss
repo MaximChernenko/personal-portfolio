@@ -7,7 +7,9 @@
 
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: var(--space-8);
   min-height: var(--space-footer);
   padding-block: calc(var(--space-tick-h-compact) + var(--space-1))
     var(--space-1);
@@ -63,4 +65,20 @@
 // body-sm 600 data links; standalone, but they keep the underline.
 .link {
   @include type.data-link(body-sm);
+}
+
+// The Admin link to the CMS: understated (body-sm in ink-muted, a
+// line-strong underline), after the contact group in reading order; it wraps
+// under it on narrow screens. A 44px target like every footer link.
+.admin {
+  @include type.role(body-sm);
+
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-target);
+  color: var(--color-ink-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
 }

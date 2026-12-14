@@ -5,8 +5,9 @@
 //   transition and transition-*, animation and animation-* (also vendor-
 //   prefixed), @keyframes, and scroll-behavior: smooth.
 // Every declaration counts, including `none` resets, so a reviewer sees each
-// one. A functional exception goes in ALLOWLIST with a reason; it is empty at
-// the MVP. e2e/site/motion.spec.ts checks the computed result in browsers.
+// one. A functional exception goes in ALLOWLIST with a reason (one so far:
+// the CMS session-loading fade). e2e/site/motion.spec.ts checks the
+// computed result in browsers.
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,14 @@ import { OUTPUTS, SCAN_ROOTS, stripComments, styleFiles } from "./tokens.mjs";
  * `animation-duration`, `@keyframes`, `scroll-behavior: smooth`).
  * @type {{ file: string, property: string, reason: string }[]}
  */
-export const ALLOWLIST = [];
+export const ALLOWLIST = [
+  {
+    file: "apps/cms/components/session-loading/SessionLoading.module.scss",
+    property: "transition",
+    reason:
+      "Story 8.1 follow-up (Owner request, 2026-12-14): the session-loading indicator fades in by opacity only after 200 ms of a pending session check; `none` under prefers-reduced-motion.",
+  },
+];
 
 const STYLE_FILE = /\.(s[ac]ss|css)$/;
 // A property name must not continue a word, variable, selector or at-rule:
