@@ -182,6 +182,13 @@ Built 2026-12-14; uncommitted, awaiting the Owner's visual approval (D7) before 
 - 2026-12-14: the Owner reviewed both screenshot sets (`~/Desktop/story-8-1-visual-review/`, 21 shots; `~/Desktop/story-8-1-visual-review-v2/`, 32 shots after the polish pass) and completed an interactive review of the local CMS (production API composition root on a disposable local PostgreSQL 18 database, synthetic Owner and Projects; no staging data or factors). Functionality, visual quality and responsive layouts approved; D7 satisfied; no further visual changes requested.
 - Status stays `built`. Still pending before `done`: the GitHub CI run on the PR, the Owner's merge approval, and the real-origin staging row "CMS sign-in on the real origin" in `docs/staging-checklist.md`.
 
+### Merge and staging verification (2026-12-14)
+
+- Merged as 9b34213 (PR #52, merge commit, pinned to the approved head a394eed; 7becf07 is the 7.4 closure). The PR run 49386144077 passed all 10 checks. Integration (PostgreSQL 18) passed on one re-run of the failed job, after a suspected pre-existing flake the Owner accepted (`deferred-work.md`).
+- `main` run 49388021017 passed all 16 jobs: Staging image (API with the new CMS export), migrate (no new migration), deploy, Deploy site (build and verify, deploy), and Staging smoke. The merged branch is deleted locally and on the remote.
+- Credential-free checks of `https://portfolio-api-staging-aivrhau2va-ey.a.run.app`: `/api/health` returns ok. `/` and `/projects/` return 200 with the full CSP (6 per-file `sha256-` script hashes, no `unsafe-*`, `frame-ancestors 'none'`), and their HTML holds only the loading status (no CMS nav, no table). Signed out, `get-session` returns `null`.
+- Real-origin check (Owner, 2026-12-14, revision `portfolio-api-staging-00007-h6z`): passed as reported. Authentication, navigation, session persistence, the Project list and sign-out all work. The backup-code sign-in was not run (it would spend a real backup code), and a console CSP observation was not separately recorded; see `docs/staging-checklist.md`, "CMS sign-in on the real origin". Status stays `built` until the Owner approves `done`.
+
 ## Plan Change Log
 
 ## Review Triage Log
