@@ -32,6 +32,11 @@ export interface Dictionary {
    */
   languageSwitch: { token: string; name: string };
   /**
+   * The footer's Admin link to the CMS (story 8.1 follow-up): its visible
+   * label and the visually hidden note that it opens in a new tab.
+   */
+  admin: { label: string; newTab: string };
+  /**
    * The whole-item English Fallback notice of a Project page (story 6.7, R5).
    * Only a Locale whose pages can fall back to English has one; a fallback
    * page in a Locale without it fails the build.
@@ -60,6 +65,7 @@ export const DICTIONARIES = {
       homeLink: "Back to homepage",
     },
     languageSwitch: { token: "EN", name: "EN — English version" },
+    admin: { label: "Admin", newTab: "(opens in a new tab)" },
   },
   uk: {
     name: "Максим Черненко",
@@ -89,6 +95,7 @@ export const DICTIONARIES = {
       homeLink: "На головну",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    admin: { label: "Адмін", newTab: "(відкривається в новій вкладці)" },
     englishFallbackNotice:
       "Український переклад ще не готовий — сторінку показано англійською.",
   },

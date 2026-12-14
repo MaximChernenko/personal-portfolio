@@ -16,16 +16,29 @@ export interface SiteFooterContact {
   links: readonly SiteFooterLink[];
 }
 
+/** The understated link to the CMS; it opens in a new tab. */
+export interface SiteFooterAdminLink {
+  /** The environment's CMS URL (absolute). */
+  href: string;
+  /** Visible text, e.g. "Admin" (localized by the app). */
+  label: string;
+  /** Visually hidden note, e.g. "(opens in a new tab)" (localized). */
+  newTab: string;
+}
+
 export interface SiteFooterProps {
   contact?: SiteFooterContact;
+  /** Omitted when the build has no CMS URL: then there is no link. */
+  admin?: SiteFooterAdminLink;
 }
 
 /**
  * Site footer (DESIGN.md Footer): surface-chrome bar with a line-strong top
  * edge and a minor-tick row, holding the contact group that the header's
- * Contact link jumps to. Every link is a 44px target.
+ * Contact link jumps to, then (when configured) an understated Admin link to
+ * the CMS in ink-muted. Every link is a 44px target.
  */
-export function SiteFooter({ contact }: SiteFooterProps) {
+export function SiteFooter({ contact, admin }: SiteFooterProps) {
   const labelId = contact ? `${contact.id}-label` : undefined;
 
   return (
@@ -45,6 +58,17 @@ export function SiteFooter({ contact }: SiteFooterProps) {
             ))}
           </ul>
         </div>
+      )}
+      {admin && (
+        <a
+          className={styles.admin}
+          href={admin.href}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {admin.label}
+          <span className="visually-hidden"> {admin.newTab}</span>
+        </a>
       )}
     </footer>
   );

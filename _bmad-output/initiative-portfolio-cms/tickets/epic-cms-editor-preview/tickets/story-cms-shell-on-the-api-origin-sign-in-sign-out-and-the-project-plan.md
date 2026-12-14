@@ -189,6 +189,34 @@ Built 2026-12-14; uncommitted, awaiting the Owner's visual approval (D7) before 
 - Credential-free checks of `https://portfolio-api-staging-aivrhau2va-ey.a.run.app`: `/api/health` returns ok. `/` and `/projects/` return 200 with the full CSP (6 per-file `sha256-` script hashes, no `unsafe-*`, `frame-ancestors 'none'`), and their HTML holds only the loading status (no CMS nav, no table). Signed out, `get-session` returns `null`.
 - Real-origin check (Owner, 2026-12-14, revision `portfolio-api-staging-00007-h6z`): passed as reported. Authentication, navigation, session persistence, the Project list and sign-out all work. The backup-code sign-in was not run (it would spend a real backup code), and a console CSP observation was not separately recorded; see `docs/staging-checklist.md`, "CMS sign-in on the real origin". Status stays `built` until the Owner approves `done`.
 
+### Follow-up after the staging review (2026-12-14, Owner request; branch `story/8-1-loading-indicator-and-admin-link`)
+
+- **Delayed session-loading indicator** (`apps/cms/components/session-loading/`):
+  - The gate's loading state and the `/` redirect render a centred, compact indicator that ships unrevealed (opacity 0) in the exported HTML.
+  - It fades in (160 ms opacity, none under `prefers-reduced-motion`) only if the check is still pending 200 ms after mount; the timer is cleared on unmount.
+  - The resolved page replaces it at once. `role="status"` "Loading…" is unchanged, and so is the network-error state.
+  - It departs from DESIGN.md's CMS M0 rule at the Owner's request: one motion-lint ALLOWLIST entry, and the allowlist test pins it.
+  - New `e2e/cms/session-loading.spec.ts`:
+    - fast signed-out and signed-in: never revealed;
+    - slow signed-out, signed-in and failure: revealed, then the resolved page;
+    - reduced motion.
+  - The slow cases hold the real `get-session` and then continue or abort it; no faked response.
+- **Test-isolation fix:** the seeded server's backup-code sign-ins raced (the API answers a concurrent backup-code verification for one Owner with 409 at its compare-and-swap, shown as "Could not reach the CMS"). The backup-code sign-in test moved into `sign-out.spec.ts`, which runs serially. No retry was added, and the API is unchanged.
+- **Footer Admin link** (`packages/public-ui` SiteFooter, `apps/site/app/cms-link.ts`):
+  - An understated, ordinary `<a target="_blank" rel="noopener noreferrer">` after the contact group, with a visually hidden "(opens in a new tab)".
+  - Copy for Owner review: EN "Admin", UK "Адмін", "(відкривається в новій вкладці)".
+  - Its URL comes from the build-time `SITE_CMS_URL` (https, or http only on loopback; malformed fails the build; unset means no link). `deploy-site` derives it from the environment's checked `SITE_EXPORT_URL`, so there is no hostname in code. The fixture build uses `https://cms.example.test/`.
+  - No CMS code, request or session state reaches the public bundle. It departs from EXPERIENCE.md "Links: same tab everywhere" at the Owner's request.
+- **Verification:** CI-order gate without `test:integration` (no `apps/api` change):
+  - unit: 1987 passed;
+  - build regression: 9 passed;
+  - `check:bundle`, `lint:motion`, tokens, workflows, audit: pass;
+  - `test:e2e` on three engines, CMS on PostgreSQL 18: 303 passed;
+  - the CMS suite alone: 26 passed in three consecutive runs;
+  - site release dry run: 178 internal links, safety scan, axe/status/CSP on 12 pages.
+- **Screenshots:** `~/Desktop/story-8-1-followup-visual-review/` (14).
+- **Owner approval (2026-12-14):** the visual and interactive local review was approved. Both improvements are accepted, including the Ukrainian copy, the motion and new-tab exceptions, and the backup-code race fix.
+
 ## Plan Change Log
 
 ## Review Triage Log

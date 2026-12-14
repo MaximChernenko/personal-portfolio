@@ -140,9 +140,11 @@ jobs:
 
       # `next build` lists every generated route and its errors can quote
       # content, so its output stays on the runner (AD-22).
+      # The footer's Admin link targets this environment's CMS, which the API
+      # serves on the export's origin (SITE_EXPORT_URL is checked above).
       - name: Build the site
         run: |
-          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
+          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "::error::The site build failed; its output is withheld because it can name content. Reproduce it locally from the export. Nothing is deployed; the site keeps serving."
             exit 1
           fi

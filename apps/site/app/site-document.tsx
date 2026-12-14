@@ -15,6 +15,7 @@ import type { Locale } from "@portfolio/contracts";
 import { SiteFooter, SkipLink } from "@portfolio/public-ui";
 import { displayFont, monoFont, textFont } from "./brand-fonts";
 import { ChunkReload } from "./chunk-reload";
+import { cmsUrl } from "./cms-link";
 import { dictionary } from "./dictionaries";
 import { LocaleChoice } from "./locale-choice";
 import { contactContent, identity } from "./site-identity";
@@ -33,6 +34,8 @@ export interface SiteDocumentProps {
 export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
   const dict = dictionary(locale);
   const { footerContact } = contactContent(identity.contact, dict);
+  // Build time only: the environment's CMS, or no Admin link (./cms-link).
+  const cms = cmsUrl();
   return (
     <html
       lang={locale}
@@ -46,7 +49,18 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
       <body>
         <SkipLink label={dict.skipLink} />
         {children}
-        <SiteFooter contact={footerContact} />
+        <SiteFooter
+          contact={footerContact}
+          admin={
+            cms === undefined
+              ? undefined
+              : {
+                  href: cms,
+                  label: dict.admin.label,
+                  newTab: dict.admin.newTab,
+                }
+          }
+        />
         <LocaleChoice />
         <ChunkReload />
       </body>
