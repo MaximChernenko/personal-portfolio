@@ -1,11 +1,11 @@
 // The sign-in gate on the real API (story 8.1): password then an
-// authenticator code or a backup code, in place at the requested URL; the
+// authenticator code (the backup-code sign-in runs serially in
+// sign-out.spec.ts), in place at the requested URL; the
 // generic, network and throttled failures; the format check before
 // anything is sent; axe on each state; 320px reflow; no CSP violation.
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
-  backupCode,
   CMS_URL,
   expectGate,
   OWNER,
@@ -73,37 +73,6 @@ test("signs in with password and authenticator code at the requested URL", async
   await expect(page).toHaveTitle("Projects – Portfolio CMS");
   await expect(page.getByRole("table")).toBeVisible();
   const signedIn = paths.indexOf("/api/auth/two-factor/verify-totp");
-  expect(signedIn).toBeGreaterThan(-1);
-  expect(paths.indexOf("/api/projects")).toBeGreaterThan(signedIn);
-  await watch.expectClean();
-});
-
-test("signs in with password and an unhyphenated backup code", async ({
-  page,
-  request,
-}) => {
-  const watch = await watchPage(page);
-  const paths = recordPaths(page);
-  await page.goto("/projects/?x=1");
-  await submitPassword(page);
-  await page.getByRole("button", { name: "Use a backup code" }).click();
-  const code = page.getByLabel("Backup code");
-  await expect(code).toBeFocused();
-  await expect(code).toHaveAttribute("autocomplete", "off");
-  await expectNoBlockingViolations(page);
-
-  expect(paths, "no Owner request before sign-in").not.toContain(
-    "/api/projects",
-  );
-
-  await code.fill((await backupCode(request, CMS_URL)).replace("-", ""));
-  await page.getByRole("button", { name: "Verify code" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Projects" }),
-  ).toBeVisible();
-  await expect(page.getByRole("table")).toBeVisible();
-  expect(new URL(page.url()).search).toBe("?x=1");
-  const signedIn = paths.indexOf("/api/auth/two-factor/verify-backup-code");
   expect(signedIn).toBeGreaterThan(-1);
   expect(paths.indexOf("/api/projects")).toBeGreaterThan(signedIn);
   await watch.expectClean();
