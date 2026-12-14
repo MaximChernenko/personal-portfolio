@@ -101,7 +101,9 @@ describe("check-public-bundle on the real analyzer", () => {
     expect(status, output).toBe(1);
     expect(output).not.toMatch(BUILD_REJECTED);
     expect(output).toContain("apps/cms/ is forbidden in the public bundle");
-    expect(output).toContain("module: apps/cms/app/page.tsx");
+    // The first apps/cms module the check names depends on what the page
+    // pulls in (since story 8.1, a CSS module); the chain names the page.
+    expect(output).toMatch(/module: apps\/cms\//);
     expect(output).toMatch(
       /imported via: .*app\/leaf\.jsx -> .*app\/bridge\.jsx -> apps\/cms\/app\/page\.tsx/,
     );

@@ -1,0 +1,17 @@
+/* The CMS document (story 8.1): Dark only, after tokens.css and base.css
+   (@portfolio/public-ui). Calm register: no bands, ticks or effects
+   (DESIGN.md "CMS visual register"), M0 motion only. */
+
+html {
+  background-color: var(--color-surface);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-data);
+}

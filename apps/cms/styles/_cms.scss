@@ -1,0 +1,174 @@
+// The CMS register's shared treatments (story 8.1; DESIGN.md "CMS visual
+// register"): text roles, `sm`/`md` chamfers, buttons and fields. Every value
+// comes from a token custom property (@portfolio/public-ui/tokens.css). The
+// geometry follows packages/public-ui/src/styles/_geometry.scss, which is
+// the public site's own partial and not exported, so the two mixins the CMS
+// needs are restated here.
+
+// A typography role's five tokens; $size defaults to the role's size token.
+@mixin role($role, $size: var(--type-#{$role}-font-size)) {
+  font-family: var(--type-#{$role}-font-family);
+  font-size: $size;
+  font-weight: var(--type-#{$role}-font-weight);
+  line-height: var(--type-#{$role}-line-height);
+  letter-spacing: var(--type-#{$role}-letter-spacing);
+}
+
+// label-mono: metadata only, at 11px or more, uppercase, wdth 87.5.
+@mixin label-mono {
+  @include role(label-mono);
+  font-stretch: 87.5%;
+  text-transform: uppercase;
+}
+
+// The CMS page H1: heading-section, uppercase.
+@mixin page-heading {
+  @include role(heading-section, var(--type-heading-section-fluid));
+  color: var(--color-ink);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+// Top-left + bottom-right cut.
+@mixin chamfer-plate($size) {
+  clip-path: polygon(
+    #{$size} 0,
+    100% 0,
+    100% calc(100% - #{$size}),
+    calc(100% - #{$size}) 100%,
+    0 100%,
+    0 #{$size}
+  );
+}
+
+// A chamfered frame drawn on ::before (edge) and ::after (fill), so a
+// focusable host keeps its whole focus ring: nothing clips the host itself.
+// The host must not set z-index on its content.
+@mixin chamfer-frame(
+  $size,
+  $edge,
+  $fill,
+  $width: var(--border-width-hairline)
+) {
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: 0;
+    background: $edge;
+    @include chamfer-plate($size);
+  }
+
+  &::after {
+    background: $fill;
+    $inner: calc(#{$size} - #{$width} * 0.586);
+    inset: #{$width};
+    @include chamfer-plate($inner);
+  }
+}
+
+// A chamfered outline for a non-focusable chip: a real border (solid or
+// dashed) with the two corners cut, and the cut edges drawn as 1px lines
+// in the border colour.
+@mixin chamfer-outline($size) {
+  @include chamfer-plate($size);
+  background-image:
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 1px),
+      currentColor calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 1px),
+      currentColor calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  background-size: #{$size} #{$size};
+  background-position:
+    top left,
+    bottom right;
+  background-origin: border-box;
+  background-repeat: no-repeat;
+}
+
+// Buttons: 44px targets, `md` chamfer, one-line labels that may wrap.
+@mixin button-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--space-target);
+  padding: var(--space-2) var(--space-5);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+// The current primary action: the signal plate (`nav` type, uppercase).
+@mixin button-primary {
+  @include button-base;
+  @include chamfer-frame(
+    var(--chamfer-md),
+    var(--color-signal-edge),
+    var(--color-signal),
+    var(--border-width-frame)
+  );
+  color: var(--color-signal-ink);
+  @include role(nav);
+  text-transform: uppercase;
+}
+
+// Secondary: transparent on the surface it sits on ($surface), `line-strong`
+// hairline, `body` 600 in the CMS.
+@mixin button-secondary($surface: var(--color-surface)) {
+  @include button-base;
+  @include chamfer-frame(var(--chamfer-md), var(--color-line-strong), $surface);
+  color: var(--color-ink);
+  @include role(body);
+  font-weight: 600;
+}
+
+// A field's label: `body` 600.
+@mixin field-label {
+  @include role(body);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+// A field's hint: `body-sm` in ink-muted.
+@mixin field-hint {
+  @include role(body-sm);
+  color: var(--color-ink-muted);
+}
+
+// The frame around an input: surface-sunken, `line-strong` edge (`error`
+// when invalid), `md` chamfer, 44px minimum. The input inside is
+// transparent; its focus ring is never clipped.
+@mixin input-frame($edge: var(--color-line-strong)) {
+  @include chamfer-frame(var(--chamfer-md), $edge, var(--color-surface-sunken));
+  display: flex;
+  min-height: var(--space-target);
+}
+
+@mixin input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--space-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  @include role(body);
+}

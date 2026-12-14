@@ -361,7 +361,9 @@ describe("job conditions", () => {
   // Which scope verdicts each job may skip on a pull request.
   const SKIPS = {
     checks: [],
-    e2e: ["docs-only", "backend"],
+    // Backend runs too: the Chromium job runs the CMS specs on the API
+    // (story 8.1); its Firefox and WebKit jobs skip their steps.
+    e2e: ["docs-only"],
     integration: ["docs-only", "frontend"],
   };
 
@@ -547,18 +549,60 @@ describe("the e2e engine matrix", () => {
     }
   });
 
-  it("builds the CMS only where the CMS projects run (Chromium)", () => {
+  it("builds the CMS and the API's test server only where the CMS projects run (Chromium)", () => {
     for (const { engine, build } of entries) {
       expect(build).toContain('--filter "@portfolio/site..."');
       expect(build.includes('--filter "@portfolio/cms..."'), engine).toBe(
         engine === "chromium",
       );
+      expect(
+        build.includes("pnpm --filter @portfolio/api build:e2e"),
+        engine,
+      ).toBe(engine === "chromium");
     }
   });
 
-  it("runs the unchanged test command with no step-level skip", () => {
-    for (const step of job.steps) expect(step.if, step.name).toBeUndefined();
+  it("starts PostgreSQL 18 (the integration job's digest) for Chromium only (story 8.1)", () => {
+    const pg18 = ci.jobs.integration.strategy.matrix.include.find(
+      (entry) => entry.postgres === "18",
+    ).image;
+    expect(pg18).toMatch(/^postgres:18\.[0-9.]+@sha256:[0-9a-f]{64}$/);
+    for (const entry of entries) {
+      const chromium = entry.engine === "chromium";
+      // An empty image starts no service (GitHub's workflow syntax).
+      expect(entry["postgres-image"], entry.engine).toBe(chromium ? pg18 : "");
+      expect(entry["database-url"], entry.engine).toBe(
+        chromium ? "postgres://postgres@127.0.0.1:5432/postgres" : "",
+      );
+    }
+    expect(job.services.postgres.image).toBe("${{ matrix.postgres-image }}");
+    expect(job.services.postgres.ports).toEqual(["127.0.0.1:5432:5432"]);
+    expect(job.services.postgres.env).toEqual({
+      POSTGRES_HOST_AUTH_METHOD: "trust",
+    });
+    expect(job.env.TEST_DATABASE_ADMIN_URL).toBe("${{ matrix.database-url }}");
+  });
+
+  it("runs every step of each engine job, but only Chromium's on a backend pull request", () => {
+    const ALL = job.steps.map((step) => step.name);
     expect(job.steps.at(-1).run).toBe("pnpm test:e2e");
+    const run = (engine, ctx) =>
+      stepsRun("e2e", { ...ctx, matrix: { engine } });
+    for (const { engine } of entries) {
+      for (const ctx of [
+        jobContext({ output: "frontend" }),
+        jobContext({ output: "full" }),
+        jobContext({ output: undefined }),
+        ...UNEXPECTED.map((output) => jobContext({ output })),
+        jobContext({ result: "failure", output: "backend" }),
+        jobContext({ event: "push", output: "backend" }),
+      ]) {
+        expect(run(engine, ctx), engine).toEqual(ALL);
+      }
+      expect(run(engine, jobContext({ output: "backend" })), engine).toEqual(
+        engine === "chromium" ? ALL : [],
+      );
+    }
   });
 });
 

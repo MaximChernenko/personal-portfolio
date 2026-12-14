@@ -1,0 +1,132 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+.failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.alert {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width-indicator) solid var(--color-error);
+  font-weight: 600;
+}
+
+.retry {
+  @include cms.button-secondary;
+}
+
+// Mobile first: each row is a block of labelled pairs, title first; from
+// bp-medium a real table grid (DESIGN.md List table).
+.table {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: table;
+  }
+
+  tbody {
+    display: block;
+
+    @media (min-width: breakpoints.$bp-medium) {
+      display: table-row-group;
+    }
+  }
+}
+
+// Column headers: label-mono in ink-muted. Below bp-medium they are hidden
+// visually; each cell then shows its own label.
+.head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  th {
+    padding: var(--space-2) var(--space-4) var(--space-2) 0;
+    border-block-end: var(--border-width-hairline) solid var(--color-line);
+    color: var(--color-ink-muted);
+    @include cms.label-mono;
+    text-align: start;
+  }
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: table-row;
+    padding: 0;
+  }
+}
+
+.title,
+.cell {
+  display: block;
+  text-align: start;
+  vertical-align: middle;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: table-cell;
+    height: var(--space-14);
+    padding: var(--space-2) var(--space-4) var(--space-2) 0;
+    border-block-end: var(--border-width-hairline) solid var(--color-line);
+  }
+}
+
+.title {
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+// Stacked rows: every label sits above its value, so every Content State
+// chip and Last saved value lines up the same way at any length.
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: table-cell;
+  }
+}
+
+.cellLabel {
+  color: var(--color-ink-muted);
+  @include cms.label-mono;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: none;
+  }
+}
+
+.time {
+  @include cms.role(code-mono);
+  font-stretch: 87.5%;
+  color: var(--color-ink-muted);
+}
+
+.meta {
+  color: var(--color-ink-muted);
+}

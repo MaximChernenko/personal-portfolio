@@ -17,6 +17,10 @@
 !apps/cms/tsconfig.json
 !apps/cms/next.config.ts
 !apps/cms/app/
+!apps/cms/components/
+!apps/cms/lib/
+!apps/cms/styles/
+!apps/cms/instrumentation-client.ts
 !apps/cms/public/
 !apps/site/package.json
 !packages/contracts/

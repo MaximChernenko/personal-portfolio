@@ -6,6 +6,7 @@ export default defineConfig({
       "tooling/**/*.test.mjs",
       "{apps,packages}/*/src/**/*.test.{ts,tsx}",
       "apps/*/app/**/*.test.{ts,tsx}",
+      "apps/cms/lib/**/*.test.{ts,tsx}",
     ],
     // Real-PostgreSQL tests run in `pnpm test:integration` only.
     exclude: [

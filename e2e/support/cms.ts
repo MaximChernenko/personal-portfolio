@@ -1,0 +1,137 @@
+// CMS browser-test helpers (story 8.1). The CMS runs on the API's test
+// server (apps/api/src/testing/e2e-server.ts, started by
+// playwright.config.ts) on real PostgreSQL, with production's rate limiter,
+// lockout and TOTP replay claims. Nothing here intercepts the browser's
+// requests; the only interception in the CMS specs is one aborted request
+// for the network-error case.
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { captureCsp } from "./csp";
+
+/** The servers' origins (playwright.config.ts): seeded, and empty. */
+export const CMS_URL = "http://localhost:3101";
+export const CMS_EMPTY_URL = "http://localhost:3102";
+
+/**
+ * The Owner the test server enrols: apps/api/src/testing/owner-fixture.ts
+ * (OWNER_EMAIL, OWNER_PASSWORD). A mismatch fails every sign-in.
+ */
+export const OWNER = {
+  email: "owner@example.org",
+  password: "correct horse battery staple",
+} as const;
+
+/** The shared signed-in browser state (e2e/cms/auth.setup.ts; gitignored). */
+export const OWNER_STATE = "e2e/.auth/cms-owner.json";
+
+/** The seeded server's Projects, one per Content State, as the list shows them. */
+export const SEEDED_ROWS = [
+  { title: "Untitled project", state: "Draft" },
+  { title: "Sample published project", state: "Published" },
+  {
+    title: "Sample project with pending changes",
+    state: "Published with Pending Changes",
+  },
+  { title: "Sample unpublished project", state: "Unpublished" },
+] as const;
+
+let clients = 0;
+
+/**
+ * A client address of this test's own (one trusted proxy hop: the API keys
+ * its rate limiter on it), unique per worker and call.
+ */
+export function clientAddress(workerIndex: number): string {
+  clients += 1;
+  return `10.${(workerIndex % 200) + 1}.${Math.floor(clients / 250) % 250}.${(clients % 250) + 1}`;
+}
+
+/** Gives the page's requests a limiter key of their own. */
+export async function useOwnClient(
+  page: Page,
+  workerIndex: number,
+): Promise<string> {
+  const address = clientAddress(workerIndex);
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address });
+  return address;
+}
+
+/** A code from a server's `/__test/e2e/` probe; each is handed out once. */
+async function probe(
+  request: APIRequestContext,
+  baseURL: string,
+  kind: "totp-code" | "backup-code",
+): Promise<string> {
+  const response = await request.post(`${baseURL}/__test/e2e/${kind}`);
+  expect(response.status(), `${kind} probe`).toBe(200);
+  return ((await response.json()) as { code: string }).code;
+}
+
+export const totpCode = (request: APIRequestContext, baseURL: string) =>
+  probe(request, baseURL, "totp-code");
+export const backupCode = (request: APIRequestContext, baseURL: string) =>
+  probe(request, baseURL, "backup-code");
+
+/** The sign-in gate's first step, filled and submitted. */
+export async function submitPassword(
+  page: Page,
+  password: string = OWNER.password,
+): Promise<void> {
+  await page.getByLabel("Email").fill(OWNER.email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+/** Password, then a backup code from the probe: a full sign-in. */
+export async function signInWithBackupCode(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string,
+): Promise<void> {
+  await submitPassword(page);
+  await page.getByRole("button", { name: "Use a backup code" }).click();
+  await page.getByLabel("Backup code").fill(await backupCode(request, baseURL));
+  await page.getByRole("button", { name: "Verify code" }).click();
+}
+
+/**
+ * The page's own alert: inside `main` (Next.js's route announcer, outside
+ * it, is an alert too).
+ */
+export const pageAlert = (page: Page) =>
+  page.getByRole("main").getByRole("alert");
+
+/** The sign-in gate is showing at the current URL. */
+export async function expectGate(page: Page): Promise<void> {
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sign in" }),
+  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "CMS" })).toHaveCount(0);
+}
+
+/**
+ * Records CSP violations and page errors from the first navigation on, and
+ * checks the CMS HTML responses carry the hash policy.
+ */
+export async function watchPage(page: Page) {
+  const csp = await captureCsp(page);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  const policies: string[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "document") {
+      policies.push(response.headers()["content-security-policy"] ?? "");
+    }
+  });
+  return {
+    /** No violation, no page error, and every document under the policy. */
+    async expectClean(): Promise<void> {
+      expect(await csp.violations(), "CSP violations").toEqual([]);
+      expect(pageErrors, "uncaught page errors").toEqual([]);
+      expect(policies.length, "documents loaded").toBeGreaterThan(0);
+      for (const policy of policies) {
+        expect(policy).toMatch(/^default-src 'self'; script-src 'self'/);
+        expect(policy).not.toContain("unsafe-inline");
+      }
+    },
+  };
+}

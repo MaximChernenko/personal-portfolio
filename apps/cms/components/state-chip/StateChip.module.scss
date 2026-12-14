@@ -1,0 +1,31 @@
+@use "../../styles/cms";
+
+// 24px (minimum) `sm` chip, label-mono 600, a 1px outline in its text colour.
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-6);
+  padding: var(--space-0_5) var(--space-2);
+  border: var(--border-width-hairline) solid currentColor;
+  @include cms.label-mono;
+  @include cms.chamfer-outline(var(--chamfer-sm));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.draft {
+  color: var(--color-ink-muted);
+}
+
+.published {
+  color: var(--color-data);
+}
+
+.pending {
+  color: var(--color-signal-text);
+}
+
+.unpublished {
+  color: var(--color-ink-muted);
+  border-style: dashed;
+}

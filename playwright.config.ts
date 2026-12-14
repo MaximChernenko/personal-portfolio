@@ -10,7 +10,8 @@
 // `@cross-engine` (CROSS_ENGINE in e2e/site/pages.ts): the whole SP-7 suite,
 // the hostile-text DOM check, and the engine-sensitive, security and axe
 // checks on the representative pages. The CMS screens run on Chromium (one
-// engine plus axe) until a critical CMS flow exists.
+// engine plus axe); its real-API suite stays Chromium-only (story 8.1, Owner
+// Decision D3).
 //
 // Engine jobs (CI performance initiative, 2026-12-02): CI runs one job per
 // engine with E2E_ENGINE=chromium, firefox or webkit, which keeps only the
@@ -24,18 +25,28 @@
 // (slash 301, nearest-locale 404). That is LOCAL emulation, never host
 // verification (4.4, 9.17, 9.13).
 //
-// The CMS is a static export (story 4.1) that the API serves in deployment;
-// here e2e/support/static-dir.mjs serves apps/cms/out directly, so the
-// browser tests never start the API or need its database.
+// The CMS (story 8.1) is served as in deployment: the API serves the built
+// export (apps/cms/out) with its CSP, on real PostgreSQL. Two test servers
+// (apps/api/src/testing/e2e-server.ts, compiled by `pnpm --filter
+// @portfolio/api build:e2e` and run with the `e2e` import condition) each
+// create, migrate, seed and on SIGTERM drop their own `pf_test_*` database
+// on TEST_DATABASE_ADMIN_URL: `cms` with one Project per Content State,
+// `cms-empty` with none. Each origin is its own AUTH_ORIGIN; production's
+// rate limiter, lockout and TOTP replay claims are on, behind one trusted
+// proxy hop, so each test picks its own limiter key with X-Forwarded-For.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const CI = Boolean(process.env.CI);
 const SITE_URL = "http://127.0.0.1:3100";
-const CMS_URL = "http://127.0.0.1:3101";
+// `localhost`, not 127.0.0.1: each is the server's AUTH_ORIGIN exactly, which
+// the CSRF guard and Better Auth compare with the browser's `Origin`.
+const CMS_URL = "http://localhost:3101";
+const CMS_EMPTY_URL = "http://localhost:3102";
 const SITE_OUT = "apps/site/out";
 const CMS_OUT = "apps/cms/out";
+const E2E_SERVER = "apps/api/e2e-dist/testing/e2e-server.js";
 // Gitignored: the option-B copy the static host serves.
 const SITE_HOST_DIR = "e2e/.static-host/site";
 
@@ -71,9 +82,18 @@ const ALL_PROJECTS = [
     grep: engine.grep,
     use: { ...engine.device, baseURL: SITE_URL },
   })),
+  // Signs in once with a backup code and saves the shared browser state
+  // (e2e/cms/auth.setup.ts); cms-chromium depends on it.
+  {
+    name: "cms-chromium-setup",
+    testDir: "e2e/cms",
+    testMatch: "auth.setup.ts",
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
+  },
   {
     name: "cms-chromium",
     testDir: "e2e/cms",
+    dependencies: ["cms-chromium-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
   },
   {
@@ -114,10 +134,40 @@ if (PROJECTS.length === 0) {
   throw new Error(`E2E_ENGINE=${SELECTED_ENGINE} selects no project.`);
 }
 const SERVES_CMS = PROJECTS.some((project) => project.testDir === "e2e/cms");
-// As for the site: a missing CMS export fails here, not as a timeout.
-if (SERVES_CMS && !existsSync(path.join(__dirname, CMS_OUT, "index.html"))) {
-  throw new Error(`${CMS_OUT}/index.html not found: run \`pnpm build\` first.`);
+// As for the site: a missing CMS export, test server build or database fails
+// here, with the fix named, not as a timeout.
+if (SERVES_CMS) {
+  if (!existsSync(path.join(__dirname, CMS_OUT, "index.html"))) {
+    throw new Error(
+      `${CMS_OUT}/index.html not found: run \`pnpm build\` first.`,
+    );
+  }
+  if (!existsSync(path.join(__dirname, E2E_SERVER))) {
+    throw new Error(
+      `${E2E_SERVER} not found: run \`pnpm --filter @portfolio/api build:e2e\` first.`,
+    );
+  }
+  if (!process.env.TEST_DATABASE_ADMIN_URL) {
+    throw new Error(
+      'The CMS projects need TEST_DATABASE_ADMIN_URL: a throwaway loopback PostgreSQL (README, "Integration tests").',
+    );
+  }
 }
+
+/** One CMS test server: the API on its own database, serving the export. */
+const cmsServer = (name: string, url: string, seed: "all" | "empty") => {
+  const { port } = new URL(url);
+  return {
+    name,
+    command: `node --conditions=e2e ${E2E_SERVER} --port ${port} --origin ${url} --cms ${CMS_OUT} --seed ${seed}`,
+    port: Number(port),
+    reuseExistingServer: false,
+    // Migrating and enrolling take a few seconds on a cold runner.
+    timeout: 60_000,
+    // SIGTERM lets the server drop its database before it exits.
+    gracefulShutdown: { signal: "SIGTERM" as const, timeout: 15_000 },
+  };
+};
 
 export default defineConfig({
   testDir: "e2e",
@@ -140,9 +190,9 @@ export default defineConfig({
   projects: PROJECTS,
   // Every run starts its own servers. `port` (not `url`) makes Playwright
   // refuse any listener on the port, HTTP or not, and name the port, instead
-  // of testing whatever else is listening there. The CMS server starts only
+  // of testing whatever else is listening there. The CMS servers start only
   // when a CMS project is selected, so the Firefox and WebKit jobs need no
-  // CMS build.
+  // CMS build, API build or PostgreSQL.
   webServer: [
     {
       name: "site",
@@ -153,12 +203,8 @@ export default defineConfig({
     },
     ...(SERVES_CMS
       ? [
-          {
-            name: "cms",
-            command: `node e2e/support/static-dir.mjs --dir ${CMS_OUT} --port 3101`,
-            port: 3101,
-            reuseExistingServer: false,
-          },
+          cmsServer("cms", CMS_URL, "all"),
+          cmsServer("cms-empty", CMS_EMPTY_URL, "empty"),
         ]
       : []),
   ],

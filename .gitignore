@@ -17,6 +17,8 @@ _bmad/render/
 # Dependencies and build output
 node_modules/
 dist/
+# The API's test-only build for the browser tests' server (story 8.1)
+apps/api/e2e-dist/
 *.tsbuildinfo
 
 # Playwright output (never committed or uploaded)
@@ -24,4 +26,6 @@ test-results/
 playwright-report/
 # The site specs' option-B copy of the export (e2e/support/static-host.mjs)
 e2e/.static-host/
+# The CMS specs' signed-in browser state (e2e/cms/auth.setup.ts)
+e2e/.auth/
 
