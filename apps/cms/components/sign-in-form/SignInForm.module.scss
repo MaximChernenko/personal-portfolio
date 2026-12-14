@@ -1,0 +1,169 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The sign-in gate: one raised plate on the ground, its fields and actions
+// stacked (DESIGN.md CMS register: Field, Button, `md` chamfer).
+//
+// Mobile keeps the plate at the top. From bp-medium the free height is
+// shared 2:3 above and below it, so it sits a little above the centre; with
+// no free height (a short window, zoom, an on-screen keyboard) the spacers
+// collapse and the plate flows from the top padding, never clipped.
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-8) var(--space-gutter-mobile);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-block: var(--space-12);
+
+    &::before,
+    &::after {
+      content: "";
+    }
+
+    &::before {
+      flex: 2 1 0;
+    }
+
+    &::after {
+      flex: 3 1 0;
+    }
+  }
+}
+
+.panel {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-frame),
+    var(--color-surface-raised),
+    var(--border-width-frame)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 28rem;
+  padding: var(--space-6) var(--space-4);
+
+  @media (min-width: breakpoints.$bp-small) {
+    padding: var(--space-8) var(--space-6);
+  }
+}
+
+.product {
+  @include cms.label-mono;
+  color: var(--color-ink-muted);
+}
+
+.heading {
+  @include cms.page-heading;
+}
+
+.alert {
+  @include cms.role(body);
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width-indicator) solid var(--color-error);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.account {
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.email {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+}
+
+.label {
+  @include cms.field-label;
+}
+
+.hint {
+  @include cms.field-hint;
+}
+
+.control {
+  @include cms.input-frame;
+}
+
+// The frame's edge (::before) turns `error`; the text says why.
+.invalid::before {
+  background: var(--color-error);
+}
+
+.input {
+  @include cms.input;
+}
+
+.mono {
+  font-family: var(--type-code-mono-font-family);
+  font-stretch: 87.5%;
+  letter-spacing: 0.08em;
+}
+
+.fieldError {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+// The actions: full-width and stacked below bp-medium (one thumb-sized
+// column), one wrapping row from it. Start again sits under them.
+.actionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.primary {
+  @include cms.button-primary;
+}
+
+.secondary {
+  @include cms.button-secondary(var(--color-surface-raised));
+}
+
+// Tertiary: an underlined text button in ink-muted, no frame, still a 44px
+// target; ink on hover (M0).
+.tertiary {
+  @include cms.button-base;
+  align-self: flex-start;
+  padding-inline: 0;
+  color: var(--color-ink-muted);
+  @include cms.role(body);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 0.25em;
+
+  &:hover {
+    color: var(--color-ink);
+  }
+}

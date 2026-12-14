@@ -1,0 +1,117 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// Mobile first: a top bar with the two nav items above the page; from
+// bp-medium a left nav column beside it (DESIGN.md CMS nav).
+.shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+}
+
+.nav {
+  background-color: var(--color-surface-chrome);
+  border-block-end: var(--border-width-hairline) solid var(--color-line-strong);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-block: var(--space-5);
+    border-block-end: 0;
+    border-inline-end: var(--border-width-hairline) solid
+      var(--color-line-strong);
+  }
+}
+
+// The top bar holds only the two items; the product label joins at bp-medium.
+.product {
+  display: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: block;
+    padding-inline: var(--space-5);
+    @include cms.label-mono;
+    color: var(--color-ink-muted);
+  }
+}
+
+.items {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex-direction: column;
+  }
+}
+
+.signOut {
+  margin-inline-start: auto;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-inline-start: 0;
+  }
+}
+
+// One nav row: `body` 600, 44px; the current item carries a 3px `ink` bar,
+// a `surface-raised` fill and the weight (signal stays for the primary).
+.item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--space-target);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-block-end: var(--border-width-indicator) solid transparent;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  @include cms.role(body);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline: var(--space-5);
+    border-block-end: 0;
+    border-inline-start: var(--border-width-indicator) solid transparent;
+  }
+
+  &[aria-current="page"] {
+    border-color: var(--color-ink);
+    background-color: var(--color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-6) var(--space-gutter-mobile) var(--space-12);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding: var(--space-8) var(--space-gutter-desktop) var(--space-16);
+  }
+}
+
+.heading {
+  @include cms.page-heading;
+}
+
+.alert {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width-indicator) solid var(--color-error);
+  font-weight: 600;
+}

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -445,37 +446,47 @@ describe("dependency tripwires", () => {
       encoding: "utf8",
     })
       .split("\0")
-      .filter(Boolean);
+      .filter(Boolean)
+      // A tracked file deleted in the working tree (an uncommitted change).
+      .filter((file) => existsSync(path.join(root, file)));
   const read = (file) => readFileSync(path.join(root, file), "utf8");
 
-  it("keeps the browser tests off the API and PostgreSQL (backend skips them)", () => {
-    const files = [
-      "playwright.config.ts",
-      ...tracked("e2e").filter((file) => /\.(c|m)?[jt]sx?$/.test(file)),
-    ];
-    expect(files.length).toBeGreaterThan(5);
-    const api = /apps\/api|@portfolio\/api|postgres|DATABASE_|\bpg\b|kysely/i;
-    for (const file of files) {
-      expect(
-        read(file),
-        `${file}: map apps/api to the browser jobs first`,
-      ).not.toMatch(api);
-    }
-    // The e2e job itself (services, steps) and the root test:e2e script.
+  it("runs the CMS browser tests for backend changes: they start the API on PostgreSQL (story 8.1)", () => {
+    // The CMS specs start apps/api's test server (e2e-server.ts) on a real
+    // PostgreSQL, so a backend-only change must still run them: the e2e job
+    // skips only docs-only, its Chromium job gets the database, and only the
+    // Firefox and WebKit jobs skip their steps on a backend pull request
+    // (tooling/ci-workflow-wiring.test.mjs evaluates those conditions).
+    const config = read("playwright.config.ts");
+    expect(config).toContain("apps/api/e2e-dist/testing/e2e-server.js");
+    expect(config).toContain("TEST_DATABASE_ADMIN_URL");
+    expect(areaOf("apps/api/src/testing/e2e-server.ts")).toBe("backend");
     const ci = read(".github/workflows/ci.yml");
-    // Its lines up to the next job, without comments (the integration job's
-    // header comment precedes it).
     const job = ci
       .slice(ci.indexOf("\n  e2e:\n"), ci.indexOf("\n  integration:\n"))
       .split("\n")
       .filter((line) => !/^\s*#/.test(line))
       .join("\n");
     expect(job).toContain("pnpm test:e2e");
-    expect(job, "the e2e job").not.toMatch(
-      /services:|postgres|DATABASE_|apps\/api|@portfolio\/api/i,
+    expect(job).toContain("pnpm --filter @portfolio/api build:e2e");
+    expect(job).toContain("needs.scope.outputs.scope == 'docs-only'");
+    expect(job, "the e2e job never skips on a backend verdict").not.toMatch(
+      /needs\.scope\.outputs\.scope == 'backend'\)\) }}/,
     );
+    // The site specs stay off the API and PostgreSQL: only the CMS specs and
+    // their helper reach it.
+    const siteFiles = tracked("e2e/site").filter((file) =>
+      /\.(c|m)?[jt]sx?$/.test(file),
+    );
+    expect(siteFiles.length).toBeGreaterThan(5);
+    const api = /apps\/api|@portfolio\/api|postgres|DATABASE_|\bpg\b|kysely/i;
+    for (const file of siteFiles) {
+      expect(read(file), file).not.toMatch(api);
+    }
     const scripts = JSON.parse(read("package.json")).scripts;
-    expect(scripts["test:e2e"]).toBe("playwright test");
+    expect(scripts["test:e2e"]).toBe(
+      "pnpm --filter @portfolio/api build:e2e && playwright test",
+    );
   });
 
   it("keeps each test suite in the area that runs it", () => {

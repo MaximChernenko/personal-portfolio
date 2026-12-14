@@ -6,7 +6,7 @@ import type { InjectOptions } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { buildTestApp } from "#api/testing/test-app.js";
-import { SECURITY_HEADERS } from "./security-headers.js";
+import { contentSecurityPolicy, SECURITY_HEADERS } from "./security-headers.js";
 
 let database: Database;
 let app: Awaited<ReturnType<typeof buildTestApp>>;
@@ -60,6 +60,30 @@ it("sets HSTS, noindex and frame-ancestors 'none' exactly", () => {
   );
   expect(SECURITY_HEADERS["x-robots-tag"]).toBe("noindex, nofollow");
   expect(SECURITY_HEADERS["content-security-policy"]).toBe(
-    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   );
+});
+
+describe("contentSecurityPolicy (story 8.1)", () => {
+  const HASH = `sha256-${"A".repeat(43)}=`;
+
+  it("adds each hash to script-src only, never 'unsafe-inline'", () => {
+    const policy = contentSecurityPolicy([HASH, HASH.replace("A", "B")]);
+    expect(policy).toBe(
+      `default-src 'self'; script-src 'self' '${HASH}' '${HASH.replace("A", "B")}'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+    );
+    expect(policy).not.toContain("unsafe");
+  });
+
+  it.each([
+    "sha256-short=",
+    `sha384-${"A".repeat(43)}=`,
+    `${HASH}'; script-src *`,
+    `${HASH} 'unsafe-inline'`,
+    "'unsafe-inline'",
+  ])("refuses a value that is not a SHA-256 hash source: %s", (value) => {
+    expect(() => contentSecurityPolicy([value])).toThrow(
+      "not a SHA-256 CSP hash source",
+    );
+  });
 });

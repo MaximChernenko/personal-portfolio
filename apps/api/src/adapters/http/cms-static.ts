@@ -10,6 +10,12 @@
 // set, a dotfile, a symlink or any other non-regular entry, an extension
 // outside the closed content-type map, anything under `api/` (the API's own
 // prefix), a missing root `index.html`, and more than MAX_TOTAL_BYTES in all.
+//
+// Story 8.1: each HTML file's inline scripts are hashed at load (SHA-256, as
+// tooling/site-release/csp.mjs does for the public site) and its route
+// declares them as `config.scriptHashes`; security-headers.ts puts them in
+// that response's CSP. Nothing else is rewritten in the file.
+import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { FastifyPluginAsync } from "fastify";
@@ -55,6 +61,37 @@ export interface CmsFile {
   readonly body: Buffer;
   readonly contentType: string;
   readonly cacheControl: string;
+  /**
+   * The CSP hash sources of the file's inline scripts, in document order
+   * without duplicates; empty for anything but HTML.
+   */
+  readonly scriptHashes: readonly string[];
+}
+
+const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
+
+/**
+ * The text of every inline script a CSP must allow in `html`: no `src`, not
+ * JSON data. Ported from tooling/site-release/csp.mjs (`inlineScripts`).
+ */
+export function inlineScripts(html: string): string[] {
+  const scripts: string[] = [];
+  for (const [, attributes, text] of html.matchAll(SCRIPT)) {
+    if (/\bsrc=/.test(attributes)) continue;
+    if (/\btype="application\/(ld\+)?json"/.test(attributes)) continue;
+    scripts.push(text);
+  }
+  return scripts;
+}
+
+/** The `sha256-…` CSP source of a script's text (UTF-8). */
+export function scriptHash(text: string): string {
+  return `sha256-${createHash("sha256").update(text, "utf8").digest("base64")}`;
+}
+
+/** The distinct hash sources of `html`'s inline scripts, in order. */
+export function inlineScriptHashes(html: string): string[] {
+  return [...new Set(inlineScripts(html).map(scriptHash))];
 }
 
 /** The URL a file at `relative` (POSIX separators) is served at. */
@@ -125,16 +162,27 @@ export async function loadCmsExport(dir: string): Promise<readonly CmsFile[]> {
       body,
       contentType,
       cacheControl: url.startsWith(IMMUTABLE_PREFIX) ? IMMUTABLE : REVALIDATE,
+      scriptHashes:
+        path.posix.extname(name) === ".html"
+          ? inlineScriptHashes(body.toString("utf8"))
+          : [],
     });
   }
   return files;
 }
 
-/** One public GET route (and its HEAD twin) per loaded file. */
+/**
+ * One public GET route (and its HEAD twin) per loaded file, declaring the
+ * file's inline-script hashes for its CSP.
+ */
 export function cmsStaticRoutes(files: readonly CmsFile[]): FastifyPluginAsync {
   return async (app) => {
     for (const file of files) {
-      app.get(file.url, { config: { policy: "public" } }, (_request, reply) =>
+      const config = {
+        policy: "public",
+        scriptHashes: file.scriptHashes,
+      } as const;
+      app.get(file.url, { config }, (_request, reply) =>
         reply
           .header("cache-control", file.cacheControl)
           .type(file.contentType)

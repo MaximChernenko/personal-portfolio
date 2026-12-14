@@ -4,8 +4,11 @@
 // second, and, for a narrowed scope, the changed paths as JSON strings:
 //
 // - `docs-only`: only allowlisted Markdown. Format and the always-on jobs run.
-// - `backend`: `apps/api/` (plus docs). No browser jobs, no site build checks.
-// - `frontend`: the site, CMS, public UI and e2e. No PostgreSQL integration.
+// - `backend`: `apps/api/` (plus docs). No site build checks, no Firefox or
+//   WebKit browser jobs; the Chromium browser job still runs, because the CMS
+//   specs run the built CMS on the API's test server (story 8.1).
+// - `frontend`: the site, CMS, public UI and e2e. No PostgreSQL integration
+//   suite (the CMS specs bring their own PostgreSQL in the Chromium job).
 // - `full`: everything else, or both backend and frontend paths.
 //
 // It fails closed: no merge commit, a git error, an empty diff, an unknown

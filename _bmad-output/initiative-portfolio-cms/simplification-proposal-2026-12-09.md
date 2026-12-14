@@ -6,6 +6,15 @@ Progress (2026-12-10): **M1 Staging usable reached.** 4.1 is done (PR #47, d3e51
 
 Progress (2026-12-11): **M2 half done.** 7.1 is done (PR #50, ccc5c47; `main` CI 48864766940 green: 0007 applied, API deployed with the auth configuration, `deploy-site` and smoke passed); the Owner signed in on staging with password and a real authenticator app (`docs/staging-checklist.md`, "Owner auth configuration"). The rest of the M2 exit (CLI rotation exercised on staging, cookie, CSRF, throttling and logging checks on the real origin) is 7.4. Next on the critical path: 7.4.
 
+Progress (2026-12-13): **M2 Secure Owner auth reached.** 7.4 is done (PR #51, a21271d; `main` CI 49141081548 green, with 0008 applied, the API deployed, and `deploy-site` and smoke passed), so the Owner Authentication epic is complete. Staging checks on the real origin passed (`docs/staging-checklist.md`, "Auth on the real origin" and "Proxy trust and client IP"):
+- cookie attributes;
+- CSRF 403s;
+- throttling keyed on the trusted client IP;
+- a backup-code sign-in;
+- TOTP re-enrolment and backup-code rotation through the CLI.
+
+8.1 carries the `CSRF_HEADER` handoff on its ticket entry. Next on the critical path: M3, starting with 8.1. 11.7 is also ready and must be done before any real content is entered.
+
 ## Owner approval (2026-12-09)
 
 All five decisions (D1–D5), the S5 changes, the story dispositions, the roadmap and the documentation rules are approved, with these clarifications. Where each now lives:

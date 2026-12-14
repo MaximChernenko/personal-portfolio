@@ -38,6 +38,7 @@ after = [1, "5.3"]
 hitl = false
 risk = "high"
 refine = false
+notes = ["Focus management (from 8.1 review, Owner 2026-12-14): the session context's `justSignedIn` flag (apps/cms/lib/session.tsx) is never cleared, and `PageHeading` (apps/cms/components/cms-shell/CmsShell.tsx) focuses its H1 on every mount while it is true. Before the editor adds pages, clear the flag once the first page after sign-in has taken focus, so a later client navigation never repeats the post-sign-in focus jump, and decide CMS route-change focus explicitly (EXPERIENCE.md states focus moves to the new H1 on client-side route changes for public pages); cover it with a Playwright check that a second navigation after sign-in does not re-run the sign-in focus."]
 
 [[entry]]
 id = 4

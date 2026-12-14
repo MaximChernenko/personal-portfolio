@@ -13,14 +13,19 @@ import {
   type CmsFixture,
 } from "#api/testing/cms-fixture.js";
 import { buildApp } from "./app.js";
+import { createHash } from "node:crypto";
 import {
   CmsStaticError,
   cmsStaticRoutes,
+  inlineScriptHashes,
+  inlineScripts,
   loadCmsExport,
   MAX_TOTAL_BYTES,
+  scriptHash,
   urlOf,
 } from "./cms-static.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
+import { contentSecurityPolicy } from "./security-headers.js";
 
 const fixtures: CmsFixture[] = [];
 const apps: FastifyInstance[] = [];
@@ -113,6 +118,67 @@ describe("serving", () => {
     writeFileSync(path.join(dir, "new.html"), "new");
     expect((await app.inject("/")).body).toBe(CMS_FIXTURE_FILES["index.html"]);
     expect((await app.inject("/new.html")).statusCode).toBe(404);
+  });
+});
+
+describe("inline-script hashes (story 8.1)", () => {
+  const PAGE =
+    '<!doctype html><html><head><meta charSet="utf-8"/>' +
+    '<script src="/_next/static/chunks/a.js" async=""></script>' +
+    "<script>self.__next_f=self.__next_f||[]</script>" +
+    '<script type="application/ld+json">{"a":1}</script>' +
+    '<script type="application/json">{"b":2}</script>' +
+    '</head><body><script>self.__next_f.push([1,"ü"])</script>' +
+    "<script>self.__next_f=self.__next_f||[]</script></body></html>";
+
+  it("finds inline scripts only: no src, no JSON data", () => {
+    expect(inlineScripts(PAGE)).toEqual([
+      "self.__next_f=self.__next_f||[]",
+      'self.__next_f.push([1,"ü"])',
+      "self.__next_f=self.__next_f||[]",
+    ]);
+  });
+
+  it("hashes each script's UTF-8 text once, in document order", () => {
+    const expected = (text: string) =>
+      `sha256-${createHash("sha256").update(Buffer.from(text, "utf8")).digest("base64")}`;
+    expect(scriptHash("x")).toBe(expected("x"));
+    expect(inlineScriptHashes(PAGE)).toEqual([
+      expected("self.__next_f=self.__next_f||[]"),
+      expected('self.__next_f.push([1,"ü"])'),
+    ]);
+    expect(inlineScriptHashes("<p>no scripts</p>")).toEqual([]);
+  });
+
+  it("serves each HTML file with its own hashes in the CSP, everything else with none", async () => {
+    const other = "<!doctype html><script>other()</script>";
+    const app = await serve(
+      fixture({
+        ...CMS_FIXTURE_FILES,
+        "index.html": PAGE,
+        "projects/index.html": other,
+      }),
+    );
+    const csp = async (url: string, method: "GET" | "HEAD" = "GET") =>
+      (await app.inject({ method, url })).headers["content-security-policy"];
+    expect(await csp("/")).toBe(
+      contentSecurityPolicy(inlineScriptHashes(PAGE)),
+    );
+    expect(await csp("/", "HEAD")).toBe(
+      contentSecurityPolicy(inlineScriptHashes(PAGE)),
+    );
+    expect(await csp("/projects/")).toBe(
+      contentSecurityPolicy([scriptHash("other()")]),
+    );
+    for (const url of [
+      "/index.txt",
+      "/_next/static/chunks/app-0a1b.js",
+      "/nope",
+    ]) {
+      expect(await csp(url), url).toBe(contentSecurityPolicy());
+    }
+    // The file itself is served unchanged.
+    expect((await app.inject("/")).body).toBe(PAGE);
   });
 });
 

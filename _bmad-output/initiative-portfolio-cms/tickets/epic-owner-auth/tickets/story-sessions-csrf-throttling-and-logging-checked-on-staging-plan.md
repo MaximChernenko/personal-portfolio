@@ -3,7 +3,7 @@ title: 'Sessions, CSRF, throttling and logging, checked on staging'
 type: 'feature'
 ticket: '4'
 created: '2026-12-11'
-status: 'built'
+status: 'done'
 baseline_revision: 'ccc5c47e58fdd4f5b66df89ea0ef09928a9e1a84'
 route: 'full'
 route_source: 'auto'
@@ -182,3 +182,38 @@ Routine choices made during implementation (no Owner decision reopened):
 | 4 | `route-policies.test.ts` `PRODUCTION_READS` comment omits get-session's rate-limit bookkeeping writes | low | patch | Confirmed: with the limiter on, every HTTP get-session writes `rateLimit`. A comment correction only. |
 | 5 | `auth-sessions.integration.test.ts`: at +12 h + 1 s, get-session deletes the expired row before the owner route is called, so the owner-route 401 does not prove that the owner check enforces expiry | medium | patch | Confirmed at lines 160–164. Fix: call the owner route first at +12 h + 1 s, and assert that the row still exists before that call. |
 | 6 | `auth-routes.ts`: a throttled sign-in still reads the credential marker before the limiter (inside `auth.handler`) refuses it | low | rejected | Real but by design: 7.1's mount reads the marker first, and the plan places the limiter in the framework. It costs one indexed read per request, with no user harm; moving it would add complexity. |
+
+## Merge and staging verification (2026-12-13)
+
+Merged as a21271d (PR #51: 93e7f01 the 7.1 closure, a8156ee the story, 9609e98 the 8.1 CSRF handoff note), pinned to the approved head. All 16 jobs of `main` run 49141081548 passed:
+- Staging migrate applied `0008_rate_limit.sql` (1 migration).
+- Staging deploy put revision `portfolio-api-staging-00006-l48` on 100 % of traffic (`API_COMMIT_SHA` a21271d, `TRUST_PROXY_HOPS=1`).
+- Deploy site and Staging smoke passed.
+
+The merged branch is deleted locally and on the remote.
+
+Staging checks 1–6 all passed on the real origin. The evidence is in `docs/staging-checklist.md` ("Auth on the real origin" and "Proxy trust and client IP"):
+1. Cookie attributes as specified.
+2. The CSRF negatives returned 403 on sign-in and on `POST /api/projects`.
+3. The 4th spoofed sign-in returned 429 with `Retry-After`, and the bucket holds the Owner's public address (checked by hash in the Neon SQL Editor).
+4. A backup-code sign-in succeeded.
+5. TOTP re-enrolment: the new entry signs in, a code from the old entry is refused, and the old entry is deleted.
+6. Backup-code rotation: a code from the replaced set is refused, the new set is stored offline, and the final sign-in succeeded.
+
+## Closure (2026-12-13)
+
+`done`, confirmed by the Owner on 2026-12-13. Merged as a21271d (PR #51), pinned to the approved head 9609e98. All 16 jobs of `main` run 49141081548 passed, and staging checks 1–6 passed on the real origin (above). Every acceptance criterion is met.
+
+Owner Decisions 1–4 stand as recorded above:
+1. one CSRF guard on every state-changing auth and application endpoint;
+2. CLI events on local stderr only;
+3. TOTP re-enrolment, then backup-code rotation, both done on staging;
+4. the framework's native lazy `rateLimit` pruning, with no job.
+
+So do the accepted residuals:
+- pruning waits for a key that comes back after its window;
+- a throttled sign-in still reads the credential marker before the limiter refuses it;
+- Better Auth's own origin check is reachable only by a direct call, as a second layer behind the guard;
+- the 7.1 residuals, unchanged.
+
+Handoff to 8.1, recorded on its ticket entry: the CMS client imports `CSRF_HEADER` from `@portfolio/contracts` and sends it, with the exact `Origin`, on every state-changing request. With 7.1 and 7.4 done, the Owner Authentication epic and milestone M2 are complete.

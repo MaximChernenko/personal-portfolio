@@ -1,0 +1,139 @@
+// The signed-in shell and the Project list (story 8.1), on the seeded
+// server with the shared session (auth.setup.ts): the four Content States,
+// the state explainer, `/` → `/projects/`, a reload, the stacked rows below
+// 720px, axe and no CSP violation.
+import { expect, test } from "@playwright/test";
+import { expectNoBlockingViolations } from "@e2e/support/axe";
+import {
+  OWNER_STATE,
+  pageAlert,
+  SEEDED_ROWS,
+  useOwnClient,
+  watchPage,
+} from "@e2e/support/cms";
+import { reflowProblems } from "@e2e/support/reflow";
+
+test.use({ storageState: OWNER_STATE });
+
+test.beforeEach(async ({ page }, testInfo) => {
+  await useOwnClient(page, testInfo.workerIndex);
+});
+
+const EXPLANATIONS = [
+  ["Draft", "Never published. Only you can see it."],
+  ["Published", "Your saved version is the published version."],
+  [
+    "Published with Pending Changes",
+    "Published, but your saved edits are not published yet.",
+  ],
+  [
+    "Unpublished",
+    "Withdrawn from the public site; once removal is verified its pages show not-found. Kept so you can publish again.",
+  ],
+] as const;
+
+test("lists each seeded Project with its Content State", async ({ page }) => {
+  const watch = await watchPage(page);
+  await page.goto("/projects/");
+  await expect(page).toHaveTitle("Projects – Portfolio CMS");
+  const nav = page.getByRole("navigation", { name: "CMS" });
+  await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+
+  const rows = page.getByRole("row");
+  await expect(rows).toHaveCount(SEEDED_ROWS.length + 1);
+  for (const { title, state } of SEEDED_ROWS) {
+    const row = page.getByRole("row", { name: new RegExp(`^${title}`) });
+    await expect(row.getByText(state, { exact: true })).toBeVisible();
+  }
+  const published = page.getByRole("row", {
+    name: /^Sample published project/,
+  });
+  await expect(published).toContainText("Not edited since publishing");
+  await expect(page.locator("tbody time")).toHaveCount(3);
+
+  const toggle = page.getByRole("button", { name: "What the states mean" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const terms = page.locator("dl dt");
+  const details = page.locator("dl dd");
+  await expect(terms).toHaveText(EXPLANATIONS.map(([label]) => label));
+  await expect(details).toHaveText(EXPLANATIONS.map(([, text]) => text));
+  await expectNoBlockingViolations(page);
+  await watch.expectClean();
+});
+
+test("`/` moves to `/projects/` by client navigation, and a reload stays signed in", async ({
+  page,
+}) => {
+  const watch = await watchPage(page);
+  const documents: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "document") documents.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/projects\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+  expect(documents, "one document: a client navigation").toHaveLength(1);
+  await expect(page.getByRole("table")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("table")).toBeVisible();
+  await watch.expectClean();
+});
+
+test("stacks each row as labelled pairs below 720px, reflowing at 320px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/projects/");
+  const row = page.getByRole("row", { name: /^Sample published project/ });
+  await expect(row).toBeVisible();
+  // The table semantics survive the stacked layout.
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(row.getByText("State", { exact: true })).toBeVisible();
+  await expect(row.getByText("Last saved", { exact: true })).toBeVisible();
+  expect(await reflowProblems(page)).toEqual([]);
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("button", { name: "What the states mean" }).click();
+  expect(await reflowProblems(page)).toEqual([]);
+});
+
+test("the skip link is first and moves to the main content", async ({
+  page,
+}) => {
+  await page.goto("/projects/");
+  await expect(page.getByRole("table")).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("a list that cannot load says so, and Try again recovers", async ({
+  page,
+}) => {
+  const watch = await watchPage(page);
+  // A network failure: aborted, the only kind of interception here.
+  await page.route("**/api/projects", (route) => route.abort());
+  await page.goto("/projects/");
+  await expect(pageAlert(page)).toHaveText("Could not load projects.");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expectNoBlockingViolations(page);
+
+  await page.unroute("**/api/projects");
+  await retry.click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(pageAlert(page)).toHaveCount(0);
+  await watch.expectClean();
+});

@@ -12,7 +12,8 @@
 // (`TEST_AUTH_SECRET`, `TEST_EXPORT_CREDENTIAL`); the test root holds only the
 // credential's digest. There is no `public` twin of the export handler.
 // The rate limiter is off unless a test opts in with production's constant
-// (story 7.4); the CSRF guard is always on, with the test origin.
+// (story 7.4); the CSRF guard is always on, with the test origin (or the
+// origin a caller passes, story 8.1: the browser tests' server).
 //
 // It also serves the production Project handlers as `public` routes under
 // `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
@@ -24,6 +25,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { sql } from "kysely";
 import type { Database } from "#api/adapters/db/client.js";
 import { buildApp } from "#api/adapters/http/app.js";
+import type { CmsFile } from "#api/adapters/http/cms-static.js";
 import type { LogStream } from "#api/adapters/http/logging.js";
 import {
   PROBLEM_CONTENT_TYPE,
@@ -101,6 +103,16 @@ export interface TestAppOptions {
   readonly rateLimit?: boolean;
   /** Trusted proxy hops, as production's TRUST_PROXY_HOPS; default 0. */
   readonly trustProxyHops?: number;
+  /**
+   * The origin auth trusts and the CSRF guard requires (story 8.1), as
+   * production's AUTH_ORIGIN; default `TEST_AUTH_ORIGIN`. The browser tests'
+   * server (e2e-server.ts) passes the origin the browser loads the CMS from.
+   */
+  readonly origin?: string;
+  /** The static CMS files, served at the root as production does; none by default. */
+  readonly cms?: readonly CmsFile[];
+  /** Extra test-only routes under `/__test` (e2e-server.ts's probes); none by default. */
+  readonly extraProbes?: FastifyPluginAsync;
 }
 
 /** Valid problems a public probe sends as-is, with an `x-probe` header. */
@@ -379,16 +391,17 @@ function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
 
 /** The production routes plus the `/__test` probes, on the same frame. */
 export async function buildTestApp(options: TestAppOptions) {
+  const origin = options.origin ?? TEST_AUTH_ORIGIN;
   const auth = await ownerAuth(options.database, {
     secret: TEST_AUTH_SECRET,
-    origin: TEST_AUTH_ORIGIN,
+    origin,
     rateLimit: options.rateLimit ?? false,
   });
   return buildApp({
     logStream: options.logStream,
     exportCredentialDigest: Buffer.from(TEST_EXPORT_CREDENTIAL_SHA256, "hex"),
     ownerAuthenticated: auth.ownerAuthenticated,
-    csrfOrigin: TEST_AUTH_ORIGIN,
+    csrfOrigin: origin,
     trustProxyHops: options.trustProxyHops,
     routes: async (app) => {
       await app.register(
@@ -396,9 +409,13 @@ export async function buildTestApp(options: TestAppOptions) {
           database: options.database,
           ownerAuth: auth,
           commit: TEST_API_COMMIT,
+          cms: options.cms,
         }),
       );
       await app.register(probeRoutes(options), { prefix: TEST_PREFIX });
+      if (options.extraProbes !== undefined) {
+        await app.register(options.extraProbes, { prefix: TEST_PREFIX });
+      }
     },
   });
 }

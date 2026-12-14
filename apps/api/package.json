@@ -11,11 +11,13 @@
     "#api/*": {
       "types": "./src/*",
       "development": "./src/*",
+      "e2e": "./e2e-dist/*",
       "default": "./dist/*"
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "build:e2e": "tsc -p tsconfig.e2e.json",
     "start": "node dist/server.js",
     "migrate": "node dist/adapters/db/migrate.js",
     "admin": "node dist/cli/admin.js",

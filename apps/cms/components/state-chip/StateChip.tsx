@@ -1,0 +1,25 @@
+// A Content State in words (story 8.1; DESIGN.md State chip): the PRD name,
+// never colour alone; the chip may wrap rather than abbreviate.
+import type { ContentState } from "@portfolio/contracts";
+import { clsx } from "clsx";
+import { CONTENT_STATE_TEXT } from "@/lib/content-states";
+import styles from "./StateChip.module.scss";
+
+const STATE_CLASS: Record<ContentState, string | undefined> = {
+  draft: styles.draft,
+  published: styles.published,
+  published_with_pending_changes: styles.pending,
+  unpublished: styles.unpublished,
+};
+
+export interface StateChipProps {
+  readonly state: ContentState;
+}
+
+export function StateChip({ state }: StateChipProps) {
+  return (
+    <span className={clsx(styles.chip, STATE_CLASS[state])}>
+      {CONTENT_STATE_TEXT[state].label}
+    </span>
+  );
+}

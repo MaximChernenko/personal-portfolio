@@ -1,0 +1,25 @@
+@use "../../styles/cms";
+
+// The neutral loading and unreachable states: plain text on the ground.
+.status {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-gutter-mobile);
+}
+
+.product {
+  @include cms.label-mono;
+  color: var(--color-ink-muted);
+}
+
+.alert {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.retry {
+  @include cms.button-secondary;
+}
