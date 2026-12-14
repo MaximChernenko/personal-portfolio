@@ -15,6 +15,9 @@ for (const path of ["/", "/projects/"]) {
       "",
     );
     expect(html).toMatch(/<p role="status">Loading…<\/p>/);
+    // The indicator ships unrevealed (opacity 0): no flash before hydration.
+    expect(html).toContain('data-session-loading="pending"');
+    expect(html).not.toContain('data-session-loading="revealed"');
     expect(html).not.toMatch(/<nav\b/);
     expect(html).not.toContain('aria-label="CMS"');
     expect(html).not.toMatch(/<table\b/);

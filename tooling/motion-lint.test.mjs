@@ -164,8 +164,17 @@ describe("motion lint", () => {
     });
   });
 
-  it("keeps the allowlist empty at the MVP and passes on this repository", () => {
-    expect(ALLOWLIST).toEqual([]);
+  it("allows only the CMS session-loading fade and passes on this repository", () => {
+    // Story 8.1 follow-up (Owner request): the one functional exception.
+    expect(ALLOWLIST.map(({ file, property }) => ({ file, property }))).toEqual(
+      [
+        {
+          file: "apps/cms/components/session-loading/SessionLoading.module.scss",
+          property: "transition",
+        },
+      ],
+    );
+    expect(ALLOWLIST[0].reason).toMatch(/prefers-reduced-motion/);
     expect(run(REPO, ALLOWLIST).code).toBe(0);
   });
 });

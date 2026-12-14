@@ -1,12 +1,13 @@
 "use client";
 
 // The one global gate (story 8.1): until `get-session` confirms an Owner
-// session, a page shows only a neutral loading status, with no nav, no list
+// session, a page shows only the delayed loading status (SessionLoading), with no nav, no list
 // and no Owner request; signed out, it shows the sign-in form in place, at
 // the requested URL, path and query kept (Owner Decision D2). The document
 // title names what is on screen.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
+import { SessionLoading } from "@/components/session-loading/SessionLoading";
 import { SignInForm } from "@/components/sign-in-form/SignInForm";
 import { documentTitle, PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
 import { useSession } from "@/lib/session";
@@ -42,6 +43,7 @@ export function AuthGate({ title, children }: AuthGateProps) {
   }, [signedOut, title]);
 
   if (state.status === "signed-in") return children;
+  if (state.status === "loading") return <SessionLoading />;
   if (state.status === "signed-out") {
     return (
       <SignInForm focusHeading={state.cause !== "initial" || retries > 0} />
@@ -50,22 +52,16 @@ export function AuthGate({ title, children }: AuthGateProps) {
   return (
     <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.status}>
       <p className={styles.product}>{PRODUCT_NAME}</p>
-      {state.status === "loading" ? (
-        <p role="status">Loading…</p>
-      ) : (
-        <>
-          <p key={retries} role="alert" className={styles.alert}>
-            {UNREACHABLE_MESSAGE}
-          </p>
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={() => void retry()}
-          >
-            Try again
-          </button>
-        </>
-      )}
+      <p key={retries} role="alert" className={styles.alert}>
+        {UNREACHABLE_MESSAGE}
+      </p>
+      <button
+        type="button"
+        className={styles.retry}
+        onClick={() => void retry()}
+      >
+        Try again
+      </button>
     </main>
   );
 }
