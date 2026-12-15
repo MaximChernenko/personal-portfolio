@@ -177,6 +177,7 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-complete-project-page-composition-plan.md`
   summary: The story that adds link nodes to the rich-text schema also adds the render-time link-scheme recheck (only allowed schemes become an `href`; anything else renders as text), with hostile-scheme fixtures and tests. Until then rich text has no link nodes (AD-18 R5), and link-like text such as `javascript:alert(1)` renders as plain text, never as a link.
   evidence: Story 6.5 Owner Decision 3 (2026-11-27, 3A): no URL helper or link renderer is added in 6.5; criterion 2 is proved as "link-like text never becomes a link" on `fixture-complete-project`.
+  resolved: 2026-12-15, story 8.3 (D17 adds link marks): `isAllowedLinkHref` (contracts) gates both Save and the public renderer (`packages/public-ui` RichText), with hostile-scheme unit tests; built, not yet merged.
 
 ## Story 6.6 (Locale routing L1 and localized not-found pages)
 
@@ -271,3 +272,6 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-cms-editor-preview/tickets/story-cms-shell-on-the-api-origin-sign-in-sign-out-and-the-project-plan.md`
   summary: The exported `<title>` of the CMS root `/` is "Sign in" without the " – Portfolio CMS" suffix until hydration sets it, because Next.js applies a layout's title template only to child segments, not to a page in the layout's own segment.
   evidence: The staging `GET /` after the 9b34213 deploy returned `<title>Sign in`, while `/projects/` returned `<title>Projects – Portfolio CMS`. Cosmetic; the hydrated title is correct, and the e2e tests assert it.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-cms-editor-preview/tickets/story-cms-shell-on-the-api-origin-sign-in-sign-out-and-the-project-plan.md`
+  summary: Suspected flaky test, `apps/api/src/cli/owner-admin.integration.test.ts`: "credential commands revoke every session first and last > backup-codes rotate: the old codes stop working, the new ones work; no session remains".
+  evidence: `main` run 49397387478 (merge 00293f8), Integration (PostgreSQL 18), first attempt: `ownerSession` threw "sign-in failed: 401" (owner-fixture.ts:183, from the test at line 374). One approved re-run passed, and PostgreSQL 17 and the PR #53 run passed. The test is unchanged since 0e8e8d2, and PR #53 changed nothing under `apps/api`. Root cause not investigated; the logs do not establish one.

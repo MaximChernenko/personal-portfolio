@@ -620,6 +620,13 @@ describe("public allowlist contract", () => {
       for (const option of schema.options) {
         keysOf(option as z.ZodType, found, path);
       }
+    } else if (schema instanceof z.ZodTuple) {
+      schema.def.items.forEach((item, index) =>
+        keysOf(item as z.ZodType, found, `${path}[${index}]`),
+      );
+      if (schema.def.rest !== null) {
+        keysOf(schema.def.rest as z.ZodType, found, `${path}[...]`);
+      }
     } else if (!(
       schema instanceof z.ZodString ||
       schema instanceof z.ZodNumber ||

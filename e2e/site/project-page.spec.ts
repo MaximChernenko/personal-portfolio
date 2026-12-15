@@ -35,8 +35,29 @@ const HOSTILE = [
   ["javascript:alert(1)", "javascript:alert(1)"],
 ] as const;
 
+type Node = { type: string; text?: string; content?: readonly Node[] };
+
+/** A node's text, every text node joined. */
+const textOf = (node: Node): string =>
+  node.text ?? (node.content ?? []).map(textOf).join("");
+
+/**
+ * The text of every non-empty paragraph, in document order, list items
+ * included: each one renders as a `<p>`. Subheadings and code blocks do not.
+ */
 function paragraphs(doc: RichText): string[] {
-  return doc.content.flatMap((p) => (p.content ? [p.content[0].text] : []));
+  const out: string[] = [];
+  const walk = (nodes: readonly Node[]) => {
+    for (const node of nodes) {
+      if (node.type === "paragraph") {
+        if (node.content) out.push(textOf(node));
+      } else if (node.type !== "heading" && node.type !== "codeBlock") {
+        walk(node.content ?? []);
+      }
+    }
+  };
+  walk(doc.content as readonly Node[]);
+  return out;
 }
 
 for (const locale of LOCALES)
@@ -202,6 +223,95 @@ for (const locale of LOCALES)
       );
     });
   }
+
+// Story 8.3 D17: the rich-text nodes on the bilingual Project, in both
+// Locales. Hostile hrefs cannot be stored (the contract refuses them), so the
+// render-time link recheck is unit-tested in RichText.test.tsx.
+test.describe("rich text renders every D17 node (story 8.3)", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const locale of LOCALES) {
+    const PAGE = BILINGUAL_PROJECT.locales[locale];
+    const PATH = routePath(PAGE.route);
+    const ui = UI[locale];
+
+    test(`${PATH}: subheadings below their section, lists, links and code`, async ({
+      page,
+    }) => {
+      await page.goto(PATH);
+      const main = page.getByRole("main");
+      const role = main.getByRole("region", { name: ui.sections[1] });
+      const outcomes = main.getByRole("region", { name: ui.sections[2] });
+
+      // Stored levels 2 and 3 render as h3 and h4 under the section's h2.
+      const headings = await role
+        .locator("h2, h3, h4, h5, h6")
+        .evaluateAll((els) => els.map((el) => el.tagName));
+      expect(headings).toEqual(["H2", "H3", "H4"]);
+      await expect(role.locator("h3")).toHaveAttribute("lang", PAGE.lang);
+
+      await expect(role.locator("strong").first()).toBeVisible();
+      await expect(role.locator("em").first()).toBeVisible();
+      await expect(role.locator("p code")).toHaveText("pnpm build");
+      const roleLink = role.getByRole("link");
+      await expect(roleLink).toHaveCount(1);
+      await expect(roleLink).toHaveAttribute(
+        "href",
+        "https://example.com/fixture-notes",
+      );
+      await expect(roleLink).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(roleLink).not.toHaveAttribute("target", /./);
+
+      // One list level nested in another, with visible markers.
+      const nested = outcomes.locator(":is(ul, ol) > li > :is(ul, ol)");
+      await expect(nested).toHaveCount(1);
+      await expect(nested.locator("> li")).toHaveCount(2);
+      const marker = await outcomes
+        .locator(":is(ul, ol)")
+        .first()
+        .evaluate((el) => getComputedStyle(el).listStyleType);
+      expect(marker).not.toBe("none");
+
+      // The code block keeps the authored text, whitespace and line feeds
+      // exactly; a long line wraps instead of scrolling.
+      const pre = outcomes.locator("pre");
+      await expect(pre).toHaveCount(1);
+      const stored = PAGE.keyOutcomes.content.find(
+        (block) => block.type === "codeBlock",
+      );
+      expect(stored?.type === "codeBlock" && stored.content).toBeTruthy();
+      const facts = await pre.evaluate((el) => ({
+        text: el.textContent,
+        whiteSpace: getComputedStyle(el).whiteSpace,
+      }));
+      expect(facts).toEqual({
+        text:
+          stored?.type === "codeBlock" ? stored.content?.[0].text : undefined,
+        whiteSpace: "pre-wrap",
+      });
+    });
+
+    test(`${PATH}: reflows at 320 CSS px with the long code line wrapped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto(PATH);
+      expect(await reflowProblems(page)).toEqual([]);
+      const lines = await page
+        .getByRole("main")
+        .locator("pre")
+        .evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set(
+            [...range.getClientRects()].map((r) => Math.round(r.top)),
+          ).size;
+        });
+      // The fixture's code has two authored lines; the long one wraps.
+      expect(lines).toBeGreaterThan(2);
+    });
+  }
+});
 
 test.describe("hostile rich text stays inert (criterion 2, R12)", () => {
   const PAGE = COMPLETE_PROJECT.locales.en;

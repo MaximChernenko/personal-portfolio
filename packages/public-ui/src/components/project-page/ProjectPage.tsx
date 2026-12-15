@@ -1,10 +1,11 @@
-import type { RichText } from "@portfolio/contracts";
+import type { RichText as RichTextDoc } from "@portfolio/contracts";
 import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
 import {
   LevelNav,
   type LevelNavAncestor,
   type RouteHref,
 } from "#components/level-nav";
+import { RichText } from "#components/rich-text";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TickScale } from "#components/tick-scale";
 import { TitleBand } from "#components/title-band";
@@ -43,9 +44,9 @@ export interface ProjectPageProps {
   lang: string;
   /** The Project title: the page's H1 and the current breadcrumb label. */
   title: string;
-  summary: RichText;
-  role: RichText;
-  keyOutcomes: RichText;
+  summary: RichTextDoc;
+  role: RichTextDoc;
+  keyOutcomes: RichTextDoc;
   labels: ProjectPageLabels;
   levelNav: ProjectPageLevelNav;
   /** The app's addressing function: the only source of internal hrefs. */
@@ -60,20 +61,8 @@ export interface ProjectPageProps {
 // A Project sits at IA level L2 (Home L0 › Work L1 › Project L2).
 const PROJECT_LEVEL = 2;
 
-/**
- * Rich text as React text nodes: one paragraph per non-empty paragraph node;
- * an empty paragraph (`{ "type": "paragraph" }`) renders nothing. Text is
- * never parsed as HTML and never becomes a link (AD-18).
- */
-function RichTextBody({ doc, lang }: { doc: RichText; lang: string }) {
-  return doc.content.map((paragraph, index) =>
-    paragraph.content ? (
-      <p key={index} className={styles.paragraph} lang={lang}>
-        {paragraph.content.map((node) => node.text).join("")}
-      </p>
-    ) : null,
-  );
-}
+// The level of the section headings the rich text renders under (§NN <h2>).
+const SECTION_LEVEL = 2;
 
 /**
  * The MVP Project page in the Engineered Megastructure V2 composition: level
@@ -141,7 +130,7 @@ export function ProjectPage({
                 </h2>
                 <TickScale variant="inline" className={styles.sectionScale} />
               </div>
-              <RichTextBody doc={body} lang={lang} />
+              <RichText doc={body} lang={lang} headingLevel={SECTION_LEVEL} />
             </section>
           ))}
         </div>

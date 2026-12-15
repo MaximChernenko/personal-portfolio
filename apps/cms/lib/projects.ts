@@ -34,3 +34,8 @@ export function rowTitle(item: ProjectListItem): string {
   const title = item.title?.en;
   return title !== undefined && title.trim() !== "" ? title : UNTITLED;
 }
+
+/** The editor's address for a Project, or for a new one (story 8.3, D1). */
+export function editorPath(id: string | null): string {
+  return id === null ? "/projects/edit/" : `/projects/edit/?id=${id}`;
+}

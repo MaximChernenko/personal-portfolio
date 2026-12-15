@@ -7,9 +7,10 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { captureCsp } from "./csp";
 
-/** The servers' origins (playwright.config.ts): seeded, and empty. */
+/** The servers' origins (playwright.config.ts): seeded, empty, editor. */
 export const CMS_URL = "http://localhost:3101";
 export const CMS_EMPTY_URL = "http://localhost:3102";
+export const CMS_EDITOR_URL = "http://localhost:3103";
 
 /**
  * The Owner the test server enrols: apps/api/src/testing/owner-fixture.ts
@@ -22,6 +23,9 @@ export const OWNER = {
 
 /** The shared signed-in browser state (e2e/cms/auth.setup.ts; gitignored). */
 export const OWNER_STATE = "e2e/.auth/cms-owner.json";
+
+/** The editor server's signed-in state (e2e/cms/editor.setup.ts; gitignored). */
+export const EDITOR_STATE = "e2e/.auth/cms-editor-owner.json";
 
 /** The seeded server's Projects, one per Content State, as the list shows them. */
 export const SEEDED_ROWS = [
@@ -134,4 +138,111 @@ export async function watchPage(page: Page) {
       }
     },
   };
+}
+
+/** A Project's stored body and governance, as the save tier takes them. */
+export interface ProjectContent {
+  readonly body: Record<string, unknown>;
+  readonly governance: Record<string, unknown>;
+}
+
+/** A stored Project as the test routes return it, with its ETag. */
+export interface StoredProject extends ProjectContent {
+  readonly id: string;
+  readonly contentState: string;
+  readonly etag: string;
+}
+
+/**
+ * The editor server's CSRF-free test routes (`/__test/api/projects`, story
+ * 5.2): the production handlers as `public`, for seeding a Project, reading
+ * what is stored and saving from "elsewhere". Never the browser's session.
+ */
+const TEST_PROJECTS = `${CMS_EDITOR_URL}/__test/api/projects`;
+
+async function stored(
+  response: Awaited<ReturnType<APIRequestContext["get"]>>,
+  what: string,
+): Promise<StoredProject> {
+  expect(response.ok(), `${what}: ${response.status()}`).toBe(true);
+  const item = (await response.json()) as Omit<StoredProject, "etag">;
+  return { ...item, etag: response.headers()["etag"] ?? "" };
+}
+
+/** Creates a Draft Project with this content. */
+export async function seedProject(
+  request: APIRequestContext,
+  content: ProjectContent,
+): Promise<StoredProject> {
+  return stored(
+    await request.post(TEST_PROJECTS, { data: content }),
+    "seeding a Project",
+  );
+}
+
+/** Reads a Project as stored. */
+export async function readProject(
+  request: APIRequestContext,
+  id: string,
+): Promise<StoredProject> {
+  return stored(await request.get(`${TEST_PROJECTS}/${id}`), "reading");
+}
+
+/** Saves a Project from outside the browser, as another client would. */
+export async function saveElsewhere(
+  request: APIRequestContext,
+  id: string,
+  etag: string,
+  content: ProjectContent,
+): Promise<StoredProject> {
+  return stored(
+    await request.put(`${TEST_PROJECTS}/${id}`, {
+      data: content,
+      headers: { "if-match": etag },
+    }),
+    "saving elsewhere",
+  );
+}
+
+/** Every Project id on the editor server. */
+export async function projectIds(
+  request: APIRequestContext,
+): Promise<string[]> {
+  const response = await request.get(TEST_PROJECTS);
+  expect(response.ok()).toBe(true);
+  const list = (await response.json()) as { items: { id: string }[] };
+  return list.items.map((item) => item.id);
+}
+
+/**
+ * Records the document title from the first paint on: every value it takes
+ * (a MutationObserver on the head), across this page's documents.
+ */
+export async function recordTitles(
+  page: Page,
+): Promise<() => Promise<string[]>> {
+  const seen: string[] = [];
+  await page.exposeFunction("__recordTitle", (title: string) => {
+    if (seen[seen.length - 1] !== title) seen.push(title);
+  });
+  await page.addInitScript(() => {
+    const record = (window as unknown as { __recordTitle(t: string): void })
+      .__recordTitle;
+    let last: string | null = null;
+    const check = () => {
+      // An empty value is the parser between the element and its text.
+      const title = document.querySelector("title")?.textContent ?? "";
+      if (title !== "" && title !== last) {
+        last = title;
+        record(title);
+      }
+    };
+    new MutationObserver(check).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    document.addEventListener("DOMContentLoaded", check);
+  });
+  return async () => [...seen];
 }

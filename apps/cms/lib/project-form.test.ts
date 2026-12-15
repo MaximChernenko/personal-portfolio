@@ -1,0 +1,603 @@
+import {
+  RICH_TEXT_LIMITS,
+  projectSaveSchema,
+  type ProjectSave,
+  type RichText,
+} from "@portfolio/contracts";
+import { describe, expect, it } from "vitest";
+import {
+  contentEqual,
+  EMPTY_CONTENT,
+  EMPTY_DOC,
+  fieldOfPath,
+  formsEqual,
+  groupIssues,
+  LINK_MESSAGE,
+  localeOf,
+  mergeAfterSave,
+  PERIOD_END_MESSAGE,
+  PERIOD_START_MESSAGE,
+  richTextIsBlank,
+  serverIssues,
+  technologyChip,
+  toForm,
+  toPayload,
+  validateForm,
+  type ProjectForm,
+} from "./project-form";
+
+const doc = (...lines: string[]): RichText => ({
+  type: "doc",
+  content: lines.map((line) =>
+    line === ""
+      ? { type: "paragraph" }
+      : { type: "paragraph", content: [{ type: "text", text: line }] },
+  ),
+});
+
+const chips = (...names: string[]) => names.map(technologyChip);
+
+/** Loads `content` into the form and Saves it untouched. */
+const saveUnchanged = (content: ProjectSave) => {
+  const form = toForm(content);
+  return toPayload(form, { content, form });
+};
+
+/** Loads `content`, changes the inputs, and builds the Save body. */
+const saveWith = (content: ProjectSave, changes: Partial<ProjectForm>) => {
+  const form = toForm(content);
+  return toPayload({ ...form, ...changes }, { content, form });
+};
+
+/** Every D17 node type and mark, canonical. */
+const FORMATTED = {
+  type: "doc",
+  content: [
+    {
+      type: "heading",
+      attrs: { level: 2 },
+      content: [{ type: "text", text: "Context" }],
+    },
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Plain, " },
+        { type: "text", text: "bold", marks: [{ type: "bold" }] },
+        {
+          type: "text",
+          text: " a link",
+          marks: [
+            { type: "link", attrs: { href: "https://example.com" } },
+            { type: "italic" },
+          ],
+        },
+        { type: "text", text: " code()", marks: [{ type: "code" }] },
+      ],
+    },
+    {
+      type: "bulletList",
+      content: [
+        {
+          type: "listItem",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "One" }] },
+            {
+              type: "orderedList",
+              content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+            },
+          ],
+        },
+      ],
+    },
+    { type: "codeBlock", content: [{ type: "text", text: "a\n\tb\n" }] },
+    { type: "paragraph" },
+  ],
+} as RichText;
+
+const ROUND_TRIPS: Record<string, RichText> = {
+  "leading, trailing and consecutive empty paragraphs": doc(
+    "",
+    "First",
+    "",
+    "",
+    "Last",
+    "",
+  ),
+  "a doc that is one empty paragraph": doc(""),
+  "only empty paragraphs": doc("", "", ""),
+  "non-BMP text": doc("Emoji 😀 and 𝔘𝔫𝔦𝔠𝔬𝔡𝔢"),
+  "RTL text and bidi isolates": doc("مرحبا بالعالم", "⁧isolated⁩ עברית"),
+  "tabs and spaces kept as typed": doc("\tindented  twice ", " "),
+  "the block limit": doc(
+    ...Array.from({ length: RICH_TEXT_LIMITS.maxBlocks }, (_, index) =>
+      index % 3 === 0 ? "" : `Line ${index}`,
+    ),
+  ),
+  "the character limit": doc("a".repeat(RICH_TEXT_LIMITS.maxCharacters)),
+  "every D17 node and mark": FORMATTED,
+};
+
+describe("lossless round trips (D13)", () => {
+  for (const [name, value] of Object.entries(ROUND_TRIPS)) {
+    it(`keeps ${name}, untouched and in the form`, () => {
+      expect(
+        projectSaveSchema.safeParse({
+          body: { summary: { en: value } },
+          governance: {},
+        }).success,
+      ).toBe(true);
+      const content: ProjectSave = {
+        body: { summary: { en: value, uk: value }, role: { uk: value } },
+        governance: {},
+      };
+      expect(saveUnchanged(content)).toEqual(content);
+      // The form holds the stored doc itself: no conversion.
+      expect(toForm(content)["summary-en"]).toEqual(value);
+      // Changing another field leaves it exactly as stored.
+      expect(saveWith(content, { "title-en": "New" })).toEqual({
+        body: { ...content.body, title: { en: "New" } },
+        governance: {},
+      });
+    });
+  }
+
+  it("keeps `uk` without `en`, and every other kind of field", () => {
+    const content: ProjectSave = {
+      body: {
+        title: { uk: "Лише українською" },
+        technologies: ["TypeScript", "PostgreSQL"],
+        period: {
+          start: { year: 2020, month: 2 },
+          end: { year: 2021, month: 1 },
+        },
+      },
+      governance: { evidenceLabel: "personal", ndaSensitive: false },
+    };
+    expect(saveUnchanged(content)).toEqual(content);
+    expect(saveUnchanged(EMPTY_CONTENT)).toEqual(EMPTY_CONTENT);
+    const empties: ProjectSave = {
+      body: { title: {}, technologies: [] },
+      governance: {},
+    };
+    expect(saveUnchanged(empties)).toEqual(empties);
+  });
+
+  it("shows an absent rich-text value as the empty editor doc", () => {
+    expect(toForm(EMPTY_CONTENT)["role-uk"]).toEqual(EMPTY_DOC);
+    expect(toForm(EMPTY_CONTENT)["title-en"]).toBe("");
+  });
+
+  it("gives every technology chip its own identity", () => {
+    const form = toForm({
+      body: { technologies: ["A", "B"] },
+      governance: {},
+    });
+    expect(form.technologies.map((chip) => chip.name)).toEqual(["A", "B"]);
+    expect(new Set(form.technologies.map((chip) => chip.id)).size).toBe(2);
+  });
+});
+
+describe("edited values", () => {
+  it("omits the locale key of a field edited to blank", () => {
+    const content: ProjectSave = {
+      body: { title: { en: "Title", uk: "Назва" }, summary: { en: doc("x") } },
+      governance: {},
+    };
+    expect(
+      saveWith(content, { "title-en": "  ", "summary-en": doc("", " ", "") }),
+    ).toEqual({
+      body: { title: { uk: "Назва" }, summary: {} },
+      governance: {},
+    });
+    expect(saveWith(EMPTY_CONTENT, { "role-uk": doc("Роль") })).toEqual({
+      body: { role: { uk: doc("Роль") } },
+      governance: {},
+    });
+  });
+
+  it("treats a doc as blank only when no text is more than whitespace", () => {
+    expect(richTextIsBlank(EMPTY_DOC)).toBe(true);
+    expect(
+      richTextIsBlank({
+        type: "doc",
+        content: [
+          { type: "heading", attrs: { level: 2 } },
+          {
+            type: "bulletList",
+            content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
+          },
+          { type: "codeBlock", content: [{ type: "text", text: "\n \t" }] },
+        ],
+      }),
+    ).toBe(true);
+    expect(richTextIsBlank(FORMATTED)).toBe(false);
+    // Invisible characters are content the Owner typed: kept.
+    expect(richTextIsBlank(doc("​"))).toBe(false);
+  });
+
+  it("sends an edited formatted doc as the editor holds it", () => {
+    expect(
+      saveWith(EMPTY_CONTENT, { "keyOutcomes-en": FORMATTED }).body,
+    ).toEqual({ keyOutcomes: { en: FORMATTED } });
+  });
+
+  it("sends the chips' names in order; none is no value", () => {
+    expect(
+      saveWith(EMPTY_CONTENT, { technologies: chips("React", "Vue") }).body
+        .technologies,
+    ).toEqual(["React", "Vue"]);
+    const stored: ProjectSave = {
+      body: { technologies: ["React", "Vue"] },
+      governance: {},
+    };
+    const form = toForm(stored);
+    expect(
+      saveWith(stored, {
+        technologies: [form.technologies[1]!, form.technologies[0]!],
+      }).body.technologies,
+    ).toEqual(["Vue", "React"]);
+    expect(saveWith(stored, { technologies: [] }).body).toEqual({});
+  });
+
+  it("builds the period: Ongoing has no end; a cleared period is omitted", () => {
+    const ongoing = saveWith(EMPTY_CONTENT, {
+      periodStart: { year: 2024, month: 3 },
+      periodOngoing: true,
+      periodEnd: { year: 2025, month: 4 },
+    });
+    expect(ongoing.body.period).toEqual({ start: { year: 2024, month: 3 } });
+    const ended = saveWith(EMPTY_CONTENT, {
+      periodStart: { year: 2024, month: 3 },
+      periodEnd: { year: 2025, month: 4 },
+    });
+    expect(ended.body.period).toEqual({
+      start: { year: 2024, month: 3 },
+      end: { year: 2025, month: 4 },
+    });
+    const stored: ProjectSave = {
+      body: { period: { start: { year: 2020, month: 1 } } },
+      governance: {},
+    };
+    expect(toForm(stored).periodOngoing).toBe(true);
+    expect(
+      saveWith(stored, { periodStart: null, periodOngoing: false }).body,
+    ).toEqual({});
+  });
+
+  it("keeps an end entered before Ongoing in the form, and sends it once Ongoing is off", () => {
+    const content: ProjectSave = {
+      body: {
+        period: {
+          start: { year: 2020, month: 1 },
+          end: { year: 2021, month: 6 },
+        },
+      },
+      governance: {},
+    };
+    const form = toForm(content);
+    const ongoing = { ...form, periodOngoing: true };
+    expect(ongoing.periodEnd).toEqual({ year: 2021, month: 6 });
+    expect(toPayload(ongoing, { content, form }).body.period).toEqual({
+      start: { year: 2020, month: 1 },
+    });
+    expect(
+      toPayload({ ...ongoing, periodOngoing: false }, { content, form }).body
+        .period,
+    ).toEqual(content.body.period);
+  });
+
+  it("sets the Evidence Label, and Commercial always sends NDA-sensitive", () => {
+    expect(
+      saveWith(EMPTY_CONTENT, { evidenceLabel: "personal" }).governance,
+    ).toEqual({ evidenceLabel: "personal" });
+    expect(
+      saveWith(EMPTY_CONTENT, { evidenceLabel: "commercial" }).governance,
+    ).toEqual({ evidenceLabel: "commercial", ndaSensitive: true });
+    const commercial: ProjectSave = {
+      body: {},
+      governance: { evidenceLabel: "commercial", ndaSensitive: true },
+    };
+    // Back to Personal: the flag stays as it was until the Owner changes it.
+    expect(
+      saveWith(commercial, { evidenceLabel: "personal" }).governance,
+    ).toEqual({ evidenceLabel: "personal", ndaSensitive: true });
+    expect(saveWith(commercial, { evidenceLabel: "" }).governance).toEqual({
+      ndaSensitive: true,
+    });
+  });
+
+  it("sends the NDA flag only once the Owner changed it", () => {
+    expect(saveWith(EMPTY_CONTENT, { ndaSensitive: true }).governance).toEqual({
+      ndaSensitive: true,
+    });
+    const flagged: ProjectSave = {
+      body: {},
+      governance: { ndaSensitive: true },
+    };
+    expect(saveWith(flagged, { ndaSensitive: false }).governance).toEqual({
+      ndaSensitive: false,
+    });
+  });
+});
+
+describe("validateForm (the contracts save schema, browser-side)", () => {
+  const issuesOf = (changes: Partial<ProjectForm>) => {
+    const form = { ...toForm(EMPTY_CONTENT), ...changes };
+    return validateForm(
+      form,
+      toPayload(form, { content: EMPTY_CONTENT, form: toForm(EMPTY_CONTENT) }),
+    );
+  };
+
+  it("accepts an incomplete Draft", () => {
+    expect(issuesOf({})).toEqual([]);
+    expect(issuesOf({ "title-uk": "Тільки назва" })).toEqual([]);
+    expect(issuesOf({ "summary-en": FORMATTED })).toEqual([]);
+  });
+
+  it("names the field and says what to fix, by issue kind", () => {
+    expect(issuesOf({ "title-en": "x".repeat(201) })).toEqual([
+      { field: "title-en", message: "Use at most 200 characters." },
+    ]);
+    expect(
+      issuesOf({
+        "summary-en": doc(
+          ...Array<string>(RICH_TEXT_LIMITS.maxBlocks).fill(""),
+          "x",
+        ),
+      }),
+    ).toEqual([
+      {
+        field: "summary-en",
+        message: "Use at most 200 paragraphs, subheadings and code blocks.",
+      },
+    ]);
+    // The text node and the doc both report it: one message on the field.
+    const tooLong = issuesOf({
+      "role-uk": doc("a".repeat(RICH_TEXT_LIMITS.maxCharacters + 1)),
+    });
+    expect([...groupIssues(tooLong).byField]).toEqual([
+      ["role-uk", "Use at most 20,000 characters."],
+    ]);
+    expect(issuesOf({ "title-en": "bell \u0007" })).toEqual([
+      {
+        field: "title-en",
+        message: "Remove the character U+0007: it cannot be saved.",
+      },
+    ]);
+    expect(issuesOf({ technologies: chips("React", "react") })).toEqual([
+      {
+        field: "technologies",
+        message: '"react" is listed twice. Names are compared ignoring case.',
+      },
+    ]);
+    expect(issuesOf({ technologies: chips("y".repeat(61)) })).toEqual([
+      {
+        field: "technologies",
+        message: "Each technology has at most 60 characters.",
+      },
+    ]);
+    expect(
+      issuesOf({
+        technologies: chips(
+          ...Array.from({ length: 31 }, (_, index) => `T${index}`),
+        ),
+      }),
+    ).toEqual([
+      { field: "technologies", message: "List at most 30 technologies." },
+    ]);
+  });
+
+  it("refuses a link outside R9 with a link message", () => {
+    const hostile = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "x",
+              marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }],
+            },
+          ],
+        },
+      ],
+    } as RichText;
+    expect(issuesOf({ "summary-uk": hostile })).toEqual([
+      { field: "summary-uk", message: LINK_MESSAGE },
+    ]);
+  });
+
+  it("asks for a start, and for an end or Ongoing", () => {
+    expect(
+      issuesOf({ periodStart: null, periodEnd: { year: 2024, month: 1 } }),
+    ).toEqual([{ field: "periodStart", message: PERIOD_START_MESSAGE }]);
+    expect(issuesOf({ periodStart: null, periodOngoing: true })).toEqual([
+      { field: "periodStart", message: PERIOD_START_MESSAGE },
+    ]);
+    expect(issuesOf({ periodStart: { year: 2024, month: 1 } })).toEqual([
+      { field: "periodEnd", message: PERIOD_END_MESSAGE },
+    ]);
+    expect(
+      issuesOf({ periodStart: { year: 2024, month: 1 }, periodOngoing: true }),
+    ).toEqual([]);
+    expect(
+      issuesOf({
+        periodStart: { year: 2024, month: 1 },
+        periodEnd: { year: 2024, month: 2 },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("issues and field ids", () => {
+  it("maps request-body paths to field ids", () => {
+    expect(fieldOfPath(["body", "title", "uk"])).toBe("title-uk");
+    expect(
+      fieldOfPath([
+        "body",
+        "summary",
+        "en",
+        "content",
+        2,
+        "content",
+        0,
+        "text",
+      ]),
+    ).toBe("summary-en");
+    expect(fieldOfPath(["body", "role"])).toBe("role-en");
+    expect(fieldOfPath(["body", "technologies", 3])).toBe("technologies");
+    expect(fieldOfPath(["body", "period"])).toBe("periodStart");
+    expect(fieldOfPath(["body", "period", "start", "year"])).toBe(
+      "periodStart",
+    );
+    expect(fieldOfPath(["body", "period", "end"])).toBe("periodEnd");
+    expect(fieldOfPath(["body", "period", "end", "year"])).toBe("periodEnd");
+    expect(fieldOfPath(["governance", "ndaSensitive"])).toBe("evidenceLabel");
+    expect(fieldOfPath(["governance", "evidenceLabel"])).toBe("evidenceLabel");
+    expect(fieldOfPath([])).toBeNull();
+    expect(fieldOfPath(["body", "slug"])).toBeNull();
+  });
+
+  it("names the locale of a localized field id", () => {
+    expect(localeOf("summary-uk")).toBe("uk");
+    expect(localeOf("title-en")).toBe("en");
+    expect(localeOf("technologies")).toBeNull();
+    expect(localeOf("periodEnd")).toBeNull();
+  });
+
+  it("maps a 422's errors with CMS messages, falling back to a generic one", () => {
+    expect(
+      serverIssues([
+        {
+          path: ["body", "title", "en"],
+          message: "Text must be at most 200 characters.",
+        },
+        { path: ["body", "x"], message: "Unrecognized key" },
+        {
+          path: [
+            "body",
+            "role",
+            "en",
+            "content",
+            0,
+            "content",
+            0,
+            "marks",
+            0,
+            "attrs",
+            "href",
+          ],
+          message: "R9: a link is an https:// URL or a mailto: address.",
+        },
+        {
+          path: ["body", "role", "uk", "content"],
+          message:
+            "A doc has at most 200 paragraphs, subheadings and code blocks.",
+        },
+      ]),
+    ).toEqual([
+      { field: "title-en", message: "Use at most 200 characters." },
+      {
+        field: null,
+        message: "This value cannot be saved. Check it and try again.",
+      },
+      { field: "role-en", message: LINK_MESSAGE },
+      {
+        field: "role-uk",
+        message: "Use at most 200 paragraphs, subheadings and code blocks.",
+      },
+    ]);
+    expect(serverIssues([])).toHaveLength(1);
+  });
+
+  it("keeps the first message per field, in form order", () => {
+    const grouped = groupIssues([
+      { field: "technologies", message: "b" },
+      { field: "title-en", message: "a" },
+      { field: "technologies", message: "c" },
+      { field: null, message: "d" },
+      { field: null, message: "d" },
+    ]);
+    expect([...grouped.byField]).toEqual([
+      ["title-en", "a"],
+      ["technologies", "b"],
+    ]);
+    expect(grouped.general).toEqual(["d"]);
+  });
+});
+
+describe("dirty comparison", () => {
+  it("is clean for the loaded form, dirty after a change, clean when undone", () => {
+    const content: ProjectSave = {
+      body: { summary: { en: doc("a", "") }, technologies: ["A", "B"] },
+      governance: {},
+    };
+    const loaded = toForm(content);
+    // A second load gives new chip ids: still the same form.
+    expect(formsEqual(loaded, toForm(content))).toBe(true);
+    const changed = { ...loaded, "summary-en": doc("a", "b") };
+    expect(formsEqual(changed, loaded)).toBe(false);
+    expect(formsEqual({ ...changed, "summary-en": doc("a", "") }, loaded)).toBe(
+      true,
+    );
+    const reordered = {
+      ...loaded,
+      technologies: [loaded.technologies[1]!, loaded.technologies[0]!],
+    };
+    expect(formsEqual(reordered, loaded)).toBe(false);
+    expect(
+      formsEqual({ ...loaded, periodStart: { year: 2020, month: 1 } }, loaded),
+    ).toBe(false);
+  });
+
+  it("after a Save, shows the stored values and keeps edits made meanwhile", () => {
+    const before = toForm(EMPTY_CONTENT);
+    const sent = {
+      ...before,
+      technologies: chips("React"),
+      "title-en": "Sent",
+    };
+    const current = { ...sent, "title-en": "Typed meanwhile" };
+    const stored = toForm({
+      body: { technologies: ["React"], title: { en: "Sent" } },
+      governance: {},
+    });
+    const merged = mergeAfterSave(current, sent, stored);
+    // Equal to what was stored: the chips keep their identity.
+    expect(merged.technologies).toBe(current.technologies);
+    expect(merged["title-en"]).toBe("Typed meanwhile");
+    expect(formsEqual(merged, stored)).toBe(false);
+    expect(formsEqual(mergeAfterSave(sent, sent, stored), stored)).toBe(true);
+  });
+
+  it("keeps an end entered under Ongoing after a Save that did not send it", () => {
+    const before = toForm(EMPTY_CONTENT);
+    const sent = {
+      ...before,
+      periodStart: { year: 2020, month: 1 },
+      periodOngoing: true,
+      periodEnd: { year: 2021, month: 6 },
+    };
+    const stored = toForm({
+      body: { period: { start: { year: 2020, month: 1 } } },
+      governance: {},
+    });
+    const merged = mergeAfterSave(sent, sent, stored);
+    expect(merged.periodEnd).toEqual({ year: 2021, month: 6 });
+    // Ongoing is what the stored form says: still clean.
+    expect(formsEqual(merged, { ...stored, periodEnd: merged.periodEnd })).toBe(
+      true,
+    );
+  });
+
+  it("compares stored content ignoring key order", () => {
+    expect(
+      contentEqual({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 }),
+    ).toBe(true);
+    expect(contentEqual({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    expect(contentEqual({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
+    expect(contentEqual({ a: null }, { a: {} })).toBe(false);
+  });
+});

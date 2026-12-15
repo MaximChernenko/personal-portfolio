@@ -1,0 +1,121 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/type";
+
+// Rich text on public pages (AD-18, story 8.3 D17): body-long at the 68ch
+// reading measure, block spacing as the Project page's paragraphs had it,
+// subheadings one and two levels below their section, lists with visible
+// markers, inline code and code blocks in code-mono. Every value is a token;
+// no radii, no effects, no motion.
+
+.flow {
+  min-width: 0;
+
+  > * + * {
+    margin-block-start: var(--space-4);
+  }
+
+  // A subheading opens a new part: more space above it than between
+  // paragraphs.
+  > * + :is(.subheading, .minorHeading) {
+    margin-block-start: var(--space-8);
+  }
+}
+
+.paragraph {
+  @include type.reading-body;
+}
+
+// Stored level 2: heading-item (its desktop size from bp-medium) under a
+// `line` hairline, so a part reads as a part and the level-3 heading below
+// it stays distinct.
+.subheading {
+  max-width: var(--space-measure);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+  color: var(--color-ink);
+  @include type.role(heading-item);
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+// Stored level 3: body-long 600, the reading size with heading weight.
+.minorHeading {
+  max-width: var(--space-measure);
+  color: var(--color-ink);
+  @include type.role(body-long, var(--type-body-long-fluid));
+  font-weight: var(--type-heading-item-font-weight);
+  overflow-wrap: anywhere;
+}
+
+.strong {
+  font-weight: var(--type-heading-item-font-weight);
+}
+
+// Lists: visible markers inside the reading measure; items spaced like
+// paragraphs, a nested list closer to its item.
+.list {
+  max-width: var(--space-measure);
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  color: var(--color-ink);
+  @include type.role(body-long, var(--type-body-long-fluid));
+
+  > li + li {
+    margin-block-start: var(--space-2);
+  }
+
+  > li::marker {
+    color: var(--color-ink-muted);
+  }
+
+  li > * + * {
+    margin-block-start: var(--space-2);
+  }
+
+  // A paragraph inside an item keeps the item's measure, not its own.
+  .paragraph {
+    max-width: none;
+  }
+}
+
+// Links in text: data, underlined (never colour-only), at the text's size.
+.link {
+  color: var(--color-data);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+// Inline code: code-mono family in a sunken face, sized to the text around it.
+.code {
+  padding-inline: var(--space-1);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-ink);
+  font-family: var(--type-code-mono-font-family);
+  font-size: 0.875em;
+  font-stretch: 87.5%;
+  letter-spacing: var(--type-code-mono-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
+// A code block: whitespace and line feeds as authored; a line longer than
+// the column wraps (WCAG 1.4.10 reflow), so nothing scrolls sideways.
+.codeBlock {
+  max-width: var(--space-measure);
+  margin-inline: 0;
+  margin-block-end: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-line);
+  background-color: var(--color-surface-sunken);
+  color: var(--color-ink);
+  @include type.role(code-mono);
+  font-stretch: 87.5%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}

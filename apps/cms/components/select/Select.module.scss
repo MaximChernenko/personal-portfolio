@@ -1,0 +1,32 @@
+@use "../../styles/cms";
+
+// The CMS select (story 8.3 D18): the Field frame as a trigger with a
+// chevron; the listbox on a raised frame. Tokens only; M0.
+
+.trigger {
+  @include cms.control-trigger;
+}
+
+.value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.popover {
+  @include cms.popover-surface;
+  display: flex;
+  flex-direction: column;
+  max-height: min(var(--popover-available-height, 20rem), 20rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.option {
+  @include cms.option-row;
+}
+
+.check {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+}

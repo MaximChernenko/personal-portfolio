@@ -660,13 +660,13 @@ describe("I/O matrix: rich text inside the body", () => {
       { type: "doc", content: [{ type: "heading", content: [text("H")] }] },
     ],
     [
-      "marks",
+      "an unsupported mark (underline; D17 adds bold, italic, code, link)",
       {
         type: "doc",
         content: [
           {
             type: "paragraph",
-            content: [{ ...text("b"), marks: [{ type: "bold" }] }],
+            content: [{ ...text("b"), marks: [{ type: "underline" }] }],
           },
         ],
       },

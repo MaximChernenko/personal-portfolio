@@ -77,9 +77,19 @@ export {
   projectRenderLocaleSchema,
   projectRenderModelSchema,
 } from "./project-render-model.js";
+export { jsonBodyBytes, REQUEST_BODY_LIMIT_BYTES } from "./request-limits.js";
 export {
+  isAllowedLinkHref,
   RICH_TEXT_LIMITS,
+  RICH_TEXT_LINK_SCHEMES,
+  RICH_TEXT_MARK_ORDER,
   type RichText,
+  type RichTextBlock,
+  type RichTextListItem,
+  type RichTextMark,
+  type RichTextMarkType,
+  type RichTextNestedListItem,
+  type RichTextText,
   richTextHasText,
   richTextSchema,
 } from "./rich-text.js";

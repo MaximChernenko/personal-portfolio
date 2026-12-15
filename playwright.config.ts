@@ -31,7 +31,10 @@
 // @portfolio/api build:e2e` and run with the `e2e` import condition) each
 // create, migrate, seed and on SIGTERM drop their own `pf_test_*` database
 // on TEST_DATABASE_ADMIN_URL: `cms` with one Project per Content State,
-// `cms-empty` with none. Each origin is its own AUTH_ORIGIN; production's
+// `cms-empty` with none, and (story 8.3) `cms-editor`, empty too, whose
+// editor specs seed each Project they need and own its backup codes, so
+// they never change the seeded server's list. Each origin is its own
+// AUTH_ORIGIN; production's
 // rate limiter, lockout and TOTP replay claims are on, behind one trusted
 // proxy hop, so each test picks its own limiter key with X-Forwarded-For.
 import { existsSync } from "node:fs";
@@ -44,6 +47,7 @@ const SITE_URL = "http://127.0.0.1:3100";
 // the CSRF guard and Better Auth compare with the browser's `Origin`.
 const CMS_URL = "http://localhost:3101";
 const CMS_EMPTY_URL = "http://localhost:3102";
+const CMS_EDITOR_URL = "http://localhost:3103";
 const SITE_OUT = "apps/site/out";
 const CMS_OUT = "apps/cms/out";
 const E2E_SERVER = "apps/api/e2e-dist/testing/e2e-server.js";
@@ -93,8 +97,36 @@ const ALL_PROJECTS = [
   {
     name: "cms-chromium",
     testDir: "e2e/cms",
+    testIgnore: [/editor[^/]*\.(spec|setup)\.ts$/],
     dependencies: ["cms-chromium-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
+  },
+  // The editor (story 8.3), on its own server: signs in once with that
+  // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts
+  // and the controls of the UX upgrade (editor-controls.spec.ts).
+  {
+    name: "cms-editor-setup",
+    testDir: "e2e/cms",
+    testMatch: "editor.setup.ts",
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
+  },
+  {
+    name: "cms-editor",
+    testDir: "e2e/cms",
+    testMatch: ["editor.spec.ts", "editor-controls.spec.ts"],
+    dependencies: ["cms-editor-setup"],
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
+  },
+  // After every parallel editor spec: the sessions of their own (backup
+  // codes, verified one at a time) and the create reconciliation, which
+  // compares the server's whole Project list, so no other test may create
+  // a Project meanwhile.
+  {
+    name: "cms-editor-serial",
+    testDir: "e2e/cms",
+    testMatch: "editor-serial.spec.ts",
+    dependencies: ["cms-editor"],
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
   },
   {
     name: "axe-gate",
@@ -205,6 +237,7 @@ export default defineConfig({
       ? [
           cmsServer("cms", CMS_URL, "all"),
           cmsServer("cms-empty", CMS_EMPTY_URL, "empty"),
+          cmsServer("cms-editor", CMS_EDITOR_URL, "empty"),
         ]
       : []),
   ],

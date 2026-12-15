@@ -77,7 +77,14 @@ export function hasVisibleText(value: string): boolean {
  * A safe user-controlled string of `min` to `max` code points. `min` is at
  * least 1: empty strings are never stored, writers omit absent values.
  */
-export function safeTextSchema(min: number, max: number) {
+export function safeTextSchema(
+  min: number,
+  max: number,
+  options: {
+    /** LF (U+000A) is allowed: only inside a rich-text code block (R6). */
+    readonly allowLineFeed?: boolean;
+  } = {},
+) {
   if (
     !Number.isInteger(min) ||
     min < 1 ||
@@ -96,7 +103,10 @@ export function safeTextSchema(min: number, max: number) {
     }
     for (const character of value) {
       const codePoint = character.codePointAt(0) ?? 0;
-      if (isForbiddenCodePoint(codePoint)) {
+      if (
+        isForbiddenCodePoint(codePoint) &&
+        !(options.allowLineFeed === true && codePoint === 0x0a)
+      ) {
         ctx.addIssue({
           code: "custom",
           message: `Text contains the disallowed character ${formatCodePoint(codePoint)}.`,

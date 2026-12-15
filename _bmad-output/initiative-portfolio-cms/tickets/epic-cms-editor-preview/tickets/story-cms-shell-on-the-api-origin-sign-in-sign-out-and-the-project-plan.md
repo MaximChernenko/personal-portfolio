@@ -3,7 +3,7 @@ title: 'Story 8.1: CMS shell on the API origin: sign-in, sign-out and the Projec
 type: 'feature'
 ticket: '1'
 created: '2026-12-14'
-status: 'built'
+status: 'done'
 baseline_revision: 'a21271dbc5d033c8beea4ab71cc1c5622a4b9499'
 route: 'full'
 route_source: 'auto'
@@ -216,6 +216,24 @@ Built 2026-12-14; uncommitted, awaiting the Owner's visual approval (D7) before 
   - site release dry run: 178 internal links, safety scan, axe/status/CSP on 12 pages.
 - **Screenshots:** `~/Desktop/story-8-1-followup-visual-review/` (14).
 - **Owner approval (2026-12-14):** the visual and interactive local review was approved. Both improvements are accepted, including the Ukrainian copy, the motion and new-tab exceptions, and the backup-code race fix.
+
+## Closure (2026-12-14)
+
+`done`, with the Owner's conditional approval: every required check passed.
+- **Story:** PR #52, merged as 9b34213 and deployed by `main` run 49388021017 (`portfolio-api-staging-00007-h6z`).
+- **Follow-ups:** PR #53, merged as 00293f8, pinned to the approved head 4df70bc. All 10 PR checks passed. `main` run 49397387478 passed all 16 jobs after one Owner-approved re-run of Integration (PostgreSQL 18), a suspected flaky test (`deferred-work.md`). The run deployed `portfolio-api-staging-00008-w8c`, and the site's build-and-verify and deploy passed.
+- **Observed directly on staging after the follow-up deploy** (credential-free):
+  - `/api/health` returns ok;
+  - `/` and `/projects/` return 200 with the full CSP (6 `sha256-` script hashes, no `unsafe-*`);
+  - their HTML holds only the loading status, unrevealed (`data-session-loading="pending"`), with no CMS nav;
+  - signed out, `get-session` returns `null`.
+- **Owner-reported on staging** (revision 00007-h6z): sign-in with password and authenticator code, navigation, a session surviving a reload, the Project list, and sign-out.
+- **Not observed on staging:**
+  - the backup-code sign-in, skipped with the Owner's approval;
+  - a console check that no CSP errors occur while signed in;
+  - the rendered Admin link. The staging site is behind Cloudflare Access; `deploy-site` built it with `SITE_CMS_URL` taken from `SITE_EXPORT_URL`, whose origin is the staging CMS origin.
+- **Covered by local and CI browser tests:** the backup-code path, zero CSP violations across the signed-in flows, the Admin link, and the loading-indicator timing.
+- **Branches:** both merged branches are deleted locally and on the remote.
 
 ## Plan Change Log
 

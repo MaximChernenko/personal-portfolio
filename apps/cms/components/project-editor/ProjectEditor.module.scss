@@ -1,0 +1,439 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The Project editor (story 8.3; DESIGN.md CMS visual register: Field,
+// EN/УКР field pair, Action bar, Error summary, Banner, Dialog, Checkbox).
+// Every value is a token; M0: no transitions.
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+// Back to projects: a `data` link with a left arrow, 44px tall, above the H1.
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-target);
+  padding-inline-end: var(--space-2);
+  color: var(--color-data);
+  @include cms.role(body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  svg {
+    flex: none;
+  }
+}
+
+// The state block: surface-raised, frame edge, `md` chamfer; the chip and
+// its explanation in persistent text.
+.stateBlock {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-frame),
+    var(--color-surface-raised),
+    var(--border-width-frame)
+  );
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+// ------------------------------------------------------------------ fields
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.localized,
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pairLegend {
+  padding: 0;
+  @include cms.field-label;
+  @include cms.role(heading-item);
+}
+
+.period .pairLegend {
+  margin-block-end: var(--space-1);
+}
+
+// The field's heading with its EN / УКР switch at the end of the row; the
+// switch drops under the heading when the row is too narrow.
+.fieldHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.localePane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+  min-width: 0;
+  margin-block-start: var(--space-1);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// An error in the locale not shown: named, with a button that shows it.
+.otherError {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.inlineButton {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-data);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.single {
+  max-width: 40rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+  min-width: 0;
+}
+
+.label {
+  @include cms.field-label;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// "Required" / "Optional" in words, then the tier tag in a `sm` box.
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  @include cms.role(body-sm);
+  color: var(--color-ink);
+}
+
+.tier {
+  padding: var(--space-0_5) var(--space-1_5);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  @include cms.label-mono;
+  @include cms.chamfer-outline(var(--chamfer-sm));
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  @include cms.field-hint;
+}
+
+.control {
+  @include cms.input-frame;
+}
+
+// The frame's edge (::before) turns `error`; the text says why.
+.invalid::before {
+  background: var(--color-error);
+}
+
+.input {
+  @include cms.input;
+}
+
+.missing {
+  @include cms.role(body-sm);
+  color: var(--color-signal-text);
+}
+
+.fieldError {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.periodRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-width: 40rem;
+
+  @media (min-width: breakpoints.$bp-small) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lockText {
+  @include cms.role(body-sm);
+  color: var(--color-ink-muted);
+}
+
+// ------------------------------------------------------------- action bar
+
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  &:empty {
+    display: none;
+  }
+}
+
+// The compact action bar: status, [Show message], Save at the end; on the
+// page surface with a `line-strong` hairline on its open side. Desktop: a
+// strip under the header, sticky at the top. Below 720px: at the bottom,
+// sticky above the safe area, on surface-chrome. One row at 320.
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+  background-color: var(--color-surface);
+}
+
+.actionsTop {
+  border-block-end: var(--border-width-hairline) solid var(--color-line-strong);
+}
+
+.actionsBottom {
+  margin-inline: calc(-1 * var(--space-gutter-mobile));
+  padding-inline: var(--space-gutter-mobile);
+  padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  border-block-start: var(--border-width-hairline) solid
+    var(--color-line-strong);
+  background-color: var(--color-surface-chrome);
+}
+
+.sticky {
+  position: sticky;
+  z-index: 10;
+}
+
+.actionsTop.sticky {
+  top: 0;
+}
+
+.actionsBottom.sticky {
+  bottom: 0;
+}
+
+// The on-screen keyboard: never sticky while a text field has focus on a
+// touch device (EXPERIENCE.md Action bar).
+@media (pointer: coarse) {
+  .editor:has(
+      input:not([type="checkbox"]):focus,
+      textarea:focus,
+      [contenteditable="true"]:focus
+    )
+    .sticky {
+    position: static;
+  }
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  @include cms.role(body);
+  color: var(--color-ink);
+}
+
+.showMessage {
+  @include cms.button-base;
+  padding-inline: var(--space-2);
+  color: var(--color-data);
+  @include cms.role(body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.save {
+  flex: none;
+  min-width: calc(var(--space-target) * 2.5);
+}
+
+.primary {
+  @include cms.button-primary;
+}
+
+.secondary {
+  @include cms.button-secondary;
+
+  &[aria-disabled="true"] {
+    cursor: default;
+  }
+}
+
+.actionsBottom .secondary {
+  @include cms.button-secondary(var(--color-surface-chrome));
+}
+
+.primary[aria-disabled="true"] {
+  cursor: default;
+}
+
+// Destructive: error outline and text, never filled; dialog confirms only.
+.destructive {
+  @include cms.button-base;
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    var(--color-surface-raised)
+  );
+  color: var(--color-error);
+  @include cms.role(body);
+  font-weight: 600;
+}
+
+// ---------------------------------------------------------------- notices
+
+// A raised fill with a 3px leading edge in the role colour.
+@function edged($edge) {
+  @return linear-gradient(
+    to right,
+    #{$edge} var(--border-width-indicator),
+    var(--color-surface-raised) 0
+  );
+}
+
+// Banner: surface-raised, line-strong edge, `md` chamfer, a 3px edge in the
+// role colour (error by default; warning for the session). Text first.
+.banner {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    edged(var(--color-error))
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.warning::after {
+  background: edged(var(--color-signal-text));
+}
+
+.alertText {
+  @include cms.role(body);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+// Error summary: surface-raised, error outline and a 3px error edge.
+.summary {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    edged(var(--color-error))
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.summaryTitle {
+  @include cms.role(heading-item);
+  color: var(--color-ink);
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+
+  a {
+    color: var(--color-data);
+    overflow-wrap: anywhere;
+  }
+}
+
+// ------------------------------------------------------------------ dialog
+
+// Modal on surface-raised, frame edge; backdrop surface at 80%. Height is
+// capped to the viewport with a scrolling body; no close icon.
+.dialog {
+  width: min(32rem, calc(100% - 2 * var(--space-gutter-mobile)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-6);
+  overflow: auto;
+  border: var(--border-width-frame) solid var(--color-frame);
+  background-color: var(--color-surface-raised);
+  color: var(--color-ink);
+  @include cms.role(body);
+
+  &::backdrop {
+    background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+.dialogTitle {
+  @include cms.role(heading-item);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

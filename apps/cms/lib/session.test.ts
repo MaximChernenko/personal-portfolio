@@ -25,19 +25,18 @@ const SESSION = {
 };
 
 describe("readSession", () => {
-  it("is signed in with the session, marking a fresh sign-in", async () => {
+  it("is signed in with the session", async () => {
     const { impl, calls } = answering(200, JSON.stringify(SESSION));
-    expect(await readSession(true, impl)).toEqual({
+    expect(await readSession(impl)).toEqual({
       status: "signed-in",
       session: SESSION,
-      justSignedIn: true,
     });
     expect(calls[0].url).toBe("/api/auth/get-session");
     expect(calls[0].init.method).toBe("GET");
   });
 
   it("is signed out for null", async () => {
-    expect(await readSession(false, answering(200, "null").impl)).toEqual({
+    expect(await readSession(answering(200, "null").impl)).toEqual({
       status: "signed-out",
       cause: "initial",
     });
@@ -50,7 +49,7 @@ describe("readSession", () => {
       answering(429, problem(429, "rate_limited")).impl,
       rejected,
     ]) {
-      expect(await readSession(false, impl)).toEqual({ status: "unavailable" });
+      expect(await readSession(impl)).toEqual({ status: "unavailable" });
     }
   });
 });

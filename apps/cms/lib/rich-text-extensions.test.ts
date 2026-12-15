@@ -1,0 +1,297 @@
+import {
+  RICH_TEXT_MARK_ORDER,
+  richTextSchema,
+  type RichText,
+} from "@portfolio/contracts";
+import { getSchema } from "@tiptap/core";
+import { Node as PmNode } from "@tiptap/pm/model";
+import { describe, expect, it } from "vitest";
+import {
+  listDepth,
+  richTextExtensions,
+  sanitizePastedHtml,
+  strayLineBreaks,
+  stripForbidden,
+} from "./rich-text-extensions";
+
+const schema = getSchema(richTextExtensions());
+
+/** Load a stored doc into the editor's schema and read it back. */
+const roundTrip = (doc: unknown) => {
+  const node = PmNode.fromJSON(schema, doc);
+  node.check();
+  return node.toJSON() as unknown;
+};
+
+const t = (text: string, ...marks: unknown[]) =>
+  marks.length === 0 ? { type: "text", text } : { type: "text", text, marks };
+const p = (...content: unknown[]) =>
+  content.length === 0 ? { type: "paragraph" } : { type: "paragraph", content };
+const item = (...content: unknown[]) => ({ type: "listItem", content });
+const link = (href: string) => ({ type: "link", attrs: { href } });
+
+const DOCS: Record<string, unknown> = {
+  "the canonical empty body": { type: "doc", content: [p()] },
+  "empty paragraphs around text, non-BMP and RTL": {
+    type: "doc",
+    content: [p(), p(t("First 😀")), p(), p(), p(t("مرحبا ⁧x⁩")), p()],
+  },
+  "every D17 node and mark": {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2 }, content: [t("Context")] },
+      {
+        type: "heading",
+        attrs: { level: 3 },
+        content: [t("Bold "), t("part", { type: "bold" })],
+      },
+      { type: "heading", attrs: { level: 3 } },
+      p(
+        t("Plain, "),
+        t("bold", { type: "bold" }),
+        t(", "),
+        t("both", { type: "bold" }, { type: "italic" }),
+        t(", "),
+        t(
+          "all",
+          link("https://example.com/a?b#c"),
+          { type: "bold" },
+          { type: "italic" },
+        ),
+        t(" and "),
+        t("code()", { type: "code" }),
+      ),
+      {
+        type: "bulletList",
+        content: [
+          item(p(t("One"))),
+          item(
+            p(),
+            p(t("Second paragraph")),
+            {
+              type: "orderedList",
+              content: [item(p(t("Nested")), p(t("More"))), item(p())],
+            },
+            p(t("After the nested list")),
+          ),
+        ],
+      },
+      {
+        type: "orderedList",
+        content: [item(p(t("mail", link("mailto:me@example.com"))))],
+      },
+      { type: "codeBlock", content: [t("const a = 1;\n\tb();\n")] },
+      { type: "codeBlock" },
+      p(),
+    ],
+  },
+  "whitespace-only and invisible text": {
+    type: "doc",
+    content: [p(t(" ")), p(t("\t")), p(t("​‍")), p(t("é"))],
+  },
+};
+
+describe("the editor schema is the stored canonical form (D13, D17)", () => {
+  it.each(Object.entries(DOCS))("round-trips %s exactly", (_name, doc) => {
+    expect(richTextSchema.safeParse(doc).success).toBe(true);
+    expect(roundTrip(doc)).toEqual(doc);
+  });
+
+  it("ranks marks in the contract's order", () => {
+    expect(Object.keys(schema.marks)).toEqual([...RICH_TEXT_MARK_ORDER]);
+  });
+
+  it("has exactly the contract's nodes, with no hard break", () => {
+    expect(Object.keys(schema.nodes).sort()).toEqual(
+      [
+        "bulletList",
+        "codeBlock",
+        "doc",
+        "heading",
+        "listItem",
+        "orderedList",
+        "paragraph",
+        "text",
+      ].sort(),
+    );
+  });
+
+  it("gives code blocks no marks and no attrs, links only an href", () => {
+    expect(schema.nodes.codeBlock!.spec.marks).toBe("");
+    expect(Object.keys(schema.nodes.codeBlock!.spec.attrs ?? {})).toEqual([]);
+    expect(Object.keys(schema.nodes.orderedList!.spec.attrs ?? {})).toEqual([]);
+    expect(Object.keys(schema.marks.link!.spec.attrs ?? {})).toEqual(["href"]);
+    expect(Object.keys(schema.nodes.heading!.spec.attrs ?? {})).toEqual([
+      "level",
+    ]);
+  });
+
+  it("accepts exactly the mark sets the contract accepts", () => {
+    const types = [...RICH_TEXT_MARK_ORDER];
+    for (let mask = 1; mask < 1 << types.length; mask += 1) {
+      const marks = types
+        .filter((_type, index) => mask & (1 << index))
+        .map((type) =>
+          type === "link" ? link("https://example.com") : { type },
+        );
+      const doc = { type: "doc", content: [p(t("x", ...marks))] };
+      let editorAccepts = true;
+      try {
+        roundTrip(doc);
+      } catch {
+        editorAccepts = false;
+      }
+      expect([marks, richTextSchema.safeParse(doc).success]).toEqual([
+        marks,
+        editorAccepts,
+      ]);
+    }
+  });
+
+  it("merges adjacent text with equal marks, which the contract also forbids", () => {
+    const split = {
+      type: "doc",
+      content: [p(t("a", { type: "bold" }), t("b", { type: "bold" }))],
+    };
+    expect(richTextSchema.safeParse(split).success).toBe(false);
+    expect(roundTrip(split)).toEqual({
+      type: "doc",
+      content: [p(t("ab", { type: "bold" }))],
+    });
+  });
+
+  it("refuses a heading in a list item, as the contract does", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [item(p(t("x")), { type: "heading", attrs: { level: 2 } })],
+        },
+      ],
+    };
+    expect(richTextSchema.safeParse(doc).success).toBe(false);
+    expect(() => roundTrip(doc)).toThrow();
+  });
+});
+
+describe("listDepth", () => {
+  it("counts nested lists", () => {
+    const two = PmNode.fromJSON(
+      schema,
+      DOCS["every D17 node and mark"] as RichText,
+    );
+    expect(listDepth(two)).toBe(2);
+    const three = PmNode.fromJSON(schema, {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            item(p(t("1")), {
+              type: "bulletList",
+              content: [
+                item(p(t("2")), {
+                  type: "bulletList",
+                  content: [item(p(t("3")))],
+                }),
+              ],
+            }),
+          ],
+        },
+      ],
+    });
+    expect(listDepth(three)).toBe(3);
+    expect(
+      listDepth(PmNode.fromJSON(schema, DOCS["the canonical empty body"])),
+    ).toBe(0);
+  });
+});
+
+describe("stripForbidden (paste and drop only)", () => {
+  it.each<[string, string, boolean, string]>([
+    ["keeps ordinary text", "Hello, світ 😀", false, "Hello, світ 😀"],
+    ["keeps TAB", "a\tb", false, "a\tb"],
+    ["drops LF and CR outside code", "a\r\nb\nc", false, "abc"],
+    [
+      "keeps LF in code, CR LF and lone CR become LF",
+      "a\r\nb\rc\nd",
+      true,
+      "a\nb\nc\nd",
+    ],
+    [
+      "drops controls, BOM, bidi overrides, separators",
+      "a\u0000\u0007﻿‮ b",
+      false,
+      "ab",
+    ],
+    ["drops tag characters", "a\u{e0041}b", false, "ab"],
+    ["drops lone surrogates", "a\ud800b", false, "ab"],
+    ["keeps isolates, ZWJ and RLM", "⁧x⁩‍‏", false, "⁧x⁩‍‏"],
+  ])("%s", (_name, input, inCode, output) => {
+    expect(stripForbidden(input, inCode)).toBe(output);
+  });
+});
+
+describe("sanitizePastedHtml", () => {
+  it.each<[string, string, string]>([
+    [
+      "keeps text structure and links",
+      '<h2>T</h2><p>a <b>b</b> <a href="https://x.example/">l</a></p><ul><li>i</li></ul>',
+      '<h2>T</h2><p>a <b>b</b> <a href="https://x.example/">l</a></p><ul><li>i</li></ul>',
+    ],
+    [
+      "drops scripts and styles with their content",
+      "<p>a</p><script>alert(1)</script><style>p{color:red}</style><p>b</p>",
+      "<p>a</p><p>b</p>",
+    ],
+    ["drops an unclosed script tag", "<p>a</p><script src=x>", "<p>a</p>"],
+    [
+      "drops images and media",
+      '<p>a<img src="x" onerror="alert(1)"><video src=v></video></p>',
+      "<p>a</p>",
+    ],
+    [
+      "drops handlers and inline styles, quoted or not",
+      `<p style="color:red" onclick='x()' onmouseover=y()>t</p>`,
+      "<p   >t</p>",
+    ],
+    [
+      "drops a handler after a slash",
+      '<a/onclick="x()" href="https://x.example/">t</a>',
+      '<a/ href="https://x.example/">t</a>',
+    ],
+    [
+      "drops Word's head and conditional styles",
+      "<html><head><style>.x{}</style><meta charset=utf-8></head><body><p class=MsoNormal>w</p></body></html>",
+      "<html><body><p class=MsoNormal>w</p></body></html>",
+    ],
+  ])("%s", (_name, input, output) => {
+    expect(sanitizePastedHtml(input)).toBe(output);
+  });
+
+  it("never reassembles a split tag into a script", () => {
+    const out = sanitizePastedHtml("<scr<script>ipt>alert(1)</script>");
+    expect(out).not.toMatch(/<script/i);
+    expect(
+      sanitizePastedHtml("<<script>script>alert(1)<</script>/script>"),
+    ).not.toMatch(/<script/i);
+  });
+});
+
+describe("strayLineBreaks (R6 outside code blocks)", () => {
+  it("finds CR and LF in paragraph text, never in a code block", () => {
+    const doc = schema.nodeFromJSON({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "a\nb\r\nc" }] },
+        { type: "codeBlock", content: [{ type: "text", text: "x\ny" }] },
+      ],
+    });
+    // Positions: the paragraph opens at 0, its text starts at 1.
+    expect(strayLineBreaks(doc)).toEqual([
+      { from: 2, to: 3 },
+      { from: 4, to: 6 },
+    ]);
+  });
+});

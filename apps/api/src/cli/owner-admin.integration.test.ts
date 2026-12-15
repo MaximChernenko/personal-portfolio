@@ -25,12 +25,14 @@ import {
   OWNER_EMAIL,
   OWNER_PASSWORD,
   ownerSession,
+  ownerSessionWithCode,
   printedBackupCodes,
   printedUri,
   ScriptedIo,
   SESSION_COOKIE,
   signIn,
   verify,
+  unusedCode,
   type AdminHandle,
 } from "#api/testing/owner-fixture.js";
 import { buildTestApp } from "#api/testing/test-app.js";
@@ -104,9 +106,25 @@ async function authRows() {
 
 const NOTHING = { user: 0, account: 0, twoFactor: 0, session: 0, stamp: 0 };
 
+/**
+ * The authenticator codes this test has spent: the enrolment's and each
+ * sign-in's (story 8.3). The replay guard keeps each claimed for 150 s.
+ */
+let usedCodes = new Set<string>();
+
 /** Creates the Owner and returns what the CLI printed. */
 async function create(): Promise<{ uri: string; backupCodes: string[] }> {
-  const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], [enrolmentCode]);
+  usedCodes = new Set();
+  const io = new ScriptedIo(
+    [OWNER_PASSWORD, OWNER_PASSWORD],
+    [
+      (output) => {
+        const code = enrolmentCode(output);
+        usedCodes.add(code);
+        return code;
+      },
+    ],
+  );
   await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
   return {
     uri: printedUri(io.output),
@@ -116,7 +134,9 @@ async function create(): Promise<{ uri: string; backupCodes: string[] }> {
 
 /** Two stamped sessions, one per factor, signed in over HTTP. */
 async function twoSessions(uri: string, backupCode: string): Promise<string[]> {
-  const totp = await ownerSession(app, uri, -1);
+  const code = codeFromUri(uri, -1);
+  usedCodes.add(code);
+  const totp = await ownerSessionWithCode(app, code);
   const { challenge } = await signIn(app);
   const response = await verify(app, "backup-code", challenge, backupCode);
   const backup = cookieFrom(response, SESSION_COOKIE);
@@ -370,8 +390,13 @@ describe("credential commands revoke every session first and last", () => {
       (await verify(app, "backup-code", fresh.challenge, rotated[0]))
         .statusCode,
     ).toBe(200);
-    // TOTP is untouched.
-    expect(await ownerStatus(await ownerSession(app, uri, 0))).toBe(200);
+    // TOTP is untouched. A step boundary since the enrolment would make
+    // offset 0 the enrolment's claimed code: sign in with an unused one.
+    expect(
+      await ownerStatus(
+        await ownerSessionWithCode(app, unusedCode(uri, usedCodes)),
+      ),
+    ).toBe(200);
   });
 
   it("backup-codes rotate failing after its first write: no session remains, the old codes still work", async () => {

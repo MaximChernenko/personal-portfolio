@@ -15,3 +15,9 @@ input {
 a {
   color: var(--color-data);
 }
+
+/* Sticky chrome (story 8.3): the editor's action bar publishes its measured
+   height, so focus and in-page scrolling never end under it (2.4.11). */
+html {
+  scroll-padding-block: var(--cms-sticky-top, 0px) var(--cms-sticky-bottom, 0px);
+}

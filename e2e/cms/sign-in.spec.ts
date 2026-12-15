@@ -40,7 +40,7 @@ test("signs in with password and authenticator code at the requested URL", async
   const paths = recordPaths(page);
   await page.goto("/projects/?x=1");
   await expectGate(page);
-  await expect(page).toHaveTitle("Sign in – Portfolio CMS");
+  await expect(page).toHaveTitle("Portfolio CMS");
   await expect(page.getByLabel("Email")).toHaveAttribute(
     "autocomplete",
     "username",
@@ -70,7 +70,7 @@ test("signs in with password and authenticator code at the requested URL", async
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(
     "/projects/?x=1",
   );
-  await expect(page).toHaveTitle("Projects – Portfolio CMS");
+  await expect(page).toHaveTitle("Portfolio CMS");
   await expect(page.getByRole("table")).toBeVisible();
   const signedIn = paths.indexOf("/api/auth/two-factor/verify-totp");
   expect(signedIn).toBeGreaterThan(-1);
