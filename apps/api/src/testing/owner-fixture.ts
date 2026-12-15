@@ -171,16 +171,37 @@ export async function ownerSession(
   uri: string,
   offset = 0,
 ): Promise<string> {
+  return ownerSessionWithCode(app, codeFromUri(uri, offset));
+}
+
+/** Password + this authenticator code over HTTP; returns the session cookie. */
+export async function ownerSessionWithCode(
+  app: FastifyInstance,
+  code: string,
+): Promise<string> {
   const { challenge } = await signIn(app);
-  const response = await verify(
-    app,
-    "totp",
-    challenge,
-    codeFromUri(uri, offset),
-  );
+  const response = await verify(app, "totp", challenge, code);
   const session = cookieFrom(response, SESSION_COOKIE);
   if (response.statusCode !== 200 || session === undefined) {
     throw new Error(`sign-in failed: ${response.statusCode}`);
   }
   return session;
+}
+
+/**
+ * The code of the first offset of [0, 1, −1] (all accepted, ±1 step) that
+ * `used` does not hold, recorded in it (story 8.3). The replay guard claims
+ * every verified code for 150 s, the enrolment's included (`enrolmentCode`
+ * answers with the next step's), so a sign-in after a step boundary must not
+ * reuse a code the test already spent. The guard stays on; nothing retries.
+ */
+export function unusedCode(uri: string, used: Set<string>): string {
+  for (const offset of [0, 1, -1]) {
+    const code = codeFromUri(uri, offset);
+    if (!used.has(code)) {
+      used.add(code);
+      return code;
+    }
+  }
+  throw new Error("every accepted authenticator code was used already");
 }

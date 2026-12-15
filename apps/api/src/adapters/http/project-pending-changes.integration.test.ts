@@ -536,7 +536,11 @@ describe("save with the current ETag (AC1-AC5)", () => {
       const response = await save(id, etag, {
         body: {
           title: { en: `Title ${random}` },
-          technologies: random.split("-"),
+          // Unique by construction: two UUID segments can repeat, and
+          // the save tier refuses duplicate names (case-insensitively).
+          technologies: random
+            .split("-")
+            .map((segment, n) => `${n}-${segment}`),
           period: {
             start: { year: 2000 + (index % 27), month: 1 + (index % 12) },
           },
