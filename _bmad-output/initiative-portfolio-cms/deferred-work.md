@@ -177,6 +177,7 @@ Work deliberately left out of a story, with the reason and what would bring it b
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-complete-project-page-composition-plan.md`
   summary: The story that adds link nodes to the rich-text schema also adds the render-time link-scheme recheck (only allowed schemes become an `href`; anything else renders as text), with hostile-scheme fixtures and tests. Until then rich text has no link nodes (AD-18 R5), and link-like text such as `javascript:alert(1)` renders as plain text, never as a link.
   evidence: Story 6.5 Owner Decision 3 (2026-11-27, 3A): no URL helper or link renderer is added in 6.5; criterion 2 is proved as "link-like text never becomes a link" on `fixture-complete-project`.
+  resolved: 2026-12-15, story 8.3 (D17 adds link marks): `isAllowedLinkHref` (contracts) gates both Save and the public renderer (`packages/public-ui` RichText), with hostile-scheme unit tests; built, not yet merged.
 
 ## Story 6.6 (Locale routing L1 and localized not-found pages)
 

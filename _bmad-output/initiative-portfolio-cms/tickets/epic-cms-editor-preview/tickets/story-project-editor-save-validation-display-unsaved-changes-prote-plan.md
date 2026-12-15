@@ -209,7 +209,18 @@ Build, 2026-12-15 (uncommitted on `story/8-3-project-editor-save`; the 8.1 closu
 - **Committed on `story/8-3-project-editor-save`** (pushed, no PR): d66e426 (8.1 closure), 52921ae (integration-test fixes), bc196c9 (the editor), then this plan. The full gate recorded under Implementation Notes ran on exactly that code; only this plan changed afterwards.
 - **Pending:** the Editor UX Upgrade below and the Owner's final visual and UX approval. The story stays `built`, not `done`; no PR until both are complete.
 
-## Continuation: Editor UX Upgrade (pending, same plan and branch)
+## Final Owner Approval (2026-12-15)
+
+- **Approved:** the complete Editor UX Upgrade and the three final targeted changes (inline-code styling, toolbar tooltips, request-size validation), after the Owner's local interactive review. Two later fixes, approved during that review, are included: the language switch's diagonal edges and the load-time layout shift. Further visual refinement is deferred to the project-wide polish.
+- **The Owner authorized the remaining flow** without intermediate checkpoints: commit, push, PR, monitor CI, a merge-commit merge pinned to the verified head, the post-merge `main` pipeline and deployment, focused staging checks, branch clean-up and closure, each subject to every required check passing.
+- **Evidence kinds, kept apart:**
+  - *Owner local interactive verification:* the review server on real PostgreSQL 18 with synthetic data.
+  - *Automated tests:* the local gates recorded under the UX implementation notes, then PR and `main` CI.
+  - *Staging:* observed after deployment, recorded at closure.
+  - The light-theme images applied DESIGN.md's light values to the dark-only build. They are an emulation, not evidence of an implemented light theme (a Professional Launch item).
+- **Fixes after the last full gate:** the language switch's edges (CSS only) and the editors created in their first render (no layout shift on load). For these, `format:check`, `lint`, `typecheck`, `test` (2,165) and the CMS editor Playwright projects (39, including a new load-shift test) passed. The full gate runs again in PR and `main` CI.
+
+## Continuation: Editor UX Upgrade (Owner-approved 2026-12-15, same plan and branch)
 
 Owner-requested for the next session. These supersede the "no new dependencies / no rich-text library" boundary for exactly these items (Owner, 2026-12-15); each dependency stays CMS-only (`pnpm check:bundle`) and must work under the unchanged CSP (no `unsafe-inline`; check each library's injected styles).
 
@@ -223,12 +234,58 @@ Owner-requested for the next session. These supersede the "no new dependencies /
 8. **Editor Back button** (Owner, 2026-12-15): an explicit Back near the top of the editor, above or beside the H1, going to `/projects/`; it goes through the same unsaved-changes protection as every other way out (the leave dialog while unsaved); a real link, keyboard accessible, a 44 px target, clear on desktop and mobile.
 9. **Save action redesign** (Owner, 2026-12-15): replace the oversized framed Save block with a compact action area. Desktop: a top action row integrated with the H1 and the state, holding Save (the signal primary while unsaved) and a compact save status, dirty state and validation feedback. Mobile: the sticky bar of item 7. Lighter and more polished, still one primary action, with the polite status region and the alert semantics unchanged.
 
+**UX-upgrade Owner decisions (2026-12-15, after the compatibility assessment):**
+- **D17 Rich-text scope: the full AD-18 set.** Paragraphs, subheadings (H2/H3 in the editor, rendered `<h3>`/`<h4>` under the field's `<h2>`), bold, italic, inline code, bulleted and numbered lists (at most 2 levels), links (`https:` and `mailto:` only, with the render-time scheme recheck from `deferred-work.md`), code blocks (LF allowed only inside a code block, the one R6 exception), clear formatting, undo/redo. Not included: underline, strikethrough, blockquote (outside AD-18's node list). Contracts, API validation (through the contracts) and the public renderer change; no data migration (every stored doc stays valid).
+- **D18 Select library: Ariakit** (`@ariakit/react`, MIT) for the Select, the MonthYearPicker popover and the toolbar's roving focus. Radix Select is rejected because it injects `<style>` elements (`react-remove-scroll`, the Viewport's inline style) that `style-src 'self'` blocks, and Base UI Select does the same; a CSP hash would loosen D5 and cannot cover the dynamic style.
+- **D19 AD-18 editor direction:** Tiptap, behind a validating identity converter to the editor-independent stored schema, is the CMS rich-text editor for every rich-text field; story 14.1 reuses it instead of the Markdown subset.
+
 **Must not regress:** D11 data safety (content kept on every failure, dirty clears only on a confirmed Save), If-Match semantics, create and PUT reconciliation (Build-start clarifications), session-expiry recovery, the leave dialog, `beforeunload` and Back/Forward guard, the D8 title, focus rules, axe/reflow/CSP checks and every existing test. Verification: the full gate, new unit and Chromium tests for each control, screenshots at 1280×800, 360×740 and 320, then the Owner's final review (D7).
+
+## UX Upgrade Implementation Notes
+
+Build, 2026-12-15 (uncommitted on `story/8-3-project-editor-save`, on top of b636b82).
+
+**Contract (D17):** `packages/contracts/src/rich-text.ts` adds `heading` (2|3), `bulletList`/`orderedList`/`listItem` (two levels, written out without recursion), `codeBlock`, and the marks `link`/`bold`/`italic`/`code`, with rules R1–R9 (AD-18 records them). `RICH_TEXT_LIMITS.maxParagraphs` becomes `maxBlocks` (still 200 text blocks, now counted inside lists and code blocks too). `isAllowedLinkHref` is environment-free (no `URL`; an explicit authority check) and shared by Save validation and the public renderer. `safeTextSchema` gains `allowLineFeed` (code blocks only). The doc-level checks traverse defensively, because they also see input that already failed its shape. No data migration: every R1–R6 doc stays valid.
+
+**Editor ↔ contract identity:** Tiptap 3.35.2 with only the extensions used, attribute overrides (`codeBlock` and `orderedList` none, `link` only `href`), `ListItem` content `paragraph (paragraph | bulletList | orderedList)*`, a `filterTransaction` refusing a third list level, no Tab bindings (Mod-]/Mod-[ and the toolbar nest), Shift+Enter = Enter (no hard break). `rich-text-extensions.test.ts` proves in Node that every canonical doc round-trips exactly through the editor schema, that the mark order is the contract's (link, bold, italic, code), and that the editor accepts exactly the mark sets the contract accepts. The form holds the doc itself (no conversion); D13's "untouched is sent as loaded" stays.
+
+**Routine decisions (Draft copy for the Owner's review where marked):**
+- Ariakit components render in place (`portal={false}`). Their portal's focus-trap sentinels are focusable `aria-hidden` spans (axe `aria-hidden-focus`). In place, a popover follows its trigger in the tab order; a frame that holds one rises (`z-index`) while it is open.
+- Pasted HTML is stripped of scripts, styles, media and handlers before ProseMirror parses it (`sanitizePastedHtml`). ProseMirror parses in a detached document that inherits the CSP. The CSP already blocked the pasted `onerror` and inline style, but each Word or web paste would raise violation reports. Pasted and dropped text also loses the characters the contract forbids. Typed text is never rewritten.
+- Each locale's control is named "‹Field› EN" / "‹Field› УКР" by its own visually hidden label. Both locales' editors stay mounted (the hidden one `hidden`), so value, caret and undo history survive switching. The per-field locale state is not part of the form, so it never touches dirty state or requests.
+- An error in the hidden locale shows under the field ("Ukrainian: …" with [Show Ukrainian]) and on its switch button ("УКР, has an error"). Summary links and the single-error focus switch the locale first.
+- Rich-text toolbar (Draft names): H2 heading, H3 heading, Bold, Italic, Inline code, Link, Bulleted list, Numbered list, Indent/Outdent list item, Code block, Clear formatting, Undo, Redo. One tab stop with roving arrows, `aria-pressed` on toggles, unavailable tools `aria-disabled`, wraps onto rows at 320. The link popover (Mod+K) refuses an address outside R9 with "Links must start with https:// or mailto: and contain no spaces." (Draft).
+- Technologies: chips with stable ids (`technology-N`, never sent). Dragging uses dnd kit (mouse, or touch after a 200 ms press), with no transition (M0). The chip's name opens a menu (Move to start / earlier / later / to end): the keyboard, screen-reader and single-pointer path (WCAG 2.5.7). Focus stays on the moved chip, and after a remove goes to the next chip. Duplicates (ignoring case), over-length and a full list are refused at Add with Draft copy.
+- Period: two MonthYearPickers (month grid with wrapping arrows, a 12-year grid for jumps, Clear) and the Checkbox "Ongoing". While Ongoing is on, the end shows as status text ("Ongoing: no end date.", plus "‹Month Year› is kept here but not saved while Ongoing is on." when one was entered), never as a disabled control (DESIGN.md). The approved period message is unchanged; a start is required when an end or Ongoing is set ("Choose the start month and year.", Draft).
+- Action bar: desktop is a slim strip under the header, sticky at the top. Below 720 px it is a compact bar sticky at the bottom with the safe-area inset. It is sticky only while its measured height fits 25% of the viewport, and not on touch while a text field has focus (`:has()`). Its measured height becomes `scroll-padding`, so keyboard focus is never under it. [Show message] (Draft) appears while a Save message is showing and focuses it; the status region and the alert semantics are unchanged.
+- Back to projects: a `data` link with a left arrow above the H1 in every state, through the same leave guard; the not-found body link is dropped (the header link replaces it).
+- After review, the toolbar also shows before the editor's first transaction (`useEditorState` has no snapshot until then).
+- The public renderer (D17) renders stored levels 2/3 as `<h3>`/`<h4>` under the field's `<h2>` (`headingLevel`). Code blocks wrap rather than scroll: the shared reflow check counts text scrolled inside a `pre` as leaving the viewport.
+
+**Owner review round (2026-12-15): interactive review passed, three targeted changes:**
+- **Inline code in the editor:** code-mono at 0.9em on `band` with a `line-strong` hairline and a 5px cut on the top-left and bottom-right corners, padded 0.1em × 0.4em. The edge and the cuts are background layers per line fragment: a first `clip-path` version cut away the second line of a wrapped code span, caught on the screenshot and replaced. The edge is 4.06:1 against the editor surface and the text 13.6:1 on the fill. Code blocks are unchanged.
+- **Toolbar tooltips:** Ariakit Tooltip, already a dependency, on every action, on hover and on keyboard focus, closed with Escape, rendered in place. Each shows the name, the shortcut where one exists, and an explanation for Clear formatting, Indent and Code block (Draft copy). Assistive tech gets the same through `aria-describedby` on a hidden copy, because Ariakit's anchor only labels. The native `title`s are removed.
+- **Request size:**
+  - `REQUEST_BODY_LIMIT_BYTES` (1 MiB, Fastify's default) lives in the contracts and is set explicitly as the API's `bodyLimit`; nothing is raised.
+  - Save measures the exact UTF-8 JSON body (`jsonBodyBytes`) after validation and sends nothing over the limit. A 413 from the API (`payload_too_large`) or from anything in front of it is a new `too_large` result.
+  - Both show "Not saved: this project is too large to save at once (N KB; the limit is 1,024 KB). Shorten the longest texts or remove some links or formatting, then Save again. Your changes are still here." (Draft copy). The alert takes focus, and Show message reaches it.
+  - It is a known no-write outcome: content, dirty state, the If-Match and an unresolved create stay as they were. No node-count limit is added.
+- **Light theme:** not implemented before Launch. The public renderer uses role tokens only. With DESIGN.md's light values applied to the real page: ink 14.7:1, ink-muted 7.0:1, links 6.0:1 (5.5:1 on the sheen stop), code 16.6:1 (`16-public-rich-text-light-emulated-*.png`).
+
+**Verification, Owner review round (final tree):**
+- The full CI-order gate passed after the size and tooltip changes: 2,165 unit tests, 591 integration tests on each of PostgreSQL 18 and 17, 9 build tests, build, tokens, workflows, the audit and the bundle check; `test:e2e` passed 346 after the tooltip spec targeted the open tooltip (it had matched a closing one under load; 8 parallel repeats passed).
+- After the last change (inline-code CSS only), these passed: `format:check`, `lint`, `typecheck`, `test` (2,165), `check:bundle`, and the CMS Playwright projects (65).
+
+**Verification (earlier UX build, 2026-12-15):**
+- The full CLAUDE.md gate in CI order passed in one run after the review patches: `build:contracts`, `format:check`, `lint`, `lint:motion`, `typecheck`, `test` (2,153), `test:integration` on PostgreSQL 18 and 17 (591 each), `test:build` (9), `build`, `tokens:check`, `check:workflows`, `audit:deps` (no blocking advisory; the 5 existing review findings), `check:bundle` (no CMS module in `apps/site`), `test:e2e` (344).
+- The one later change (the initial toolbar state, plus one spec's viewport) is CMS-only. After it, these passed: `format:check`, `lint`, `typecheck`, `test` (2,153), `build`, `check:bundle`, and the CMS Playwright projects (63, including 12 new control specs).
+- Screenshots: `~/Desktop/story-8-3-ux-review/` from the shipped build. No CSP violation, no page error, 0 px horizontal overflow at 320.
 
 ## Plan Change Log
 
 - 2026-12-15, Build start (Owner renegotiation): recorded the Build-start clarifications. D12's matrix rows, the unknown-create AC and the reconciliation note now say that an empty list diff never triggers a Create, that a new POST after an unresolved create needs the Owner's explicit [Create as a new project], and that exactly-once creation is not claimed. The PUT reconciliation compares against the unknown-outcome payload and keeps newer local edits dirty. Commit 1 stays uncommitted: the Owner asked to stop before any commit.
 - 2026-12-15, checkpoint: the Owner accepted the functional baseline (Owner Checkpoint) and added the Editor UX Upgrade (items 1–9, including the Back button and the Save action redesign) as this plan's continuation; status stays `built` pending that work and the final visual and UX approval.
+- 2026-12-15, UX upgrade checkpoint: the compatibility assessment found that none of the requested formatting fitted R1–R6. The Owner chose the full AD-18 set (D17), Ariakit over Radix Select because of the CSP (D18), and Tiptap as the CMS editor for all rich text (D19). AD-18, the Stack table, SP-F4's gate row, EXPERIENCE.md and the deferred link-recheck item were amended accordingly. Implemented under "UX Upgrade Implementation Notes"; status stays `built` until the Owner's final visual and interactive approval.
 
 ## Review Triage Log
 
@@ -245,3 +302,16 @@ Quick lens, iteration 0 (2026-12-15).
 | 7 | `e2e/cms/editor.setup.ts:2-3` | Comment names `editor-session.spec.ts`; the file is `editor-serial.spec.ts` | low | Direct correction | patch |
 | 8 | `README.md` Coverage matrix | Still says the only interception is aborted requests | low | The editor specs also hold requests and use `route.fetch()` then abort | patch |
 | 9 | `apps/cms/components/project-list/ProjectList.tsx` `LIST_COPY` | "New project" sits under an "Owner-approved copy" label but is Draft copy | low | EXPERIENCE.md Draft copy table, "Empty CMS list" | patch |
+
+Quick lens, UX upgrade (2026-12-15, an independent reviewer on the uncommitted tree).
+
+| # | Location | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|---|
+| U1 | `rich-text-extensions.ts` paste clean-up; `RichTextEditor.tsx` Clear formatting | LF reaches paragraph text (clear formatting or a list fallback on a multi-line code block, a paste or drop of code text into a paragraph), so Save refuses it with "Remove the character U+000A" | medium | `setNodeMarkup` and slice replace keep LF (reproduced in Node); content was kept, the error confusing | patch: an `appendTransaction` turns CR/LF outside code blocks into one space (`strayLineBreaks`); unit and Chromium tests |
+| U2 | `rich-text.ts` limits; API body limit 1 MiB | A valid doc with thousands of marked text nodes and long hrefs can exceed the request body limit; the 413 shows as "Could not save" | low | Not reachable with paragraph-only text; content is kept | reported to the Owner: a size or node-count limit is an Owner limit decision |
+| U3 | `RichTextEditor.tsx` load | A stored doc the editor schema cannot hold would load empty and could be saved over | low | Today's schemas match (round-trip tests); a guard for future drift | patch: `enableContentCheck` + `onContentError` make the field read-only with an alert; untouched, it is sent as stored |
+| U4 | `project-form.ts` `mergeAfterSave` | The end kept under Ongoing vanished after Save, contradicting its hint | low | Per-key merge replaced it with the stored null | patch: kept while both forms are Ongoing, and not compared for dirty state then; unit test |
+| U5 | `MonthYearPicker.tsx` year pages | After paging, the roving store pointed to a missing year: twelve tab stops | low | Ariakit falls back to all items tabbable | patch: each page has its own store (`key`) |
+| U6 | `TechnologiesInput.tsx` | dnd kit announced the chip id | low | Default announcements | patch: announcements with chip names |
+| U7 | `RichTextEditor.tsx` Indent | Enabled for a first-level item holding a nested list; the depth filter then refuses | low | `can()` ignores the filter | patch: `canIndent` |
+| U8 | `isAllowedLinkHref` | Ports above 65535 accepted; comment overstated the excluded characters | low | No security impact | patch: port ≤ 65535, comment corrected; tests |

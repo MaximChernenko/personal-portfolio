@@ -373,14 +373,14 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-18 — Rich-text contract
 
-- **Status:** Approved (SP-F4a accepted 2026-11-12 with schema rules R1–R6; amended Simplification 2, 2026-12-09: Markdown-subset editing, SP-F4 removed; the round-trip is tested in story 14.1)
+- **Status:** Approved (SP-F4a accepted 2026-11-12 with schema rules R1–R6; amended Simplification 2, 2026-12-09: SP-F4 removed; amended story 8.3, 2026-12-15, Owner decisions D17 and D19: the full node set below is live for Project rich text, and Tiptap is the CMS editor for every rich-text field, replacing the Markdown subset)
 - **Binds:** `packages/contracts`, `packages/public-ui` renderer, `apps/cms` editor; FR-24, NFR-SEC-2
 - **Prevents:** stored HTML; editor lock-in in persisted content; XSS through links or attributes; silent data loss on conversion.
 - **Rule:**
   - Rich text is stored as a constrained typed JSON tree defined by a Zod schema in `packages/contracts`: explicit node types (paragraphs, subheadings, lists, links, emphasis, inline code), allowed attributes, nesting limits, URL validation and reference validation, enforced server-side. No HTML is stored.
   - The renderer in `packages/public-ui` stays safe against malicious values, links and attributes (no raw HTML injection; link schemes rechecked at render). The schema is not described as eliminating XSS on its own.
-  - The stored schema is independent of any editor. The CMS edits rich text as a Markdown subset (paragraphs, subheadings, lists, links, emphasis, inline code, code blocks, images as `MediaRef` usages with alt text), parsed on Save into this schema and serialized back for editing; raw HTML is rejected, never stored. Tiptap is not used.
-  - MVP text fields already use this schema with `paragraph` and `text` nodes only, edited via plain inputs; zero conversion for a later editor is not guaranteed without SP-F4a.
+  - The stored schema is independent of any editor. The CMS edits rich text with Tiptap (story 8.3 D19), configured so its JSON is exactly the stored canonical form: the converter is an identity behind `richTextSchema`, and the editor's schema is proved equal to the contract's in `apps/cms/lib/rich-text-extensions.test.ts`. Pasted HTML is reduced to the schema (scripts, styles, media and handlers dropped first), raw HTML is never stored, Tab always leaves the field, and Tiptap's injected stylesheet is off (CSP). Story 14.1 reuses this editor and adds image usages (`MediaRef` with alt text).
+  - Live node set (story 8.3 D17): `paragraph`; `heading` with `attrs.level` 2 or 3 (levels relative to a document titled by an h1; a renderer offsets them below the heading the field renders under, so a Project field's subheadings are h3 and h4); `bulletList` and `orderedList` (numbered from 1) of `listItem`, at most two levels; `codeBlock`; text marks `link` (`attrs.href`), `bold`, `italic`, `code`. Not in the set: underline, strikethrough, blockquote, hard breaks, images (14.1).
   - SP-F4a result (Owner-accepted 2026-11-12; evidence `../tickets/epic-platform-baseline/evidence/sp-f4a-rich-text.md`): on Tiptap 3.33.1 in Chromium, the paragraph/text subset loads and reads back without text loss when stored bodies are canonical. The stored subset enforces R1–R6:
     - R1: at least one paragraph.
     - R2: at most one text node per paragraph.
@@ -388,6 +388,8 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
     - R4: text is non-empty, has no U+0000 and is well-formed UTF-16.
     - R5: strict objects, with no attrs, marks or unknown keys.
     - R6: no `\r`/`\n` in text.
+
+    Story 8.3 (D17) generalizes them and adds R7–R9, all in `packages/contracts/src/rich-text.ts`: R1 at least one block; R2 adjacent text nodes have different marks (a code block has one text node); R3 an empty paragraph, subheading or code block has no `content`; R5 only the listed nodes, marks and attrs; R6 no CR/LF in text except LF inside a code block; R7 marks unique, ordered link, bold, italic, code, and inline code alone; R8 lists nest at most two levels and a list item starts with a paragraph; R9 a link is an `https://` URL with a host and no credentials, or `mailto:`, rechecked at render (`isAllowedLinkHref`; anything else renders as text). Every stored R1–R6 doc stays valid, so no data migration exists. The limits are 200 text blocks and 20,000 code points per value.
 
     The schema encodes this canonical form instead of relying on the editor to repair invalid stored documents. These are provisional schema rules for story 1.6, not verified production editor behaviour. The following stay unverified, and SP-F4 or the owning stories carry them: other engines, real clipboard content, IME input and wider paragraph editing, PostgreSQL's handling of U+0000, pinned transitive ProseMirror versions, and intentional inline line breaks.
 
@@ -562,8 +564,10 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 | argon2 / @node-rs/argon2 | — | Not used (Simplification 2: Better Auth's default hashing) |
 | sharp | 0.35.5 | Image normalization and variants |
 | file-type | 22.3.0 | Candidate for file-signature detection |
-| @tiptap/core | — | Not used (Simplification 2: Markdown-subset editing, AD-18) |
-| react-aria-components | 1.22.1 | Candidate for CMS widgets |
+| @tiptap/core, @tiptap/pm, @tiptap/react | 3.35.2 | CMS rich-text editor (story 8.3 D19, AD-18), with only the extensions it uses (document, paragraph, text, heading, bold, italic, code, code-block, link, list, extensions); CMS only; `injectCSS: false` |
+| @ariakit/react | 0.4.44 | CMS select, popovers, menus and toolbar focus (story 8.3 D18); injects no style elements, so it runs under `style-src 'self'` (Radix Select and Base UI Select inject `<style>` and were rejected) |
+| @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities | 6.3.1, 10.0.0, 3.2.2 | CMS technology chips reordering (story 8.3); pointer and touch drag, with a menu as the keyboard and single-pointer path |
+| react-aria-components | — | Not used (story 8.3 D18: Ariakit) |
 
 Versions verified 2026-11-06 and revalidated at implementation start. Packages without a verified version (e.g. the Sass compiler) are pinned then. Every dependency is pinned to an exact published version, never to an upstream main branch (AD-22).
 
@@ -714,7 +718,7 @@ SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) a
 | SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
 | Font verdict (6.11) | Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
 | SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor. **Accepted 2026-11-12** (Chromium only): no text loss on load, and stored-schema rules R1–R6 are adopted for 1.6 (AD-18) | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
-| SP-F4 editor PoC | Removed 2026-12-09: Markdown-subset editing; the round-trip is tested in 14.1 | AD-18 | — | — |
+| SP-F4 editor PoC | Removed 2026-12-09; the Tiptap round-trip (every stored doc loads and reads back exactly) is tested in story 8.3 (`rich-text-extensions.test.ts`, `project-form.test.ts`, the editor browser specs) | AD-18 | — | — |
 | SP-5 Open Graph images | Removed as a spike 2026-12-09: build-time OG images with a static fallback in 18.1, Ukrainian glyphs checked there | AD-19 | Launch | Static per-locale OG image |
 | SP-6 Preview parity | A CI test in story 8.8 (DOM equality + one visual snapshot per page type) | AD-13, AD-24 | MVP | Reopen AD-13 / AD-24 |
 | SP-7 locale routing L1 | No flash, Back, no-JS, crawler view. **LOCAL result 2026-11-28** (story 6.6, `87a884d`): the permanent suite passes on 3 engines under local option-B emulation. Not host-verified, and no visual no-flash claim (AD-19 Results) | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
