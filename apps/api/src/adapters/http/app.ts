@@ -12,6 +12,7 @@ import {
   redactChildBindings,
   type LogStream,
 } from "./logging.js";
+import { REQUEST_BODY_LIMIT_BYTES } from "@portfolio/contracts";
 import { installRoutePolicies, type OwnerAuthenticated } from "./policies.js";
 import {
   handleError,
@@ -74,6 +75,10 @@ export async function buildApp({
         ? (_address: string, hop: number) => hop < trustProxyHops
         : false,
     logger: loggerOptions(logStream),
+    // Fastify's default, set explicitly: the CMS checks a Save against the
+    // same number before sending (contracts `REQUEST_BODY_LIMIT_BYTES`); a
+    // larger body is refused with the 413 `payload_too_large` problem.
+    bodyLimit: REQUEST_BODY_LIMIT_BYTES,
     frameworkErrors: handleFrameworkError,
     // A skip-override routes plugin must not replace the root error handler.
     allowErrorHandlerOverride: false,

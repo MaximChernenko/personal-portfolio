@@ -1,4 +1,10 @@
-import type { ProjectItem, ProjectSave } from "@portfolio/contracts";
+import {
+  jsonBodyBytes,
+  REQUEST_BODY_LIMIT_BYTES,
+  type ProjectItem,
+  type ProjectSave,
+  type RichText,
+} from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import type { ApiResult } from "./api";
 import { toForm, type ProjectForm } from "./project-form";
@@ -411,5 +417,71 @@ describe("runSave: the first Save creates the Project", () => {
 describe("toForm round trip of a confirmed item", () => {
   it("is the form the editor shows", () => {
     expect(loaded.form).toEqual(toForm(TITLED));
+  });
+});
+
+describe("runSave: the API's request size limit", () => {
+  /** A valid doc whose JSON is over 1 MiB: 600 links of ~2,000 characters. */
+  const oversized: RichText = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: Array.from({ length: 600 }, (_, index) => ({
+          type: "text" as const,
+          text: "x",
+          marks: [
+            {
+              type: "link" as const,
+              attrs: {
+                href: `https://example.com/${index}/${"a".repeat(1990)}`,
+              },
+            },
+          ],
+        })),
+      },
+    ],
+  };
+  const tooBig = (): ProjectForm => ({
+    ...formOf("B"),
+    "summary-en": oversized,
+  });
+
+  it("measures the exact body and sends nothing over the limit", async () => {
+    const { api, calls } = scripted({});
+    const outcome = await runSave(input({ form: tooBig() }), api);
+    const bytes = jsonBodyBytes({
+      body: { title: { en: "B" }, summary: { en: oversized } },
+      governance: {},
+    });
+    expect(bytes).toBeGreaterThan(REQUEST_BODY_LIMIT_BYTES);
+    expect(outcome).toEqual({ kind: "too_large", bytes, unknown: null });
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps an unknown outcome and never creates over the limit", async () => {
+    const pending: Unknown = { kind: "put", ifMatch: '"e.1"', sent: [] };
+    const { api, calls } = scripted({});
+    expect(
+      await runSave(input({ form: tooBig(), unknown: pending }), api),
+    ).toMatchObject({ kind: "too_large", unknown: pending });
+    const fresh = await runSave(
+      input({ form: tooBig(), confirmed: NEW_PROJECT }),
+      api,
+    );
+    expect(fresh.kind).toBe("too_large");
+    expect(calls).toEqual([]);
+  });
+
+  it("reports the server's 413 as too large, keeping the If-Match", async () => {
+    const { api, calls } = scripted({ save: [{ kind: "too_large" }] });
+    expect(await runSave(input({}), api)).toEqual({
+      kind: "too_large",
+      bytes: null,
+      unknown: null,
+    });
+    expect(calls).toEqual([
+      { op: "save", id: "7", ifMatch: '"e.1"', payload: EDITED },
+    ]);
   });
 });

@@ -1,0 +1,155 @@
+@use "../../styles/cms";
+
+// Technologies chips (story 8.3): `sm`-chamfered chips on surface-sunken
+// with a `line-strong` edge, wrapping onto rows; each chip is a grip, the
+// name (its reorder menu) and a remove button, every target ≥ 44px tall.
+// The add row is a Field input with a secondary [Add]. Tokens only; M0.
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.empty {
+  @include cms.field-hint;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  @include cms.chamfer-frame(
+    var(--chamfer-sm),
+    var(--color-line-strong),
+    var(--color-surface-sunken)
+  );
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-height: var(--space-target);
+  touch-action: manipulation;
+  user-select: none;
+  cursor: grab;
+}
+
+// The menu renders in place (no portal): the open chip rises above the rest.
+.chip:has(.menu) {
+  z-index: 30;
+}
+
+.dragging {
+  z-index: 1;
+  cursor: grabbing;
+
+  &::before {
+    background: var(--color-ink);
+  }
+}
+
+.grip {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: var(--space-1_5);
+  color: var(--color-ink-muted);
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--space-target);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  @include cms.role(body);
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: inherit;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-target);
+  border: 0;
+  border-inline-start: var(--border-width-hairline) solid var(--color-line);
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-ink);
+    background: var(--color-surface-raised);
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+.menu {
+  @include cms.popover-surface;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+}
+
+.menuItem {
+  @include cms.option-row;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.addControl {
+  @include cms.input-frame;
+  flex: 1 1 14rem;
+}
+
+.invalid::before {
+  background: var(--color-error);
+}
+
+.addInput {
+  @include cms.input;
+}
+
+.addButton {
+  @include cms.button-secondary;
+}
+
+.message {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+
+  &:empty {
+    display: none;
+  }
+}

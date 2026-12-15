@@ -1,7 +1,9 @@
 "use client";
 
 // The Project editor (story 8.3; EXPERIENCE.md Editor, Field, Action bar,
-// Error summary, Banner; DESIGN.md CMS register). `?id=` opens a Project;
+// Error summary, Banner; DESIGN.md CMS register; the UX upgrade: rich text,
+// chips, Select, MonthYearPicker, Checkbox, a per-field EN / УКР switch,
+// Back to projects and a compact action bar). `?id=` opens a Project;
 // no id starts a new one, created on its first explicit Save (D12). The
 // form is local state; Save sends the whole body and governance with the
 // ETag of the last confirmed load or Save (lib/save-flow.ts), and every
@@ -9,7 +11,10 @@
 // automatic retry, nothing in browser storage.
 import {
   contentItemIdSchema,
+  REQUEST_BODY_LIMIT_BYTES,
+  type Locale,
   type PreconditionReason,
+  type RichText,
 } from "@portfolio/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,19 +27,30 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from "react";
+import { Checkbox } from "@/components/checkbox/Checkbox";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
+import { ArrowLeftIcon } from "@/components/icons/Icons";
+import {
+  formatYearMonth,
+  MonthYearPicker,
+} from "@/components/month-year-picker/MonthYearPicker";
+import { Select } from "@/components/select/Select";
 import { StateChip } from "@/components/state-chip/StateChip";
+import { TechnologiesInput } from "@/components/technologies-input/TechnologiesInput";
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import {
   errorCount,
   formsEqual,
   groupIssues,
+  localeOf,
   mergeAfterSave,
   type FieldErrors,
   type FieldId,
-  type LocalizedKey,
+  type LocalizedField as LocalizedFieldName,
   type ProjectForm,
+  type RichTextKey,
+  type TitleKey,
 } from "@/lib/project-form";
 import { editorPath, UNTITLED } from "@/lib/projects";
 import {
@@ -47,11 +63,11 @@ import {
   type Unknown,
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
-import { useUnsavedChanges } from "@/lib/unsaved-guard";
+import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
 import { EditorActions, savedStatus, STATUS_UNSAVED } from "./EditorActions";
 import { EditorField } from "./EditorField";
 import { ErrorSummary, focusField } from "./ErrorSummary";
-import { LocalePair } from "./LocalePair";
+import { LocalizedField } from "./LocalizedField";
 import { SessionBanner } from "./SessionBanner";
 import styles from "./ProjectEditor.module.scss";
 
@@ -82,6 +98,21 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 /** "HH:MM" in local time. */
 const clock = (iso: string) => TIME.format(new Date(iso));
 
+const kilobytes = (bytes: number) =>
+  `${Math.ceil(bytes / 1024).toLocaleString("en-GB")} KB`;
+
+/**
+ * Draft copy: a Save over the API's request size limit, with the measured
+ * size when the editor measured it (null: the server refused it).
+ */
+export function tooLargeMessage(bytes: number | null): string {
+  const size =
+    bytes === null
+      ? `the limit is ${kilobytes(REQUEST_BODY_LIMIT_BYTES)}`
+      : `${kilobytes(bytes)}; the limit is ${kilobytes(REQUEST_BODY_LIMIT_BYTES)}`;
+  return `Not saved: this project is too large to save at once (${size}). Shorten the longest texts or remove some links or formatting, then Save again. Your changes are still here.`;
+}
+
 /** Draft copy: the 412 alert, by reason. */
 export function staleMessage(
   reason: PreconditionReason,
@@ -98,36 +129,35 @@ export function staleMessage(
   return `Not saved: this project changed since you opened it. ${what[reason]} Your edits are still here.`;
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-const MONTH_OPTIONS = [
-  { value: "", label: "Month" },
-  ...MONTHS.map((label, index) => ({ value: String(index + 1), label })),
-];
-
 const LABEL_OPTIONS = [
   { value: "", label: "Not chosen yet" },
   { value: "commercial", label: "Commercial" },
   { value: "personal", label: "Personal" },
-];
+] as const satisfies readonly {
+  value: ProjectForm["evidenceLabel"];
+  label: string;
+}[];
 
 const TIER1 = "Translate (Tier-1)";
 const NOT_TRANSLATED = "Not translated";
-const PARAGRAPH_HINT =
-  "One paragraph per line. An empty line adds an empty paragraph.";
+/** Draft copy. */
+const RICH_TEXT_HINT =
+  "Format with the toolbar or keyboard shortcuts. Tab moves out of the field.";
+const TECHNOLOGIES_HINT =
+  "Press Enter to add. Drag a technology, or use its menu, to reorder.";
+const PERIOD_HINT =
+  "Month and year. Choose Ongoing if the project has not ended.";
+/** Draft copy: the end date while Ongoing is on. */
+export const ONGOING_NO_END = "Ongoing: no end date.";
+export const ongoingKeepsEnd = (end: string) =>
+  `${end} is kept here but not saved while Ongoing is on.`;
+
+const DEFAULT_LOCALES: Readonly<Record<LocalizedFieldName, Locale>> = {
+  title: "en",
+  summary: "en",
+  role: "en",
+  keyOutcomes: "en",
+};
 
 /** Draft copy (EXPERIENCE.md): the Commercial lock, as text. */
 export const NDA_LOCKED =
@@ -144,13 +174,18 @@ type Alert =
   | { readonly kind: "gone"; readonly key: number }
   | { readonly kind: "unresolved"; readonly key: number }
   | {
+      readonly kind: "too_large";
+      readonly key: number;
+      readonly bytes: number | null;
+    }
+  | {
       readonly kind: "stale";
       readonly key: number;
       readonly reason: PreconditionReason;
       readonly savedAt: string | null;
     };
 
-/** The action bar's place: top from bp-medium, bottom below it. */
+/** The action bar's place: top from bp-medium, bottom (sticky) below it. */
 const WIDE = "(min-width: 720px)";
 function subscribeWide(onChange: () => void) {
   const query = window.matchMedia(WIDE);
@@ -168,6 +203,7 @@ export interface ProjectEditorProps {
 
 export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const router = useRouter();
+  const guard = useLeaveGuard();
   const { signedOut } = useSession();
   const api = useMemo(() => httpEditorApi(), []);
   const wide = useSyncExternalStore(subscribeWide, isWide, () => true);
@@ -186,6 +222,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [alert, setAlert] = useState<Alert | null>(null);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
+  // Which locale each localized field shows (its own switch; not saved).
+  const [locales, setLocales] = useState(DEFAULT_LOCALES);
+  // A render that applies a pending focus when nothing else changed.
+  const [, setFocusRequest] = useState(0);
 
   const summaryRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -268,6 +308,28 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     [],
   );
 
+  const onText = useCallback(
+    (key: TitleKey, value: string) => update(key, value),
+    [update],
+  );
+  const onRichText = useCallback(
+    (key: RichTextKey, value: RichText) => update(key, value),
+    [update],
+  );
+
+  /** Shows a field (its locale, if localized) and focuses it after render. */
+  const reveal = useCallback((field: FieldId) => {
+    const locale = localeOf(field);
+    if (locale !== null) {
+      const name = field.slice(0, -3) as LocalizedFieldName;
+      setLocales((current) =>
+        current[name] === locale ? current : { ...current, [name]: locale },
+      );
+    }
+    pendingFocus.current = field;
+    setFocusRequest((count) => count + 1);
+  }, []);
+
   function apply(outcome: SaveOutcome, fromAlert: boolean) {
     const nextKey = (alert?.key ?? 0) + 1;
     switch (outcome.kind) {
@@ -303,8 +365,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           setAlert(null);
         }
         const [first] = grouped.byField.keys();
-        pendingFocus.current =
-          errorCount(grouped) === 1 && first !== undefined ? first : summaryRef;
+        if (errorCount(grouped) === 1 && first !== undefined) reveal(first);
+        else pendingFocus.current = summaryRef;
         return;
       }
       case "stale":
@@ -332,6 +394,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         setErrors(null);
         setAlert({ kind: "failure", key: nextKey });
         if (fromAlert) pendingFocus.current = alertRef;
+        return;
+      case "too_large":
+        // Nothing was sent or written: content, dirty state and the
+        // If-Match stay; an unresolved create stays unresolved.
+        setUnknown(outcome.unknown);
+        setErrors(null);
+        setAlert({ kind: "too_large", key: nextKey, bytes: outcome.bytes });
+        pendingFocus.current = alertRef;
         return;
       case "unresolved":
         setUnknown(outcome.unknown);
@@ -375,74 +445,54 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       ? ""
       : savedStatus(savedTime);
   const state = CONTENT_STATE_TEXT[confirmed.contentState];
-  const onText = (key: LocalizedKey, value: string) => update(key, value);
+
+  // The message the last Save left, for the bar's [Show message].
+  const message: RefObject<HTMLElement | null> | null =
+    expired > 0
+      ? bannerRef
+      : alert !== null
+        ? alertRef
+        : errors !== null && count > 0
+          ? summaryRef
+          : null;
+  const showMessage =
+    message === null
+      ? undefined
+      : () => {
+          if (message === summaryRef && count === 1) {
+            const [first] = errors?.byField.keys() ?? [];
+            if (first !== undefined) {
+              reveal(first);
+              return;
+            }
+          }
+          message.current?.focus({ preventScroll: true });
+          message.current?.scrollIntoView({ block: "center" });
+        };
 
   const actions = (
-    <div className={styles.actionArea}>
-      {alert !== null && alert.kind !== "stale" && (
-        <div
-          key={alert.key}
-          ref={alertRef}
-          role="alert"
-          tabIndex={-1}
-          className={styles.banner}
-        >
-          {alert.kind === "failure" && (
-            <div className={styles.inline}>
-              <p className={styles.alertText}>{EDITOR_COPY.saveFailed}</p>
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => void save("save", true)}
-              >
-                {EDITOR_COPY.tryAgain}
-              </button>
-            </div>
-          )}
-          {alert.kind === "gone" && (
-            <p className={styles.alertText}>{EDITOR_COPY.gone}</p>
-          )}
-          {alert.kind === "unresolved" && (
-            <>
-              <p className={styles.alertText}>{EDITOR_COPY.unresolved}</p>
-              <p>
-                <a href="/projects/" target="_blank" rel="noopener noreferrer">
-                  {EDITOR_COPY.projectsNewTab}
-                </a>
-              </p>
-              <div className={styles.inline}>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => void save("save", true)}
-                >
-                  {EDITOR_COPY.checkAgain}
-                </button>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => void save("create-new", true)}
-                >
-                  {EDITOR_COPY.createNew}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-      <EditorActions
-        dirty={dirty}
-        saving={saving}
-        status={status}
-        onSave={() => void save("save")}
-        saveRef={saveRef}
-      />
-    </div>
+    <EditorActions
+      placement={wide ? "top" : "bottom"}
+      dirty={dirty}
+      saving={saving}
+      status={status}
+      onSave={() => void save("save")}
+      saveRef={saveRef}
+      onShowMessage={showMessage}
+    />
   );
 
   // One heading for every state, so the focus it takes on arrival stays.
   const header = (
     <header className={styles.header}>
+      <Link
+        href="/projects/"
+        className={styles.back}
+        onClick={(event) => guard.onLinkClick(event, "/projects/")}
+      >
+        <ArrowLeftIcon />
+        <span>{EDITOR_COPY.backToProjects}</span>
+      </Link>
       <PageHeading>{heading}</PageHeading>
       {load.kind === "ready" && (
         <section aria-label="Content state" className={styles.stateBlock}>
@@ -458,11 +508,6 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       <div className={styles.editor}>
         {header}
         {load.kind === "loading" && <p role="status">{EDITOR_COPY.loading}</p>}
-        {load.kind === "not_found" && (
-          <p>
-            <Link href="/projects/">{EDITOR_COPY.backToProjects}</Link>
-          </p>
-        )}
         {load.kind === "failed" && (
           <div className={styles.inline}>
             <p role="alert" className={styles.alertText}>
@@ -484,42 +529,118 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     );
   }
 
+  const localized = (
+    field: LocalizedFieldName,
+    name: string,
+    hint?: string,
+  ) => (
+    <LocalizedField
+      field={field}
+      name={name}
+      required
+      tier={TIER1}
+      hint={hint}
+      locale={locales[field]}
+      onLocale={(locale) =>
+        setLocales((current) => ({ ...current, [field]: locale }))
+      }
+      form={form}
+      errors={fieldErrors}
+      onText={onText}
+      onRichText={onRichText}
+      onReveal={reveal}
+    />
+  );
+
   return (
     <div className={styles.editor}>
       {header}
 
-      {expired > 0 && <SessionBanner key={expired} ref={bannerRef} />}
-      {alert?.kind === "stale" && (
-        <div
-          key={alert.key}
-          ref={alertRef}
-          role="alert"
-          tabIndex={-1}
-          className={styles.banner}
-        >
-          <p className={styles.alertText}>
-            {staleMessage(alert.reason, alert.savedAt)}
-          </p>
-        </div>
-      )}
-      {errors !== null && count > 1 && (
-        <ErrorSummary
-          key={errorsKey}
-          ref={summaryRef}
-          errors={errors}
-          count={count}
-        />
-      )}
-      {errors !== null && count === 1 && errors.general.length === 1 && (
-        <div
-          ref={summaryRef}
-          tabIndex={-1}
-          role="alert"
-          className={styles.banner}
-        >
-          <p className={styles.alertText}>{errors.general[0]}</p>
-        </div>
-      )}
+      <div className={styles.notices}>
+        {expired > 0 && <SessionBanner key={expired} ref={bannerRef} />}
+        {alert !== null && (
+          <div
+            key={alert.key}
+            ref={alertRef}
+            role="alert"
+            tabIndex={-1}
+            className={styles.banner}
+          >
+            {alert.kind === "stale" && (
+              <p className={styles.alertText}>
+                {staleMessage(alert.reason, alert.savedAt)}
+              </p>
+            )}
+            {alert.kind === "failure" && (
+              <div className={styles.inline}>
+                <p className={styles.alertText}>{EDITOR_COPY.saveFailed}</p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => void save("save", true)}
+                >
+                  {EDITOR_COPY.tryAgain}
+                </button>
+              </div>
+            )}
+            {alert.kind === "gone" && (
+              <p className={styles.alertText}>{EDITOR_COPY.gone}</p>
+            )}
+            {alert.kind === "too_large" && (
+              <p className={styles.alertText}>{tooLargeMessage(alert.bytes)}</p>
+            )}
+            {alert.kind === "unresolved" && (
+              <>
+                <p className={styles.alertText}>{EDITOR_COPY.unresolved}</p>
+                <p>
+                  <a
+                    href="/projects/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {EDITOR_COPY.projectsNewTab}
+                  </a>
+                </p>
+                <div className={styles.inline}>
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    onClick={() => void save("save", true)}
+                  >
+                    {EDITOR_COPY.checkAgain}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    onClick={() => void save("create-new", true)}
+                  >
+                    {EDITOR_COPY.createNew}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {errors !== null && count > 1 && (
+          <ErrorSummary
+            key={errorsKey}
+            ref={summaryRef}
+            errors={errors}
+            count={count}
+            onSelect={reveal}
+          />
+        )}
+        {errors !== null && count === 1 && errors.general.length === 1 && (
+          <div
+            ref={summaryRef}
+            tabIndex={-1}
+            role="alert"
+            className={styles.banner}
+          >
+            <p className={styles.alertText}>{errors.general[0]}</p>
+          </div>
+        )}
+      </div>
 
       {wide && actions}
 
@@ -528,77 +649,44 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         noValidate
         onSubmit={(event) => event.preventDefault()}
       >
-        <LocalePair
-          field="title"
-          name="Title"
-          required
-          tier={TIER1}
-          multiline={false}
-          form={form}
-          errors={fieldErrors}
-          onChange={onText}
-        />
-        <LocalePair
-          field="summary"
-          name="Summary"
-          required
-          tier={TIER1}
-          hint={PARAGRAPH_HINT}
-          multiline
-          form={form}
-          errors={fieldErrors}
-          onChange={onText}
-        />
-        <LocalePair
-          field="role"
-          name="Role"
-          required
-          tier={TIER1}
-          hint={PARAGRAPH_HINT}
-          multiline
-          form={form}
-          errors={fieldErrors}
-          onChange={onText}
-        />
-        <LocalePair
-          field="keyOutcomes"
-          name="Key outcomes"
-          required
-          tier={TIER1}
-          hint={PARAGRAPH_HINT}
-          multiline
-          form={form}
-          errors={fieldErrors}
-          onChange={onText}
-        />
+        {localized("title", "Title")}
+        {localized("summary", "Summary", RICH_TEXT_HINT)}
+        {localized("role", "Role", RICH_TEXT_HINT)}
+        {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
         <EditorField
           field="technologies"
           label="Technologies"
           meta={{ requirement: "Optional", tier: NOT_TRANSLATED }}
-          hint="One technology per line."
-          control="textarea"
-          rows={4}
-          value={form.technologies}
-          onChange={(value) => update("technologies", value)}
+          hint={TECHNOLOGIES_HINT}
           error={fieldErrors.get("technologies")}
-          className={styles.single}
-        />
+        >
+          {(wiring) => (
+            <TechnologiesInput
+              {...wiring}
+              value={form.technologies}
+              onChange={(value) => update("technologies", value)}
+            />
+          )}
+        </EditorField>
         <PeriodFields form={form} errors={fieldErrors} update={update} />
         <EditorField
           field="evidenceLabel"
           label="Evidence label"
           meta={{ requirement: "Required", tier: NOT_TRANSLATED }}
           hint="Commercial work is always NDA-sensitive."
-          required
-          control="select"
-          options={LABEL_OPTIONS}
-          value={form.evidenceLabel}
-          onChange={(value) =>
-            update("evidenceLabel", value as ProjectForm["evidenceLabel"])
-          }
           error={fieldErrors.get("evidenceLabel")}
           className={styles.single}
-        />
+        >
+          {(wiring) => (
+            <Select
+              {...wiring}
+              required
+              options={LABEL_OPTIONS}
+              value={form.evidenceLabel}
+              onChange={(value) => update("evidenceLabel", value)}
+            />
+          )}
+        </EditorField>
         <NdaField form={form} update={update} />
       </form>
 
@@ -612,7 +700,7 @@ type Update = <K extends keyof ProjectForm>(
   value: ProjectForm[K],
 ) => void;
 
-/** The period (FR-24): start month and year, Ongoing, or an end. */
+/** The period (FR-24): a start date, Ongoing, or an end date. */
 function PeriodFields({
   form,
   errors,
@@ -625,6 +713,7 @@ function PeriodFields({
   const metaId = "project-period-meta";
   const hintId = "project-period-hint";
   const group = [metaId, hintId];
+  const thisYear = new Date().getFullYear();
   return (
     <fieldset className={styles.period}>
       <legend className={styles.pairLegend}>Period</legend>
@@ -633,64 +722,62 @@ function PeriodFields({
         <span className={styles.tier}>{NOT_TRANSLATED}</span>
       </p>
       <p id={hintId} className={styles.hint}>
-        Month and year. Choose Ongoing if the project has not ended.
+        {PERIOD_HINT}
       </p>
       <div className={styles.periodRow}>
         <EditorField
-          field="periodStartMonth"
-          label="Start month"
+          field="periodStart"
+          label="Start date"
           describedBy={group}
-          control="select"
-          options={MONTH_OPTIONS}
-          value={form.periodStartMonth}
-          onChange={(value) => update("periodStartMonth", value)}
-          error={errors.get("periodStartMonth")}
-        />
-        <EditorField
-          field="periodStartYear"
-          label="Start year"
-          describedBy={group}
-          control="input"
-          inputMode="numeric"
-          value={form.periodStartYear}
-          onChange={(value) => update("periodStartYear", value)}
-          error={errors.get("periodStartYear")}
-        />
+          error={errors.get("periodStart")}
+        >
+          {(wiring) => (
+            <MonthYearPicker
+              {...wiring}
+              label="Start date"
+              value={form.periodStart}
+              defaultYear={thisYear}
+              onChange={(value) => update("periodStart", value)}
+            />
+          )}
+        </EditorField>
+        {form.periodOngoing ? (
+          <div className={styles.field}>
+            <span className={styles.label}>End date</span>
+            <p className={styles.lockText}>{ONGOING_NO_END}</p>
+            {form.periodEnd !== null && (
+              <p className={styles.hint}>
+                {ongoingKeepsEnd(formatYearMonth(form.periodEnd))}
+              </p>
+            )}
+          </div>
+        ) : (
+          <EditorField
+            field="periodEnd"
+            label="End date"
+            describedBy={group}
+            error={errors.get("periodEnd")}
+          >
+            {(wiring) => (
+              <MonthYearPicker
+                {...wiring}
+                label="End date"
+                value={form.periodEnd}
+                defaultYear={form.periodStart?.year ?? thisYear}
+                onChange={(value) => update("periodEnd", value)}
+              />
+            )}
+          </EditorField>
+        )}
       </div>
-      <label className={styles.checkboxRow}>
-        <input
-          type="checkbox"
-          checked={form.periodOngoing}
-          aria-describedby={group.join(" ")}
-          onChange={(event) => update("periodOngoing", event.target.checked)}
-          className={styles.checkbox}
-        />
-        <span>Ongoing</span>
-      </label>
-      {!form.periodOngoing && (
-        <div className={styles.periodRow}>
-          <EditorField
-            field="periodEndMonth"
-            label="End month"
-            describedBy={group}
-            control="select"
-            options={MONTH_OPTIONS}
-            value={form.periodEndMonth}
-            onChange={(value) => update("periodEndMonth", value)}
-            error={errors.get("periodEndMonth")}
-          />
-          <EditorField
-            field="periodEndYear"
-            label="End year"
-            describedBy={group}
-            control="input"
-            inputMode="numeric"
-            value={form.periodEndYear}
-            onChange={(value) => update("periodEndYear", value)}
-            error={errors.get("periodEndYear")}
-          />
-        </div>
-      )}
+      <Checkbox
+        id="project-periodOngoing"
+        checked={form.periodOngoing}
+        describedBy={group.join(" ")}
+        onChange={(checked) => update("periodOngoing", checked)}
+      >
+        Ongoing
+      </Checkbox>
     </fieldset>
   );
 }
@@ -716,17 +803,14 @@ function NdaField({
         </>
       ) : (
         <>
-          <label className={styles.checkboxRow}>
-            <input
-              id="project-ndaSensitive"
-              type="checkbox"
-              checked={form.ndaSensitive}
-              aria-describedby={metaId}
-              onChange={(event) => update("ndaSensitive", event.target.checked)}
-              className={styles.checkbox}
-            />
-            <span className={styles.label}>NDA-sensitive content</span>
-          </label>
+          <Checkbox
+            id="project-ndaSensitive"
+            checked={form.ndaSensitive}
+            describedBy={metaId}
+            onChange={(checked) => update("ndaSensitive", checked)}
+          >
+            NDA-sensitive content
+          </Checkbox>
           <p id={metaId} className={styles.meta}>
             <span>Optional</span>
             <span className={styles.tier}>{NOT_TRANSLATED}</span>

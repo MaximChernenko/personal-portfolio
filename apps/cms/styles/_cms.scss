@@ -172,3 +172,108 @@
   color: var(--color-ink);
   @include role(body);
 }
+
+// ------------------------------------------------ story 8.3 control family
+// Select, MonthYearPicker, chips and the rich-text toolbar share these, so
+// every custom control reads as one family with the Field input.
+
+// A custom control's trigger: the Field input frame as a button, text left,
+// chevron or icon right, the frame edge `error` when invalid.
+@mixin control-trigger {
+  @include input-frame;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  @include role(body);
+  text-align: start;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+    color: var(--color-ink-muted);
+  }
+
+  &:hover::before {
+    background: var(--color-ink-muted);
+  }
+
+  &[aria-invalid="true"]::before {
+    background: var(--color-error);
+  }
+
+  &[aria-expanded="true"]::before {
+    background: var(--color-ink);
+  }
+}
+
+// A popover or listbox surface: raised, frame edge, `md` chamfer, above the
+// page, never wider than the viewport.
+@mixin popover-surface {
+  @include chamfer-frame(
+    var(--chamfer-md),
+    var(--color-frame),
+    var(--color-surface-raised),
+    var(--border-width-frame)
+  );
+  z-index: 50;
+  max-width: calc(100vw - 2 * var(--space-gutter-mobile));
+  padding: var(--space-2);
+  color: var(--color-ink);
+  @include role(body);
+}
+
+// One option or menu row: 44px, text left; hover and the active
+// (keyboard) item on surface-sunken with a 3px ink edge; the selected one
+// marked in text weight and a check.
+@mixin option-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  @include role(body);
+  text-align: start;
+  cursor: pointer;
+  scroll-margin: var(--space-2);
+
+  &:hover,
+  &[data-active-item] {
+    background: linear-gradient(
+      to right,
+      var(--color-ink) var(--border-width-indicator),
+      var(--color-surface-sunken) 0
+    );
+  }
+
+  &[aria-selected="true"],
+  &[aria-checked="true"] {
+    font-weight: 600;
+  }
+
+  &[aria-disabled="true"] {
+    color: var(--color-ink-muted);
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+// Visually hidden, still read.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

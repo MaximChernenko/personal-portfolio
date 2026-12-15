@@ -8,7 +8,7 @@
 // routes only when the required owner check resolves `true`; `false` is the
 // same 401, and a failed check is a 500 that never reaches the route.
 import { createHash, randomBytes } from "node:crypto";
-import { CSRF_HEADER } from "@portfolio/contracts";
+import { CSRF_HEADER, REQUEST_BODY_LIMIT_BYTES } from "@portfolio/contracts";
 import Fastify, {
   type FastifyPluginAsync,
   type FastifyRequest,
@@ -214,6 +214,26 @@ describe("valid policies", () => {
     expect(
       (await app.inject({ method: "POST", url: "/public" })).statusCode,
     ).toBe(200);
+    await app.close();
+  });
+
+  it("accepts a JSON body at REQUEST_BODY_LIMIT_BYTES and refuses one byte more with the 413 problem", async () => {
+    const app = await build(routes);
+    const body = (bytes: number) =>
+      JSON.stringify({ a: "x".repeat(bytes - '{"a":""}'.length) });
+    const send = (payload: string) =>
+      app.inject({
+        method: "POST",
+        url: "/public",
+        headers: { ...CSRF_OK, "content-type": "application/json" },
+        payload,
+      });
+    const atLimit = await send(body(REQUEST_BODY_LIMIT_BYTES));
+    expect(atLimit.statusCode).toBe(200);
+    const over = await send(body(REQUEST_BODY_LIMIT_BYTES + 1));
+    expect(over.statusCode).toBe(413);
+    expect(over.headers["content-type"]).toBe(PROBLEM_CONTENT_TYPE);
+    expect(over.body).toBe(problemBody("payload_too_large"));
     await app.close();
   });
 

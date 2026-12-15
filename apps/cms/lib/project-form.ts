@@ -30,102 +30,154 @@ export const LOCALIZED_FIELDS = [
 
 export type LocalizedField = (typeof LOCALIZED_FIELDS)[number];
 
-/** The rich-text fields: one textarea line per paragraph. */
+/** The rich-text fields: one rich-text editor per locale. */
 export const RICH_TEXT_FIELDS = ["summary", "role", "keyOutcomes"] as const;
 
-export type LocalizedKey = `${LocalizedField}-${Locale}`;
+export type RichTextField = (typeof RICH_TEXT_FIELDS)[number];
 
-const PERIOD_KEYS = [
-  "periodStartMonth",
-  "periodStartYear",
-  "periodOngoing",
-  "periodEndMonth",
-  "periodEndYear",
-] as const;
+export type LocalizedKey = `${LocalizedField}-${Locale}`;
+export type TitleKey = `title-${Locale}`;
+export type RichTextKey = `${RichTextField}-${Locale}`;
+
+/** A month of a year (the period's precision). */
+export interface YearMonth {
+  readonly year: number;
+  /** 1–12. */
+  readonly month: number;
+}
+
+/**
+ * One technology chip. `id` is a stable identity for reordering, removal and
+ * focus only; it is never sent, and two forms compare by names alone.
+ */
+export interface TechnologyChip {
+  readonly id: string;
+  readonly name: string;
+}
+
+const PERIOD_KEYS = ["periodStart", "periodOngoing", "periodEnd"] as const;
 
 /** Every input's value; the keys are also the inputs' field ids. */
-export type ProjectForm = Readonly<Record<LocalizedKey, string>> & {
-  /** One technology per line. */
-  readonly technologies: string;
-  /** "" or "1"–"12". */
-  readonly periodStartMonth: string;
-  readonly periodStartYear: string;
-  /** Ongoing: the period has no end, and the end inputs are not shown. */
-  readonly periodOngoing: boolean;
-  readonly periodEndMonth: string;
-  readonly periodEndYear: string;
-  readonly evidenceLabel: "" | EvidenceLabel;
-  readonly ndaSensitive: boolean;
-};
+export type ProjectForm = Readonly<Record<TitleKey, string>> &
+  Readonly<Record<RichTextKey, RichText>> & {
+    readonly technologies: readonly TechnologyChip[];
+    readonly periodStart: YearMonth | null;
+    /** Ongoing: the period has no end; an entered end is kept, not sent. */
+    readonly periodOngoing: boolean;
+    readonly periodEnd: YearMonth | null;
+    readonly evidenceLabel: "" | EvidenceLabel;
+    readonly ndaSensitive: boolean;
+  };
 
 export type FieldId = Exclude<keyof ProjectForm, "periodOngoing">;
 
 export const EMPTY_CONTENT: ProjectSave = { body: {}, governance: {} };
 
-const localizedKey = (field: LocalizedField, locale: Locale): LocalizedKey =>
-  `${field}-${locale}`;
+/** What an empty rich-text editor holds: one empty paragraph (R1, R3). */
+export const EMPTY_DOC: RichText = {
+  type: "doc",
+  content: [{ type: "paragraph" }],
+};
 
-const isRichTextField = (field: LocalizedField) =>
+export const localizedKey = <F extends LocalizedField>(
+  field: F,
+  locale: Locale,
+) => `${field}-${locale}` as `${F}-${Locale}`;
+
+export const isRichTextField = (field: string): field is RichTextField =>
   (RICH_TEXT_FIELDS as readonly string[]).includes(field);
 
-/** A rich-text doc as textarea text: one line per paragraph. */
-export function richTextToText(doc: RichText): string {
-  return doc.content
-    .map((paragraph) => paragraph.content?.[0]?.text ?? "")
-    .join("\n");
+/** The locale of a localized field id, or `null`. */
+export function localeOf(field: FieldId): Locale | null {
+  const match = /-(en|uk)$/.exec(field);
+  return match === null ? null : (match[1] as Locale);
 }
 
-/** Textarea text as a doc: each line a paragraph, an empty line an empty one. */
-export function textToRichText(text: string): RichText {
-  return {
-    type: "doc",
-    content: text.split("\n").map((line) =>
-      line === ""
-        ? { type: "paragraph" as const }
-        : {
-            type: "paragraph" as const,
-            content: [{ type: "text" as const, text: line }],
-          },
-    ),
-  };
+/** Every text of a doc, in order (any node type). */
+function docTexts(node: unknown, out: string[] = []): string[] {
+  const value = node as { text?: unknown; content?: unknown };
+  if (typeof value.text === "string") out.push(value.text);
+  if (Array.isArray(value.content)) {
+    for (const child of value.content) docTexts(child, out);
+  }
+  return out;
 }
 
 /** No character but whitespace: an edited field like this is omitted. */
 const isBlank = (text: string) => /^\s*$/u.test(text);
 
+/** A doc with no character but whitespace, whatever its structure. */
+export const richTextIsBlank = (doc: RichText) =>
+  docTexts(doc).every((text) => isBlank(text));
+
+/** A localized input holds nothing but whitespace. */
+export function localizedIsBlank(form: ProjectForm, key: LocalizedKey) {
+  const value = form[key];
+  return typeof value === "string" ? isBlank(value) : richTextIsBlank(value);
+}
+
+let chips = 0;
+/** A new chip with a fresh identity. */
+export function technologyChip(name: string): TechnologyChip {
+  chips += 1;
+  return { id: `technology-${chips}`, name };
+}
+
+/** Two chip lists name the same technologies in the same order. */
+const sameNames = (
+  a: readonly TechnologyChip[],
+  b: readonly TechnologyChip[],
+) =>
+  a.length === b.length &&
+  a.every((chip, index) => chip.name === b[index]!.name);
+
 /** The form showing stored content. */
 export function toForm(content: ProjectSave): ProjectForm {
   const { body, governance } = content;
-  const text = {} as Record<LocalizedKey, string>;
+  const values = {} as Record<LocalizedKey, string | RichText>;
   for (const field of LOCALIZED_FIELDS) {
     for (const locale of LOCALES) {
       const value = body[field]?.[locale];
-      text[localizedKey(field, locale)] =
-        value === undefined
-          ? ""
-          : typeof value === "string"
-            ? value
-            : richTextToText(value);
+      values[localizedKey(field, locale)] =
+        value ?? (isRichTextField(field) ? EMPTY_DOC : "");
     }
   }
   const period = body.period;
   return {
-    ...text,
-    technologies: (body.technologies ?? []).join("\n"),
-    periodStartMonth: period ? String(period.start.month) : "",
-    periodStartYear: period ? String(period.start.year) : "",
+    ...(values as Record<TitleKey, string> & Record<RichTextKey, RichText>),
+    technologies: (body.technologies ?? []).map(technologyChip),
+    periodStart: period ? period.start : null,
     periodOngoing: period !== undefined && period.end === undefined,
-    periodEndMonth: period?.end ? String(period.end.month) : "",
-    periodEndYear: period?.end ? String(period.end.year) : "",
+    periodEnd: period?.end ?? null,
     evidenceLabel: governance.evidenceLabel ?? "",
     ndaSensitive: governance.ndaSensitive === true,
   };
 }
 
-/** Every key of two forms holds the same value. */
+/** One input's two values are the same (chips by name, the rest by value). */
+export function valueEqual<K extends keyof ProjectForm>(
+  key: K,
+  a: ProjectForm[K],
+  b: ProjectForm[K],
+): boolean {
+  if (key === "technologies") {
+    return sameNames(
+      a as readonly TechnologyChip[],
+      b as readonly TechnologyChip[],
+    );
+  }
+  return contentEqual(a, b);
+}
+
+/**
+ * Every key of two forms holds the same value. While both are Ongoing, an
+ * end kept in the form is not compared: it is never sent.
+ */
 export function formsEqual(a: ProjectForm, b: ProjectForm): boolean {
   return (Object.keys(a) as (keyof ProjectForm)[]).every(
-    (key) => a[key] === b[key],
+    (key) =>
+      (key === "periodEnd" && a.periodOngoing && b.periodOngoing) ||
+      valueEqual(key, a[key], b[key]),
   );
 }
 
@@ -133,7 +185,8 @@ export function formsEqual(a: ProjectForm, b: ProjectForm): boolean {
  * The form after a confirmed Save of `sent`: an input still holding what was
  * sent shows the stored value (the same content, as the form shows it); an
  * input changed while the Save was in flight keeps the newer edit, which
- * stays unsaved.
+ * stays unsaved. A value equal to the stored one keeps its identity (chip
+ * ids, the editor's doc), so nothing re-renders for nothing.
  */
 export function mergeAfterSave(
   current: ProjectForm,
@@ -142,33 +195,32 @@ export function mergeAfterSave(
 ): ProjectForm {
   const merged = { ...current } as Record<keyof ProjectForm, unknown>;
   for (const key of Object.keys(current) as (keyof ProjectForm)[]) {
-    if (current[key] === sent[key]) merged[key] = stored[key];
+    // An end kept (not sent) while Ongoing is on stays in the form.
+    if (key === "periodEnd" && current.periodOngoing && sent.periodOngoing) {
+      continue;
+    }
+    if (
+      valueEqual(key, current[key], sent[key]) &&
+      !valueEqual(key, current[key], stored[key])
+    ) {
+      merged[key] = stored[key];
+    }
   }
   return merged as ProjectForm;
 }
 
-/** A year or month input as the number it names, else the text itself. */
-function numberOf(text: string): number | string | undefined {
-  const trimmed = text.trim();
-  if (trimmed === "") return undefined;
-  return /^[0-9]{1,6}$/.test(trimmed) ? Number(trimmed) : trimmed;
-}
-
-function yearMonth(month: string, year: string) {
-  return { year: numberOf(year), month: numberOf(month) };
-}
-
 /**
- * The period the inputs describe. Numbers that are not numbers stay text,
- * so validation reports them instead of guessing.
+ * The period the inputs describe; `undefined` when nothing is entered. An
+ * end entered before Ongoing was chosen is kept in the form and not sent.
+ * A missing start stays missing, so validation reports it.
  */
 function periodOf(form: ProjectForm): unknown {
-  const ends = form.periodEndMonth.trim() + form.periodEndYear.trim();
-  const starts = form.periodStartMonth.trim() + form.periodStartYear.trim();
-  if (starts === "" && ends === "" && !form.periodOngoing) return undefined;
-  const start = yearMonth(form.periodStartMonth, form.periodStartYear);
-  if (form.periodOngoing || ends === "") return { start };
-  return { start, end: yearMonth(form.periodEndMonth, form.periodEndYear) };
+  const { periodStart: start, periodEnd: end, periodOngoing: ongoing } = form;
+  if (start === null && end === null && !ongoing) return undefined;
+  return defined({
+    start: start ?? undefined,
+    end: ongoing ? undefined : (end ?? undefined),
+  });
 }
 
 /** Drops `undefined` members, so absent values are absent keys. */
@@ -179,25 +231,23 @@ function defined<T extends object>(value: T): T {
 }
 
 /** The value one edited localized input stands for; blank is no value. */
-function localizedValue(field: LocalizedField, text: string) {
-  if (isBlank(text)) return undefined;
-  return isRichTextField(field) ? textToRichText(text) : text;
+function localizedValue(value: string | RichText) {
+  if (typeof value === "string") return isBlank(value) ? undefined : value;
+  return richTextIsBlank(value) ? undefined : value;
 }
 
-/** The edited technologies: trimmed, blank lines dropped; none is no value. */
-function technologiesOf(text: string): string[] | undefined {
-  const names = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-  return names.length === 0 ? undefined : names;
+/** The edited technologies' names; none is no value. */
+function technologiesOf(chipsList: readonly TechnologyChip[]) {
+  return chipsList.length === 0
+    ? undefined
+    : chipsList.map((chip) => chip.name);
 }
 
 const changed = (
   form: ProjectForm,
   baseline: ProjectForm,
   keys: readonly (keyof ProjectForm)[],
-) => keys.some((key) => form[key] !== baseline[key]);
+) => keys.some((key) => !valueEqual(key, form[key], baseline[key]));
 
 /**
  * The Save request body: each unit the Owner changed is converted from its
@@ -215,7 +265,7 @@ export function toPayload(
     for (const locale of LOCALES) {
       const key = localizedKey(field, locale);
       map[locale] = changed(form, loaded.form, [key])
-        ? localizedValue(field, form[key])
+        ? localizedValue(form[key])
         : body[field]?.[locale];
     }
     const value = defined(map);
@@ -311,13 +361,8 @@ export function fieldOfPath(
       return localizedKey(name as LocalizedField, locale);
     }
     if (name === "technologies") return "technologies";
-    if (name === "period") {
-      const [part, unit] = rest;
-      if (part === "end") {
-        return unit === "year" ? "periodEndYear" : "periodEndMonth";
-      }
-      return unit === "year" ? "periodStartYear" : "periodStartMonth";
-    }
+    if (name === "period")
+      return rest[0] === "end" ? "periodEnd" : "periodStart";
     return null;
   }
   if (group === "governance") {
@@ -340,15 +385,21 @@ export const FIELD_NAMES: Readonly<Record<FieldId, string>> = {
   "keyOutcomes-en": "Key outcomes, English",
   "keyOutcomes-uk": "Key outcomes, Ukrainian",
   technologies: "Technologies",
-  periodStartMonth: "Start month",
-  periodStartYear: "Start year",
-  periodEndMonth: "End month",
-  periodEndYear: "End year",
+  periodStart: "Start date",
+  periodEnd: "End date",
   evidenceLabel: "Evidence label",
   ndaSensitive: "NDA-sensitive content",
 };
 
 const formatNumber = (value: number) => value.toLocaleString("en-GB");
+
+/** Draft copy: a link outside R9. */
+export const LINK_MESSAGE =
+  "Links must start with https:// or mailto: and contain no spaces.";
+
+/** Draft copy: the rich-text block limit. */
+const blocksMessage = (count: string) =>
+  `Use at most ${count} paragraphs, subheadings and code blocks.`;
 
 /** Draft copy: why a value cannot be saved, from the message alone. */
 export function messageFromText(text: string): string | undefined {
@@ -368,8 +419,9 @@ export function messageFromText(text: string): string | undefined {
   if (/Commercial Project must be NDA-sensitive/.test(text)) {
     return "A Commercial project must be NDA-sensitive.";
   }
-  const paragraphs = /at most ([0-9,]+) paragraphs/.exec(text);
-  if (paragraphs) return `Use at most ${paragraphs[1]} paragraphs.`;
+  const blocks = /at most ([0-9,]+) paragraphs/.exec(text);
+  if (blocks) return blocksMessage(blocks[1]!);
+  if (/^R9: /.test(text)) return LINK_MESSAGE;
   const characters = /at most ([0-9,]+) characters/.exec(text);
   if (characters) return `Use at most ${characters[1]} characters.`;
   return undefined;
@@ -390,25 +442,19 @@ interface Issue {
 
 /** Draft copy: the message an issue shows on `field`, by its kind. */
 function issueMessage(issue: Issue, field: FieldId | null): string {
-  const period = field?.startsWith("period") === true;
-  const isYear = field === "periodStartYear" || field === "periodEndYear";
-  if (period) {
-    if (
+  if (field === "periodStart" || field === "periodEnd") {
+    return field === "periodStart" &&
       issue.code === "invalid_type" &&
       /received undefined/.test(issue.message)
-    ) {
-      return isYear ? "Enter the year." : "Choose the month.";
-    }
-    return isYear
-      ? `Enter a year from ${PROJECT_LIMITS.periodMinYear} to ${PROJECT_LIMITS.periodMaxYear}, as four digits.`
-      : "Choose a month from the list.";
+      ? PERIOD_START_MESSAGE
+      : "Choose a month and year from the list.";
   }
   if (issue.code === "too_big" && typeof issue.maximum === "number") {
     if (field === "technologies" && issue.origin === "array") {
       return `List at most ${issue.maximum} technologies.`;
     }
     if (issue.origin === "array") {
-      return `Use at most ${formatNumber(issue.maximum)} paragraphs.`;
+      return blocksMessage(formatNumber(issue.maximum));
     }
     if (field === "technologies") {
       return `Each technology has at most ${issue.maximum} characters.`;
@@ -418,6 +464,9 @@ function issueMessage(issue: Issue, field: FieldId | null): string {
   if (issue.code === "invalid_value") return "Choose one of the options.";
   return messageFromText(issue.message) ?? GENERIC_FIELD_MESSAGE;
 }
+
+/** Draft copy: a period needs its start. */
+export const PERIOD_START_MESSAGE = "Choose the start month and year.";
 
 /** Draft copy: a period that is not ongoing needs its end. */
 export const PERIOD_END_MESSAGE =
@@ -448,9 +497,9 @@ export function validateForm(
     period !== undefined &&
     !form.periodOngoing &&
     period.end === undefined &&
-    form.periodStartMonth.trim() + form.periodStartYear.trim() !== ""
+    form.periodStart !== null
   ) {
-    issues.push({ field: "periodEndMonth", message: PERIOD_END_MESSAGE });
+    issues.push({ field: "periodEnd", message: PERIOD_END_MESSAGE });
   }
   return issues;
 }
@@ -486,10 +535,8 @@ export const FIELD_ORDER: readonly FieldId[] = [
   "keyOutcomes-en",
   "keyOutcomes-uk",
   "technologies",
-  "periodStartMonth",
-  "periodStartYear",
-  "periodEndMonth",
-  "periodEndYear",
+  "periodStart",
+  "periodEnd",
   "evidenceLabel",
   "ndaSensitive",
 ];

@@ -1,7 +1,8 @@
 // The Save error summary (story 8.3; EXPERIENCE.md Error summary, Draft
 // copy "Not saved. Fix N fields. Your content is kept."): shown when more
 // than one field fails, takes focus, and each link moves focus into its
-// input (not only the scroll position).
+// input (not only the scroll position), first showing the locale an error
+// is in when the field shows the other one (`onSelect`).
 import type { Ref } from "react";
 import {
   FIELD_NAMES,
@@ -16,10 +17,10 @@ export function summaryTitle(count: number): string {
   return `Not saved. Fix ${count} field${count === 1 ? "" : "s"}. Your content is kept.`;
 }
 
-/** Moves focus into a field's input and brings it into view. */
+/** Moves focus into a field's control and brings it into view. */
 export function focusField(field: FieldId): void {
   const input = document.getElementById(inputId(field));
-  if (input === null) return;
+  if (input === null || input.closest("[hidden]") !== null) return;
   // Centred, so its label and error clear any bar above or below it.
   input.focus({ preventScroll: true });
   input.scrollIntoView({ block: "center" });
@@ -29,9 +30,16 @@ export interface ErrorSummaryProps {
   readonly errors: FieldErrors;
   readonly count: number;
   readonly ref?: Ref<HTMLDivElement>;
+  /** Shows the field (its locale) and focuses its control. */
+  onSelect(field: FieldId): void;
 }
 
-export function ErrorSummary({ errors, count, ref }: ErrorSummaryProps) {
+export function ErrorSummary({
+  errors,
+  count,
+  ref,
+  onSelect,
+}: ErrorSummaryProps) {
   const titleId = "project-error-summary-title";
   return (
     <div
@@ -51,7 +59,7 @@ export function ErrorSummary({ errors, count, ref }: ErrorSummaryProps) {
               href={`#${inputId(field)}`}
               onClick={(event) => {
                 event.preventDefault();
-                focusField(field);
+                onSelect(field);
               }}
             >
               {FIELD_NAMES[field]}: {message}

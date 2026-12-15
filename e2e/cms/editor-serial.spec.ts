@@ -29,6 +29,7 @@ import {
   useOwnClient,
   watchPage,
 } from "@e2e/support/cms";
+import { expectBlocks, field, typeRichText } from "@e2e/support/editor";
 import { reflowProblems } from "@e2e/support/reflow";
 
 test.describe.configure({ mode: "serial" });
@@ -38,8 +39,6 @@ const FAILED = "Could not save. Your changes are still here.";
 const EXPIRED =
   "Your session has expired. Your edits on this page are kept. Sign in again in a new tab, then Save.";
 
-const field = (page: Page, name: string) =>
-  page.getByLabel(name, { exact: true });
 const saveButton = (page: Page) =>
   page
     .getByRole("region", { name: "Editor actions" })
@@ -95,7 +94,13 @@ async function editWithOwnSession(
   await page.goto(`/projects/edit/?id=${seeded.id}`);
   await signInWithBackupCode(page, page.request, CMS_EDITOR_URL);
   await expect(field(page, "Title EN")).toHaveValue(title);
-  await field(page, "Summary EN").fill("Kept through expiry\n\nTwo");
+  await typeRichText(
+    page,
+    field(page, "Summary EN"),
+    "Kept through expiry",
+    "",
+    "Two",
+  );
   return seeded;
 }
 
@@ -115,9 +120,11 @@ test.describe("session expiry", () => {
     const banner = pageAlert(page).filter({ hasText: EXPIRED });
     await expect(banner).toBeVisible();
     await expect(banner).toBeFocused();
-    await expect(field(page, "Summary EN")).toHaveValue(
-      "Kept through expiry\n\nTwo",
-    );
+    await expectBlocks(field(page, "Summary EN"), [
+      "Kept through expiry",
+      "",
+      "Two",
+    ]);
     await expect(status(page)).toHaveText("Unsaved changes");
     // No sign-in gate replaces the editor.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -171,9 +178,11 @@ test.describe("session expiry", () => {
     await expect(
       page.getByText(/^Not saved: this project changed since you opened it\./),
     ).toBeVisible();
-    await expect(field(page, "Summary EN")).toHaveValue(
-      "Kept through expiry\n\nTwo",
-    );
+    await expectBlocks(field(page, "Summary EN"), [
+      "Kept through expiry",
+      "",
+      "Two",
+    ]);
     await expect(status(page)).toHaveText("Unsaved changes");
     expect((await readProject(page.request, seeded.id)).body.title).toEqual({
       en: "Synthetic changed elsewhere",
@@ -224,7 +233,7 @@ test.describe("a create whose outcome is unknown", () => {
     // The adopted ETag is the item's: the next Save is accepted.
     const etag = (await readProject(request, added[0])).etag;
     const put = page.waitForRequest((request) => request.method() === "PUT");
-    await field(page, "Role EN").fill("Next");
+    await typeRichText(page, field(page, "Role EN"), "Next");
     await saveButton(page).click();
     expect((await put).headers()["if-match"]).toBe(etag);
     await expect(status(page)).toHaveText(SAVED);
@@ -340,7 +349,7 @@ test.describe("focus and title over a session", () => {
     await page.reload();
     await expect(field(page, "Title EN")).toHaveValue("Synthetic title");
     // The one change: the unsaved marker, cleared by a confirmed Save.
-    await field(page, "Role EN").fill("Marked");
+    await typeRichText(page, field(page, "Role EN"), "Marked");
     await expect(page).toHaveTitle("• Portfolio CMS");
     await saveButton(page).click();
     await expect(status(page)).toHaveText(SAVED);

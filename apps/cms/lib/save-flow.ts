@@ -21,8 +21,10 @@
 //     adopted; anything else is the stale-write alert. Remote changes are
 //     never overwritten.
 import {
+  jsonBodyBytes,
   projectItemSchema,
   projectListSchema,
+  REQUEST_BODY_LIMIT_BYTES,
   type ContentState,
   type PreconditionReason,
   type ProjectItem,
@@ -193,7 +195,16 @@ export type SaveOutcome =
    */
   | { readonly kind: "failed"; readonly unknown: Unknown | null }
   /** A create's outcome is still unknown after reconciliation. */
-  | { readonly kind: "unresolved"; readonly unknown: Unknown };
+  | { readonly kind: "unresolved"; readonly unknown: Unknown }
+  /**
+   * The request body is over the API's limit: refused before sending
+   * (`bytes` measured) or by a 413 (`bytes` null). Nothing was written.
+   */
+  | {
+      readonly kind: "too_large";
+      readonly bytes: number | null;
+      readonly unknown: Unknown | null;
+    };
 
 export interface SaveInput {
   readonly form: ProjectForm;
@@ -256,6 +267,8 @@ function refused(
       };
     case "not_found":
       return { kind: "not_found" };
+    case "too_large":
+      return { kind: "too_large", bytes: null, unknown };
     default:
       return { kind: "failed", unknown };
   }
@@ -362,6 +375,12 @@ export async function runSave(
   const issues = validateForm(form, payload);
   // Nothing is sent: an unresolved create stays unresolved.
   if (issues.length > 0) return { kind: "invalid", issues, unknown };
+  // The exact body `fetch` would send, against the API's limit: a request
+  // the server would refuse is never sent.
+  const bytes = jsonBodyBytes(payload);
+  if (bytes > REQUEST_BODY_LIMIT_BYTES) {
+    return { kind: "too_large", bytes, unknown };
+  }
   const sent = { payload, form };
   if (
     confirmed.id === null ||

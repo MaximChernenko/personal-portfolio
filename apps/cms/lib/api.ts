@@ -61,6 +61,12 @@ export type ApiResult<T> =
    */
   | { readonly kind: "rejected"; readonly status: number }
   /**
+   * 413: the request body is over the size limit (the API's
+   * `payload_too_large` problem, or a 413 from anything in front of it);
+   * nothing was written.
+   */
+  | { readonly kind: "too_large" }
+  /**
    * The request failed, the service failed, or the response was not valid:
    * for a write, its outcome is unknown.
    */
@@ -140,6 +146,8 @@ export async function resultOf<T>(
     const etag = response.headers.get("etag") ?? undefined;
     return { kind: "ok", data: parsed.data, etag };
   }
+  // Refused before any handler ran, whoever answered: nothing was written.
+  if (response.status === 413) return { kind: "too_large" };
   const problem = problemFor(body, response.status);
   if (problem === undefined) return { kind: "unavailable" };
   switch (problem.code) {

@@ -1,0 +1,340 @@
+@use "../../styles/cms";
+
+// The rich-text editor (story 8.3 D17; DESIGN.md Field): the Field input
+// frame holding a toolbar strip and the editable area. The toolbar wraps
+// onto more rows rather than scrolling, so nothing scrolls sideways at
+// 320. Every value is a token; M0: no transitions. Tiptap's own stylesheet
+// is not injected (CSP), so the ProseMirror base rules are restated here.
+
+.editor {
+  @include cms.input-frame;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.invalid::before {
+  background: var(--color-error);
+}
+
+// The link popover renders in place (no portal): while it is open, the
+// frame's stacking context rises above the fields after it.
+.editor:has(.linkPopover) {
+  z-index: 30;
+}
+
+// ------------------------------------------------------------------ toolbar
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1);
+  padding: var(--space-1);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.separator {
+  align-self: stretch;
+  width: var(--border-width-hairline);
+  margin: var(--space-1) var(--space-0_5);
+  border: 0;
+  background: var(--color-line);
+}
+
+// A 44px square tool: transparent, ink-muted glyph; hover raises it;
+// pressed is an ink fill with the surface glyph, the same treatment as a
+// checked Checkbox; unavailable reads muted and does nothing.
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-target);
+  min-height: var(--space-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  @include cms.chamfer-plate(var(--chamfer-sm));
+
+  &:hover {
+    background: var(--color-surface-raised);
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+
+  &[aria-disabled="true"] {
+    background: transparent;
+    color: var(--color-line-strong);
+    cursor: default;
+  }
+
+  // The clip-path cuts an outline: the focus ring is drawn inside.
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+    clip-path: none;
+  }
+}
+
+.glyph {
+  @include cms.label-mono;
+  font-weight: 600;
+  text-transform: none;
+}
+
+// ------------------------------------------------------------ editable area
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// The editable area (ProseMirror root): body text, the reading rhythm of a
+// plain field, at least four lines tall, growing with its content.
+.content {
+  position: relative;
+  min-height: calc(var(--space-target) * 2.5);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-ink);
+  @include cms.role(body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+
+  > * + * {
+    margin-block-start: var(--space-3);
+  }
+
+  p {
+    margin: 0;
+    min-height: 1lh;
+  }
+
+  // Subheadings: heading-item, H3 one step smaller (body 600).
+  h2,
+  h3 {
+    margin: 0;
+    color: var(--color-ink);
+  }
+
+  h2 {
+    @include cms.role(heading-item);
+    margin-block-start: var(--space-5);
+  }
+
+  h3 {
+    @include cms.role(body);
+    font-weight: 600;
+    margin-block-start: var(--space-4);
+  }
+
+  > :first-child {
+    margin-block-start: 0;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding-inline-start: var(--space-6);
+  }
+
+  ul {
+    list-style: square;
+  }
+
+  li > * + * {
+    margin-block-start: var(--space-2);
+  }
+
+  li + li {
+    margin-block-start: var(--space-1_5);
+  }
+
+  li::marker {
+    color: var(--color-ink-muted);
+  }
+
+  a {
+    color: var(--color-data);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  // Inline code: code-mono on the `band` fill with a `line-strong`
+  // hairline (4.06:1 against the editor surface; ink on band 13.6:1) and a
+  // small cut on the top-left and bottom-right corners (the chamfer
+  // vocabulary at chip scale, no radii). The edge and the cuts are
+  // background layers, not a clip-path, so every line of a wrapped code
+  // span keeps its text and gets its own frame (`box-decoration-break`).
+  code {
+    $cut: 5px;
+    $edge: var(--color-line-strong);
+    $ground: var(--color-surface-sunken);
+    @include cms.role(code-mono);
+    padding: 0.1em 0.4em;
+    font-size: 0.9em;
+    color: var(--color-ink);
+    background:
+      linear-gradient(
+          to bottom right,
+          #{$ground} 0 calc(50% - 0.5px),
+          #{$edge} calc(50% - 0.5px) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        )
+        top left / #{$cut} #{$cut} no-repeat,
+      linear-gradient(
+          to top left,
+          #{$ground} 0 calc(50% - 0.5px),
+          #{$edge} calc(50% - 0.5px) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        )
+        bottom right / #{$cut} #{$cut} no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) top / 100%
+        var(--border-width-hairline) no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) bottom / 100%
+        var(--border-width-hairline) no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) left / var(--border-width-hairline)
+        100% no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) right / var(--border-width-hairline)
+        100% no-repeat,
+      var(--color-band);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  // Code blocks wrap inside the editor (no sideways scroll at 320).
+  pre {
+    margin: 0;
+    padding: var(--space-3);
+    border-inline-start: var(--border-width-indicator) solid
+      var(--color-line-strong);
+    background: var(--color-surface-raised);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    code {
+      padding: 0;
+      background: transparent;
+      font-size: inherit;
+    }
+  }
+}
+
+// ProseMirror's own selection helpers (normally injected by Tiptap).
+:global(.ProseMirror-hideselection) *::selection {
+  background: transparent;
+}
+
+:global(.ProseMirror-hideselection) * {
+  caret-color: transparent;
+}
+
+:global(img.ProseMirror-separator) {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+}
+
+// --------------------------------------------------------------- link popover
+
+.linkPopover {
+  @include cms.popover-surface;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(26rem, calc(100vw - 2 * var(--space-gutter-mobile)));
+  padding: var(--space-4);
+}
+
+.linkLabel {
+  @include cms.field-label;
+}
+
+.linkControl {
+  @include cms.input-frame;
+}
+
+.linkInput {
+  @include cms.input;
+}
+
+.linkError {
+  @include cms.role(body-sm);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.secondary {
+  @include cms.button-secondary(var(--color-surface-raised));
+}
+
+.unloadable {
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+  color: var(--color-error);
+  @include cms.role(body);
+  font-weight: 600;
+}
+
+// ------------------------------------------------------------------ tooltip
+
+// A toolbar tooltip: raised, `line-strong` hairline, `sm` cut; the name in
+// body-sm 600, an optional one-line explanation, the shortcut in
+// label-mono. Narrow enough never to cross the viewport at 320.
+.tooltip {
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0_5);
+  max-width: min(18rem, calc(100vw - 2 * var(--space-gutter-mobile)));
+  padding: var(--space-1_5) var(--space-2_5);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  @include cms.role(body-sm);
+  @include cms.chamfer-plate(var(--chamfer-sm));
+}
+
+.tooltipName {
+  font-weight: 600;
+}
+
+.tooltipHint {
+  color: var(--color-ink-muted);
+}
+
+.tooltipKey {
+  align-self: flex-start;
+  @include cms.label-mono;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  text-transform: none;
+}

@@ -17,6 +17,13 @@ import {
   watchPage,
   type ProjectContent,
 } from "@e2e/support/cms";
+import {
+  datePicker,
+  expectBlocks,
+  field,
+  showLocale,
+  typeRichText,
+} from "@e2e/support/editor";
 import { reflowProblems } from "@e2e/support/reflow";
 
 test.use({ storageState: EDITOR_STATE });
@@ -42,8 +49,6 @@ const paragraphs = (...lines: string[]) => ({
   ),
 });
 
-const field = (page: Page, name: string) =>
-  page.getByLabel(name, { exact: true });
 const saveButton = (page: Page) =>
   page
     .getByRole("region", { name: "Editor actions" })
@@ -85,8 +90,15 @@ test("creates a Project on its first Save, in both locales", async ({
   await expect(status(page)).toHaveText("");
 
   await field(page, "Title EN").fill(title);
+  await showLocale(page, "Title", "УКР");
   await field(page, "Title УКР").fill("Синтетичний проєкт");
-  await field(page, "Summary EN").fill("First line\n\nThird line");
+  await typeRichText(
+    page,
+    field(page, "Summary EN"),
+    "First line",
+    "",
+    "Third line",
+  );
   await expect(status(page)).toHaveText("Unsaved changes");
   const entries = await page.evaluate(() => history.length);
   await saveButton(page).click();
@@ -100,9 +112,11 @@ test("creates a Project on its first Save, in both locales", async ({
   await page.reload();
   await expect(field(page, "Title EN")).toHaveValue(title);
   await expect(field(page, "Title УКР")).toHaveValue("Синтетичний проєкт");
-  await expect(field(page, "Summary EN")).toHaveValue(
-    "First line\n\nThird line",
-  );
+  await expectBlocks(field(page, "Summary EN"), [
+    "First line",
+    "",
+    "Third line",
+  ]);
   await page
     .getByRole("navigation", { name: "CMS" })
     .getByRole("link", { name: "Projects" })
@@ -129,15 +143,15 @@ test("edits a Project: the status, the title marker and a confirmed Save", async
     }),
   ).toHaveAttribute("aria-current", "true");
 
-  await field(page, "Role EN").fill("Lead");
+  await typeRichText(page, field(page, "Role EN"), "Lead");
   await expect(status(page)).toHaveText("Unsaved changes");
   await expect(page).toHaveTitle("• Portfolio CMS");
   // Undoing the edit is clean again.
-  await field(page, "Role EN").fill("");
+  await typeRichText(page, field(page, "Role EN"));
   await expect(status(page)).toHaveText("");
   await expect(page).toHaveTitle("Portfolio CMS");
 
-  await field(page, "Role EN").fill("Lead engineer");
+  await typeRichText(page, field(page, "Role EN"), "Lead engineer");
   await saveButton(page).click();
   await expect(status(page)).toHaveText(SAVED);
   await expect(page).toHaveTitle("Portfolio CMS");
@@ -164,18 +178,18 @@ test("a second Save while one runs is ignored; edits made meanwhile stay unsaved
     await route.continue();
   });
 
-  await field(page, "Role EN").fill("Sent");
+  await typeRichText(page, field(page, "Role EN"), "Sent");
   await saveButton(page).click();
   await expect(saveButton(page)).toHaveText("Saving…");
   await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
   // Still focusable and operable: pressing it again does nothing.
   await expect(saveButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await field(page, "Role EN").fill("Typed while saving");
+  await typeRichText(page, field(page, "Role EN"), "Typed while saving");
   release();
   await expect(saveButton(page)).toHaveText("Save");
   expect(writes.filter((write) => write.method() === "PUT")).toHaveLength(1);
-  await expect(field(page, "Role EN")).toHaveValue("Typed while saving");
+  await expectBlocks(field(page, "Role EN"), ["Typed while saving"]);
   await expect(status(page)).toHaveText("Unsaved changes");
   expect((await readProject(request, id)).body.role).toEqual({
     en: paragraphs("Sent"),
@@ -202,7 +216,14 @@ test("changing only the title keeps every other stored field exactly", async ({
   };
   const { id } = await seedProject(request, seed);
   await openEditor(page, id);
-  await expect(field(page, "Summary EN")).toHaveValue("\nFirst\n\n\nLast 😀\n");
+  await expectBlocks(field(page, "Summary EN"), [
+    "",
+    "First",
+    "",
+    "",
+    "Last 😀",
+    "",
+  ]);
   await expect(page.getByLabel("Ongoing")).toBeChecked();
   await field(page, "Title EN").fill("Synthetic renamed");
   await saveButton(page).click();
@@ -244,31 +265,59 @@ test("one invalid field: its error, nothing sent, content kept", async ({
   await watch.expectClean();
 });
 
-test("two invalid fields: the summary takes focus and links each input", async ({
+test("two invalid fields: the summary takes focus and links each input, showing a hidden locale", async ({
   page,
   request,
 }) => {
   const { id } = await seedProject(request, {
-    body: { title: { en: uniqueTitle("summary") } },
+    body: {
+      title: { en: uniqueTitle("summary") },
+      period: {
+        start: { year: 2024, month: 3 },
+        end: { year: 2024, month: 9 },
+      },
+    },
     governance: {},
   });
   await openEditor(page, id);
-  await field(page, "Technologies").fill("React\nreact");
-  await field(page, "Start month").selectOption("3");
-  await field(page, "Start year").fill("20a4");
-  await page.getByLabel("Ongoing").check();
+  const bell = "Назва \u0007";
+  await showLocale(page, "Title", "УКР");
+  await field(page, "Title УКР").fill(bell);
+  await showLocale(page, "Title", "EN");
+  // A start, no end and not Ongoing: the CMS's period rule.
+  await datePicker(page, "End date").click();
+  await page
+    .getByRole("dialog", { name: "End date" })
+    .getByRole("button", { name: "Clear date" })
+    .click();
   await saveButton(page).click();
   const summary = page.getByRole("group", {
     name: "Not saved. Fix 2 fields. Your content is kept.",
   });
   await expect(summary).toBeFocused();
   await expect(summary.getByRole("link")).toHaveText([
-    'Technologies: "react" is listed twice. Names are compared ignoring case.',
-    "Start year: Enter a year from 1900 to 2100, as four digits.",
+    "Title, Ukrainian: Remove the character U+0007: it cannot be saved.",
+    "End date: Enter the end month and year, or choose Ongoing.",
   ]);
-  await summary.getByRole("link", { name: /^Technologies:/ }).click();
-  await expect(field(page, "Technologies")).toBeFocused();
-  await expect(field(page, "Technologies")).toHaveValue("React\nreact");
+  // The error in the hidden locale is named on the field and its switch.
+  await expect(
+    page.getByText(
+      "Ukrainian: Remove the character U+0007: it cannot be saved.",
+      {
+        exact: true,
+      },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Title language" }).getByRole("button", {
+      name: "УКР, has an error",
+    }),
+  ).toBeVisible();
+  await summary.getByRole("link", { name: /^Title, Ukrainian:/ }).click();
+  await expect(field(page, "Title УКР")).toBeFocused();
+  await expect(field(page, "Title УКР")).toHaveValue(bell);
+  await summary.getByRole("link", { name: /^End date:/ }).click();
+  await expect(datePicker(page, "End date")).toBeFocused();
   await expectNoBlockingViolations(page);
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -289,10 +338,16 @@ test("a Save that never reached the API fails, keeps everything, and Try again s
   await page.route("**/api/projects/*", (route) =>
     route.request().method() === "PUT" ? route.abort() : route.continue(),
   );
-  await field(page, "Key outcomes EN").fill("Outcome\n\nMore");
+  await typeRichText(
+    page,
+    field(page, "Key outcomes EN"),
+    "Outcome",
+    "",
+    "More",
+  );
   await saveButton(page).click();
   await expect(pageAlert(page)).toContainText(FAILED);
-  await expect(field(page, "Key outcomes EN")).toHaveValue("Outcome\n\nMore");
+  await expectBlocks(field(page, "Key outcomes EN"), ["Outcome", "", "More"]);
   await expect(status(page)).toHaveText("Unsaved changes");
   await expectNoBlockingViolations(page);
   await page.setViewportSize({ width: 320, height: 640 });
@@ -322,7 +377,7 @@ test("a Save whose response was lost is reconciled on Try again, without a false
     await route.fetch();
     await route.abort();
   });
-  await field(page, "Role EN").fill("Saved but unseen");
+  await typeRichText(page, field(page, "Role EN"), "Saved but unseen");
   await saveButton(page).click();
   await expect(pageAlert(page)).toContainText(FAILED);
   expect((await readProject(request, id)).body.role).toEqual({
@@ -340,7 +395,7 @@ test("a Save whose response was lost is reconciled on Try again, without a false
   );
 
   // The adopted ETag is current: the next Save is accepted.
-  await field(page, "Role EN").fill("Then edited");
+  await typeRichText(page, field(page, "Role EN"), "Then edited");
   await saveButton(page).click();
   await expect(status(page)).toHaveText(SAVED);
 });
@@ -360,14 +415,14 @@ test("a stale Save shows the conflict, keeps the edits and never retries", async
     governance: {},
   });
   const writes = recordWrites(page);
-  await field(page, "Summary EN").fill("Mine");
+  await typeRichText(page, field(page, "Summary EN"), "Mine");
   await saveButton(page).click();
   const alert = page.getByText(
     /^Not saved: this project changed since you opened it\. It was saved elsewhere at \d\d:\d\d\. Your edits are still here\.$/,
   );
   await expect(alert).toBeVisible();
   await expect(alert.locator("..")).toBeFocused();
-  await expect(field(page, "Summary EN")).toHaveValue("Mine");
+  await expectBlocks(field(page, "Summary EN"), ["Mine"]);
   await expect(status(page)).toHaveText("Unsaved changes");
   expect(writes).toHaveLength(1);
   // The If-Match is never replaced by the conflict: the next Save is stale too.
@@ -414,7 +469,7 @@ test("leaving in the app asks first; Stay keeps everything, Leave goes", async (
   });
   await openEditor(page, id);
   const url = page.url();
-  await field(page, "Summary EN").fill("Unsaved text");
+  await typeRichText(page, field(page, "Summary EN"), "Unsaved text");
   const nav = page.getByRole("navigation", { name: "CMS" });
   const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
 
@@ -430,7 +485,7 @@ test("leaving in the app asks first; Stay keeps everything, Leave goes", async (
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(page.url()).toBe(url);
-  await expect(field(page, "Summary EN")).toHaveValue("Unsaved text");
+  await expectBlocks(field(page, "Summary EN"), ["Unsaved text"]);
 
   // Sign out asks too (Stay: the shared session must live on).
   await nav.getByRole("button", { name: "Sign out" }).click();
@@ -471,7 +526,7 @@ test("Back while unsaved asks; Stay keeps the URL, content and state; Leave goes
   await dialog.getByRole("button", { name: "Stay on page" }).click();
   await expect(dialog).toBeHidden();
   expect(page.url()).toBe(url);
-  await expect(field(page, "Role EN")).toHaveValue("Typed");
+  await expectBlocks(field(page, "Role EN"), ["Typed"]);
   await expect(status(page)).toHaveText("Unsaved changes");
   await expect(page).toHaveTitle("• Portfolio CMS");
 
@@ -552,9 +607,9 @@ test("reload or close while unsaved gets the browser's warning; clean does not",
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => dialogs).toEqual(["beforeunload"]);
   expect(page.isClosed()).toBe(false);
-  await expect(field(page, "Role EN")).toHaveValue("Unsaved");
+  await expectBlocks(field(page, "Role EN"), ["Unsaved"]);
 
-  await field(page, "Role EN").fill("");
+  await typeRichText(page, field(page, "Role EN"));
   await expect(status(page)).toHaveText("");
   await page.close({ runBeforeUnload: true });
   await expect.poll(() => page.isClosed()).toBe(true);
@@ -596,7 +651,7 @@ test("the filled editor and the leave dialog pass axe and reflow at 320px", asyn
     await page.setViewportSize({ width, height: 800 });
     expect(await reflowProblems(page), `${width}px`).toEqual([]);
   }
-  await field(page, "Summary EN").fill("Changed");
+  await typeRichText(page, field(page, "Summary EN"), "Changed");
   await page
     .getByRole("navigation", { name: "CMS" })
     .getByRole("link", { name: "Projects" })

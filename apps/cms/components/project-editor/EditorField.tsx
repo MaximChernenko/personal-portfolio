@@ -1,15 +1,16 @@
 // One editor field (story 8.3; EXPERIENCE.md Field, DESIGN.md Field): label,
-// "Required"/"Optional" and the tier tag in words, hint, input, error, in
-// that order. The input's `aria-describedby` names the requirement and tier,
-// the hint, the "Ukrainian missing" note and the error. Native `required` is
-// never used (Save accepts incomplete Drafts); `aria-required` marks only
-// the fields Publish requires.
+// "Required"/"Optional" and the tier tag in words, hint, control, error, in
+// that order. The control's `aria-describedby` names the requirement and
+// tier, the hint and the error. Native `required` is never used (Save
+// accepts incomplete Drafts); `aria-required` marks only the fields Publish
+// requires. The control itself (a text input, Select, MonthYearPicker,
+// chips) comes from `children`, which receives the ids to wire.
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import type { FieldId } from "@/lib/project-form";
 import styles from "./ProjectEditor.module.scss";
 
-/** The DOM id of a field's input. */
+/** The DOM id of a field's control. */
 export const inputId = (field: FieldId) => `project-${field}`;
 
 /** EXPERIENCE.md copy: an empty Tier-1 Ukrainian field. */
@@ -21,32 +22,27 @@ export interface FieldMeta {
   readonly tier: string;
 }
 
-export interface Option {
-  readonly value: string;
-  readonly label: string;
+/** What a field hands its control. */
+export interface ControlWiring {
+  readonly id: string;
+  readonly labelledBy: string;
+  readonly describedBy: string | undefined;
+  readonly invalid: boolean;
 }
 
 export interface EditorFieldProps {
   readonly field: FieldId;
   readonly label: ReactNode;
-  /** Shown above the input; omitted inside a group that shows its own. */
+  /** Shown under the label; omitted inside a group that shows its own. */
   readonly meta?: FieldMeta;
   readonly hint?: string;
   readonly error?: string;
   /** Ids of the group's own requirement and hint, for `aria-describedby`. */
   readonly describedBy?: readonly string[];
-  /** Publish requires this field (`aria-required`). */
-  readonly required?: boolean;
-  readonly control: "input" | "textarea" | "select";
-  readonly options?: readonly Option[];
-  readonly value: string;
-  onChange(value: string): void;
-  readonly lang?: "uk";
-  /** An empty Tier-1 Ukrainian field: shows "Ukrainian missing". */
-  readonly missing?: boolean;
-  readonly inputMode?: "numeric";
-  readonly rows?: number;
+  /** A native input: the label is a `<label for>`, so a click focuses it. */
+  readonly nativeLabel?: boolean;
   readonly className?: string;
+  children(wiring: ControlWiring): ReactNode;
 }
 
 export function EditorField({
@@ -56,43 +52,32 @@ export function EditorField({
   hint,
   error,
   describedBy = [],
-  required = false,
-  control,
-  options = [],
-  value,
-  onChange,
-  lang,
-  missing = false,
-  inputMode,
-  rows,
+  nativeLabel = false,
   className,
+  children,
 }: EditorFieldProps) {
   const id = inputId(field);
+  const labelId = `${id}-label`;
   const metaId = `${id}-meta`;
   const hintId = `${id}-hint`;
-  const missingId = `${id}-missing`;
   const errorId = `${id}-error`;
   const ids = [
     ...describedBy,
     meta && metaId,
     hint && hintId,
-    missing && missingId,
     error && errorId,
   ].filter(Boolean);
-  const common = {
-    id,
-    name: field,
-    lang,
-    value,
-    "aria-required": required ? true : undefined,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": ids.length > 0 ? ids.join(" ") : undefined,
-  } as const;
   return (
     <div className={clsx(styles.field, className)}>
-      <label htmlFor={id} className={styles.label}>
-        {label}
-      </label>
+      {nativeLabel ? (
+        <label id={labelId} htmlFor={id} className={styles.label}>
+          {label}
+        </label>
+      ) : (
+        <span id={labelId} className={styles.label}>
+          {label}
+        </span>
+      )}
       {meta !== undefined && (
         <p id={metaId} className={styles.meta}>
           <span>{meta.requirement}</span>
@@ -104,42 +89,12 @@ export function EditorField({
           {hint}
         </p>
       )}
-      <div className={clsx(styles.control, error && styles.invalid)}>
-        {control === "textarea" ? (
-          <textarea
-            {...common}
-            rows={rows ?? 4}
-            className={clsx(styles.input, styles.textarea)}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        ) : control === "select" ? (
-          <select
-            {...common}
-            className={clsx(styles.input, styles.select)}
-            onChange={(event) => onChange(event.target.value)}
-          >
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input
-            {...common}
-            type="text"
-            inputMode={inputMode}
-            autoComplete="off"
-            className={styles.input}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        )}
-      </div>
-      {missing && (
-        <p id={missingId} className={styles.missing}>
-          {UKRAINIAN_MISSING}
-        </p>
-      )}
+      {children({
+        id,
+        labelledBy: labelId,
+        describedBy: ids.length > 0 ? ids.join(" ") : undefined,
+        invalid: error !== undefined,
+      })}
       {error !== undefined && (
         <p id={errorId} className={styles.fieldError}>
           {error}

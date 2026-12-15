@@ -15,7 +15,26 @@
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+// Back to projects: a `data` link with a left arrow, 44px tall, above the H1.
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-target);
+  padding-inline-end: var(--space-2);
+  color: var(--color-data);
+  @include cms.role(body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+
+  svg {
+    flex: none;
+  }
 }
 
 // The state block: surface-raised, frame edge, `md` chamfer; the chip and
@@ -43,11 +62,11 @@
   min-width: 0;
 }
 
-.pair,
+.localized,
 .period {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -56,21 +75,53 @@
 
 .pairLegend {
   padding: 0;
-  margin-block-end: var(--space-3);
   @include cms.field-label;
   @include cms.role(heading-item);
 }
 
-// Stacked below bp-wide; side by side from it, so a missing translation
-// stays in view next to the English.
-.pairFields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5) var(--space-6);
+.period .pairLegend {
+  margin-block-end: var(--space-1);
+}
 
-  @media (min-width: breakpoints.$bp-wide) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+// The field's heading with its EN / УКР switch at the end of the row; the
+// switch drops under the heading when the row is too narrow.
+.fieldHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.localePane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+  min-width: 0;
+  margin-block-start: var(--space-1);
+
+  &[hidden] {
+    display: none;
   }
+}
+
+// An error in the locale not shown: named, with a button that shows it.
+.otherError {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.inlineButton {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-data);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .single {
@@ -86,13 +137,6 @@
 
 .label {
   @include cms.field-label;
-}
-
-// The EN / УКР locale head: label-mono.
-.locale {
-  @include cms.label-mono;
-  color: var(--color-ink);
-  font-weight: 600;
 }
 
 .visuallyHidden {
@@ -141,17 +185,6 @@
   @include cms.input;
 }
 
-.textarea {
-  min-height: calc(var(--space-target) * 2.5);
-  resize: vertical;
-}
-
-.select {
-  appearance: auto;
-  color-scheme: dark;
-  cursor: pointer;
-}
-
 .missing {
   @include cms.role(body-sm);
   color: var(--color-signal-text);
@@ -170,28 +203,8 @@
   max-width: 40rem;
 
   @media (min-width: breakpoints.$bp-small) {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-// Checkbox: a 22px box with a 2px edge on surface-sunken, a full-row 44px
-// target with the label beside it.
-.checkboxRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--space-target);
-  cursor: pointer;
-}
-
-.checkbox {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--color-ink);
-  color-scheme: dark;
-  cursor: pointer;
 }
 
 .lockText {
@@ -201,28 +214,87 @@
 
 // ------------------------------------------------------------- action bar
 
-// The action area: any save alert, then the bar. On surface-chrome with a
-// line-strong edge, 64px minimum, one row of buttons at 320.
-.actionArea {
+.notices {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+
+  &:empty {
+    display: none;
+  }
 }
 
+// The compact action bar: status, [Show message], Save at the end; on the
+// page surface with a `line-strong` hairline on its open side. Desktop: a
+// strip under the header, sticky at the top. Below 720px: at the bottom,
+// sticky above the safe area, on surface-chrome. One row at 320.
 .actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
-  min-height: var(--space-16);
-  padding: var(--space-2_5) var(--space-4);
-  border: var(--border-width-hairline) solid var(--color-line-strong);
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+  background-color: var(--color-surface);
+}
+
+.actionsTop {
+  border-block-end: var(--border-width-hairline) solid var(--color-line-strong);
+}
+
+.actionsBottom {
+  margin-inline: calc(-1 * var(--space-gutter-mobile));
+  padding-inline: var(--space-gutter-mobile);
+  padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  border-block-start: var(--border-width-hairline) solid
+    var(--color-line-strong);
   background-color: var(--color-surface-chrome);
 }
 
+.sticky {
+  position: sticky;
+  z-index: 10;
+}
+
+.actionsTop.sticky {
+  top: 0;
+}
+
+.actionsBottom.sticky {
+  bottom: 0;
+}
+
+// The on-screen keyboard: never sticky while a text field has focus on a
+// touch device (EXPERIENCE.md Action bar).
+@media (pointer: coarse) {
+  .editor:has(
+      input:not([type="checkbox"]):focus,
+      textarea:focus,
+      [contenteditable="true"]:focus
+    )
+    .sticky {
+    position: static;
+  }
+}
+
 .status {
+  flex: 1;
+  min-width: 0;
   @include cms.role(body);
   color: var(--color-ink);
+}
+
+.showMessage {
+  @include cms.button-base;
+  padding-inline: var(--space-2);
+  color: var(--color-data);
+  @include cms.role(body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.save {
+  flex: none;
+  min-width: calc(var(--space-target) * 2.5);
 }
 
 .primary {
@@ -237,7 +309,7 @@
   }
 }
 
-.actions .secondary {
+.actionsBottom .secondary {
   @include cms.button-secondary(var(--color-surface-chrome));
 }
 

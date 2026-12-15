@@ -214,6 +214,19 @@ describe("apiRequest for the editor (story 8.3)", () => {
     ).toEqual({ kind: "not_found" });
   });
 
+  it("reports a 413 as too large, with the API's problem or any other body", async () => {
+    expect(
+      await apiRequest(
+        item,
+        fakeFetch(413, problem(413, "payload_too_large")).impl,
+      ),
+    ).toEqual({ kind: "too_large" });
+    // From a proxy in front of the API: not a problem document.
+    expect(
+      await apiRequest(item, fakeFetch(413, "<html>Too large</html>").impl),
+    ).toEqual({ kind: "too_large" });
+  });
+
   it("reports the problems that wrote nothing as rejected", async () => {
     for (const [status, code] of [
       [403, "forbidden"],
