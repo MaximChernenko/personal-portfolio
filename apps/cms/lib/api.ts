@@ -3,14 +3,25 @@
 // cookie), `cache: "no-store"`, and the fixed CSRF header (AD-14, story 7.4)
 // on every request that is not a GET, the bodyless sign-out included. Every
 // response is validated with a `@portfolio/contracts` schema and reduced to
-// one of four results; the caller decides what each means on its page. In
+// one result; the caller decides what each means on its page. In
 // particular a 401 is only reported, never handled here: the page chooses
 // (the list falls back to the sign-in gate, story 8.3's editor keeps its
 // content).
+//
+// Story 8.3 adds the editor's needs: PUT, extra request headers (If-Match),
+// the response's ETag on a success, and the results a write can end in. The
+// split that matters for a write is whether its outcome is known: every
+// valid problem document the API answers with (a 4xx, or the 503
+// `lock_timeout`) means the request wrote nothing; `unavailable` (a failed
+// fetch, any other 5xx, an invalid body) means the outcome is unknown.
 import {
   CSRF_HEADER,
+  fieldErrorSchema,
   problemDocumentSchema,
-  type ProblemCode,
+  staleWriteProblemSchema,
+  type FieldError,
+  type PreconditionReason,
+  type ProblemDocument,
 } from "@portfolio/contracts";
 
 /** What the CMS needs of a contracts (Zod) schema. */
@@ -19,7 +30,8 @@ export interface ResponseSchema<T> {
 }
 
 export type ApiResult<T> =
-  | { readonly kind: "ok"; readonly data: T }
+  /** A 2xx with a valid body; `etag` is the response's `ETag`, when sent. */
+  | { readonly kind: "ok"; readonly data: T; readonly etag?: string }
   /** 401: no session, or the credentials were refused. */
   | { readonly kind: "unauthenticated" }
   /**
@@ -27,17 +39,43 @@ export type ApiResult<T> =
    * or `null` when the header is missing or not a positive integer.
    */
   | { readonly kind: "rate_limited"; readonly retryAfter: number | null }
-  /** The request failed, the service failed, or the response was not valid. */
+  /** 404 `not_found`: no such item. */
+  | { readonly kind: "not_found" }
+  /**
+   * 422 `validation_failed`: nothing was saved. `errors` are the field
+   * errors the problem carried; empty when it carried none.
+   */
+  | { readonly kind: "invalid"; readonly errors: readonly FieldError[] }
+  /**
+   * 412 `precondition_failed`: the item changed since the If-Match version;
+   * nothing was saved. `savedAt` is when, if the problem said so.
+   */
+  | {
+      readonly kind: "stale";
+      readonly reason: PreconditionReason;
+      readonly savedAt: string | null;
+    }
+  /**
+   * Any other valid problem document for its status (403, 409, 428, 503
+   * `lock_timeout` …): the API refused the request and wrote nothing.
+   */
+  | { readonly kind: "rejected"; readonly status: number }
+  /**
+   * The request failed, the service failed, or the response was not valid:
+   * for a write, its outcome is unknown.
+   */
   | { readonly kind: "unavailable" };
 
 export interface ApiRequest<T> {
-  readonly method: "GET" | "POST";
+  readonly method: "GET" | "POST" | "PUT";
   /** A same-origin path, e.g. `/api/projects`. */
   readonly path: string;
   /** Validates a 2xx body. */
   readonly schema: ResponseSchema<T>;
   /** Sent as JSON; omitted for a bodyless request. */
   readonly body?: unknown;
+  /** Extra request headers, e.g. `If-Match`. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** The headers of a request: the CSRF header on anything but GET. */
@@ -69,14 +107,25 @@ async function jsonBody(response: Response): Promise<unknown> {
   }
 }
 
-/** Whether a body is the problem document of `code` for this status. */
-function isProblem(body: unknown, status: number, codes: ProblemCode[]) {
+/** The body as a problem document for this status, else `undefined`. */
+function problemFor(
+  body: unknown,
+  status: number,
+): ProblemDocument | undefined {
   const parsed = problemDocumentSchema.safeParse(body);
-  return (
-    parsed.success &&
-    parsed.data.status === status &&
-    codes.includes(parsed.data.code)
-  );
+  return parsed.success && parsed.data.status === status
+    ? parsed.data
+    : undefined;
+}
+
+/** A 422's `errors` member: every entry valid, else none. */
+function fieldErrors(body: unknown): readonly FieldError[] {
+  const errors = (body as { errors?: unknown }).errors;
+  if (!Array.isArray(errors)) return [];
+  const parsed = errors.map((error) => fieldErrorSchema.safeParse(error));
+  return parsed.every((result) => result.success)
+    ? parsed.map((result) => result.data as FieldError)
+    : [];
 }
 
 /** The result a response stands for. */
@@ -87,28 +136,46 @@ export async function resultOf<T>(
   const body = await jsonBody(response);
   if (response.ok) {
     const parsed = schema.safeParse(body);
-    return parsed.success
-      ? { kind: "ok", data: parsed.data }
-      : { kind: "unavailable" };
+    if (!parsed.success) return { kind: "unavailable" };
+    const etag = response.headers.get("etag") ?? undefined;
+    return { kind: "ok", data: parsed.data, etag };
   }
-  if (
-    response.status === 401 &&
-    isProblem(body, 401, ["unauthenticated", "session_expired"])
-  ) {
-    return { kind: "unauthenticated" };
+  const problem = problemFor(body, response.status);
+  if (problem === undefined) return { kind: "unavailable" };
+  switch (problem.code) {
+    case "unauthenticated":
+    case "session_expired":
+      return { kind: "unauthenticated" };
+    case "rate_limited":
+      return {
+        kind: "rate_limited",
+        retryAfter: retryAfterSeconds(response.headers.get("retry-after")),
+      };
+    case "not_found":
+      return { kind: "not_found" };
+    case "validation_failed":
+      return { kind: "invalid", errors: fieldErrors(body) };
+    case "precondition_failed": {
+      const stale = staleWriteProblemSchema.safeParse(body);
+      return {
+        kind: "stale",
+        // `problemDocumentSchema` requires the reason on this code.
+        reason: problem.reason as PreconditionReason,
+        savedAt: stale.success ? stale.data.savedAt : null,
+      };
+    }
+    case "internal_error":
+    case "upstream_unavailable":
+      // A server failure: whatever it was doing may have finished.
+      return { kind: "unavailable" };
+    default:
+      return { kind: "rejected", status: response.status };
   }
-  if (response.status === 429 && isProblem(body, 429, ["rate_limited"])) {
-    return {
-      kind: "rate_limited",
-      retryAfter: retryAfterSeconds(response.headers.get("retry-after")),
-    };
-  }
-  return { kind: "unavailable" };
 }
 
 /** Sends one request; never throws. */
 export async function apiRequest<T>(
-  { method, path, schema, body }: ApiRequest<T>,
+  { method, path, schema, body, headers }: ApiRequest<T>,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ApiResult<T>> {
   let response: Response;
@@ -116,7 +183,10 @@ export async function apiRequest<T>(
     response = await fetchImpl(path, {
       method,
       cache: "no-store",
-      headers: requestHeaders(method, body !== undefined),
+      headers: {
+        ...requestHeaders(method, body !== undefined),
+        ...headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

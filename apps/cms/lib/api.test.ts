@@ -1,5 +1,6 @@
 import {
   CSRF_HEADER,
+  projectItemSchema,
   sessionResponseSchema,
   signOutResponseSchema,
 } from "@portfolio/contracts";
@@ -109,7 +110,7 @@ describe("apiRequest", () => {
     });
   });
 
-  it("is unavailable for a failed fetch, a 5xx, a 403 or a mismatched problem", async () => {
+  it("is unavailable for a failed fetch, a 5xx or a mismatched problem", async () => {
     const rejecting = (async () => {
       throw new TypeError("Failed to fetch");
     }) as unknown as typeof fetch;
@@ -118,8 +119,9 @@ describe("apiRequest", () => {
     });
     for (const [status, body] of [
       [500, problem(500, "internal_error")],
+      [502, problem(502, "upstream_unavailable")],
       [503, "<html>"],
-      [403, problem(403, "forbidden")],
+      [422, "{}"],
       [401, "not a problem"],
       [401, problem(429, "rate_limited")],
       [429, problem(401, "unauthenticated")],
@@ -128,6 +130,101 @@ describe("apiRequest", () => {
         await apiRequest(signOut, fakeFetch(status, body).impl),
         `${status} ${body}`,
       ).toEqual({ kind: "unavailable" });
+    }
+  });
+});
+
+describe("apiRequest for the editor (story 8.3)", () => {
+  const item = {
+    method: "PUT",
+    path: "/api/projects/7",
+    schema: projectItemSchema,
+    body: { body: {}, governance: {} },
+    headers: { "if-match": '"e.3"' },
+  } as const;
+  const ITEM = {
+    id: "7",
+    contentState: "draft",
+    body: {},
+    governance: {},
+    savedAt: "2026-12-15T10:00:00.000Z",
+  };
+
+  it("sends PUT with If-Match, the CSRF header and a JSON body, and returns the ETag", async () => {
+    const { impl, calls } = fakeFetch(200, JSON.stringify(ITEM), {
+      etag: '"e.4"',
+    });
+    expect(await apiRequest(item, impl)).toEqual({
+      kind: "ok",
+      data: ITEM,
+      etag: '"e.4"',
+    });
+    expect(calls[0].init).toMatchObject({ method: "PUT", cache: "no-store" });
+    expect(calls[0].init.headers).toEqual({
+      [CSRF_HEADER.name]: CSRF_HEADER.value,
+      "content-type": "application/json",
+      "if-match": '"e.3"',
+    });
+    expect(calls[0].init.body).toBe('{"body":{},"governance":{}}');
+  });
+
+  it("reports a 422 with its field errors, or none when they are not valid", async () => {
+    const errors = [{ path: ["body", "title", "en"], message: "Too long." }];
+    const body = (extra: object) =>
+      JSON.stringify({
+        ...JSON.parse(problem(422, "validation_failed")),
+        ...extra,
+      });
+    expect(
+      await apiRequest(item, fakeFetch(422, body({ errors })).impl),
+    ).toEqual({ kind: "invalid", errors });
+    for (const extra of [{}, { errors: "x" }, { errors: [{ path: 1 }] }]) {
+      expect(await apiRequest(item, fakeFetch(422, body(extra)).impl)).toEqual({
+        kind: "invalid",
+        errors: [],
+      });
+    }
+  });
+
+  it("reports a 412 with its reason and time", async () => {
+    const stale = {
+      title: "Precondition Failed",
+      status: 412,
+      code: "precondition_failed",
+      reason: "published",
+      savedAt: "2026-12-15T10:00:00.000Z",
+      savedFrom: null,
+    };
+    expect(
+      await apiRequest(item, fakeFetch(412, JSON.stringify(stale)).impl),
+    ).toEqual({
+      kind: "stale",
+      reason: "published",
+      savedAt: "2026-12-15T10:00:00.000Z",
+    });
+    const noTime = { ...stale, savedAt: undefined };
+    expect(
+      await apiRequest(item, fakeFetch(412, JSON.stringify(noTime)).impl),
+    ).toEqual({ kind: "stale", reason: "published", savedAt: null });
+  });
+
+  it("reports a 404 problem as not found", async () => {
+    expect(
+      await apiRequest(item, fakeFetch(404, problem(404, "not_found")).impl),
+    ).toEqual({ kind: "not_found" });
+  });
+
+  it("reports the problems that wrote nothing as rejected", async () => {
+    for (const [status, code] of [
+      [403, "forbidden"],
+      [409, "conflict"],
+      [428, "precondition_required"],
+      [503, "lock_timeout"],
+    ] as const) {
+      expect(
+        await apiRequest(item, fakeFetch(status, problem(status, code)).impl),
+        code,
+      ).toEqual({ kind: "rejected", status });
     }
   });
 });

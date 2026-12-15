@@ -80,7 +80,7 @@ test("signs out to the gate, which a reload keeps", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Sign in" }),
   ).toBeFocused();
-  await expect(page).toHaveTitle("Sign in – Portfolio CMS");
+  await expect(page).toHaveTitle("Portfolio CMS");
 
   await page.reload();
   await expectGate(page);

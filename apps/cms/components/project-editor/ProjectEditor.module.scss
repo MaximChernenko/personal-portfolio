@@ -1,0 +1,367 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The Project editor (story 8.3; DESIGN.md CMS visual register: Field,
+// EN/УКР field pair, Action bar, Error summary, Banner, Dialog, Checkbox).
+// Every value is a token; M0: no transitions.
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// The state block: surface-raised, frame edge, `md` chamfer; the chip and
+// its explanation in persistent text.
+.stateBlock {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-frame),
+    var(--color-surface-raised),
+    var(--border-width-frame)
+  );
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+// ------------------------------------------------------------------ fields
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.pair,
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pairLegend {
+  padding: 0;
+  margin-block-end: var(--space-3);
+  @include cms.field-label;
+  @include cms.role(heading-item);
+}
+
+// Stacked below bp-wide; side by side from it, so a missing translation
+// stays in view next to the English.
+.pairFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+
+  @media (min-width: breakpoints.$bp-wide) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.single {
+  max-width: 40rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+  min-width: 0;
+}
+
+.label {
+  @include cms.field-label;
+}
+
+// The EN / УКР locale head: label-mono.
+.locale {
+  @include cms.label-mono;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// "Required" / "Optional" in words, then the tier tag in a `sm` box.
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  @include cms.role(body-sm);
+  color: var(--color-ink);
+}
+
+.tier {
+  padding: var(--space-0_5) var(--space-1_5);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  @include cms.label-mono;
+  @include cms.chamfer-outline(var(--chamfer-sm));
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  @include cms.field-hint;
+}
+
+.control {
+  @include cms.input-frame;
+}
+
+// The frame's edge (::before) turns `error`; the text says why.
+.invalid::before {
+  background: var(--color-error);
+}
+
+.input {
+  @include cms.input;
+}
+
+.textarea {
+  min-height: calc(var(--space-target) * 2.5);
+  resize: vertical;
+}
+
+.select {
+  appearance: auto;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.missing {
+  @include cms.role(body-sm);
+  color: var(--color-signal-text);
+}
+
+.fieldError {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.periodRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-width: 40rem;
+
+  @media (min-width: breakpoints.$bp-small) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+// Checkbox: a 22px box with a 2px edge on surface-sunken, a full-row 44px
+// target with the label beside it.
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-target);
+  cursor: pointer;
+}
+
+.checkbox {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-ink);
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.lockText {
+  @include cms.role(body-sm);
+  color: var(--color-ink-muted);
+}
+
+// ------------------------------------------------------------- action bar
+
+// The action area: any save alert, then the bar. On surface-chrome with a
+// line-strong edge, 64px minimum, one row of buttons at 320.
+.actionArea {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  min-height: var(--space-16);
+  padding: var(--space-2_5) var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  background-color: var(--color-surface-chrome);
+}
+
+.status {
+  @include cms.role(body);
+  color: var(--color-ink);
+}
+
+.primary {
+  @include cms.button-primary;
+}
+
+.secondary {
+  @include cms.button-secondary;
+
+  &[aria-disabled="true"] {
+    cursor: default;
+  }
+}
+
+.actions .secondary {
+  @include cms.button-secondary(var(--color-surface-chrome));
+}
+
+.primary[aria-disabled="true"] {
+  cursor: default;
+}
+
+// Destructive: error outline and text, never filled; dialog confirms only.
+.destructive {
+  @include cms.button-base;
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    var(--color-surface-raised)
+  );
+  color: var(--color-error);
+  @include cms.role(body);
+  font-weight: 600;
+}
+
+// ---------------------------------------------------------------- notices
+
+// A raised fill with a 3px leading edge in the role colour.
+@function edged($edge) {
+  @return linear-gradient(
+    to right,
+    #{$edge} var(--border-width-indicator),
+    var(--color-surface-raised) 0
+  );
+}
+
+// Banner: surface-raised, line-strong edge, `md` chamfer, a 3px edge in the
+// role colour (error by default; warning for the session). Text first.
+.banner {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    edged(var(--color-error))
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.warning::after {
+  background: edged(var(--color-signal-text));
+}
+
+.alertText {
+  @include cms.role(body);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+// Error summary: surface-raised, error outline and a 3px error edge.
+.summary {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    edged(var(--color-error))
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.summaryTitle {
+  @include cms.role(heading-item);
+  color: var(--color-ink);
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+
+  a {
+    color: var(--color-data);
+    overflow-wrap: anywhere;
+  }
+}
+
+// ------------------------------------------------------------------ dialog
+
+// Modal on surface-raised, frame edge; backdrop surface at 80%. Height is
+// capped to the viewport with a scrolling body; no close icon.
+.dialog {
+  width: min(32rem, calc(100% - 2 * var(--space-gutter-mobile)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-6);
+  overflow: auto;
+  border: var(--border-width-frame) solid var(--color-frame);
+  background-color: var(--color-surface-raised);
+  color: var(--color-ink);
+  @include cms.role(body);
+
+  &::backdrop {
+    background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+.dialogTitle {
+  @include cms.role(heading-item);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

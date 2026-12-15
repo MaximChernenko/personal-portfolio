@@ -18,6 +18,19 @@
   @include cms.button-secondary;
 }
 
+// [New project]: navigation, so a link drawn as a secondary button (the
+// signal stays for the editor's primary action).
+.newProject {
+  @include cms.button-secondary;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
 // Mobile first: each row is a block of labelled pairs, title first; from
 // bp-medium a real table grid (DESIGN.md List table).
 .table {
@@ -97,6 +110,20 @@
   color: var(--color-ink);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+// The title is the row's link to its editor: `data`, a standalone table
+// title cell (DESIGN.md: no underline needed), underlined on hover (M0).
+.titleLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-target);
+  color: var(--color-data);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 // Stacked rows: every label sits above its value, so every Content State

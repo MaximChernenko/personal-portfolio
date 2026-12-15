@@ -17,6 +17,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -32,12 +33,7 @@ export type SessionState =
   /** `get-session` could not be answered: network, service or body. */
   | { readonly status: "unavailable" }
   | { readonly status: "signed-out"; readonly cause: SignedOutCause }
-  | {
-      readonly status: "signed-in";
-      readonly session: OwnerSession;
-      /** `true` right after the sign-in form, so the page can take focus. */
-      readonly justSignedIn: boolean;
-    };
+  | { readonly status: "signed-in"; readonly session: OwnerSession };
 
 /** A state `get-session` can answer with. */
 export type ReadState = Exclude<SessionState, { status: "loading" }>;
@@ -53,13 +49,18 @@ export interface SessionContextValue {
   signedOut(cause: SignedOutCause): void;
   /** `POST /api/auth/sign-out`; `false` when it failed and the session stays. */
   signOut(): Promise<boolean>;
+  /**
+   * `true` once after the sign-in form signed the Owner in (story 8.3): the
+   * page heading takes focus for it once, never again on later renders or
+   * navigations.
+   */
+  consumeSignInFocus(): boolean;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 /** The state a `get-session` answer leads to. */
 export async function readSession(
-  afterSignIn: boolean,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ReadState> {
   const result = await apiRequest(
@@ -72,11 +73,7 @@ export async function readSession(
   );
   if (result.kind !== "ok") return { status: "unavailable" };
   if (result.data === null) return { status: "signed-out", cause: "initial" };
-  return {
-    status: "signed-in",
-    session: result.data,
-    justSignedIn: afterSignIn,
-  };
+  return { status: "signed-in", session: result.data };
 }
 
 /**
@@ -104,19 +101,28 @@ export async function requestSignOut(
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
+  // Set by a sign-in, cleared by the first heading that takes the focus.
+  const signInFocus = useRef(false);
 
   const refresh = useCallback(
     async (afterSignIn = false): Promise<RefreshResult> => {
-      const next = await readSession(afterSignIn);
+      const next = await readSession();
+      signInFocus.current = afterSignIn && next.status === "signed-in";
       setState(next);
       return next.status;
     },
     [],
   );
 
+  const consumeSignInFocus = useCallback(() => {
+    const pending = signInFocus.current;
+    signInFocus.current = false;
+    return pending;
+  }, []);
+
   useEffect(() => {
     let active = true;
-    void readSession(false).then((next) => {
+    void readSession().then((next) => {
       if (active) setState(next);
     });
     return () => {
@@ -135,8 +141,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ state, refresh, signedOut, signOut }),
-    [state, refresh, signedOut, signOut],
+    () => ({ state, refresh, signedOut, signOut, consumeSignInFocus }),
+    [state, refresh, signedOut, signOut, consumeSignInFocus],
   );
   return <SessionContext value={value}>{children}</SessionContext>;
 }

@@ -35,7 +35,7 @@ const EXPLANATIONS = [
 test("lists each seeded Project with its Content State", async ({ page }) => {
   const watch = await watchPage(page);
   await page.goto("/projects/");
-  await expect(page).toHaveTitle("Projects – Portfolio CMS");
+  await expect(page).toHaveTitle("Portfolio CMS");
   const nav = page.getByRole("navigation", { name: "CMS" });
   await expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
     "aria-current",

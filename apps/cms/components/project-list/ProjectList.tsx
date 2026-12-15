@@ -3,16 +3,23 @@
 // The Project list (story 8.1; EXPERIENCE.md List table, DESIGN.md List
 // table): Title, State, Last saved, last saved first as the API orders it.
 // A real table; below 720px each row stacks as labelled pairs, with the
-// table roles restated so the semantics survive the CSS. Titles become links
-// when the editor exists (8.3); the empty state's [New project] arrives with
-// creating (D4 c). A 401 shows the sign-in gate in place; any other failure
-// says so and offers [Try again].
+// table roles restated so the semantics survive the CSS. Each title links
+// to its editor, and [New project] opens the editor for a new one (story
+// 8.3), also in the empty state. A 401 shows the sign-in gate in place; any
+// other failure says so and offers [Try again].
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
 import { StateChip } from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
-import { fetchList, rowTitle, type ListState } from "@/lib/projects";
+import {
+  editorPath,
+  fetchList,
+  rowTitle,
+  type ListState,
+} from "@/lib/projects";
 import { useSession } from "@/lib/session";
+import { useLeaveGuard } from "@/lib/unsaved-guard";
 import styles from "./ProjectList.module.scss";
 
 /** Owner-approved copy (2026-12-14; EXPERIENCE.md lacks these strings). */
@@ -20,6 +27,8 @@ export const LIST_COPY = {
   loading: "Loading projects…",
   failed: "Could not load projects.",
   empty: "No projects yet.",
+  /** Draft copy (story 8.3; EXPERIENCE.md "Empty CMS list"). */
+  newProject: "New project",
   notEdited: "Not edited since publishing",
 } as const;
 
@@ -34,6 +43,7 @@ const SAVED_AT = new Intl.DateTimeFormat("en-GB", {
 
 export function ProjectList() {
   const { signedOut } = useSession();
+  const guard = useLeaveGuard();
   const headingId = useId();
   const [state, setState] = useState<ListState>({ kind: "loading" });
   // Each [Try again] loads the list once more.
@@ -60,6 +70,17 @@ export function ProjectList() {
   return (
     <>
       <PageHeading id={headingId}>Projects</PageHeading>
+      {state.kind === "loaded" && state.items.length > 0 && (
+        <p>
+          <Link
+            href={editorPath(null)}
+            className={styles.newProject}
+            onClick={(event) => guard.onLinkClick(event, editorPath(null))}
+          >
+            {LIST_COPY.newProject}
+          </Link>
+        </p>
+      )}
       <StateExplainer />
       {state.kind === "loading" && <p role="status">{LIST_COPY.loading}</p>}
       {state.kind === "failed" && (
@@ -73,7 +94,16 @@ export function ProjectList() {
         </div>
       )}
       {state.kind === "loaded" && state.items.length === 0 && (
-        <p>{LIST_COPY.empty}</p>
+        <div className={styles.empty}>
+          <p>{LIST_COPY.empty}</p>
+          <Link
+            href={editorPath(null)}
+            className={styles.newProject}
+            onClick={(event) => guard.onLinkClick(event, editorPath(null))}
+          >
+            {LIST_COPY.newProject}
+          </Link>
+        </div>
       )}
       {state.kind === "loaded" && state.items.length > 0 && (
         <table
@@ -98,7 +128,15 @@ export function ProjectList() {
             {state.items.map((item) => (
               <tr key={item.id} role="row" className={styles.row}>
                 <th role="rowheader" scope="row" className={styles.title}>
-                  {rowTitle(item)}
+                  <Link
+                    href={editorPath(item.id)}
+                    className={styles.titleLink}
+                    onClick={(event) =>
+                      guard.onLinkClick(event, editorPath(item.id))
+                    }
+                  >
+                    {rowTitle(item)}
+                  </Link>
                 </th>
                 <td role="cell" className={styles.cell}>
                   <span aria-hidden="true" className={styles.cellLabel}>

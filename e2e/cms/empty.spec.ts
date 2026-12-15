@@ -17,6 +17,9 @@ test("says there are no projects yet", async ({ page, request }, testInfo) => {
   await page.goto("/projects/");
   await signInWithBackupCode(page, request, CMS_EMPTY_URL);
   await expect(page.getByText("No projects yet.")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "New project" }),
+  ).toHaveAttribute("href", "/projects/edit/");
   await expect(page.getByRole("table")).toHaveCount(0);
   await expectNoBlockingViolations(page);
   await watch.expectClean();

@@ -4,24 +4,22 @@
 // session, a page shows only the delayed loading status (SessionLoading), with no nav, no list
 // and no Owner request; signed out, it shows the sign-in form in place, at
 // the requested URL, path and query kept (Owner Decision D2). The document
-// title names what is on screen.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// title stays "Portfolio CMS" throughout (story 8.3, D8): the gate never
+// changes it.
+import { useRef, useState, type ReactNode } from "react";
 import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
 import { SessionLoading } from "@/components/session-loading/SessionLoading";
 import { SignInForm } from "@/components/sign-in-form/SignInForm";
-import { documentTitle, PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
+import { PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
 import { useSession } from "@/lib/session";
 import styles from "./AuthGate.module.scss";
 
 export interface AuthGateProps {
-  /** The page's title, e.g. "Projects". */
-  readonly title: string;
   readonly children: ReactNode;
 }
 
-export function AuthGate({ title, children }: AuthGateProps) {
+export function AuthGate({ children }: AuthGateProps) {
   const { state, refresh } = useSession();
-  const signedOut = state.status === "signed-out";
   // Completed [Try again] attempts: a repeated failure is announced again,
   // and a gate that appears after one takes focus.
   const [retries, setRetries] = useState(0);
@@ -37,10 +35,6 @@ export function AuthGate({ title, children }: AuthGateProps) {
       setRetries((count) => count + 1);
     }
   }
-
-  useEffect(() => {
-    document.title = documentTitle(signedOut ? "Sign in" : title);
-  }, [signedOut, title]);
 
   if (state.status === "signed-in") return children;
   if (state.status === "loading") return <SessionLoading />;
