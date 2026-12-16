@@ -69,6 +69,18 @@ Keep CI time from growing with every feature. Budgets and the profiling steps ar
 - `packages/public-ui/src/index.ts` re-exports the public components and types by name from `#components/<folder>`. Consumers import from `@portfolio/public-ui` only, never from a component file.
 - Named exports only. No `export *`, no nested barrels, no layers such as `atoms/`, `organisms/` or `features/`. Shared styles, mixins and non-component files (`styles/`, `styles.d.ts`) stay outside `components/`.
 
+### Interaction and layout conventions
+
+New and changed UI in `apps/site`, `packages/public-ui` and `apps/cms` follows DESIGN.md "Interaction and layout conventions" by default; reviews check it:
+
+- Viewport height: `body` fills `100svh` (`base.css`); pages fill it with flex, never their own `100vh`; no `overflow: hidden` on real content.
+- CMS loading: `PageLoading` / `SessionLoading` (`components/delayed-loading`): delayed 200 ms, centred, announced, no placeholder heading, no minimum display time.
+- Hover only inside `cms.hover` (`(hover: hover) and (pointer: fine)`); `:active` for touch feedback; persistent states never depend on hover.
+- Programmatic focus in the CMS goes through `focusFor` (`lib/focus.ts`): the ring shows for keyboard use only.
+- Chamfered outlines stay continuous in every state (`chamfer-frame`, `chamfer-outline`, `chamfer-cut-lines`).
+- A control with nothing to do is disabled visibly (`button-unavailable`); `aria-disabled` when it must keep focus; recovery actions are never blocked.
+- Links to other websites use `ExternalLink` (new tab, `noopener noreferrer`, hidden "(opens in a new tab)"); internal links, anchors and `mailto:` do not.
+
 ## Git and commits
 
 ### Permissions
