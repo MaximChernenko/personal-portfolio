@@ -8,7 +8,7 @@
 // changes it.
 import { useRef, useState, type ReactNode } from "react";
 import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
-import { SessionLoading } from "@/components/session-loading/SessionLoading";
+import { SessionLoading } from "@/components/delayed-loading/DelayedLoading";
 import { SignInForm } from "@/components/sign-in-form/SignInForm";
 import { PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
 import { useSession } from "@/lib/session";

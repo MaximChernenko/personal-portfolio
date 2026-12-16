@@ -8,6 +8,7 @@ import {
 } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { Fragment, type ReactNode } from "react";
+import { ExternalLink } from "#components/external-link";
 import styles from "./RichText.module.scss";
 
 /*
@@ -34,6 +35,11 @@ export interface RichTextProps {
    * heading").
    */
   readonly headingLevel: HeadingLevel;
+  /**
+   * The visually hidden note on an `https:` link, which opens in a new tab,
+   * in the page's Locale, e.g. "(opens in a new tab)".
+   */
+  readonly newTab: string;
   readonly className?: string;
 }
 
@@ -65,7 +71,7 @@ function markedText(node: RichTextText, key: number): ReactNode {
  * Inline content: adjacent text nodes that share one allowed link become one
  * `<a>`, so a link with mixed emphasis is still a single link.
  */
-function inline(nodes: Inline): ReactNode[] {
+function inline(nodes: Inline, newTab: string): ReactNode[] {
   const out: ReactNode[] = [];
   let index = 0;
   while (index < nodes.length) {
@@ -83,14 +89,14 @@ function inline(nodes: Inline): ReactNode[] {
       index += 1;
     }
     out.push(
-      <a
+      <ExternalLink
         key={start}
         href={href}
-        rel="noopener noreferrer"
+        newTab={newTab}
         className={styles.link}
       >
         {run}
-      </a>,
+      </ExternalLink>,
     );
   }
   return out;
@@ -103,6 +109,7 @@ function headingTag(level: number): `h${HeadingLevel}` {
 interface BlockContext {
   readonly lang: string;
   readonly headingLevel: HeadingLevel;
+  readonly newTab: string;
 }
 
 function listItem(
@@ -128,7 +135,7 @@ function block(
     case "paragraph":
       return node.content ? (
         <p key={key} className={styles.paragraph} lang={lang}>
-          {inline(node.content)}
+          {inline(node.content, context.newTab)}
         </p>
       ) : null;
     case "heading": {
@@ -142,7 +149,7 @@ function block(
           }
           lang={lang}
         >
-          {inline(node.content)}
+          {inline(node.content, context.newTab)}
         </Tag>
       );
     }
@@ -175,12 +182,13 @@ export function RichText({
   doc,
   lang,
   headingLevel,
+  newTab,
   className,
 }: RichTextProps) {
   return (
     <div className={clsx(styles.flow, className)}>
       {doc.content.map((node, index) =>
-        block(node, index, { lang, headingLevel }),
+        block(node, index, { lang, headingLevel, newTab }),
       )}
     </div>
   );

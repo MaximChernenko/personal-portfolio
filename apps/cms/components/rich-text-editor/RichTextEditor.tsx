@@ -198,6 +198,28 @@ function toolState(editor: Editor): ToolState {
 }
 
 /**
+ * The toolbar before the Owner first focuses this editor (maintenance
+ * 2026-12-16): ProseMirror starts with the selection at the document's
+ * start, so a doc opening with a subheading or bold text would show those
+ * tools pressed on a field nobody touched. Nothing is pressed until then;
+ * which tools are available stays as computed.
+ */
+function neutral(state: ToolState): ToolState {
+  return {
+    ...state,
+    heading2: false,
+    heading3: false,
+    bold: false,
+    italic: false,
+    code: false,
+    bulletList: false,
+    orderedList: false,
+    link: false,
+    codeBlock: false,
+  };
+}
+
+/**
  * Re-renders only when its own props change: `onChange` is read through a
  * ref, so a new callback identity (an inline arrow in the parent) does not
  * re-render every editor on each keystroke elsewhere.
@@ -322,7 +344,20 @@ function RichTextEditorImpl({
   });
   // Before the editor's first transaction the hook has no snapshot yet: the
   // toolbar shows from the moment the editor exists.
-  const state = selected ?? (editor === null ? null : toolState(editor));
+  const current = selected ?? (editor === null ? null : toolState(editor));
+  // Engaged from the first focus on, for good: a toolbar command focuses
+  // the editor first, and a blur (to the toolbar, to another field) keeps
+  // the states, which follow the selection from then on.
+  const [engaged, setEngaged] = useState(false);
+  useEffect(() => {
+    if (editor === null || engaged) return;
+    const engage = () => setEngaged(true);
+    editor.on("focus", engage);
+    return () => {
+      editor.off("focus", engage);
+    };
+  }, [editor, engaged]);
+  const state = current === null || engaged ? current : neutral(current);
 
   return (
     <div className={clsx(styles.editor, invalid && styles.invalid)}>

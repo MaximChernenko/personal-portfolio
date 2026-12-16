@@ -63,7 +63,14 @@
   cursor: pointer;
   @include cms.chamfer-plate(var(--chamfer-sm));
 
-  &:hover {
+  @include cms.hover {
+    &:hover {
+      background: var(--color-surface-raised);
+    }
+  }
+
+  // Touch: feedback while pressed only.
+  &:active {
     background: var(--color-surface-raised);
   }
 
@@ -222,10 +229,19 @@
     -webkit-box-decoration-break: clone;
   }
 
-  // Code blocks wrap inside the editor (no sideways scroll at 320).
+  // Code blocks wrap inside the editor (no sideways scroll at 320), in a
+  // compact code face: 13px regular mono at 1.55, not the 16px body scale
+  // (maintenance 2026-12-16); the stored text and its whitespace are
+  // shown exactly.
   pre {
     margin: 0;
     padding: var(--space-3);
+    font-family: var(--type-code-mono-font-family);
+    font-size: 0.8125rem;
+    font-weight: 400;
+    font-stretch: 87.5%;
+    line-height: 1.55;
+    letter-spacing: 0;
     border-inline-start: var(--border-width-indicator) solid
       var(--color-line-strong);
     background: var(--color-surface-raised);
@@ -235,7 +251,8 @@
     code {
       padding: 0;
       background: transparent;
-      font-size: inherit;
+      font: inherit;
+      letter-spacing: inherit;
     }
   }
 }
@@ -306,7 +323,8 @@
 
 // ------------------------------------------------------------------ tooltip
 
-// A toolbar tooltip: raised, `line-strong` hairline, `sm` cut; the name in
+// A toolbar tooltip: raised, `line-strong` hairline, `sm` cut with its
+// diagonal edges drawn (continuous outline); the name in
 // body-sm 600, an optional one-line explanation, the shortcut in
 // label-mono. Narrow enough never to cross the viewport at 320.
 .tooltip {
@@ -317,10 +335,10 @@
   max-width: min(18rem, calc(100vw - 2 * var(--space-gutter-mobile)));
   padding: var(--space-1_5) var(--space-2_5);
   border: var(--border-width-hairline) solid var(--color-line-strong);
-  background: var(--color-surface-raised);
+  background-color: var(--color-surface-raised);
   color: var(--color-ink);
   @include cms.role(body-sm);
-  @include cms.chamfer-plate(var(--chamfer-sm));
+  @include cms.chamfer-outline(var(--chamfer-sm), var(--color-line-strong));
 }
 
 .tooltipName {

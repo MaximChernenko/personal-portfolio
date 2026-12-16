@@ -1,16 +1,19 @@
 @use "../../styles/cms";
 
 // 24px (minimum) `sm` chip, label-mono 600, a 1px outline in its text colour.
+// One line at its content width: never wrapped, never squeezed by a flex or
+// table parent (maintenance 2026-12-16: "DRAF / T").
 .chip {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  white-space: nowrap;
   min-height: var(--space-6);
   padding: var(--space-0_5) var(--space-2);
   border: var(--border-width-hairline) solid currentColor;
   @include cms.label-mono;
   @include cms.chamfer-outline(var(--chamfer-sm));
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .draft {

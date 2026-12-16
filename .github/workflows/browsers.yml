@@ -1,0 +1,79 @@
+name: Cross-engine browsers
+
+# Extended browser verification (CI simplification, 2026-12-16,
+# Owner-approved; AD-20, NFR-COMPAT-1). Regular CI (ci.yml) runs Chromium
+# only. This workflow runs the `@cross-engine` site tests (the SP-7 locale
+# routing suite, security, CSP and axe checks on the representative pages)
+# and the release dry run on Firefox and WebKit. It runs only on request:
+#
+# - workflow_dispatch: from the Actions tab or `gh workflow run browsers.yml
+#   --ref <branch>`, for a milestone, a release or any branch once this file
+#   is on the default branch;
+# - a pull request labelled `cross-engine`: runs when the label is added and
+#   again on every push while it stays, on the PR's merge commit like CI. The
+#   label works before this file reaches the default branch.
+#
+# When to request it (README "Coverage matrix"): engine-sensitive changes
+# (layout, viewport sizing, focus or touch behaviour, locale routing, CSP,
+# browserslist or build targets), milestones and releases. The result is
+# recorded in the PR. Nothing here deploys, and no job gets a secret.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+concurrency:
+  group: ${{ format('browsers-{0}', github.event.pull_request.number || github.ref) }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Cross-engine (${{ matrix.engine }})
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'cross-engine') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    env:
+      E2E_ENGINE: ${{ matrix.engine }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter "@portfolio/site..." build
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps "$E2E_ENGINE"
+
+      - name: Release dry run
+        run: |
+          node tooling/site-release/release.mjs --out apps/site/out \
+            --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
+            --dest "$RUNNER_TEMP/release" --environment staging
+          node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --browser "$E2E_ENGINE"
+
+      - name: Cross-engine browser tests
+        run: pnpm test:e2e

@@ -147,11 +147,12 @@
   --space-gutter-mobile: 16px;
   --space-gutter-desktop: 48px;
   --space-page-max: 1280px;
+  --space-cms-content-max: 1440px;
   --space-measure: 68ch;
   --space-module-max: 900px;
   --space-rail: 212px;
   --space-header-desktop: 72px;
-  --space-header-mobile: 104px;
+  --space-header-mobile: 112px;
   --space-header-compact-mobile: 52px;
   --space-header-compact-desktop: 56px;
   --space-level-strip: 34px;

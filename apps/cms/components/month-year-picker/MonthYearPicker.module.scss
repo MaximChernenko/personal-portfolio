@@ -45,8 +45,10 @@
   color: var(--color-ink);
   cursor: pointer;
 
-  &:hover {
-    background: var(--color-surface-sunken);
+  @include cms.hover {
+    &:hover {
+      background: var(--color-surface-sunken);
+    }
   }
 
   &[aria-disabled="true"] {
@@ -77,8 +79,10 @@ button.heading {
   text-decoration-color: var(--color-line-strong);
   text-underline-offset: 0.2em;
 
-  &:hover {
-    background: var(--color-surface-sunken);
+  @include cms.hover {
+    &:hover {
+      background: var(--color-surface-sunken);
+    }
   }
 }
 
@@ -106,7 +110,12 @@ button.heading {
   overflow-wrap: anywhere;
   cursor: pointer;
 
-  &:hover,
+  @include cms.hover {
+    &:hover {
+      border-color: var(--color-ink-muted);
+    }
+  }
+
   &[data-active-item] {
     border-color: var(--color-ink-muted);
   }

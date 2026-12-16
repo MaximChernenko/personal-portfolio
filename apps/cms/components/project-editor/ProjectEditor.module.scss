@@ -303,18 +303,10 @@
 
 .secondary {
   @include cms.button-secondary;
-
-  &[aria-disabled="true"] {
-    cursor: default;
-  }
 }
 
 .actionsBottom .secondary {
   @include cms.button-secondary(var(--color-surface-chrome));
-}
-
-.primary[aria-disabled="true"] {
-  cursor: default;
 }
 
 // Destructive: error outline and text, never filled; dialog confirms only.

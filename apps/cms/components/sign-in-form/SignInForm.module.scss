@@ -112,6 +112,36 @@
   @include cms.input;
 }
 
+// Show / hide password: a 44px icon button inside the field, on the right;
+// ink-muted glyph, ink on hover; its ring drawn inside the frame.
+.reveal {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-target);
+  min-height: var(--space-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+
+  @include cms.hover {
+    &:hover {
+      color: var(--color-ink);
+    }
+  }
+
+  &:active {
+    color: var(--color-ink);
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
 .mono {
   font-family: var(--type-code-mono-font-family);
   font-stretch: 87.5%;
@@ -163,7 +193,9 @@
   text-decoration-color: var(--color-line-strong);
   text-underline-offset: 0.25em;
 
-  &:hover {
-    color: var(--color-ink);
+  @include cms.hover {
+    &:hover {
+      color: var(--color-ink);
+    }
   }
 }

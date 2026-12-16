@@ -6,7 +6,9 @@ import {
 import { getSchema } from "@tiptap/core";
 import { Node as PmNode } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
+import { AllSelection, EditorState, TextSelection } from "@tiptap/pm/state";
 import {
+  codeBlockFromLines,
   listDepth,
   richTextExtensions,
   sanitizePastedHtml,
@@ -293,5 +295,50 @@ describe("strayLineBreaks (R6 outside code blocks)", () => {
       { from: 2, to: 3 },
       { from: 4, to: 6 },
     ]);
+  });
+});
+
+describe("codeBlockFromLines", () => {
+  const stateOf = (content: unknown[], from: number, to: number) => {
+    const doc = PmNode.fromJSON(schema, { type: "doc", content });
+    return EditorState.create({
+      doc,
+      selection: TextSelection.create(doc, from, to),
+    });
+  };
+  const p = (text?: string) =>
+    text === undefined
+      ? { type: "paragraph" }
+      : { type: "paragraph", content: [{ type: "text", text }] };
+
+  it("joins selected paragraphs into one code block's lines, blank lines kept", () => {
+    const content = [p("function a() {"), p("  return 1;"), p(), p("}")];
+    const doc = PmNode.fromJSON(schema, { type: "doc", content });
+    const lines = codeBlockFromLines(stateOf(content, 1, doc.content.size - 1));
+    expect(lines).toEqual({
+      from: 0,
+      to: doc.content.size,
+      text: "function a() {\n  return 1;\n\n}",
+    });
+  });
+
+  it("treats select-all the same way", () => {
+    const content = [p("a"), p("b")];
+    const doc = PmNode.fromJSON(schema, { type: "doc", content });
+    const state = EditorState.create({ doc, selection: new AllSelection(doc) });
+    expect(codeBlockFromLines(state)).toEqual({
+      from: 0,
+      to: doc.content.size,
+      text: "a\nb",
+    });
+  });
+
+  it("leaves a single block and lists to the default command", () => {
+    expect(codeBlockFromLines(stateOf([p("one")], 1, 2))).toBeNull();
+    const list = {
+      type: "bulletList",
+      content: [{ type: "listItem", content: [p("item")] }],
+    };
+    expect(codeBlockFromLines(stateOf([p("a"), list], 1, 8))).toBeNull();
   });
 });

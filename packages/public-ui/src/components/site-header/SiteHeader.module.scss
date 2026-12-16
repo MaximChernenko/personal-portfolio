@@ -20,8 +20,8 @@ $switch-weight: 600;
 $switch-tracking: 0.08em;
 
 // Mobile first: row 1 = identity + actions (56px minimum); row 2 = page cells
-// and the Language Switch (48px minimum), present only with .hasRow2. Heights
-// are minimums.
+// and the Language Switch (56px minimum, so its 44px controls get row 1's 6px
+// above and below), present only with .hasRow2. Heights are minimums.
 .header {
   @include layout.content-inset(var(--space-gutter-mobile));
 
@@ -36,7 +36,7 @@ $switch-tracking: 0.08em;
 
 .hasRow2 {
   grid-template-rows: minmax(var(--space-14), auto) minmax(
-      var(--space-12),
+      var(--space-14),
       auto
     );
 }

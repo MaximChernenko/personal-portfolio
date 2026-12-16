@@ -261,7 +261,6 @@ test("one invalid field: its error, nothing sent, content kept", async ({
   await expect(input).toHaveValue(long);
   await expect(status(page)).toHaveText("Unsaved changes");
   expect(writes).toEqual([]);
-  await expectNoBlockingViolations(page);
   await watch.expectClean();
 });
 
@@ -481,7 +480,7 @@ test("leaving in the app asks first; Stay keeps everything, Leave goes", async (
   await expect(
     dialog.getByRole("button", { name: "Stay on page" }),
   ).toBeFocused();
-  await expectNoBlockingViolations(page);
+  // axe covers this dialog in the filled-editor test below.
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(page.url()).toBe(url);

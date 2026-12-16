@@ -1,8 +1,9 @@
 @use "../../styles/cms";
 
-// Centred in the viewport on the CMS ground. Hidden (opacity 0, still in the
-// accessibility tree) until revealed; then a short opacity fade, instant
-// under reduced motion. The only motion in the CMS (motion-lint ALLOWLIST).
+// Hidden (opacity 0, still in the accessibility tree) until revealed; then
+// a short opacity fade, instant under reduced motion (motion-lint
+// ALLOWLIST). SessionLoading: centred in the viewport (`.page` fills the
+// body). PageLoading: centred in the shell's main area (`.area` fills it).
 .page {
   display: grid;
   flex: 1;
@@ -23,6 +24,13 @@
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+}
+
+.area {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: calc(var(--space-target) * 4);
 }
 
 .revealed {

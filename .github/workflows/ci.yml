@@ -194,53 +194,27 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm tokens:drift
 
-  # Smoke and axe tests on the built site and CMS (story 1.8): Chromium runs
-  # every test, Firefox and WebKit the `@cross-engine` ones (story 6.9,
-  # playwright.config.ts), on 2 workers with no retries. One job per engine
-  # (CI performance initiative, 2026-12-02): E2E_ENGINE keeps that engine's
-  # projects, so the three jobs run every project exactly once, and each
-  # installs only its own browser (Chromium as the headless shell the tests
-  # use). Browsers are downloaded on every run (no cache); failures go to the
-  # log and annotations.
+  # Smoke and axe tests on the built site and CMS (story 1.8), on Chromium
+  # only (CI simplification, 2026-12-16, Owner-approved; AD-20). Firefox and
+  # WebKit run the `@cross-engine` tests in the separate, on-demand
+  # cross-engine workflow (browsers.yml), not on every PR or main push.
+  # Installs Chromium as the headless shell the tests use; downloaded on
+  # every run (no cache); failures go to the log and annotations.
   #
-  # The CMS specs (Chromium only, story 8.1, Owner Decision D3) run the built
-  # CMS on the API's test server on real PostgreSQL, so only the Chromium job
-  # builds the API's test server and gets the PostgreSQL 18 service (an empty
-  # image starts no service) and TEST_DATABASE_ADMIN_URL. Skipped for a
-  # docs-only pull request; for a backend one (apps/api/), the Chromium job
-  # still runs, so API changes run the CMS browser tests, and the Firefox and
-  # WebKit jobs skip every step.
+  # The CMS specs run the built CMS on the API's test server on real
+  # PostgreSQL 18 (story 8.1, Owner Decision D3). Skipped for a docs-only
+  # pull request; a backend one (apps/api/) still runs it, so API changes run
+  # the CMS browser tests.
   e2e:
-    name: Browser and accessibility (${{ matrix.engine }})
+    name: Browser and accessibility (chromium)
     needs: scope
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.scope == 'docs-only') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The CMS projects run on Chromium only, so only this job builds
-          # and serves the CMS, and starts PostgreSQL for its test server.
-          - engine: chromium
-            build: pnpm --filter "@portfolio/site..." --filter "@portfolio/cms..." build && pnpm --filter @portfolio/api build:e2e
-            install: pnpm exec playwright install --with-deps --only-shell chromium
-            postgres-image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
-            database-url: postgres://postgres@127.0.0.1:5432/postgres
-          - engine: firefox
-            build: pnpm --filter "@portfolio/site..." build
-            install: pnpm exec playwright install --with-deps firefox
-            postgres-image: ""
-            database-url: ""
-          - engine: webkit
-            build: pnpm --filter "@portfolio/site..." build
-            install: pnpm exec playwright install --with-deps webkit
-            postgres-image: ""
-            database-url: ""
     # A throwaway loopback server with trust auth, as in the integration job.
     services:
       postgres:
-        image: ${{ matrix.postgres-image }}
+        image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -251,45 +225,37 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     env:
-      E2E_ENGINE: ${{ matrix.engine }}
-      TEST_DATABASE_ADMIN_URL: ${{ matrix.database-url }}
-      SKIP_ENGINE: ${{ github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.scope == 'backend' && matrix.engine != 'chromium' }}
+      E2E_ENGINE: chromium
+      TEST_DATABASE_ADMIN_URL: postgres://postgres@127.0.0.1:5432/postgres
     steps:
       - name: Check out
-        if: env.SKIP_ENGINE != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        if: env.SKIP_ENGINE != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Install pnpm
-        if: env.SKIP_ENGINE != 'true'
         run: npm install -g pnpm@12.18.0
 
       - name: Install dependencies
-        if: env.SKIP_ENGINE != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        if: env.SKIP_ENGINE != 'true'
-        run: ${{ matrix.build }}
+        run: pnpm --filter "@portfolio/site..." --filter "@portfolio/cms..." build && pnpm --filter @portfolio/api build:e2e
 
       - name: Install Playwright browser
-        if: env.SKIP_ENGINE != 'true'
-        run: ${{ matrix.install }}
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       # The deploy-site release tooling on the fixture export (story 9.15):
       # the release this commit would deploy gets the same Verify gates
-      # (links, public-safety scan, axe, status and CSP on every page), on
-      # this job's engine. The release stays on the runner.
+      # (links, public-safety scan, axe, status and CSP on every page). The
+      # release stays on the runner.
       - name: Release dry run
-        if: env.SKIP_ENGINE != 'true'
         run: |
           node tooling/site-release/release.mjs --out apps/site/out \
             --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
@@ -297,40 +263,29 @@ jobs:
           node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --browser "$E2E_ENGINE"
 
       # Includes the permanent SP-7 locale-routing suite (story 6.6,
-      # e2e/site/locale-routing.spec.ts) and the not-found suite (every URL
-      # and the export checks on Chromium, one URL per not-found body on
-      # Firefox and WebKit), under the static host's option-B CSP emulation:
-      # LOCAL evidence, never host verification. Do not skip or narrow the
-      # SP-7 browser rows, which run on all three engines.
+      # e2e/site/locale-routing.spec.ts) and the not-found suite, under the
+      # static host's option-B CSP emulation: LOCAL evidence, never host
+      # verification. Their Firefox and WebKit rows run in browsers.yml.
       - name: Browser and accessibility tests
-        if: env.SKIP_ENGINE != 'true'
         run: pnpm test:e2e
 
   # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,
-  # role privileges and the DB type check. PostgreSQL 18 is the target; 17 runs
-  # on every PR while it stays an approved fallback and is removed only by a
-  # dated Decision. Images are pinned by digest (the same digests README gives
-  # for local runs). The server is throwaway, bound to loopback, with trust
-  # auth, so no credential exists. Skipped for a docs-only or frontend pull
-  # request; runs files one at a time (parallelism deferred, deferred-work.md).
+  # role privileges and the DB type check, on PostgreSQL 18, the staging and
+  # target version. PostgreSQL 17 left CI by the dated Decision of 2026-12-16
+  # (AD-3: staging confirmed 18). The image is pinned by digest (the same
+  # digest README gives for local runs). The server is throwaway, bound to
+  # loopback, with trust auth, so no credential exists. Skipped for a
+  # docs-only or frontend pull request; runs files one at a time
+  # (parallelism deferred, deferred-work.md).
   integration:
-    name: Integration (PostgreSQL ${{ matrix.postgres }})
+    name: Integration (PostgreSQL 18)
     needs: scope
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && needs.scope.result == 'success' && (needs.scope.outputs.scope == 'docs-only' || needs.scope.outputs.scope == 'frontend')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        postgres: ["18", "17"]
-        include:
-          - postgres: "18"
-            image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
-          - postgres: "17"
-            image: postgres:17.12@sha256:dbb9623d5121b5d2c2c9e2fba56e40193cbb3510d4af7f035b1ab1823aff3205
     services:
       postgres:
-        image: ${{ matrix.image }}
+        image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:

@@ -65,7 +65,7 @@ const CHANNELS = ["email", "github", "linkedin"] as const;
  */
 export function contactContent(
   contact: ContactChannels,
-  labels: Pick<Dictionary, "contact" | "channels">,
+  labels: Pick<Dictionary, "contact" | "channels" | "newTab">,
 ): {
   contactRows: readonly HomeContactRow[];
   footerContact: SiteFooterContact;
@@ -84,6 +84,7 @@ export function contactContent(
       id: CONTACT_ID,
       label: labels.contact,
       links: contactRows.map(({ key, href }) => ({ label: key, href })),
+      newTab: labels.newTab,
     },
     // Header navigation: only items with real, working destinations. That is
     // Contact alone; the Work cell arrives with the Work index story.
@@ -102,6 +103,6 @@ export function homePageProps(locale: Locale): HomePageProps {
     name: dict.name,
     professionalTitle: dict.professionalTitle,
     lede: dict.lede,
-    contact: { heading: dict.contact, rows: contactRows },
+    contact: { heading: dict.contact, rows: contactRows, newTab: dict.newTab },
   };
 }

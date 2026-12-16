@@ -16,7 +16,9 @@ import {
   REPRESENTATIVE_NOT_FOUND,
   REPRESENTATIVE_PAGES,
   UI,
+  expectLinkTarget,
   isRepresentative,
+  linkName,
   onEngines,
 } from "./pages";
 
@@ -270,21 +272,26 @@ for (const { path, locale } of HOMEPAGES) {
           const footer = page.getByRole("contentinfo");
           const hrefs = [OWNER.email, OWNER.github, OWNER.linkedin];
           for (const [index, name] of ui.channels.entries()) {
-            const href = hrefs[index];
-            await expect(
-              footer.getByRole("link", { name, exact: true }),
-            ).toHaveAttribute("href", href);
+            const href = hrefs[index]!;
+            const link = footer.getByRole("link", {
+              name: linkName(name, href, ui.newTab),
+              exact: true,
+            });
+            await expect(link).toHaveAttribute("href", href);
+            await expectLinkTarget(link, href);
           }
 
           const plate = page.getByRole("region", { name: ui.contact });
           await expect(plate.getByRole("link")).toHaveText([
             "chernenko.maxim.14@gmail.com",
-            "github.com/MaximChernenko",
-            "linkedin.com/in/maksym-chernenko",
+            `github.com/MaximChernenko ${ui.newTab}`,
+            `linkedin.com/in/maksym-chernenko ${ui.newTab}`,
           ]);
-          await expect(
-            plate.getByRole("link", { name: "github.com/MaximChernenko" }),
-          ).toHaveAttribute("href", OWNER.github);
+          const github = plate.getByRole("link", {
+            name: `github.com/MaximChernenko ${ui.newTab}`,
+          });
+          await expect(github).toHaveAttribute("href", OWNER.github);
+          await expectLinkTarget(github, OWNER.github);
         },
       );
 

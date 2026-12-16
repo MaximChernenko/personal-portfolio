@@ -29,6 +29,19 @@
   overflow-wrap: anywhere;
 }
 
+// ---------------------------------------------------- interaction states
+// Hover styling applies only where the primary pointer can hover (mouse,
+// trackpad). On a touch screen a `:hover` style stays after the finger
+// lifts, until something else is tapped. Touch gets transient `:active`
+// feedback where a control needs it. Persistent states (pressed, checked,
+// expanded, selected, current) never depend on hover or press. DESIGN.md
+// "Interaction states". Usage: `@include cms.hover { &:hover { … } }`.
+@mixin hover {
+  @media (hover: hover) and (pointer: fine) {
+    @content;
+  }
+}
+
 // Top-left + bottom-right cut.
 @mixin chamfer-plate($size) {
   clip-path: polygon(
@@ -75,30 +88,34 @@
   }
 }
 
-// A chamfered outline for a non-focusable chip: a real border (solid or
-// dashed) with the two corners cut, and the cut edges drawn as 1px lines
-// in the border colour.
-@mixin chamfer-outline($size) {
-  @include chamfer-plate($size);
-  background-image:
-    linear-gradient(
-      to bottom right,
-      transparent calc(50% - 1px),
-      currentColor calc(50% - 1px) calc(50% + 1px),
-      transparent calc(50% + 1px)
-    ),
-    linear-gradient(
-      to bottom right,
-      transparent calc(50% - 1px),
-      currentColor calc(50% - 1px) calc(50% + 1px),
-      transparent calc(50% + 1px)
-    );
+// The two cut edges of a `chamfer-plate` box with a real border, drawn as
+// 1px diagonal lines in $color over the box's corners. A `clip-path` cuts a
+// border off at the corners, so without these the outline breaks at each
+// cut (DESIGN.md "Chamfer": an outline stays continuous in every state).
+// On the element itself, or on a pseudo-element above its content (the
+// EN / УКР switch, whose filled segment would cover them).
+@mixin chamfer-cut-lines($size, $color: currentColor) {
+  $line: linear-gradient(
+    to bottom right,
+    transparent calc(50% - 1px),
+    #{$color} calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+  background-image: $line, $line;
   background-size: #{$size} #{$size};
   background-position:
     top left,
     bottom right;
   background-origin: border-box;
   background-repeat: no-repeat;
+}
+
+// A chamfered outline for a non-focusable box: a real border (solid or
+// dashed) with the two corners cut, and the cut edges drawn as 1px lines
+// in the border colour ($color; the text colour by default, as on chips).
+@mixin chamfer-outline($size, $color: currentColor) {
+  @include chamfer-plate($size);
+  @include chamfer-cut-lines($size, $color);
 }
 
 // Buttons: 44px targets, `md` chamfer, one-line labels that may wrap.
@@ -116,6 +133,26 @@
   overflow-wrap: anywhere;
 }
 
+// Unavailable (DESIGN.md "Interaction states"): `disabled`, or
+// `aria-disabled` where the button must keep focus (Save while saving or
+// after a Save). Muted `line-strong` text on the quiet `line` edge, the fill
+// of the surface, no pointer; the chamfer stays whole.
+@mixin button-unavailable($surface: var(--color-surface)) {
+  &:disabled,
+  &[aria-disabled="true"] {
+    color: var(--color-line-strong);
+    cursor: not-allowed;
+
+    &::before {
+      background: var(--color-line);
+    }
+
+    &::after {
+      background: $surface;
+    }
+  }
+}
+
 // The current primary action: the signal plate (`nav` type, uppercase).
 @mixin button-primary {
   @include button-base;
@@ -128,6 +165,7 @@
   color: var(--color-signal-ink);
   @include role(nav);
   text-transform: uppercase;
+  @include button-unavailable;
 }
 
 // Secondary: transparent on the surface it sits on ($surface), `line-strong`
@@ -138,6 +176,7 @@
   color: var(--color-ink);
   @include role(body);
   font-weight: 600;
+  @include button-unavailable($surface);
 }
 
 // A field's label: `body` 600.
@@ -198,8 +237,10 @@
     color: var(--color-ink-muted);
   }
 
-  &:hover::before {
-    background: var(--color-ink-muted);
+  @include hover {
+    &:hover::before {
+      background: var(--color-ink-muted);
+    }
   }
 
   &[aria-invalid="true"]::before {
@@ -244,7 +285,16 @@
   cursor: pointer;
   scroll-margin: var(--space-2);
 
-  &:hover,
+  @include hover {
+    &:hover {
+      background: linear-gradient(
+        to right,
+        var(--color-ink) var(--border-width-indicator),
+        var(--color-surface-sunken) 0
+      );
+    }
+  }
+
   &[data-active-item] {
     background: linear-gradient(
       to right,

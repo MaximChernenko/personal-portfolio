@@ -7,6 +7,7 @@
 // the compact action bar (sticky budget, Show message, focus not obscured).
 // Interception is limited to aborting a request; nothing fakes a response.
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { PROJECT_LIMITS } from "@portfolio/contracts";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   EDITOR_STATE,
@@ -919,5 +920,335 @@ test.describe("the compact action bar", () => {
     expect(Math.round(box!.y)).toBe(0);
     expect(box!.height).toBeLessThanOrEqual(80);
     await expect(saveButton(page)).toBeInViewport();
+  });
+});
+
+// ------------------------------------------- maintenance pass (2026-12-16)
+
+test.describe("maintenance pass", () => {
+  test("technologies: comma-separated entries add in order; refused ones stay, explained; [Add] needs an entry", async ({
+    page,
+    request,
+  }) => {
+    const sent = recordApi(page);
+    await seedAndOpen(page, request, "bulk", { technologies: ["React"] });
+    const before = sent.length;
+    const input = field(page, "Add a technology");
+    const add = page.getByRole("button", { name: "Add", exact: true });
+    await expect(add).toBeDisabled();
+    await input.fill(" ,  , ");
+    await expect(add).toBeDisabled();
+
+    const long = "x".repeat(PROJECT_LIMITS.technologyMaxLength + 1);
+    await input.fill(`TypeScript, react, Next.js,, TypeScript , ${long}`);
+    await expect(add).toBeEnabled();
+    await add.click();
+    // New ones after the existing chip, in input order; nothing saved.
+    await expect
+      .poll(() => chipNames(page))
+      .toEqual(["React", "TypeScript", "Next.js"]);
+    await expect(input).toHaveValue(`react, TypeScript, ${long}`);
+    await expect(input).toHaveAccessibleDescription(
+      /Already listed \(names are compared ignoring case\): react, TypeScript\. Longer than \d+ characters: x+\./,
+    );
+    await expect(status(page)).toHaveText("Unsaved changes");
+    expect(sent.slice(before).filter((r) => r.method() !== "GET")).toEqual([]);
+
+    // Enter adds too and never submits the form; a single name still works.
+    await input.fill("Fastify");
+    await input.press("Enter");
+    await expect
+      .poll(() => chipNames(page))
+      .toEqual(["React", "TypeScript", "Next.js", "Fastify"]);
+    await expect(input).toHaveValue("");
+    await expect(input).toBeFocused();
+    await expect(add).toBeDisabled();
+    expect(sent.slice(before).filter((r) => r.method() !== "GET")).toEqual([]);
+  });
+
+  test("Save is unavailable with nothing to save, and again once reverted or saved", async ({
+    page,
+    request,
+  }) => {
+    const sent = recordApi(page);
+    const seeded = await seedAndOpen(page, request, "save state");
+    const title = field(page, "Title EN");
+    const original = await title.inputValue();
+    await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
+    await saveButton(page).click({ force: true });
+    await saveButton(page).press("Enter");
+    expect(sent.filter((r) => r.method() === "PUT")).toEqual([]);
+
+    await title.fill(`${original} changed`);
+    await expect(saveButton(page)).not.toHaveAttribute("aria-disabled");
+    await title.fill(original);
+    await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
+
+    await title.fill(`${original} saved`);
+    await saveButton(page).click();
+    await expect(status(page)).toHaveText(SAVED);
+    await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
+    // Save keeps keyboard focus when it turns unavailable.
+    await expect(saveButton(page)).toBeFocused();
+    expect((await readProject(request, seeded.id)).body.title).toEqual({
+      en: `${original} saved`,
+    });
+
+    // A pristine new Project: nothing to save either.
+    await page.goto("/projects/edit/");
+    await expect(field(page, "Title EN")).toBeVisible();
+    await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("loading a Project: no indicator when fast; delayed and centred when slow; no placeholder heading", async ({
+    page,
+    request,
+  }) => {
+    const seeded = await seedProject(request, {
+      body: { title: { en: uniqueTitle("loading") } },
+      governance: {},
+    });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**/api/projects/${seeded.id}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/projects/edit/?id=${seeded.id}`);
+    const loader = page.locator("[data-page-loading]");
+    await expect(loader).toHaveAttribute("data-page-loading", "pending");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+    await expect(loader).toHaveAttribute("data-page-loading", "revealed");
+    await expect(loader.getByRole("status")).toHaveText("Loading project…");
+    // Centred in the main area.
+    const box = (await loader.boundingBox())!;
+    const main = (await page.getByRole("main").boundingBox())!;
+    expect(
+      Math.abs(box.x + box.width / 2 - (main.x + main.width / 2)),
+    ).toBeLessThan(40);
+    release();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(loader).toHaveCount(0);
+    await page.unroute(`**/api/projects/${seeded.id}`);
+
+    // Fast: never revealed.
+    await page.addInitScript(() => {
+      const flag = window as unknown as { __revealed?: boolean };
+      flag.__revealed = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-page-loading="revealed"]')) {
+          flag.__revealed = true;
+        }
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
+    await openEditor(page, seeded.id);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __revealed: boolean }).__revealed,
+      ),
+    ).toBe(false);
+  });
+
+  test("toolbars start neutral and follow the selection once the editor is used", async ({
+    page,
+    request,
+  }) => {
+    await seedAndOpen(page, request, "toolbar", {
+      summary: {
+        en: {
+          type: "doc",
+          content: [
+            {
+              type: "heading",
+              attrs: { level: 2 },
+              content: [t("Heading", { type: "bold" })],
+            },
+          ],
+        },
+      },
+    });
+    const tools = toolbar(page, "Summary EN");
+    for (const name of ["Bold", "H2 heading"]) {
+      await expect(
+        tools.getByRole("button", { name, exact: true }),
+      ).toHaveAttribute("aria-pressed", "false");
+    }
+    await field(page, "Summary EN").click();
+    await page.keyboard.press("ControlOrMeta+Home");
+    for (const name of ["Bold", "H2 heading"]) {
+      await expect(
+        tools.getByRole("button", { name, exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+
+  test("code: an IDE paste and Code block over lines each make one block, stored as typed", async ({
+    page,
+    request,
+  }) => {
+    const { id } = await seedAndOpen(page, request, "code paste");
+    const lines = "function a() {\n  return 1;\n\n  // done\n}";
+    // An IDE's clipboard: one `white-space: pre` block, a block per line.
+    const html =
+      '<div style="font-family: Menlo; white-space: pre;"><div><span>function</span><span> a() {</span></div>' +
+      "<div><span>  return 1;</span></div><br><div><span>  // done</span></div><div><span>}</span></div></div>";
+    const summary = field(page, "Summary EN");
+    await summary.click();
+    await summary.evaluate(
+      (element, [text, markup]) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", text!);
+        data.setData("text/html", markup!);
+        element.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      [lines, html],
+    );
+    await expect(summary.locator("pre")).toHaveCount(1);
+    const code = summary.locator("pre");
+    await expect(code).toHaveCSS("font-size", "13px");
+    await expect(code).toHaveCSS("font-weight", "400");
+
+    // Three typed paragraphs, then Code block over all of them: one block.
+    const role = field(page, "Role EN");
+    await typeRichText(page, role, "one", "  two", "three");
+    await page.keyboard.press("ControlOrMeta+a");
+    await toolbar(page, "Role EN")
+      .getByRole("button", { name: "Code block", exact: true })
+      .click();
+    await expect(role.locator("pre")).toHaveCount(1);
+
+    await saveButton(page).click();
+    await expect(status(page)).toHaveText(SAVED);
+    const body = (await readProject(request, id)).body;
+    expect(body.summary).toEqual({
+      en: {
+        type: "doc",
+        content: [{ type: "codeBlock", content: [t(lines)] }],
+      },
+    });
+    expect(body.role).toEqual({
+      en: {
+        type: "doc",
+        content: [{ type: "codeBlock", content: [t("one\n  two\nthree")] }],
+      },
+    });
+  });
+
+  test("the Ongoing checkbox toggles on its box and label only", async ({
+    page,
+    request,
+  }) => {
+    await seedAndOpen(page, request, "checkbox");
+    const box = page.getByLabel("Ongoing");
+    const label = page.locator("label").filter({ has: box });
+    await label.scrollIntoViewIfNeeded();
+    const row = (await label.boundingBox())!;
+    const parent = (await label.locator("..").boundingBox())!;
+    expect(row.width).toBeLessThan(parent.width / 2);
+    await page.mouse.click(row.x + row.width + 40, row.y + row.height / 2);
+    await expect(box).not.toBeChecked();
+    // On the label's text (the native input covers the row by design).
+    const text = (await label
+      .getByText("Ongoing", { exact: true })
+      .boundingBox())!;
+    await page.mouse.click(text.x + text.width / 2, text.y + text.height / 2);
+    await expect(box).toBeChecked();
+  });
+
+  test("hover styling needs a hovering pointer; the chip's remove hover keeps its chamfer", async ({
+    page,
+    request,
+    browser,
+  }) => {
+    const seeded = await seedAndOpen(page, request, "hover", {
+      technologies: ["React"],
+    });
+    const remove = page.getByRole("button", { name: "Remove React" });
+    await remove.hover();
+    await expect(remove).toHaveCSS("color", "rgb(255, 85, 69)");
+    const tint = await remove.evaluate(
+      (element) => getComputedStyle(element, "::before").clipPath,
+    );
+    expect(tint).toContain("polygon");
+    await page.mouse.move(0, 0);
+    await expect(remove).not.toHaveCSS("color", "rgb(255, 85, 69)");
+
+    // A touch screen: no hover style, so nothing stays after a tap.
+    const touch = await browser.newContext({
+      storageState: EDITOR_STATE,
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 820, height: 1180 },
+    });
+    const tablet = await touch.newPage();
+    await useOwnClient(tablet, 7);
+    await openEditor(tablet, seeded.id);
+    const name = tablet.getByRole("button", { name: /^React, 1 of 1/ });
+    await name.hover();
+    await expect(name).toHaveCSS("text-decoration-line", "none");
+    const removeTouch = tablet.getByRole("button", { name: "Remove React" });
+    await removeTouch.hover();
+    await expect(removeTouch).not.toHaveCSS("color", "rgb(255, 85, 69)");
+    await touch.close();
+  });
+
+  test("tooltips draw their cut edges", async ({ page, request }) => {
+    await seedAndOpen(page, request, "tooltip");
+    await toolbar(page, "Summary EN")
+      .getByRole("button", { name: "Bold", exact: true })
+      .hover();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    const image = await tip.evaluate(
+      (element) => getComputedStyle(element).backgroundImage,
+    );
+    expect(image.match(/linear-gradient/g)).toHaveLength(2);
+  });
+
+  test("programmatic focus shows the ring for keyboard use only", async ({
+    page,
+    request,
+  }) => {
+    await seedAndOpen(page, request, "focus");
+    const nav = page.getByRole("navigation", { name: "CMS" });
+    const projects = nav.getByRole("link", { name: "Projects" });
+    const dialog = page.getByRole("dialog");
+    const stay = dialog.getByRole("button", { name: "Stay on page" });
+
+    // Pointer: the dialog's safe action has focus, without the ring.
+    await typeRichText(page, field(page, "Summary EN"), "Changed");
+    await projects.click();
+    await expect(stay).toBeFocused();
+    await expect(stay).toHaveCSS("outline-style", "none");
+    await stay.click();
+
+    // Keyboard: the ring shows.
+    await projects.focus();
+    await page.keyboard.press("Enter");
+    await expect(stay).toBeFocused();
+    await expect(stay).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+
+    // After leaving by keyboard, the Projects heading has focus and the ring.
+    const heading = page.getByRole("heading", { level: 1, name: "Projects" });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+
+    // By pointer, the editor's heading takes focus without it.
+    await page.getByRole("link", { name: /^Synthetic focus/ }).click();
+    const editorHeading = page.getByRole("heading", { level: 1 });
+    await expect(editorHeading).toBeFocused();
+    await expect(editorHeading).toHaveCSS("outline-style", "none");
   });
 });

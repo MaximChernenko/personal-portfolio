@@ -25,12 +25,20 @@ function render(
   lang = "en",
 ): string {
   return renderToStaticMarkup(
-    <RichText doc={value} lang={lang} headingLevel={headingLevel} />,
+    <RichText
+      doc={value}
+      lang={lang}
+      headingLevel={headingLevel}
+      newTab="(opens in a new tab)"
+    />,
   );
 }
 
 /** The markup without class attributes, for structural assertions. */
 const structure = (html: string) => html.replace(/ class="[^"]*"/g, "");
+
+// An https link opens in a new tab and ends with the hidden note.
+const NEW_TAB = "<span> (opens in a new tab)</span>";
 
 describe("RichText", () => {
   it("renders paragraphs and skips empty ones", () => {
@@ -88,7 +96,7 @@ describe("RichText", () => {
     );
     expect(html).toBe(
       '<div><p lang="en"><strong>a</strong><em>b</em><strong><em>c</em></strong><code>d</code>' +
-        '<a href="https://example.com/x" rel="noopener noreferrer"><strong><em>e</em></strong></a></p></div>',
+        `<a href="https://example.com/x" target="_blank" rel="noopener noreferrer"><strong><em>e</em></strong>${NEW_TAB}</a></p></div>`,
     );
   });
 
@@ -111,7 +119,8 @@ describe("RichText", () => {
       ),
     );
     expect(html).toBe(
-      '<div><p lang="en">Read <a href="https://example.com/" rel="noopener noreferrer">the <strong>whole</strong> record</a>' +
+      `<div><p lang="en">Read <a href="https://example.com/" target="_blank" rel="noopener noreferrer">the <strong>whole</strong> record${NEW_TAB}</a>` +
+        // mailto: keeps the normal behaviour: no new tab, no note.
         ' or <a href="mailto:me@example.com" rel="noopener noreferrer">mail me</a></p></div>',
     );
   });

@@ -164,17 +164,24 @@ describe("motion lint", () => {
     });
   });
 
-  it("allows only the CMS session-loading fade and passes on this repository", () => {
-    // Story 8.1 follow-up (Owner request): the one functional exception.
+  it("allows only the CMS loading fade and nav slide and passes on this repository", () => {
+    // Story 8.1 follow-up and maintenance 2026-12-16 (Owner requests): the
+    // two functional exceptions.
     expect(ALLOWLIST.map(({ file, property }) => ({ file, property }))).toEqual(
       [
         {
-          file: "apps/cms/components/session-loading/SessionLoading.module.scss",
+          file: "apps/cms/components/delayed-loading/DelayedLoading.module.scss",
+          property: "transition",
+        },
+        {
+          file: "apps/cms/components/cms-shell/CmsShell.module.scss",
           property: "transition",
         },
       ],
     );
-    expect(ALLOWLIST[0].reason).toMatch(/prefers-reduced-motion/);
+    for (const entry of ALLOWLIST) {
+      expect(entry.reason).toMatch(/prefers-reduced-motion/);
+    }
     expect(run(REPO, ALLOWLIST).code).toBe(0);
   });
 });

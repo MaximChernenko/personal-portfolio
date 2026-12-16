@@ -9,7 +9,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--space-8);
+  // The same gap as between the contact links, so Admin reads as the next
+  // link in the row (muted), not a separate group.
+  column-gap: var(--space-5);
   min-height: var(--space-footer);
   padding-block: calc(var(--space-tick-h-compact) + var(--space-1))
     var(--space-1);

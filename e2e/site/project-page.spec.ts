@@ -19,7 +19,9 @@ import {
   PROJECTS,
   SITE_EXPORT,
   UI,
+  expectLinkTarget,
   isRepresentative,
+  linkName,
   onEngines,
 } from "./pages";
 
@@ -35,7 +37,16 @@ const HOSTILE = [
   ["javascript:alert(1)", "javascript:alert(1)"],
 ] as const;
 
-type Node = { type: string; text?: string; content?: readonly Node[] };
+type Node = {
+  type: string;
+  text?: string;
+  content?: readonly Node[];
+  marks?: readonly { type: string; attrs?: { href?: string } }[];
+};
+
+/** The href of a text run's link mark, if any. */
+const linkHref = (node: Node | undefined): string | undefined =>
+  node?.marks?.find((mark) => mark.type === "link")?.attrs?.href;
 
 /** A node's text, every text node joined. */
 const textOf = (node: Node): string =>
@@ -44,13 +55,28 @@ const textOf = (node: Node): string =>
 /**
  * The text of every non-empty paragraph, in document order, list items
  * included: each one renders as a `<p>`. Subheadings and code blocks do not.
+ * With `newTab`, as rendered: a run of text linked to an `https:` address
+ * ends with the link's hidden " ‹newTab›" note.
  */
-function paragraphs(doc: RichText): string[] {
+function paragraphs(doc: RichText, newTab?: string): string[] {
   const out: string[] = [];
+  const rendered = (node: Node) => {
+    const runs = node.content ?? [];
+    return runs
+      .map((run, index) => {
+        const href = linkHref(run);
+        const ends =
+          newTab !== undefined &&
+          href?.startsWith("https://") === true &&
+          linkHref(runs[index + 1]) !== href;
+        return ends ? `${textOf(run)} ${newTab}` : textOf(run);
+      })
+      .join("");
+  };
   const walk = (nodes: readonly Node[]) => {
     for (const node of nodes) {
       if (node.type === "paragraph") {
-        if (node.content) out.push(textOf(node));
+        if (node.content) out.push(rendered(node));
       } else if (node.type !== "heading" && node.type !== "codeBlock") {
         walk(node.content ?? []);
       }
@@ -106,18 +132,25 @@ for (const locale of LOCALES)
               await expect(
                 section.getByRole("heading", { level: 2, name: heading }),
               ).toBeVisible();
-              // Text exactly as authored; empty paragraphs are not rendered.
-              await expect(section.locator("p")).toHaveText(paragraphs(body));
+              // Text exactly as authored, a link to another website ending
+              // with its hidden new-tab note; empty paragraphs not rendered.
+              await expect(section.locator("p")).toHaveText(
+                paragraphs(body, ui.newTab),
+              );
             }
 
             // The persistent footer's contact links (I/O matrix "JS disabled").
             const footer = page.getByRole("contentinfo");
             const hrefs = [OWNER.email, OWNER.github, OWNER.linkedin];
             for (const [index, name] of ui.channels.entries()) {
-              const href = hrefs[index];
-              const link = footer.getByRole("link", { name, exact: true });
+              const href = hrefs[index]!;
+              const link = footer.getByRole("link", {
+                name: linkName(name, href, ui.newTab),
+                exact: true,
+              });
               await expect(link).toBeVisible();
               await expect(link).toHaveAttribute("href", href);
+              await expectLinkTarget(link, href);
             }
 
             // A selector list matches in document order.
@@ -259,8 +292,11 @@ test.describe("rich text renders every D17 node (story 8.3)", () => {
         "href",
         "https://example.com/fixture-notes",
       );
-      await expect(roleLink).toHaveAttribute("rel", "noopener noreferrer");
-      await expect(roleLink).not.toHaveAttribute("target", /./);
+      // Another website: a new tab, said in the name (2026-12-16).
+      await expectLinkTarget(roleLink, "https://example.com/fixture-notes");
+      await expect(roleLink).toHaveAccessibleName(
+        new RegExp(` ${ui.newTab.replace(/[()]/g, "\\$&")}$`),
+      );
 
       // One list level nested in another, with visible markers.
       const nested = outcomes.locator(":is(ul, ol) > li > :is(ul, ol)");

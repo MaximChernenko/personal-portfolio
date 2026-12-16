@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page, TestDetails } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestDetails,
+} from "@playwright/test";
 import {
   LOCALES,
   type Locale,
@@ -124,6 +129,26 @@ export function isRepresentative(
 
 // The shipped UI strings per Locale (story 6.6, Owner Decision 3), written
 // out here so the specs assert the real copy rather than reuse the app's.
+
+/**
+ * A contact link's accessible name: an `https:` link to another website
+ * opens in a new tab and says so; `mailto:` does not (2026-12-16).
+ */
+export const linkName = (name: string, href: string, newTab: string) =>
+  href.startsWith("https://") ? `${name} ${newTab}` : name;
+
+/** A link to another website opens in a new tab; `mailto:` does not. */
+export async function expectLinkTarget(
+  link: Locator,
+  href: string,
+): Promise<void> {
+  if (href.startsWith("https://")) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  } else {
+    await expect(link).not.toHaveAttribute("target", /./);
+  }
+}
 export const UI = {
   en: {
     name: "Maksym Chernenko",
@@ -131,6 +156,8 @@ export const UI = {
     primaryNav: "Primary",
     contact: "Contact",
     channels: ["Email", "GitHub", "LinkedIn"],
+    // The hidden note on links to other websites (new tab, 2026-12-16).
+    newTab: "(opens in a new tab)",
     breadcrumb: "Breadcrumb",
     home: "Home",
     sections: ["Summary", "Role", "Key outcomes"],
@@ -149,6 +176,7 @@ export const UI = {
     primaryNav: "Основна навігація",
     contact: "Контакти",
     channels: ["Електронна пошта", "GitHub", "LinkedIn"],
+    newTab: "(відкривається в новій вкладці)",
     breadcrumb: "Навігаційний ланцюжок",
     home: "Головна",
     sections: ["Огляд", "Роль", "Ключові результати"],

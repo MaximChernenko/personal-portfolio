@@ -20,7 +20,7 @@ export interface Dictionary {
   /** Contact channel keys. */
   channels: { email: string; github: string; linkedin: string };
   /** Project page section headings (story 6.1). */
-  project: ProjectPageLabels;
+  project: Omit<ProjectPageLabels, "newTab">;
   /** Level nav (story 6.5): landmark name, decorative key, Home cell. */
   levelNav: { label: string; levelKey: string; home: string };
   /** The not-found page: H1, its one line and the back link. */
@@ -31,11 +31,13 @@ export interface Dictionary {
    * which starts with the token; the rest of the name is visually hidden.
    */
   languageSwitch: { token: string; name: string };
+  /** The footer's Admin link to the CMS (story 8.1 follow-up). */
+  admin: { label: string };
   /**
-   * The footer's Admin link to the CMS (story 8.1 follow-up): its visible
-   * label and the visually hidden note that it opens in a new tab.
+   * The visually hidden note ending the name of every link that opens in a
+   * new tab: other websites (contact links, rich-text links) and Admin.
    */
-  admin: { label: string; newTab: string };
+  newTab: string;
   /**
    * The whole-item English Fallback notice of a Project page (story 6.7, R5).
    * Only a Locale whose pages can fall back to English has one; a fallback
@@ -65,7 +67,8 @@ export const DICTIONARIES = {
       homeLink: "Back to homepage",
     },
     languageSwitch: { token: "EN", name: "EN — English version" },
-    admin: { label: "Admin", newTab: "(opens in a new tab)" },
+    admin: { label: "Admin" },
+    newTab: "(opens in a new tab)",
   },
   uk: {
     name: "Максим Черненко",
@@ -95,7 +98,8 @@ export const DICTIONARIES = {
       homeLink: "На головну",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
-    admin: { label: "Адмін", newTab: "(відкривається в новій вкладці)" },
+    admin: { label: "Адмін" },
+    newTab: "(відкривається в новій вкладці)",
     englishFallbackNotice:
       "Український переклад ще не готовий — сторінку показано англійською.",
   },

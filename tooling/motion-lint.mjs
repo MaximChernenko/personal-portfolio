@@ -5,8 +5,8 @@
 //   transition and transition-*, animation and animation-* (also vendor-
 //   prefixed), @keyframes, and scroll-behavior: smooth.
 // Every declaration counts, including `none` resets, so a reviewer sees each
-// one. A functional exception goes in ALLOWLIST with a reason (one so far:
-// the CMS session-loading fade). e2e/site/motion.spec.ts checks the
+// one. A functional exception goes in ALLOWLIST with a reason (two so far:
+// the CMS loading fade and the CMS nav slide). e2e/site/motion.spec.ts checks the
 // computed result in browsers.
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
@@ -21,10 +21,16 @@ import { OUTPUTS, SCAN_ROOTS, stripComments, styleFiles } from "./tokens.mjs";
  */
 export const ALLOWLIST = [
   {
-    file: "apps/cms/components/session-loading/SessionLoading.module.scss",
+    file: "apps/cms/components/delayed-loading/DelayedLoading.module.scss",
     property: "transition",
     reason:
-      "Story 8.1 follow-up (Owner request, 2026-12-14): the session-loading indicator fades in by opacity only after 200 ms of a pending session check; `none` under prefers-reduced-motion.",
+      "Story 8.1 follow-up (Owner request, 2026-12-14; maintenance 2026-12-16): the CMS loading indicator (session and page loading) fades in by opacity only after 200 ms of a pending request; `none` under prefers-reduced-motion.",
+  },
+  {
+    file: "apps/cms/components/cms-shell/CmsShell.module.scss",
+    property: "transition",
+    reason:
+      "Maintenance 2026-12-16 (Owner request): hiding or showing the desktop CMS nav slides the column (grid columns and the nav's transform) in 180 ms, so the change of layout is followed; `none` under prefers-reduced-motion.",
   },
 ];
 

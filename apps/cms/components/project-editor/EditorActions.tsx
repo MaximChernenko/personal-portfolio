@@ -5,9 +5,13 @@
 // status, Save and, while a Save failure, conflict, expiry or validation
 // message is showing, [Show message], which brings that message into view
 // and focus (it may be far above a bottom bar). Save is the signal plate
-// while there are unsaved changes; while a Save runs it reads "Saving…"
-// and is `aria-disabled` (still focusable), and a second press does
-// nothing. The status is the editor's one polite live region: "Unsaved
+// while there are unsaved changes. It is unavailable (`aria-disabled`,
+// drawn disabled, a press does nothing) when there is nothing to save (a
+// pristine new Project, no changes, all changes reverted, or right after a
+// confirmed Save) and while a Save runs, when it reads "Saving…". It stays
+// available while an earlier Save's outcome is unknown, so that recovery
+// is never blocked. `aria-disabled`, not `disabled`: Save keeps keyboard
+// focus when it turns unavailable after a Save. The status is the editor's one polite live region: "Unsaved
 // changes" (once per dirty cycle) and "Saved HH:MM".
 //
 // Desktop: a slim strip under the header, sticky at the top. Below 720px:
@@ -33,6 +37,8 @@ const STICKY_BUDGET = 0.25;
 export interface EditorActionsProps {
   readonly placement: "top" | "bottom";
   readonly dirty: boolean;
+  /** Whether a Save has something to do: changes, or a recovery. */
+  readonly canSave: boolean;
   readonly saving: boolean;
   /** The status text; empty when there is nothing to say. */
   readonly status: string;
@@ -74,6 +80,7 @@ function useStickyBudget(placement: "top" | "bottom") {
 export function EditorActions({
   placement,
   dirty,
+  canSave,
   saving,
   status,
   onSave,
@@ -81,6 +88,7 @@ export function EditorActions({
   onShowMessage,
 }: EditorActionsProps) {
   const { ref, fits } = useStickyBudget(placement);
+  const unavailable = saving || !canSave;
   return (
     <section
       ref={ref}
@@ -106,10 +114,10 @@ export function EditorActions({
       <button
         ref={saveRef}
         type="button"
-        aria-disabled={saving ? true : undefined}
+        aria-disabled={unavailable ? true : undefined}
         className={clsx(styles.save, dirty ? styles.primary : styles.secondary)}
         onClick={() => {
-          if (!saving) onSave();
+          if (!unavailable) onSave();
         }}
       >
         {saving ? SAVING : "Save"}
