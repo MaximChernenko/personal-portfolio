@@ -13,12 +13,13 @@
 // engine plus axe); its real-API suite stays Chromium-only (story 8.1, Owner
 // Decision D3).
 //
-// Engine jobs (CI performance initiative, 2026-12-02): CI runs one job per
-// engine with E2E_ENGINE=chromium, firefox or webkit, which keeps only the
-// projects whose device uses that engine. Every project has exactly one
-// engine, so the three jobs together run every project once. An empty or
-// unknown value, an engine with no project, or a project on another engine
-// stops the run. Unset (the local default) runs every project.
+// Engines (CI simplification, 2026-12-16, Owner-approved): E2E_ENGINE
+// selects the projects whose device uses that engine; unset means chromium,
+// the regular gate (ci.yml, and `pnpm test:e2e` locally). Firefox and WebKit
+// run on request: `pnpm test:e2e:cross-engine` locally, browsers.yml in CI.
+// Every project has exactly one engine, so the three runs together cover
+// every project once. An empty or unknown value, an engine with no project,
+// or a project on another engine stops the run.
 //
 // The site is served by e2e/support/static-host.mjs (story 6.6, Owner
 // Decision 5): an option-B CSP copy of the export with V1's host rules
@@ -70,12 +71,12 @@ const SITE_ENGINES = [
   { name: "webkit", device: devices["Desktop Safari"], grep: CROSS_ENGINE },
 ];
 
-// The engines CI runs, one job each (.github/workflows/ci.yml matrix).
+// The tested engines: chromium in ci.yml, firefox and webkit in browsers.yml.
 const ENGINES = ["chromium", "firefox", "webkit"];
-const SELECTED_ENGINE = process.env.E2E_ENGINE;
-if (SELECTED_ENGINE !== undefined && !ENGINES.includes(SELECTED_ENGINE)) {
+const SELECTED_ENGINE = process.env.E2E_ENGINE ?? "chromium";
+if (!ENGINES.includes(SELECTED_ENGINE)) {
   throw new Error(
-    `E2E_ENGINE must be one of ${ENGINES.join(", ")}, or unset for every engine; got ${JSON.stringify(SELECTED_ENGINE)}.`,
+    `E2E_ENGINE must be one of ${ENGINES.join(", ")}, or unset for chromium; got ${JSON.stringify(SELECTED_ENGINE)}.`,
   );
 }
 
@@ -158,10 +159,9 @@ for (const project of ALL_PROJECTS) {
   }
 }
 
-const PROJECTS =
-  SELECTED_ENGINE === undefined
-    ? ALL_PROJECTS
-    : ALL_PROJECTS.filter((project) => engineOf(project) === SELECTED_ENGINE);
+const PROJECTS = ALL_PROJECTS.filter(
+  (project) => engineOf(project) === SELECTED_ENGINE,
+);
 if (PROJECTS.length === 0) {
   throw new Error(`E2E_ENGINE=${SELECTED_ENGINE} selects no project.`);
 }

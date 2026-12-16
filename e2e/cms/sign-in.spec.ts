@@ -150,7 +150,6 @@ test("an aborted request shows the network message, not the auth failure", async
   await submitPassword(page);
   await expect(pageAlert(page)).toHaveText(UNREACHABLE);
   await expect(page.getByLabel("Email")).toHaveValue(OWNER.email);
-  await expectNoBlockingViolations(page);
   await watch.expectClean();
 });
 

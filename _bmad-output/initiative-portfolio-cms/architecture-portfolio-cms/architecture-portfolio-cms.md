@@ -107,13 +107,14 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 - **Prevents:** ORM-owned schema drift; hand-maintained types diverging from the DB; unsafe migrations under coexisting versions; PG18-only features breaking a PG17 fallback.
 - **Rule:**
   - Kysely for queries; no ORM. The database schema is authoritative; TypeScript DB types derive from the DB and are checked against it in CI.
-  - kysely-codegen is the candidate generator (its last release predates Kysely 0.29). CI regenerates types on PostgreSQL 17 and 18, including `STORED` generated columns, and fails on any diff. If kysely-codegen fails that check, the fallback is hand-written Kysely table types verified by the same CI check against the live schema.
+  - kysely-codegen is the candidate generator (its last release predates Kysely 0.29). CI regenerates types on PostgreSQL 18, including `STORED` generated columns, and fails on any diff. If kysely-codegen fails that check, the fallback is hand-written Kysely table types verified by the same CI check against the live schema.
   - Migrations are hand-written, reviewed SQL, run as a separate controlled deploy step before app deploys, under a dedicated migration role separate from the API runtime role (AD-1).
   - Expand/contract only: every migration is compatible with the API, CMS and publication versions that may coexist; destructive steps wait for a later release.
   - Set `lock_timeout`/`statement_timeout` for migrations; operations that cannot run in a transaction (e.g. `CREATE INDEX CONCURRENTLY`) run as separate steps.
   - PostgreSQL compatibility: always write `GENERATED ALWAYS AS (...) STORED` explicitly; no `uuidv7()`, virtual generated columns or `OLD`/`NEW` in `RETURNING` unless the version gate is raised by an explicit decision.
   - Better Auth schema changes are reviewed as generated SQL and committed like any other migration.
-  - Migration compatibility and failure behaviour are tested on real PostgreSQL 17 and 18 in CI.
+  - Migration compatibility and failure behaviour are tested on real PostgreSQL 18 in CI.
+  - Decision 2026-12-16 (Owner, CI simplification): PostgreSQL 18 is the only regularly verified version. Staging runs 18 (story 4.1), which met this AD's condition for removing the PostgreSQL 17 CI job. PostgreSQL 17 is no longer a verified fallback: using it again starts by restoring its CI job.
 
 ### AD-4 — Content storage and lifecycle
 
@@ -344,7 +345,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - JS budget: measurement-first. SP-F2 measures initial compressed JS and main-thread cost on Homepage, Work index, Project and Case Study; the budget is set afterwards (candidate: framework baseline + 25 KB compressed). Lighthouse version and mobile lab profile pinned, repeated runs, both locales and themes at Launch. Accessibility and interaction quality are never traded for a KB number.
   - Client-side storage on public pages is limited to the locale and theme preferences.
   - JSON-LD and metadata values from content are serialized only through one audited helper that escapes `</script>` sequences and control characters.
-  - NFR-COMPAT-1: a committed browserslist target defines the supported browsers; Playwright covers the Chromium, Firefox and WebKit engines.
+  - NFR-COMPAT-1: a committed browserslist target defines the supported browsers; Playwright covers the Chromium engine on every PR and `main` run, and Firefox and WebKit (the `@cross-engine` tests) in an on-request workflow (AD-20).
 - **Results (reference notes; the Rule above and the status are unchanged):**
   - **SP-F2, LOCAL lab.** Spike 6.8, Owner-accepted 2026-11-28 with the documented limitations; PR #38 merged as `85844ac`. Evidence: `../tickets/epic-public-project-page/evidence/sp-f2-js-baseline.md`.
     - **Measured:** 25 cold Lighthouse 13.6.0 mobile runs (simulated throttling) over `/`, `/en/`, `/uk/` and the English and Ukrainian Project pages of the real `apps/site` export, behind a local gzip-6 proxy.
@@ -442,7 +443,8 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 - **Rule:**
   - Environments: Local, CI, Staging, Production. Staging has production-grade access protection. Staging and Production have separate credentials, databases, storage, encryption secrets and auth configuration. CI uses isolated test data and never inherits Production credentials or content. No per-PR preview environments for the MVP.
   - `apps/api` ships as one OCI image that includes the built static `apps/cms` export; built once in CI, promoted unchanged Staging → Production, deployed by digest, never by mutable tag; config and secrets stay outside the image. `apps/site` exists only as deployments produced by `deploy-site` (AD-10).
-  - PR gates (blocking): typecheck, lint incl. import boundaries, unit tests, integration tests on real PostgreSQL 17 and 18, Playwright smoke on the Chromium, Firefox and WebKit engines, automated accessibility checks, dependency audit, secret scan, public-bundle composition check. JS size is measured; it gates only once a budget is set. `NEXT_TELEMETRY_DISABLED=1` in CI.
+  - PR gates (blocking): typecheck, lint incl. import boundaries, unit tests, integration tests on real PostgreSQL 18, Playwright smoke and automated accessibility checks on Chromium, dependency audit, secret scan, public-bundle composition check. JS size is measured; it gates only once a budget is set. `NEXT_TELEMETRY_DISABLED=1` in CI.
+  - Decision 2026-12-16 (Owner, CI simplification): Firefox and WebKit are not PR or `main` gates. They run the `@cross-engine` tests in `browsers.yml`, on request only (a `cross-engine` PR label or a manual dispatch): for engine-sensitive changes, at milestones and before a release, with the run recorded in the PR. A PR without that run has no automatic Firefox or WebKit evidence. A push to `main` re-runs every PR gate on the merge commit before staging delivery; nothing reuses a PR result.
   - Content builds are deployments too: AD-12's Verify step applies the NFR-CI-1 and NFR-A11Y-2 gates to every `deploy-site` build.
   - Main: build the image → migrate Staging (expand-only) → deploy api → `deploy-site` (called workflow; runs only if the API deploy succeeded, so export and site share a commit) → unauthenticated smoke tests. Production: manual approval, same image, same migration steps, same order.
   - Export compatibility: export changes are expand/contract (AD-3); the site build validates the export schema version and a mismatch fails safely while the old site keeps serving (AD-24). No contract-window check.
@@ -534,7 +536,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 | Security events | Structured log events with minimal metadata, no secrets, no table (AD-14). |
 | Config and secrets | Outside images and repository; per-environment stores; `.env.example` only. |
 | Migrations | Hand-written SQL, expand/contract, separate step, explicit `STORED`, timeouts set. |
-| Test types | Vitest unit; integration on real PostgreSQL (concurrency, lifecycle, RI, migrations, auth invariants); Playwright on Chromium with `@cross-engine` tags for Firefox and WebKit; standing tests: Preview parity (8.8), locale routing (SP-7), the lifecycle and concurrency suite (AD-5), the auth invariants (AD-14); automated accessibility checks in CI and in the build job's Verify step. Each lives with the story that builds its feature. |
+| Test types | Vitest unit; integration on real PostgreSQL (concurrency, lifecycle, RI, migrations, auth invariants); Playwright on Chromium in every run, with `@cross-engine` tests for Firefox and WebKit run on request (AD-20); standing tests: Preview parity (8.8), locale routing (SP-7), the lifecycle and concurrency suite (AD-5), the auth invariants (AD-14); automated accessibility checks in CI and in the build job's Verify step. Each lives with the story that builds its feature. |
 | Deploy units | The API image (with the static CMS) by digest; the site only via `deploy-site` builds (AD-10). |
 | Definition of Done (learning) | The Owner Learning Summary in each story plan (`definition-of-done.md`), short and proportional to the work. `learning-explainer.md` is the architecture-level companion. |
 | Contribution log | LR-2's honest account of the BMAD and Claude Code contribution is kept in a contribution log (what AI proposed, what the Owner changed or rejected), never in commit trailers (CLAUDE.md forbids AI attribution in commits). |
@@ -754,7 +756,7 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 | L2 host cookie redirect | L1 baseline | SP-7 fails or a meaningful benefit appears |
 | Locale/theme preference storage (cookie vs localStorage) | Must be decided together | Implementation of FE-3 / PB-12 scripts |
 | Repository visibility option (main repo public vs curated public repo) | Both open; history audit required | Before Launch (LR-2) |
-| Node 24 / PostgreSQL 17 production fallback | Targets unchanged | Hosting constraints in V1; recorded explicitly |
+| Node 24 / PostgreSQL 17 production fallback | Targets unchanged; PostgreSQL 17 left CI 2026-12-16 (AD-3) | Hosting constraints in V1; restore the PostgreSQL 17 CI job first |
 | TypeScript 7 | Tooling incompatible | typescript-eslint and Next.js support it |
 | AVIF variants | Encoding cost on small CPUs | SP-M2 shows it is affordable |
 | Public media bucket | Media in builds is baseline | Build size or latency with realistic media becomes a problem at Launch |

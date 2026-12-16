@@ -12,6 +12,7 @@
     "test:build": "vitest run --config vitest.build.config.mts",
     "test:integration": "pnpm --filter @portfolio/api build && vitest run --config vitest.integration.config.mts",
     "test:e2e": "pnpm --filter @portfolio/api build:e2e && playwright test",
+    "test:e2e:cross-engine": "E2E_ENGINE=firefox playwright test && E2E_ENGINE=webkit playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:workflows": "node tooling/check-workflows.mjs",
