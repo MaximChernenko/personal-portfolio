@@ -3,7 +3,7 @@ title: 'Story 8.3: Project editor: Save, validation display, unsaved-changes pro
 type: 'feature'
 ticket: '3'
 created: '2026-12-15'
-status: 'built'
+status: 'done'
 baseline_revision: '00293f8972045eba44014a50a904cb2f10d28035'
 route: 'full'
 route_source: 'auto'
@@ -219,6 +219,45 @@ Build, 2026-12-15 (uncommitted on `story/8-3-project-editor-save`; the 8.1 closu
   - *Staging:* observed after deployment, recorded at closure.
   - The light-theme images applied DESIGN.md's light values to the dark-only build. They are an emulation, not evidence of an implemented light theme (a Professional Launch item).
 - **Fixes after the last full gate:** the language switch's edges (CSS only) and the editors created in their first render (no layout shift on load). For these, `format:check`, `lint`, `typecheck`, `test` (2,165) and the CMS editor Playwright projects (39, including a new load-shift test) passed. The full gate runs again in PR and `main` CI.
+
+## Closure (2026-12-15)
+
+`done` under the Owner's approval of the full remaining flow, with every required check passed.
+- **Commits** on `story/8-3-project-editor-save`:
+  - d66e426, 52921ae, bc196c9, b636b82: the baseline;
+  - 0b2825e: the UX upgrade;
+  - 3a4867e: the decisions and the approval;
+  - e39021b: the test fix.
+- **PR #54**, merged as **6f45a5b**, pinned to the verified head e39021b.
+  - PR run 49634314263 passed all 10 required checks.
+  - The first PR run (49632856066, head 3a4867e) failed one Chromium test: the axe scan in the oversized-payload test timed out on the CI runner. With Owner approval the scan was removed from that test only; the same alert banner stays axe-covered by the failure and conflict tests. No re-run, no timeout change, no production change.
+- **`main` run 49637000040** passed all 16 jobs:
+  - the full suite;
+  - staging image, migrate, deploy and smoke;
+  - the site's build-and-verify and deploy.
+
+  It deployed **`portfolio-api-staging-00009-rqr`**, serving 100% of traffic. The site serves content version 0 at 6f45a5b.
+- **Observed directly on staging** (credential-free, after the deploy):
+  - `/api/health` returns ok;
+  - `/`, `/projects/` and `/projects/edit/` return 200 with the full CSP: 6 `sha256-` script hashes, `style-src 'self'`, no `unsafe-*`;
+  - their HTML holds no CMS nav and no editor (client-only);
+  - signed out, `get-session` returns `null`;
+  - `/favicon.ico` returns 200 as `image/x-icon`, byte-identical to the site's MC plate;
+  - all 12 assets the editor page references return 200 with `immutable` caching;
+  - the deployed JS holds the new editor (Clear formatting, the size message, the chip menu, the month picker, Back to projects), and the CSS holds the ProseMirror rules;
+  - the staging site answers unauthenticated requests with Cloudflare Access's login redirect (302).
+- **Not observed on staging:**
+  - the signed-in editor, and the staging row "Editor Save on the real origin" (M3, the Owner's own account), which stays pending in `docs/staging-checklist.md`;
+  - the public rich-text rendering, because staging publishes no Project (content version 0);
+  - the rendered Admin link, because the site is behind Access.
+
+  These are covered by the Owner's local interactive review and by the local and CI browser tests (the editor flows, zero CSP violations, the rich-text page specs, the Admin link).
+- **Evidence kinds:** staging observations (above); the Owner's local interactive verification (review server, synthetic data); automated tests (local gates and PR and `main` CI). The light-theme images were an emulation with DESIGN.md's light values, not an implemented light theme.
+- **Clean-up:**
+  - the review server is stopped and its database dropped;
+  - the PostgreSQL containers and the scratch credential helpers are removed;
+  - the review-screenshot folder had already been removed outside the session;
+  - local `main` is synced to 6f45a5b, and the merged branch is deleted locally and on the remote.
 
 ## Continuation: Editor UX Upgrade (Owner-approved 2026-12-15, same plan and branch)
 
