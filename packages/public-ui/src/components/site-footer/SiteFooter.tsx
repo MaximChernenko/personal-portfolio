@@ -1,3 +1,4 @@
+import { ExternalLink } from "#components/external-link";
 import styles from "./SiteFooter.module.scss";
 
 export interface SiteFooterLink {
@@ -14,6 +15,8 @@ export interface SiteFooterContact {
   label: string;
   /** Only links the Owner supplied; the group is omitted when empty. */
   links: readonly SiteFooterLink[];
+  /** Visually hidden note on an `https:` link, e.g. "(opens in a new tab)". */
+  newTab: string;
 }
 
 /** The understated link to the CMS; it opens in a new tab. */
@@ -36,7 +39,8 @@ export interface SiteFooterProps {
  * Site footer (DESIGN.md Footer): surface-chrome bar with a line-strong top
  * edge and a minor-tick row, holding the contact group that the header's
  * Contact link jumps to, then (when configured) an understated Admin link to
- * the CMS in ink-muted. Every link is a 44px target.
+ * the CMS in ink-muted. Every link is a 44px target; links to other
+ * websites open in a new tab (ExternalLink), `mailto:` links do not.
  */
 export function SiteFooter({ contact, admin }: SiteFooterProps) {
   const labelId = contact ? `${contact.id}-label` : undefined;
@@ -51,24 +55,26 @@ export function SiteFooter({ contact, admin }: SiteFooterProps) {
           <ul className={styles.links} aria-labelledby={labelId}>
             {contact.links.map((link) => (
               <li key={link.href}>
-                <a className={styles.link} href={link.href}>
+                <ExternalLink
+                  className={styles.link}
+                  href={link.href}
+                  newTab={contact.newTab}
+                >
                   {link.label}
-                </a>
+                </ExternalLink>
               </li>
             ))}
           </ul>
         </div>
       )}
       {admin && (
-        <a
+        <ExternalLink
           className={styles.admin}
           href={admin.href}
-          target="_blank"
-          rel="noopener noreferrer"
+          newTab={admin.newTab}
         >
           {admin.label}
-          <span className="visually-hidden"> {admin.newTab}</span>
-        </a>
+        </ExternalLink>
       )}
     </footer>
   );

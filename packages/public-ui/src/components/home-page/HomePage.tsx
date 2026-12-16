@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { ExternalLink } from "#components/external-link";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TickScale } from "#components/tick-scale";
 import { TitleBand } from "#components/title-band";
@@ -18,6 +19,8 @@ export interface HomeContact {
   heading: string;
   /** Only rows the Owner supplied; the plate is omitted when empty. */
   rows: readonly HomeContactRow[];
+  /** Visually hidden note on an `https:` link, e.g. "(opens in a new tab)". */
+  newTab: string;
 }
 
 export interface HomePageProps {
@@ -90,9 +93,13 @@ export function HomePage({
                     <div key={row.href} className={styles.row}>
                       <dt className={styles.key}>{row.key}</dt>
                       <dd className={styles.value}>
-                        <a className={styles.link} href={row.href}>
+                        <ExternalLink
+                          className={styles.link}
+                          href={row.href}
+                          newTab={contact.newTab}
+                        >
                           {breakBeforeAt(row.text)}
-                        </a>
+                        </ExternalLink>
                       </dd>
                     </div>
                   ))}

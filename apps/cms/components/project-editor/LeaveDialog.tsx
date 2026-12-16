@@ -3,9 +3,11 @@
 // The leave warning (story 8.3; EXPERIENCE.md Dialogs, DESIGN.md Dialog): a
 // native modal `<dialog>`, so the page behind it is inert and focus stays
 // inside. Focus starts on [Stay on page]; Escape stays; closing returns
-// focus to where it was. Copy: the action buttons are EXPERIENCE.md's; the
+// focus to where it was. After a pointer or touch press neither shows the
+// keyboard ring (lib/focus.ts); keyboard use always does. Copy: the action buttons are EXPERIENCE.md's; the
 // title and consequence are Draft copy.
 import { useEffect, useId, useRef } from "react";
+import { focusFor, quietIfPointer } from "@/lib/focus";
 import styles from "./ProjectEditor.module.scss";
 
 export const LEAVE_COPY = {
@@ -24,6 +26,8 @@ export interface LeaveDialogProps {
 export function LeaveDialog({ open, onStay, onLeave }: LeaveDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const stayRef = useRef<HTMLButtonElement>(null);
+  // Where focus returns on close (the browser restores it).
+  const opener = useRef<Element | null>(null);
   const titleId = useId();
   const bodyId = useId();
 
@@ -31,9 +35,11 @@ export function LeaveDialog({ open, onStay, onLeave }: LeaveDialogProps) {
     const dialog = ref.current;
     if (dialog === null) return;
     if (open && !dialog.open) {
+      opener.current = document.activeElement;
       dialog.showModal();
-      stayRef.current?.focus();
+      focusFor(stayRef.current);
     } else if (!open && dialog.open) {
+      quietIfPointer(opener.current);
       dialog.close();
     }
   }, [open]);

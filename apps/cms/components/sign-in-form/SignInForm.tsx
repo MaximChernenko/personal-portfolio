@@ -26,7 +26,9 @@ import {
   type FormEvent,
   type RefObject,
 } from "react";
+import { EyeIcon, EyeOffIcon } from "@/components/icons/Icons";
 import { apiRequest, type ApiResult } from "@/lib/api";
+import { focusFor } from "@/lib/focus";
 import { PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
 import {
   CODE_INPUT,
@@ -90,7 +92,7 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   const pendingFocus = useRef<RefObject<HTMLElement | null> | null>(null);
 
   useEffect(() => {
-    if (focusHeading) headingRef.current?.focus();
+    if (focusHeading) focusFor(headingRef.current);
   }, [focusHeading]);
 
   useEffect(() => {
@@ -319,6 +321,12 @@ interface TextFieldProps {
   readonly mono?: boolean;
 }
 
+/** Draft copy: the password field's visibility toggle. */
+export const PASSWORD_TOGGLE = {
+  show: "Show password",
+  hide: "Hide password",
+} as const;
+
 /** One field: label, hint, input, error (DESIGN.md Field). */
 function TextField({
   id,
@@ -333,6 +341,13 @@ function TextField({
   inputRef,
   mono = false,
 }: TextFieldProps) {
+  // A password field can be shown as text (maintenance 2026-12-16): hidden
+  // by default; the toggle sits inside the field on the right, never
+  // submits, keeps the value and its own focus, and names the action it
+  // will take. `name` and `autoComplete` stay those of a password field,
+  // so autofill and password managers keep working.
+  const [shown, setShown] = useState(false);
+  const password = type === "password";
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint && hintId, error && errorId]
@@ -353,7 +368,7 @@ function TextField({
           ref={inputRef}
           id={id}
           name={type === "text" ? "code" : type}
-          type={type}
+          type={password && shown ? "text" : type}
           autoComplete={autoComplete}
           inputMode={inputMode}
           autoCapitalize="none"
@@ -365,6 +380,17 @@ function TextField({
           aria-describedby={describedBy || undefined}
           className={clsx(styles.input, mono && styles.mono)}
         />
+        {password && (
+          <button
+            type="button"
+            className={styles.reveal}
+            aria-label={shown ? PASSWORD_TOGGLE.hide : PASSWORD_TOGGLE.show}
+            aria-controls={id}
+            onClick={() => setShown((current) => !current)}
+          >
+            {shown ? <EyeOffIcon /> : <EyeIcon />}
+          </button>
+        )}
       </div>
       {error !== undefined && (
         <p id={errorId} className={styles.fieldError}>

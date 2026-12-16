@@ -2,13 +2,14 @@
 
 // The technologies chips input (story 8.3 UX upgrade). Each technology is a
 // chip with a stable identity; chips wrap onto rows. Add with Enter or
-// [Add] (Enter never submits the Project form); remove with the chip's ×.
+// [Add] (Enter never submits the Project form), one name or several
+// separated by commas (lib/technologies.ts); [Add] is disabled while the
+// input holds no entry. Remove with the chip's ×.
 // Reorder by dragging a chip (mouse, or touch after a short press; dnd kit)
 // or, without dragging, from the chip's menu: Move to start / earlier /
 // later / to end. That menu is the keyboard, screen-reader and
 // single-pointer path (WCAG 2.5.7); focus stays on the moved chip. A
 // duplicate is refused ignoring case, as the contract compares names.
-import { PROJECT_LIMITS } from "@portfolio/contracts";
 import { Menu, MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
 import {
   closestCenter,
@@ -30,6 +31,11 @@ import { clsx } from "clsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { CloseIcon, GripIcon } from "@/components/icons/Icons";
 import { technologyChip, type TechnologyChip } from "@/lib/project-form";
+import {
+  ADD_COPY,
+  planTechnologyAdd,
+  technologyEntries,
+} from "@/lib/technologies";
 import styles from "./TechnologiesInput.module.scss";
 
 /** Draft copy. */
@@ -44,10 +50,9 @@ export const TECHNOLOGIES_COPY = {
   moveEarlier: "Move earlier",
   moveLater: "Move later",
   moveLast: "Move to end",
-  duplicate: (name: string) =>
-    `"${name}" is already listed. Names are compared ignoring case.`,
-  tooLong: `Use at most ${PROJECT_LIMITS.technologyMaxLength} characters.`,
-  full: `List at most ${PROJECT_LIMITS.technologiesMaxItems} technologies. Remove one to add another.`,
+  duplicate: ADD_COPY.duplicate,
+  tooLong: ADD_COPY.tooLong,
+  full: ADD_COPY.full,
 } as const;
 
 export interface TechnologiesInputProps {
@@ -89,27 +94,21 @@ export function TechnologiesInput({
     if (target !== null) document.getElementById(target)?.focus();
   }, [value]);
 
-  function add() {
-    const name = draft.trim();
-    if (name === "") return;
-    const existing = value.find(
-      (chip) => chip.name.toLowerCase() === name.toLowerCase(),
+  const canAdd = technologyEntries(draft).length > 0;
+
+  /** Adds every valid entry; refused ones stay in the input, explained. */
+  function add(fromButton: boolean) {
+    if (!canAdd) return;
+    const plan = planTechnologyAdd(
+      draft,
+      value.map((chip) => chip.name),
     );
-    if (existing !== undefined) {
-      setMessage(TECHNOLOGIES_COPY.duplicate(existing.name));
-      return;
-    }
-    if ([...name].length > PROJECT_LIMITS.technologyMaxLength) {
-      setMessage(TECHNOLOGIES_COPY.tooLong);
-      return;
-    }
-    if (value.length >= PROJECT_LIMITS.technologiesMaxItems) {
-      setMessage(TECHNOLOGIES_COPY.full);
-      return;
-    }
-    setDraft("");
-    setMessage(null);
-    onChange([...value, technologyChip(name)]);
+    setDraft(plan.remaining);
+    setMessage(plan.message);
+    if (plan.added.length === 0) return;
+    // [Add] turns disabled once the input is empty: keep focus in the input.
+    if (fromButton && plan.remaining === "") pendingFocus.current = id;
+    onChange([...value, ...plan.added.map(technologyChip)]);
   }
 
   function move(from: number, to: number) {
@@ -203,12 +202,17 @@ export function TechnologiesInput({
               if (event.key === "Enter") {
                 // Adds the technology; never submits the Project form.
                 event.preventDefault();
-                add();
+                add(false);
               }
             }}
           />
         </div>
-        <button type="button" className={styles.addButton} onClick={add}>
+        <button
+          type="button"
+          className={styles.addButton}
+          disabled={!canAdd}
+          onClick={() => add(true)}
+        >
           {TECHNOLOGIES_COPY.add}
         </button>
       </div>

@@ -4,10 +4,15 @@
 // checked = `ink` fill, `surface` check; full-row 44px target; the focus
 // ring on the box row. The native input stays in the row, transparent and
 // covering it, so pointer, keyboard and assistive tech use the real control.
+// The row is only as wide as the box and its label: a flex or grid parent
+// must not stretch it, or empty space beside the label would toggle it.
 
 .row {
   position: relative;
   display: inline-flex;
+  align-self: flex-start;
+  justify-self: start;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--space-target);
@@ -39,8 +44,10 @@
   color: transparent;
 }
 
-.row:hover .box {
-  border-color: var(--color-ink-muted);
+@include cms.hover {
+  .row:hover .box {
+    border-color: var(--color-ink-muted);
+  }
 }
 
 .input:checked + .box {

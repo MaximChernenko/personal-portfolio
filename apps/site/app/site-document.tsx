@@ -57,7 +57,7 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
               : {
                   href: cms,
                   label: dict.admin.label,
-                  newTab: dict.admin.newTab,
+                  newTab: dict.newTab,
                 }
           }
         />

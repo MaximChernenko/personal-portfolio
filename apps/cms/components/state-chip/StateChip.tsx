@@ -1,5 +1,6 @@
 // A Content State in words (story 8.1; DESIGN.md State chip): the PRD name,
-// never colour alone; the chip may wrap rather than abbreviate.
+// never colour alone, on one line and never abbreviated; its container
+// sizes to it (the longest, "Published with Pending Changes", fits 320px).
 import type { ContentState } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";

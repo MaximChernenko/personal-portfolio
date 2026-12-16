@@ -76,7 +76,13 @@
   overflow-wrap: anywhere;
   cursor: inherit;
 
-  &:hover,
+  @include cms.hover {
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+  }
+
   &[aria-expanded="true"] {
     text-decoration: underline;
     text-underline-offset: 0.2em;
@@ -87,7 +93,13 @@
   }
 }
 
+// The chip's last cell. Its destructive hover (and touch press) tints only
+// the inside of the chip: the tint is drawn on ::before, inset by the edge
+// width and cut along the chip's bottom-right chamfer, so the outline stays
+// continuous; the chip's edge turns `error` with it. Nothing changes size.
 .remove {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -99,14 +111,57 @@
   color: var(--color-ink-muted);
   cursor: pointer;
 
-  &:hover {
-    color: var(--color-ink);
-    background: var(--color-surface-raised);
+  &::before {
+    $inner: calc(var(--chamfer-sm) - var(--border-width-hairline) * 0.586);
+
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--border-width-hairline) var(--border-width-hairline)
+      var(--border-width-hairline) 0;
+    background: color-mix(in srgb, var(--color-error) 16%, transparent);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - #{$inner}),
+      calc(100% - #{$inner}) 100%,
+      0 100%
+    );
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @include cms.hover {
+    &:hover {
+      color: var(--color-error);
+
+      &::before {
+        opacity: 1;
+      }
+    }
+  }
+
+  &:active {
+    color: var(--color-error);
+
+    &::before {
+      opacity: 1;
+    }
   }
 
   &:focus-visible {
     outline-offset: calc(-1 * var(--border-width-focus));
   }
+}
+
+@include cms.hover {
+  .chip:has(.remove:hover)::before {
+    background: var(--color-error);
+  }
+}
+
+.chip:has(.remove:active)::before {
+  background: var(--color-error);
 }
 
 .menu {

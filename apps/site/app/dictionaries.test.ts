@@ -112,7 +112,8 @@ describe("DICTIONARIES", () => {
       },
       languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
       // Story 8.1 follow-up: the footer's Admin link (Owner review pending).
-      admin: { label: "Адмін", newTab: "(відкривається в новій вкладці)" },
+      admin: { label: "Адмін" },
+      newTab: "(відкривається в новій вкладці)",
       englishFallbackNotice:
         "Український переклад ще не готовий — сторінку показано англійською.",
     });

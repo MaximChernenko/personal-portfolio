@@ -16,6 +16,8 @@ export interface ProjectPageLabels {
   summary: string;
   role: string;
   keyOutcomes: string;
+  /** Visually hidden note on a link that opens in a new tab. */
+  newTab: string;
 }
 
 export interface ProjectPageLevelNav {
@@ -130,7 +132,12 @@ export function ProjectPage({
                 </h2>
                 <TickScale variant="inline" className={styles.sectionScale} />
               </div>
-              <RichText doc={body} lang={lang} headingLevel={SECTION_LEVEL} />
+              <RichText
+                doc={body}
+                lang={lang}
+                headingLevel={SECTION_LEVEL}
+                newTab={labels.newTab}
+              />
             </section>
           ))}
         </div>

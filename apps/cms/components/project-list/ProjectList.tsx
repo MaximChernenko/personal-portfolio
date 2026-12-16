@@ -7,9 +7,11 @@
 // to its editor, and [New project] opens the editor for a new one (story
 // 8.3), also in the empty state. A 401 shows the sign-in gate in place; any
 // other failure says so and offers [Try again].
+import { clsx } from "clsx";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
+import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
 import { StateChip } from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
 import {
@@ -67,6 +69,11 @@ export function ProjectList() {
     setAttempt((count) => count + 1);
   }
 
+  // Loading: only the delayed indicator (DESIGN.md "Loading"); the page
+  // appears whole when the list arrives.
+  if (state.kind === "loading")
+    return <PageLoading label={LIST_COPY.loading} />;
+
   return (
     <>
       <PageHeading id={headingId}>Projects</PageHeading>
@@ -82,7 +89,6 @@ export function ProjectList() {
         </p>
       )}
       <StateExplainer />
-      {state.kind === "loading" && <p role="status">{LIST_COPY.loading}</p>}
       {state.kind === "failed" && (
         <div className={styles.failure}>
           <p role="alert" className={styles.alert}>
@@ -106,60 +112,62 @@ export function ProjectList() {
         </div>
       )}
       {state.kind === "loaded" && state.items.length > 0 && (
-        <table
-          role="table"
-          aria-labelledby={headingId}
-          className={styles.table}
-        >
-          <thead role="rowgroup" className={styles.head}>
-            <tr role="row">
-              <th role="columnheader" scope="col">
-                Title
-              </th>
-              <th role="columnheader" scope="col">
-                State
-              </th>
-              <th role="columnheader" scope="col">
-                Last saved
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {state.items.map((item) => (
-              <tr key={item.id} role="row" className={styles.row}>
-                <th role="rowheader" scope="row" className={styles.title}>
-                  <Link
-                    href={editorPath(item.id)}
-                    className={styles.titleLink}
-                    onClick={(event) =>
-                      guard.onLinkClick(event, editorPath(item.id))
-                    }
-                  >
-                    {rowTitle(item)}
-                  </Link>
+        <div className={styles.list}>
+          <table
+            role="table"
+            aria-labelledby={headingId}
+            className={styles.table}
+          >
+            <thead role="rowgroup" className={styles.head}>
+              <tr role="row">
+                <th role="columnheader" scope="col">
+                  Title
                 </th>
-                <td role="cell" className={styles.cell}>
-                  <span aria-hidden="true" className={styles.cellLabel}>
-                    State
-                  </span>
-                  <StateChip state={item.contentState} />
-                </td>
-                <td role="cell" className={styles.cell}>
-                  <span aria-hidden="true" className={styles.cellLabel}>
-                    Last saved
-                  </span>
-                  {item.savedAt === null ? (
-                    <span className={styles.meta}>{LIST_COPY.notEdited}</span>
-                  ) : (
-                    <time dateTime={item.savedAt} className={styles.time}>
-                      {SAVED_AT.format(new Date(item.savedAt))}
-                    </time>
-                  )}
-                </td>
+                <th role="columnheader" scope="col" className={styles.fit}>
+                  State
+                </th>
+                <th role="columnheader" scope="col" className={styles.fit}>
+                  Last saved
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody role="rowgroup">
+              {state.items.map((item) => (
+                <tr key={item.id} role="row" className={styles.row}>
+                  <th role="rowheader" scope="row" className={styles.title}>
+                    <Link
+                      href={editorPath(item.id)}
+                      className={styles.titleLink}
+                      onClick={(event) =>
+                        guard.onLinkClick(event, editorPath(item.id))
+                      }
+                    >
+                      {rowTitle(item)}
+                    </Link>
+                  </th>
+                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                    <span aria-hidden="true" className={styles.cellLabel}>
+                      State
+                    </span>
+                    <StateChip state={item.contentState} />
+                  </td>
+                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                    <span aria-hidden="true" className={styles.cellLabel}>
+                      Last saved
+                    </span>
+                    {item.savedAt === null ? (
+                      <span className={styles.meta}>{LIST_COPY.notEdited}</span>
+                    ) : (
+                      <time dateTime={item.savedAt} className={styles.time}>
+                        {SAVED_AT.format(new Date(item.savedAt))}
+                      </time>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

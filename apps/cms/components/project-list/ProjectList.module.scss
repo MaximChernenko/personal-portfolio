@@ -1,4 +1,3 @@
-@use "@portfolio/public-ui/breakpoints.scss";
 @use "../../styles/cms";
 
 .failure {
@@ -31,27 +30,35 @@
   gap: var(--space-4);
 }
 
-// Mobile first: each row is a block of labelled pairs, title first; from
-// bp-medium a real table grid (DESIGN.md List table).
+// Mobile first: each row is a block of labelled pairs, title first; a real
+// table grid (DESIGN.md List table) once the list itself is 900px wide (a
+// container query, so the viewport, the nav column and its hidden state
+// all count): narrower, the longest state chip would squeeze the titles.
+$table-min: 900px;
+
+.list {
+  container: projects / inline-size;
+}
+
 .table {
   display: block;
   width: 100%;
   border-collapse: collapse;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     display: table;
   }
 
   tbody {
     display: block;
 
-    @media (min-width: breakpoints.$bp-medium) {
+    @container projects (min-width: #{$table-min}) {
       display: table-row-group;
     }
   }
 }
 
-// Column headers: label-mono in ink-muted. Below bp-medium they are hidden
+// Column headers: label-mono in ink-muted. In stacked rows they are hidden
 // visually; each cell then shows its own label.
 .head {
   position: absolute;
@@ -61,7 +68,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     position: static;
     width: auto;
     height: auto;
@@ -86,7 +93,7 @@
   padding-block: var(--space-4);
   border-block-end: var(--border-width-hairline) solid var(--color-line);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     display: table-row;
     padding: 0;
   }
@@ -98,7 +105,7 @@
   text-align: start;
   vertical-align: middle;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     display: table-cell;
     height: var(--space-14);
     padding: var(--space-2) var(--space-4) var(--space-2) 0;
@@ -106,10 +113,21 @@
   }
 }
 
+// The title column takes the remaining width and wraps; State and Last
+// saved size to their content (`width: 1%` with no wrapping), so a chip is
+// never squeezed. At 900px the longest state and date leave the title
+// about 450px, and nothing overflows (narrower lists stack the rows).
 .title {
   color: var(--color-ink);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.fit {
+  @container projects (min-width: #{$table-min}) {
+    width: 1%;
+    white-space: nowrap;
+  }
 }
 
 // The title is the row's link to its editor: `data`, a standalone table
@@ -121,8 +139,10 @@
   color: var(--color-data);
   text-decoration: none;
 
-  &:hover {
-    text-decoration: underline;
+  @include cms.hover {
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 
@@ -134,7 +154,7 @@
   align-items: flex-start;
   gap: var(--space-1);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     display: table-cell;
   }
 }
@@ -143,7 +163,7 @@
   color: var(--color-ink-muted);
   @include cms.label-mono;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @container projects (min-width: #{$table-min}) {
     display: none;
   }
 }

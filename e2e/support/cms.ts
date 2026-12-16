@@ -81,7 +81,7 @@ export async function submitPassword(
   password: string = OWNER.password,
 ): Promise<void> {
   await page.getByLabel("Email").fill(OWNER.email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 

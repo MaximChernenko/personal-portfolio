@@ -9,7 +9,11 @@
 // - a list item is a paragraph then paragraphs or lists, and lists nest at
 //   most two levels (a transaction that would go deeper is refused);
 // - pasted HTML loses scripts, styles, media and handlers before it is
-//   parsed (sanitizePastedHtml);
+//   parsed (sanitizePastedHtml); preformatted HTML (an IDE's
+//   `white-space: pre` lines) first becomes one code block with its
+//   indentation and blank lines (preformattedToCodeBlock);
+// - Code block over several selected paragraphs or subheadings makes one
+//   code block, a line per block (codeBlockFromLines), not one per line;
 // - pasted or dropped text loses the characters the contract forbids, a
 //   link survives only with an allowed href (R9), and everything else the
 //   schema has no place for (underline, tables, images, HTML) is dropped by
@@ -46,7 +50,12 @@ import {
   type Node as PmNode,
   type Schema,
 } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import {
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type EditorState,
+} from "@tiptap/pm/state";
 
 const LIST_TYPES = new Set(["bulletList", "orderedList"]);
 
@@ -154,6 +163,106 @@ export function strayLineBreaks(doc: PmNode): { from: number; to: number }[] {
   return found;
 }
 
+/** Block elements that end a line in preformatted HTML. */
+const LINE_BLOCKS = new Set(["div", "p", "li", "tr", "pre"]);
+const PREFORMATTED = /white-space\s*:\s*(?:pre|pre-wrap|break-spaces)\b/i;
+
+/** The text of preformatted HTML: one line per block, `<br>` a break. */
+function preformattedText(root: Element): string {
+  let out = "";
+  const walk = (node: Node) => {
+    node.childNodes.forEach((child) => {
+      if (child.nodeType === child.TEXT_NODE) {
+        out += child.textContent ?? "";
+      } else if (child.nodeType === child.ELEMENT_NODE) {
+        const tag = (child as Element).tagName.toLowerCase();
+        if (tag === "br") {
+          out += "\n";
+        } else if (LINE_BLOCKS.has(tag)) {
+          if (out !== "" && !out.endsWith("\n")) out += "\n";
+          walk(child);
+          if (!out.endsWith("\n")) out += "\n";
+        } else {
+          walk(child);
+        }
+      }
+    });
+  };
+  walk(root);
+  return out.replace(/\n$/, "");
+}
+
+/**
+ * Pasted HTML whose elements declare `white-space: pre` (code copied from
+ * an IDE, which draws each line as a block and an empty line as `<br>`),
+ * with each outermost such element turned into one `<pre>`: ProseMirror
+ * then parses it as one code block keeping the indentation, the line
+ * breaks and the blank lines, instead of paragraphs with collapsed spaces
+ * once the inline styles are stripped. Parsed in an inert document (no
+ * script runs, no style applies, nothing loads); without `DOMParser` (in
+ * Node) the HTML is returned as it is.
+ */
+export function preformattedToCodeBlock(html: string): string {
+  if (typeof DOMParser === "undefined" || !PREFORMATTED.test(html)) {
+    return html;
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const preformatted = (element: Element) =>
+    element.tagName.toLowerCase() === "pre" ||
+    PREFORMATTED.test(element.getAttribute("style") ?? "");
+  // The outermost preformatted elements that are not already a <pre>.
+  const blocks = [...doc.body.querySelectorAll("[style]")].filter((element) => {
+    if (!preformatted(element) || element.tagName.toLowerCase() === "pre") {
+      return false;
+    }
+    for (let up = element.parentElement; up; up = up.parentElement) {
+      if (preformatted(up)) return false;
+    }
+    return true;
+  });
+  for (const element of blocks) {
+    const pre = doc.createElement("pre");
+    pre.textContent = preformattedText(element);
+    element.replaceWith(pre);
+  }
+  return doc.body.innerHTML;
+}
+
+/**
+ * Code block over a selection spanning several top-level paragraphs or
+ * subheadings: the range and the text of one code block, a line per block
+ * (an empty paragraph is a blank line). `null` for any other selection,
+ * which the default command handles (one block, or into lists).
+ */
+export function codeBlockFromLines(
+  state: EditorState,
+): { from: number; to: number; text: string } | null {
+  const { from, to } = state.selection;
+  // The top-level blocks the selection touches (any selection kind,
+  // select-all included).
+  const blocks: { node: PmNode; offset: number }[] = [];
+  state.doc.forEach((node, offset) => {
+    if (offset < to && offset + node.nodeSize > from) {
+      blocks.push({ node, offset });
+    }
+  });
+  if (blocks.length < 2) return null;
+  if (
+    blocks.some(
+      ({ node }) =>
+        node.type.name !== "paragraph" && node.type.name !== "heading",
+    )
+  ) {
+    return null;
+  }
+  const last = blocks.at(-1)!;
+  return {
+    from: blocks[0]!.offset,
+    to: last.offset + last.node.nodeSize,
+    text: blocks.map(({ node }) => node.textContent).join("\n"),
+  };
+}
+
 /** The list depth limit, the line-break guard and the paste and drop clean-up. */
 const CanonicalGuard = Extension.create({
   name: "canonicalGuard",
@@ -176,7 +285,8 @@ const CanonicalGuard = Extension.create({
           return tr;
         },
         props: {
-          transformPastedHTML: (html) => sanitizePastedHtml(html),
+          transformPastedHTML: (html) =>
+            sanitizePastedHtml(preformattedToCodeBlock(html)),
           transformPasted: (slice, view) => {
             const $from = view.state.selection.$from;
             const inCode = $from.parent.type.spec.code === true;
@@ -240,6 +350,35 @@ export function richTextExtensions(): AnyExtension[] {
     Code,
     CodeBlock.extend({
       addAttributes: () => ({}),
+      addCommands() {
+        const parent = this.parent?.();
+        return {
+          ...parent,
+          // Several paragraphs become one code block (codeBlockFromLines).
+          toggleCodeBlock: (attributes) => (props) => {
+            const lines = codeBlockFromLines(props.state);
+            if (lines === null) {
+              return parent?.toggleCodeBlock?.(attributes)(props) ?? false;
+            }
+            if (props.dispatch) {
+              const { schema } = props.state;
+              const node = schema.nodes.codeBlock!.create(
+                null,
+                lines.text === "" ? null : schema.text(lines.text),
+              );
+              props.tr.replaceWith(lines.from, lines.to, node);
+              props.tr.setSelection(
+                TextSelection.create(
+                  props.tr.doc,
+                  lines.from + 1,
+                  lines.from + 1 + lines.text.length,
+                ),
+              );
+            }
+            return true;
+          },
+        };
+      },
     }).configure({ enableTabIndentation: false, HTMLAttributes: {} }),
     Link.extend({
       addAttributes: () => ({

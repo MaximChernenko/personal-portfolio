@@ -21,3 +21,10 @@ a {
 html {
   scroll-padding-block: var(--cms-sticky-top, 0px) var(--cms-sticky-bottom, 0px);
 }
+
+/* Programmatic focus after a pointer or touch press (lib/focus.ts): the
+   element has focus, for assistive tech, but no keyboard ring until a key
+   is pressed (DESIGN.md "Focus ring"). */
+[data-focus-quiet]:focus-visible {
+  outline: none;
+}

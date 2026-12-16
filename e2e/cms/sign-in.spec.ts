@@ -45,7 +45,7 @@ test("signs in with password and authenticator code at the requested URL", async
     "autocomplete",
     "username",
   );
-  await expect(page.getByLabel("Password")).toHaveAttribute(
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
     "autocomplete",
     "current-password",
   );
@@ -87,7 +87,7 @@ test("a wrong password shows the generic message and keeps the email", async ({
   await submitPassword(page, "not the password");
   await expect(pageAlert(page)).toHaveText(GENERIC);
   await expect(page.getByLabel("Email")).toHaveValue(OWNER.email);
-  await expect(page.getByLabel("Password")).toBeFocused();
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await expectNoBlockingViolations(page);
   await watch.expectClean();
 });
@@ -108,7 +108,7 @@ test("a wrong code shows the generic message; Start again keeps the email", asyn
 
   await page.getByRole("button", { name: "Start again" }).click();
   await expect(page.getByLabel("Email")).toHaveValue(OWNER.email);
-  await expect(page.getByLabel("Password")).toBeFocused();
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await expect(pageAlert(page)).toHaveCount(0);
   await watch.expectClean();
 });
@@ -218,4 +218,26 @@ test("the gate reflows at 320px without horizontal scrolling", async ({
   await submitPassword(page, "");
   await expect(page.getByText("Enter your password")).toBeVisible();
   expect(await reflowProblems(page)).toEqual([]);
+});
+
+test("the password can be shown and hidden without losing it or submitting", async ({
+  page,
+}) => {
+  const paths = recordPaths(page);
+  await page.goto("/");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("typed secret");
+  await expect(password).toHaveAttribute("type", "password");
+  const show = page.getByRole("button", { name: "Show password" });
+  await show.click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("typed secret");
+  const hide = page.getByRole("button", { name: "Hide password" });
+  await expect(hide).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("typed secret");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+  await expect(password).toHaveAttribute("name", "password");
+  expect(paths.filter((path) => path.includes("/sign-in/"))).toEqual([]);
 });

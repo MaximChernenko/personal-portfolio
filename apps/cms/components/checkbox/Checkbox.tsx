@@ -1,8 +1,9 @@
 // The CMS checkbox (story 8.3; DESIGN.md Checkbox): a native checkbox, so
 // its semantics, label click, Space and form behaviour stay the browser's,
 // drawn as a 22px box with a 2px `line-strong` edge on `surface-sunken`,
-// checked as an `ink` fill with a `surface` check; the whole row (≥ 44px)
-// is the target and carries the focus ring.
+// checked as an `ink` fill with a `surface` check; the row (≥ 44px tall,
+// as wide as the box and its label, never stretched by its parent) is the
+// target and carries the focus ring.
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import styles from "./Checkbox.module.scss";

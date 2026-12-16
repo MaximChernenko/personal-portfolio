@@ -2,16 +2,40 @@
 
 // The signed-in frame (story 8.1; DESIGN.md CMS nav): the skip link (in the
 // layout) moves past a `nav` labelled "CMS" holding Projects, marked
-// `aria-current="page"` on its page, and Sign out. Desktop: a left column;
-// below 720px a top bar with the same two items (the Menu button arrives
-// when the nav outgrows them, Owner Decision D4 c). Each page renders one H1
-// through PageHeading. While the editor holds unsaved changes, the nav link
-// and Sign out ask first (story 8.3, lib/unsaved-guard.tsx).
+// `aria-current="page"` on its page, and Sign out. Below bp-max (1280px:
+// phones, tablets, smaller desktop windows) a top bar with the two items
+// and full-width content; from bp-max a left column (the Menu button
+// arrives when the nav outgrows them, Owner Decision D4 c). Each page
+// renders one H1 through PageHeading. While the editor holds unsaved
+// changes, the nav link and Sign out ask first (story 8.3,
+// lib/unsaved-guard.tsx).
+//
+// The desktop column can be hidden completely (maintenance 2026-12-16): it
+// slides out to the left and the content takes the space, up to its
+// max-width. The choice is kept in localStorage across pages and reloads.
+// The shell first renders after the session check, on the client only, so
+// the stored choice applies on the first render with no expanded flash.
+// Hidden, the nav is `inert` (out of the tab order and the accessibility
+// tree); a fixed [Show navigation] button in the left gutter brings it
+// back. Focus moves to the control that replaces the one pressed. Only
+// classes and attributes change: the page below is never remounted.
 import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
+import { clsx } from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+} from "@/components/icons/Icons";
 import { PRODUCT_NAME } from "@/lib/copy";
+import { focusFor } from "@/lib/focus";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
 import styles from "./CmsShell.module.scss";
@@ -29,11 +53,65 @@ export interface CmsShellProps {
   readonly children: ReactNode;
 }
 
+/** Where the column layout starts: `bp-max` (tokens). */
+const SIDEBAR_QUERY = "(min-width: 1280px)";
+/** localStorage key and value for a hidden desktop nav. */
+export const NAV_STORAGE_KEY = "cms-nav";
+const HIDDEN = "hidden";
+
+function subscribeSidebar(onChange: () => void) {
+  const query = window.matchMedia(SIDEBAR_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+const hasSidebar = () => window.matchMedia(SIDEBAR_QUERY).matches;
+
+function storedHidden(): boolean {
+  try {
+    return window.localStorage.getItem(NAV_STORAGE_KEY) === HIDDEN;
+  } catch {
+    return false;
+  }
+}
+
+function storeHidden(hidden: boolean) {
+  try {
+    if (hidden) window.localStorage.setItem(NAV_STORAGE_KEY, HIDDEN);
+    else window.localStorage.removeItem(NAV_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: the choice lasts for this page only.
+  }
+}
+
 export function CmsShell({ current, exact = true, children }: CmsShellProps) {
   const { signOut } = useSession();
   const guard = useLeaveGuard();
   const [failed, setFailed] = useState(0);
   const busy = useRef(false);
+  const sidebar = useSyncExternalStore(
+    subscribeSidebar,
+    hasSidebar,
+    () => false,
+  );
+  const [hidden, setHidden] = useState(storedHidden);
+  const navHidden = sidebar && hidden;
+  // The toggle that should take focus after the next render, if any.
+  const focusToggle = useRef<"open" | "close" | null>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const target = focusToggle.current;
+    focusToggle.current = null;
+    if (target === "open") focusFor(openRef.current);
+    if (target === "close") focusFor(closeRef.current);
+  }, [hidden]);
+
+  function setNavHidden(next: boolean) {
+    focusToggle.current = next ? "open" : "close";
+    storeHidden(next);
+    setHidden(next);
+  }
 
   async function signOutNow(): Promise<boolean> {
     if (busy.current) return false;
@@ -49,9 +127,20 @@ export function CmsShell({ current, exact = true, children }: CmsShellProps) {
   }
 
   return (
-    <div className={styles.shell}>
-      <nav aria-label="CMS" className={styles.nav}>
-        <p className={styles.product}>{PRODUCT_NAME}</p>
+    <div className={clsx(styles.shell, navHidden && styles.navHidden)}>
+      <nav aria-label="CMS" className={styles.nav} inert={navHidden}>
+        <div className={styles.navHead}>
+          <p className={styles.product}>{PRODUCT_NAME}</p>
+          <button
+            ref={closeRef}
+            type="button"
+            className={styles.toggle}
+            aria-label="Hide navigation"
+            onClick={() => setNavHidden(true)}
+          >
+            <PanelLeftCloseIcon />
+          </button>
+        </div>
         <ul className={styles.items}>
           <li>
             <Link
@@ -76,13 +165,26 @@ export function CmsShell({ current, exact = true, children }: CmsShellProps) {
           </li>
         </ul>
       </nav>
+      {navHidden && (
+        <button
+          ref={openRef}
+          type="button"
+          className={clsx(styles.toggle, styles.reopen)}
+          aria-label="Show navigation"
+          onClick={() => setNavHidden(false)}
+        >
+          <PanelLeftOpenIcon />
+        </button>
+      )}
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
-        {failed > 0 && (
-          <p key={failed} role="alert" className={styles.alert}>
-            Could not sign out. Try again.
-          </p>
-        )}
-        {children}
+        <div className={styles.content}>
+          {failed > 0 && (
+            <p key={failed} role="alert" className={styles.alert}>
+              Could not sign out. Try again.
+            </p>
+          )}
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -109,7 +211,8 @@ export function PageHeading({ children, id }: PageHeadingProps) {
   useEffect(() => {
     const navigated = headingPath !== null && headingPath !== pathname;
     headingPath = pathname;
-    if (consumeSignInFocus() || navigated) ref.current?.focus();
+    // For assistive tech on every input; the ring only for keyboard use.
+    if (consumeSignInFocus() || navigated) focusFor(ref.current);
   }, [consumeSignInFocus, pathname]);
   return (
     <h1 ref={ref} id={id} tabIndex={-1} className={styles.heading}>

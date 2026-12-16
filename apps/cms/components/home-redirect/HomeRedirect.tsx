@@ -4,7 +4,7 @@
 // it, story 8.1). The delayed session-loading status shows while it runs.
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { SessionLoading } from "@/components/session-loading/SessionLoading";
+import { SessionLoading } from "@/components/delayed-loading/DelayedLoading";
 
 export const LANDING_PAGE = "/projects/";
 

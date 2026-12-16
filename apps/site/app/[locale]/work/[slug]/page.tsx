@@ -98,7 +98,7 @@ export default async function Page({
         summary={page.summary}
         role={page.role}
         keyOutcomes={page.keyOutcomes}
-        labels={labels.project}
+        labels={{ ...labels.project, newTab: labels.newTab }}
         levelNav={{
           label: labels.levelNav.label,
           levelKey: labels.levelNav.levelKey,

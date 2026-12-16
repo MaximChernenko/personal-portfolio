@@ -29,6 +29,7 @@ import {
 } from "react";
 import { Checkbox } from "@/components/checkbox/Checkbox";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
+import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
 import { ArrowLeftIcon } from "@/components/icons/Icons";
 import {
   formatYearMonth,
@@ -53,6 +54,7 @@ import {
   type TitleKey,
 } from "@/lib/project-form";
 import { editorPath, UNTITLED } from "@/lib/projects";
+import { focusFor } from "@/lib/focus";
 import {
   confirmedFrom,
   httpEditorApi,
@@ -144,7 +146,7 @@ const NOT_TRANSLATED = "Not translated";
 const RICH_TEXT_HINT =
   "Format with the toolbar or keyboard shortcuts. Tab moves out of the field.";
 const TECHNOLOGIES_HINT =
-  "Press Enter to add. Drag a technology, or use its menu, to reorder.";
+  "Press Enter to add. Add several at once separated by commas: React, TypeScript. Drag a technology, or use its menu, to reorder.";
 const PERIOD_HINT =
   "Month and year. Choose Ongoing if the project has not ended.";
 /** Draft copy: the end date while Ongoing is on. */
@@ -290,8 +292,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     const target = pendingFocus.current;
     pendingFocus.current = null;
     if (target === null) return;
+    // A field gets native focus; a message or Save shows its ring only for
+    // keyboard use (lib/focus.ts).
     if (typeof target === "string") focusField(target);
-    else target.current?.focus();
+    else focusFor(target.current);
   });
 
   const update = useCallback(
@@ -466,7 +470,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               return;
             }
           }
-          message.current?.focus({ preventScroll: true });
+          focusFor(message.current, { preventScroll: true });
           message.current?.scrollIntoView({ block: "center" });
         };
 
@@ -474,6 +478,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     <EditorActions
       placement={wide ? "top" : "bottom"}
       dirty={dirty}
+      // An unknown outcome may need a Save to reconcile, even when clean.
+      canSave={dirty || unknown !== null}
       saving={saving}
       status={status}
       onSave={() => void save("save")}
@@ -503,11 +509,16 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     </header>
   );
 
+  // Loading: only the delayed indicator (DESIGN.md "Loading"); the heading
+  // arrives with the content, so no placeholder heading flashes first.
+  if (load.kind === "loading") {
+    return <PageLoading label={EDITOR_COPY.loading} />;
+  }
+
   if (load.kind !== "ready") {
     return (
       <div className={styles.editor}>
         {header}
-        {load.kind === "loading" && <p role="status">{EDITOR_COPY.loading}</p>}
         {load.kind === "failed" && (
           <div className={styles.inline}>
             <p role="alert" className={styles.alertText}>
