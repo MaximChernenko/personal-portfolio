@@ -389,9 +389,7 @@ test("a Save whose response was lost is reconciled on Try again, without a false
   expect((await put).headers()["if-match"]).toBe(etag);
   await expect(status(page)).toHaveText(SAVED);
   await expect(pageAlert(page)).toHaveCount(0);
-  await expect(page.getByText(/Not saved: this project changed/)).toHaveCount(
-    0,
-  );
+  await expect(page.getByText(/were not saved\.$/)).toHaveCount(0);
 
   // The adopted ETag is current: the next Save is accepted.
   await typeRichText(page, field(page, "Role EN"), "Then edited");
@@ -416,8 +414,9 @@ test("a stale Save shows the conflict, keeps the edits and never retries", async
   const writes = recordWrites(page);
   await typeRichText(page, field(page, "Summary EN"), "Mine");
   await saveButton(page).click();
+  // The conflict banner (story 8.5; editor-conflict.spec.ts drives it).
   const alert = page.getByText(
-    /^Not saved: this project changed since you opened it\. It was saved elsewhere at \d\d:\d\d\. Your edits are still here\.$/,
+    /^This item was saved elsewhere at \d\d:\d\d\. Your edits are still here and were not saved\.$/,
   );
   await expect(alert).toBeVisible();
   await expect(alert.locator("..")).toBeFocused();

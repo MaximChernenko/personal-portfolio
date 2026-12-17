@@ -156,7 +156,8 @@ export interface StoredProject extends ProjectContent {
 /**
  * The editor server's CSRF-free test routes (`/__test/api/projects`, story
  * 5.2): the production handlers as `public`, for seeding a Project, reading
- * what is stored and saving from "elsewhere". Never the browser's session.
+ * what is stored and saving, publishing or discarding from "elsewhere".
+ * Never the browser's session.
  */
 const TEST_PROJECTS = `${CMS_EDITOR_URL}/__test/api/projects`;
 
@@ -201,6 +202,34 @@ export async function saveElsewhere(
       headers: { "if-match": etag },
     }),
     "saving elsewhere",
+  );
+}
+
+/** Publishes a Project from outside the browser (story 9.5's handler). */
+export async function publishElsewhere(
+  request: APIRequestContext,
+  id: string,
+  etag: string,
+): Promise<StoredProject> {
+  return stored(
+    await request.post(`${TEST_PROJECTS}/${id}/publish`, {
+      headers: { "if-match": etag },
+    }),
+    "publishing elsewhere",
+  );
+}
+
+/** Discards a Project's Pending Changes from outside the browser (story 5.7). */
+export async function discardElsewhere(
+  request: APIRequestContext,
+  id: string,
+  etag: string,
+): Promise<StoredProject> {
+  return stored(
+    await request.post(`${TEST_PROJECTS}/${id}/discard`, {
+      headers: { "if-match": etag },
+    }),
+    "discarding elsewhere",
   );
 }
 

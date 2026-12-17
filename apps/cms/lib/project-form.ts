@@ -181,6 +181,152 @@ export function formsEqual(a: ProjectForm, b: ProjectForm): boolean {
   );
 }
 
+// ------------------------------------------------------- copy my changes
+
+/** Draft copy: each unit's label in [Copy my changes] (the inputs' names). */
+const COPY_LABELS: Readonly<Record<LocalizedField, string>> = {
+  title: "Title",
+  summary: "Summary",
+  role: "Role",
+  keyOutcomes: "Key outcomes",
+};
+const LOCALE_TOKENS: Readonly<Record<Locale, string>> = { en: "EN", uk: "УКР" };
+/** Draft copy: an empty value in [Copy my changes]. */
+export const COPY_EMPTY = "(empty)";
+
+const MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  timeZone: "UTC",
+});
+/** "March 2021". */
+const monthInWords = ({ year, month }: YearMonth) =>
+  `${MONTH.format(new Date(Date.UTC(2000, month - 1, 1)))} ${year}`;
+
+/** The plain text of inline content; a link's address follows its text. */
+function inlineText(content: unknown): string {
+  if (!Array.isArray(content)) return "";
+  let out = "";
+  let href: string | null = null;
+  for (const node of content as readonly {
+    text?: unknown;
+    marks?: readonly { type?: unknown; attrs?: { href?: unknown } }[];
+  }[]) {
+    const link = node.marks?.find((mark) => mark.type === "link");
+    const next = typeof link?.attrs?.href === "string" ? link.attrs.href : null;
+    if (href !== null && next !== href) out += ` (${href})`;
+    href = next;
+    if (typeof node.text === "string") out += node.text;
+  }
+  if (href !== null) out += ` (${href})`;
+  return out;
+}
+
+/** A rich-text block as plain lines: lists as "- " and "1. ", code as is. */
+function blockLines(block: unknown, indent = ""): string[] {
+  const node = block as { type?: unknown; content?: unknown };
+  const children = Array.isArray(node.content)
+    ? (node.content as unknown[])
+    : [];
+  switch (node.type) {
+    case "bulletList":
+    case "orderedList":
+      return children.flatMap((item, index) => {
+        const marker = node.type === "bulletList" ? "- " : `${index + 1}. `;
+        const parts = (item as { content?: unknown }).content;
+        const [first, ...rest] = Array.isArray(parts) ? parts : [];
+        const nested = `${indent}${" ".repeat(marker.length)}`;
+        return [
+          `${indent}${marker}${inlineText((first as { content?: unknown })?.content)}`,
+          ...rest.flatMap((part) =>
+            (part as { type?: unknown }).type === "paragraph"
+              ? [
+                  `${nested}${inlineText((part as { content?: unknown }).content)}`,
+                ]
+              : blockLines(part, nested),
+          ),
+        ];
+      });
+    case "codeBlock":
+      return inlineText(children)
+        .split("\n")
+        .map((line) => `${indent}${line}`);
+    default:
+      return [`${indent}${inlineText(children)}`];
+  }
+}
+
+/** A rich-text value as plain text, one block per line. */
+export function richTextPlain(doc: RichText): string {
+  const blocks = (doc as { content?: unknown }).content;
+  return (Array.isArray(blocks) ? blocks : [])
+    .flatMap((block) => blockLines(block))
+    .join("\n");
+}
+
+function periodInWords(form: ProjectForm): string {
+  const { periodStart: start, periodEnd: end, periodOngoing: ongoing } = form;
+  if (start === null && end === null && !ongoing) return COPY_EMPTY;
+  const from = start === null ? "No start date" : monthInWords(start);
+  if (ongoing) return `${from} – Ongoing`;
+  return end === null ? from : `${from} – ${monthInWords(end)}`;
+}
+
+const LABEL_NAMES: Readonly<Record<ProjectForm["evidenceLabel"], string>> = {
+  "": "Not chosen yet",
+  commercial: "Commercial",
+  personal: "Personal",
+};
+
+/** One entry: on the label's line, or below it when it has several lines. */
+const entry = (label: string, value: string) =>
+  value.includes("\n") ? `${label}:\n${value}` : `${label}: ${value}`;
+
+/**
+ * [Copy my changes] (story 8.5, UX-H9): every unit of `form` that differs
+ * from `base` (the loaded version), as plain text labelled by its input's
+ * name, in form order, separated by blank lines. Empty when nothing differs.
+ */
+export function changedFieldsText(
+  form: ProjectForm,
+  base: ProjectForm,
+): string {
+  const entries: string[] = [];
+  for (const field of LOCALIZED_FIELDS) {
+    for (const locale of LOCALES) {
+      const key = localizedKey(field, locale);
+      if (valueEqual(key, form[key], base[key])) continue;
+      const label = `${COPY_LABELS[field]} ${LOCALE_TOKENS[locale]}`;
+      const value = form[key];
+      const text = localizedIsBlank(form, key)
+        ? COPY_EMPTY
+        : typeof value === "string"
+          ? value
+          : richTextPlain(value);
+      entries.push(entry(label, text));
+    }
+  }
+  if (!valueEqual("technologies", form.technologies, base.technologies)) {
+    const names = form.technologies.map((chip) => chip.name);
+    entries.push(
+      entry("Technologies", names.length === 0 ? COPY_EMPTY : names.join(", ")),
+    );
+  }
+  const periodChanged =
+    form.periodOngoing && base.periodOngoing
+      ? !valueEqual("periodStart", form.periodStart, base.periodStart)
+      : PERIOD_KEYS.some((key) => !valueEqual(key, form[key], base[key]));
+  if (periodChanged) entries.push(entry("Period", periodInWords(form)));
+  if (form.evidenceLabel !== base.evidenceLabel) {
+    entries.push(entry("Evidence label", LABEL_NAMES[form.evidenceLabel]));
+  }
+  if (form.ndaSensitive !== base.ndaSensitive) {
+    entries.push(
+      entry("NDA-sensitive content", form.ndaSensitive ? "Yes" : "No"),
+    );
+  }
+  return entries.join("\n\n");
+}
+
 /**
  * The form after a confirmed Save of `sent`: an input still holding what was
  * sent shows the stored value (the same content, as the form shows it); an

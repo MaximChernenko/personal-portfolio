@@ -2,7 +2,7 @@
 // (playwright.config.ts `cms-editor-serial`), one at a time:
 //
 // - session expiry with sessions of their own: backup codes, which the API
-//   verifies one at a time (sign-out.spec.ts). Budget: 5 of the editor
+//   verifies one at a time (sign-out.spec.ts). Budget: 6 of the editor
 //   server's 10 backup codes here, 1 in editor.setup.ts (at most 7);
 // - the create reconciliation, which compares the server's whole Project
 //   list, so no other test may create a Project meanwhile;
@@ -10,7 +10,7 @@
 //   code in the server's first 30 s, the enrolment claimed the next) and
 //   the document title over a whole session (a backup code).
 import { CSRF_HEADER } from "@portfolio/contracts";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   clientAddress,
@@ -157,7 +157,7 @@ test.describe("session expiry", () => {
     await watch.expectClean();
   });
 
-  test("a change saved elsewhere meanwhile shows the conflict instead, edits kept", async ({
+  test("a change saved elsewhere meanwhile shows the conflict instead, edits kept; an expiry during Keep keeps the conflict", async ({
     page,
   }, testInfo) => {
     const seeded = await editWithOwnSession(
@@ -169,14 +169,19 @@ test.describe("session expiry", () => {
     await saveButton(page).click();
     await expect(pageAlert(page).filter({ hasText: EXPIRED })).toBeFocused();
 
-    await saveElsewhere(page.request, seeded.id, seeded.etag, {
-      body: { title: { en: "Synthetic changed elsewhere" } },
-      governance: {},
-    });
+    const elsewhere = await saveElsewhere(
+      page.request,
+      seeded.id,
+      seeded.etag,
+      {
+        body: { title: { en: "Synthetic changed elsewhere" } },
+        governance: {},
+      },
+    );
     await signInFromBanner(page);
     await saveButton(page).click();
     await expect(
-      page.getByText(/^Not saved: this project changed since you opened it\./),
+      page.getByText(/^This item was saved elsewhere at \d\d:\d\d\. /),
     ).toBeVisible();
     await expectBlocks(field(page, "Summary EN"), [
       "Kept through expiry",
@@ -186,6 +191,65 @@ test.describe("session expiry", () => {
     await expect(status(page)).toHaveText("Unsaved changes");
     expect((await readProject(page.request, seeded.id)).body.title).toEqual({
       en: "Synthetic changed elsewhere",
+    });
+
+    // Story 8.5: the session ends again and Keep is confirmed. The session
+    // banner shows; the conflict, its Keep and its 412 ETag stay; nothing
+    // retries. (Folded into this test: one more backup code, not two.)
+    const conflict = pageAlert(page).filter({ hasText: /were not saved\./ });
+    const keep = conflict.getByRole("button", { name: "Keep my version" });
+    const confirmKeep = () =>
+      page
+        .getByRole("dialog", { name: "Keep your version?" })
+        .getByRole("button", { name: "Keep my version" })
+        .click();
+    const puts: Request[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PUT") puts.push(request);
+    });
+    await endSession(page);
+    await keep.click();
+    await confirmKeep();
+    await expect(pageAlert(page).filter({ hasText: EXPIRED })).toBeFocused();
+    await expect(keep).toBeVisible();
+    await expect(field(page, "Title EN")).toHaveValue(
+      "Synthetic expiry conflict",
+    );
+    await expectBlocks(field(page, "Summary EN"), [
+      "Kept through expiry",
+      "",
+      "Two",
+    ]);
+    await expect(status(page)).toHaveText("Unsaved changes");
+    expect(puts).toHaveLength(1);
+
+    await signInFromBanner(page);
+    await keep.click();
+    await confirmKeep();
+    await expect(status(page)).toHaveText(SAVED);
+    expect(puts.map((put) => put.headers()["if-match"])).toEqual([
+      elsewhere.etag,
+      elsewhere.etag,
+    ]);
+    const stored = await readProject(page.request, seeded.id);
+    expect({ body: stored.body, governance: stored.governance }).toEqual({
+      body: {
+        title: { en: "Synthetic expiry conflict" },
+        summary: {
+          en: {
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [{ type: "text", text: "Kept through expiry" }],
+              },
+              { type: "paragraph" },
+              { type: "paragraph", content: [{ type: "text", text: "Two" }] },
+            ],
+          },
+        },
+      },
+      governance: {},
     });
   });
 });

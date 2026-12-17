@@ -6,7 +6,9 @@ import {
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  changedFieldsText,
   contentEqual,
+  COPY_EMPTY,
   EMPTY_CONTENT,
   EMPTY_DOC,
   fieldOfPath,
@@ -18,6 +20,7 @@ import {
   PERIOD_END_MESSAGE,
   PERIOD_START_MESSAGE,
   richTextIsBlank,
+  richTextPlain,
   serverIssues,
   technologyChip,
   toForm,
@@ -599,5 +602,176 @@ describe("dirty comparison", () => {
     expect(contentEqual({ a: 1, b: undefined }, { a: 1 })).toBe(true);
     expect(contentEqual({ a: [1, 2] }, { a: [2, 1] })).toBe(false);
     expect(contentEqual({ a: null }, { a: {} })).toBe(false);
+  });
+});
+
+describe("changedFieldsText ([Copy my changes])", () => {
+  const base = toForm({
+    body: {
+      title: { en: "Loaded", uk: "Завантажено" },
+      summary: { en: doc("Same") },
+      technologies: ["React"],
+      period: {
+        start: { year: 2024, month: 3 },
+        end: { year: 2024, month: 12 },
+      },
+    },
+    governance: { evidenceLabel: "personal" },
+  });
+
+  it("is empty when nothing differs", () => {
+    expect(changedFieldsText(base, base)).toBe("");
+  });
+
+  it("labels every changed unit by its input's name, in form order", () => {
+    const form: ProjectForm = {
+      ...base,
+      "title-uk": "Моє",
+      "title-en": "Mine",
+      "role-en": doc("One", "", "Two"),
+      technologies: chips("React", "TypeScript"),
+      periodOngoing: true,
+      evidenceLabel: "commercial",
+      ndaSensitive: true,
+    };
+    expect(changedFieldsText(form, base)).toBe(
+      [
+        "Title EN: Mine",
+        "Title УКР: Моє",
+        "Role EN:\nOne\n\nTwo",
+        "Technologies: React, TypeScript",
+        "Period: March 2024 – Ongoing",
+        "Evidence label: Commercial",
+        "NDA-sensitive content: Yes",
+      ].join("\n\n"),
+    );
+  });
+
+  it("shows emptied values, an end date and the unset label in words", () => {
+    const form: ProjectForm = {
+      ...base,
+      "title-en": "  ",
+      "summary-en": doc(),
+      technologies: [],
+      periodEnd: { year: 2025, month: 6 },
+      evidenceLabel: "",
+    };
+    expect(changedFieldsText(form, base)).toBe(
+      [
+        `Title EN: ${COPY_EMPTY}`,
+        `Summary EN: ${COPY_EMPTY}`,
+        `Technologies: ${COPY_EMPTY}`,
+        "Period: March 2024 – June 2025",
+        "Evidence label: Not chosen yet",
+      ].join("\n\n"),
+    );
+  });
+
+  it("ignores an end kept but not sent while both are Ongoing", () => {
+    const ongoing = { ...base, periodOngoing: true };
+    expect(
+      changedFieldsText(
+        { ...ongoing, periodEnd: { year: 2025, month: 1 } },
+        ongoing,
+      ),
+    ).toBe("");
+  });
+});
+
+describe("richTextPlain", () => {
+  it("puts blocks on lines, lists as - and 1., code as is, links with their address", () => {
+    const value = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "Head" }],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "text",
+              text: "the docs",
+              marks: [{ type: "link", attrs: { href: "https://example.org" } }],
+            },
+            { type: "text", text: " now", marks: [{ type: "bold" }] },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "A" }] },
+                {
+                  type: "orderedList",
+                  content: [
+                    {
+                      type: "listItem",
+                      content: [
+                        {
+                          type: "paragraph",
+                          content: [{ type: "text", text: "A1" }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "B" }] },
+              ],
+            },
+          ],
+        },
+        {
+          type: "orderedList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "First" }],
+                },
+              ],
+            },
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "Second" }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: "codeBlock",
+          content: [{ type: "text", text: "const a = 1;\n  return a;" }],
+        },
+      ],
+    } as unknown as RichText;
+    expect(richTextPlain(value)).toBe(
+      [
+        "Head",
+        "See the docs (https://example.org) now",
+        "- A",
+        "  1. A1",
+        "- B",
+        "1. First",
+        "2. Second",
+        "const a = 1;",
+        "  return a;",
+      ].join("\n"),
+    );
   });
 });

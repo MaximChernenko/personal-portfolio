@@ -186,7 +186,7 @@ describe("apiRequest for the editor (story 8.3)", () => {
     }
   });
 
-  it("reports a 412 with its reason and time", async () => {
+  it("reports a 412 with its reason, time and current ETag", async () => {
     const stale = {
       title: "Precondition Failed",
       status: 412,
@@ -196,16 +196,26 @@ describe("apiRequest for the editor (story 8.3)", () => {
       savedFrom: null,
     };
     expect(
-      await apiRequest(item, fakeFetch(412, JSON.stringify(stale)).impl),
+      await apiRequest(
+        item,
+        fakeFetch(412, JSON.stringify(stale), { etag: '"e.9"' }).impl,
+      ),
     ).toEqual({
       kind: "stale",
       reason: "published",
       savedAt: "2026-12-15T10:00:00.000Z",
+      etag: '"e.9"',
     });
+    // Without a time or an ETag: both are null (Keep is then not offered).
     const noTime = { ...stale, savedAt: undefined };
     expect(
       await apiRequest(item, fakeFetch(412, JSON.stringify(noTime)).impl),
-    ).toEqual({ kind: "stale", reason: "published", savedAt: null });
+    ).toEqual({
+      kind: "stale",
+      reason: "published",
+      savedAt: null,
+      etag: null,
+    });
   });
 
   it("reports a 404 problem as not found", async () => {

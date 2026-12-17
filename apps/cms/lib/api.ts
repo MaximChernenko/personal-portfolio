@@ -48,12 +48,15 @@ export type ApiResult<T> =
   | { readonly kind: "invalid"; readonly errors: readonly FieldError[] }
   /**
    * 412 `precondition_failed`: the item changed since the If-Match version;
-   * nothing was saved. `savedAt` is when, if the problem said so.
+   * nothing was saved. `savedAt` is when, if the problem said so; `etag` is
+   * the current version's `ETag` the 412 carried (story 8.5: the If-Match of
+   * a confirmed [Keep my version]), or `null` when it carried none.
    */
   | {
       readonly kind: "stale";
       readonly reason: PreconditionReason;
       readonly savedAt: string | null;
+      readonly etag: string | null;
     }
   /**
    * Any other valid problem document for its status (403, 409, 428, 503
@@ -170,6 +173,7 @@ export async function resultOf<T>(
         // `problemDocumentSchema` requires the reason on this code.
         reason: problem.reason as PreconditionReason,
         savedAt: stale.success ? stale.data.savedAt : null,
+        etag: response.headers.get("etag"),
       };
     }
     case "internal_error":

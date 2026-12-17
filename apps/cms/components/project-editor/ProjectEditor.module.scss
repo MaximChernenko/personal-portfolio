@@ -53,6 +53,15 @@
   padding: var(--space-3) var(--space-4);
 }
 
+// [Discard changes] and its one-line consequence, on a row of their own.
+.stateAction {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
 // ------------------------------------------------------------------ fields
 
 .form {
@@ -422,6 +431,12 @@
 
 .dialogTitle {
   @include cms.role(heading-item);
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .dialogActions {
