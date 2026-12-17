@@ -275,3 +275,7 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-cms-editor-preview/tickets/story-cms-shell-on-the-api-origin-sign-in-sign-out-and-the-project-plan.md`
   summary: Suspected flaky test, `apps/api/src/cli/owner-admin.integration.test.ts`: "credential commands revoke every session first and last > backup-codes rotate: the old codes stop working, the new ones work; no session remains".
   evidence: `main` run 49397387478 (merge 00293f8), Integration (PostgreSQL 18), first attempt: `ownerSession` threw "sign-in failed: 401" (owner-fixture.ts:183, from the test at line 374). One approved re-run passed, and PostgreSQL 17 and the PR #53 run passed. The test is unchanged since 0e8e8d2, and PR #53 changed nothing under `apps/api`. Root cause not investigated; the logs do not establish one.
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-cms-editor-preview/tickets/story-conflict-handling-pending-changes-and-discard-in-the-editor-plan.md`
+  summary: Before Story 8.8, refine the CMS background (Owner, 2026-12-17). Add a subtle static technical grid on the CMS ground and a restrained radial glow behind the authentication cards. Keep solid surfaces for forms, editors, the sidebar and dialogs. CSS only, with no animation, JavaScript or new assets. Light-theme support comes in Story 17.1 and final refinement in Story 17.2.
+  evidence: Requested at the Story 8.5 approval as the next session's first item; explicitly not implemented in 8.5.
