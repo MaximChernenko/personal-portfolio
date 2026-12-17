@@ -59,6 +59,9 @@ function scripted(answers: {
       calls.push({ op: "save", id, ifMatch, payload });
       return next(answers.save, "save");
     },
+    discard: async () => {
+      throw new Error("unexpected discard");
+    },
   };
   return { api, calls };
 }
@@ -136,8 +139,8 @@ describe("runSave: Save of an existing Project", () => {
     const cases: [ApiResult<ProjectItem>, object][] = [
       [{ kind: "unauthenticated" }, { kind: "expired", unknown: null }],
       [
-        { kind: "stale", reason: "published", savedAt: null },
-        { kind: "stale", reason: "published", unknown: null },
+        { kind: "stale", reason: "published", savedAt: null, etag: '"e.9"' },
+        { kind: "stale", reason: "published", etag: '"e.9"', unknown: null },
       ],
       [
         {
@@ -176,7 +179,14 @@ describe("runSave: Save of an existing Project", () => {
 
     // The retry: 412 saved_elsewhere, and the stored content is our payload.
     const retry = scripted({
-      save: [{ kind: "stale", reason: "saved_elsewhere", savedAt: null }],
+      save: [
+        {
+          kind: "stale",
+          reason: "saved_elsewhere",
+          savedAt: null,
+          etag: '"e.3"',
+        },
+      ],
       read: [ok(item("7", EDITED), '"e.2"')],
     });
     const outcome = await runSave(
@@ -226,11 +236,20 @@ describe("runSave: Save of an existing Project", () => {
       read: ApiResult<ProjectItem>[];
     }[] = [
       {
-        save: [{ kind: "stale", reason: "saved_elsewhere", savedAt: null }],
+        save: [
+          {
+            kind: "stale",
+            reason: "saved_elsewhere",
+            savedAt: null,
+            etag: '"e.3"',
+          },
+        ],
         read: [ok(other, '"e.2"')],
       },
       {
-        save: [{ kind: "stale", reason: "published", savedAt: null }],
+        save: [
+          { kind: "stale", reason: "published", savedAt: null, etag: null },
+        ],
         read: [],
       },
     ];
@@ -251,7 +270,14 @@ describe("runSave: Save of an existing Project", () => {
       sent: [{ payload: EDITED, form: formOf("B") }],
     };
     const { api } = scripted({
-      save: [{ kind: "stale", reason: "saved_elsewhere", savedAt: null }],
+      save: [
+        {
+          kind: "stale",
+          reason: "saved_elsewhere",
+          savedAt: null,
+          etag: '"e.3"',
+        },
+      ],
       read: [UNAVAILABLE],
     });
     expect(await runSave(input({ unknown }), api)).toEqual({

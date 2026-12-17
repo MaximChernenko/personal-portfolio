@@ -12,7 +12,10 @@
 //
 // SessionLoading: the whole CMS (the session check), centred in the
 // viewport. PageLoading: one page's data inside the CMS shell, centred in
-// the main content area.
+// the main content area. PageLoadError (story 8.5): that page's load
+// failed; the same centred area, the alert above [Try again]. Only for
+// page-level loading failures, never for validation, Save, conflict or
+// session-expiry messages.
 import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
 import { clsx } from "clsx";
 import { useEffect, useState } from "react";
@@ -51,6 +54,37 @@ export function SessionLoading() {
 export interface PageLoadingProps {
   /** The status text, e.g. "Loading project…". */
   readonly label: string;
+}
+
+export interface PageLoadErrorProps {
+  /** The failure, announced as an alert, e.g. "Could not load projects.". */
+  readonly message: string;
+  /** A new key announces a repeated failure again. */
+  readonly attempt?: number;
+  onRetry(): void;
+}
+
+/**
+ * A page's load failure inside the shell, centred where its content would
+ * be (below the page heading the page keeps): the alert, then [Try again].
+ */
+export function PageLoadError({
+  message,
+  attempt,
+  onRetry,
+}: PageLoadErrorProps) {
+  return (
+    <div className={styles.area}>
+      <div className={styles.error}>
+        <p key={attempt} role="alert" className={styles.errorText}>
+          {message}
+        </p>
+        <button type="button" className={styles.retry} onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** One page's content while its request is pending, inside the shell. */

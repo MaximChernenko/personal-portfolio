@@ -5,6 +5,8 @@
 // the public site's own partial and not exported, so the two mixins the CMS
 // needs are restated here.
 
+@use "@portfolio/public-ui/breakpoints.scss";
+
 // A typography role's five tokens; $size defaults to the role's size token.
 @mixin role($role, $size: var(--type-#{$role}-font-size)) {
   font-family: var(--type-#{$role}-font-family);
@@ -27,6 +29,24 @@
   color: var(--color-ink);
   text-transform: uppercase;
   overflow-wrap: anywhere;
+}
+
+// A list page's header (DESIGN.md "Interaction and layout conventions",
+// story 8.5): the H1 and the page's primary creation action. Narrow, they
+// stack, left-aligned, with the page's own gap; from bp-medium they share
+// one row, the action at the content's right edge, both vertically centred.
+@mixin list-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
 }
 
 // ---------------------------------------------------- interaction states

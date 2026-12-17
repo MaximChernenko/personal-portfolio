@@ -1,14 +1,10 @@
 "use client";
 
-// The leave warning (story 8.3; EXPERIENCE.md Dialogs, DESIGN.md Dialog): a
-// native modal `<dialog>`, so the page behind it is inert and focus stays
-// inside. Focus starts on [Stay on page]; Escape stays; closing returns
-// focus to where it was. After a pointer or touch press neither shows the
-// keyboard ring (lib/focus.ts); keyboard use always does. Copy: the action buttons are EXPERIENCE.md's; the
-// title and consequence are Draft copy.
-import { useEffect, useId, useRef } from "react";
-import { focusFor, quietIfPointer } from "@/lib/focus";
-import styles from "./ProjectEditor.module.scss";
+// The leave warning (story 8.3; EXPERIENCE.md Dialogs, DESIGN.md Dialog):
+// a ConfirmDialog. Focus starts on [Stay on page]; Escape stays; closing
+// returns focus to where it was. Copy: the action buttons are
+// EXPERIENCE.md's; the title and consequence are Draft copy.
+import { ConfirmDialog } from "./ConfirmDialog";
 
 export const LEAVE_COPY = {
   title: "Leave without saving?",
@@ -17,6 +13,8 @@ export const LEAVE_COPY = {
   leave: "Leave and lose changes",
 } as const;
 
+const BODY = [LEAVE_COPY.consequence];
+
 export interface LeaveDialogProps {
   readonly open: boolean;
   onStay(): void;
@@ -24,55 +22,15 @@ export interface LeaveDialogProps {
 }
 
 export function LeaveDialog({ open, onStay, onLeave }: LeaveDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const stayRef = useRef<HTMLButtonElement>(null);
-  // Where focus returns on close (the browser restores it).
-  const opener = useRef<Element | null>(null);
-  const titleId = useId();
-  const bodyId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog === null) return;
-    if (open && !dialog.open) {
-      opener.current = document.activeElement;
-      dialog.showModal();
-      focusFor(stayRef.current);
-    } else if (!open && dialog.open) {
-      quietIfPointer(opener.current);
-      dialog.close();
-    }
-  }, [open]);
-
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      aria-describedby={bodyId}
-      className={styles.dialog}
-      onCancel={(event) => {
-        // Escape: stay. The dialog closes through `open`.
-        event.preventDefault();
-        onStay();
-      }}
-    >
-      <h2 id={titleId} className={styles.dialogTitle}>
-        {LEAVE_COPY.title}
-      </h2>
-      <p id={bodyId}>{LEAVE_COPY.consequence}</p>
-      <div className={styles.dialogActions}>
-        <button
-          ref={stayRef}
-          type="button"
-          className={styles.secondary}
-          onClick={onStay}
-        >
-          {LEAVE_COPY.stay}
-        </button>
-        <button type="button" className={styles.destructive} onClick={onLeave}>
-          {LEAVE_COPY.leave}
-        </button>
-      </div>
-    </dialog>
+    <ConfirmDialog
+      open={open}
+      title={LEAVE_COPY.title}
+      body={BODY}
+      cancelLabel={LEAVE_COPY.stay}
+      confirmLabel={LEAVE_COPY.leave}
+      onCancel={onStay}
+      onConfirm={() => void onLeave()}
+    />
   );
 }

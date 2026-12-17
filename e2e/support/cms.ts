@@ -104,6 +104,56 @@ export async function signInWithBackupCode(
 export const pageAlert = (page: Page) =>
   page.getByRole("main").getByRole("alert");
 
+/**
+ * A load failure is centred (story 8.5; DESIGN.md "Interaction and layout
+ * conventions"): the alert above [Try again], both horizontally centred,
+ * and the stack centred in `area`, the space its content would fill.
+ * `levels`: how many parents up from the alert that area is (1: the alert's
+ * own parent is the area).
+ */
+export async function expectCentredLoadError(
+  page: Page,
+  levels: 1 | 2,
+): Promise<void> {
+  const alert = pageAlert(page);
+  const retry = page.getByRole("main").getByRole("button", {
+    name: "Try again",
+  });
+  const a = (await alert.boundingBox())!;
+  const r = (await retry.boundingBox())!;
+  const area = await alert.evaluate((element, up) => {
+    let node: Element = element;
+    for (let i = 0; i < up; i++) node = node.parentElement!;
+    const box = node.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, levels);
+  const stack = await alert.evaluate((element, up) => {
+    // The stack: the alert's parent (PageLoadError) or, when the area is
+    // that parent itself, every child of it (the gate's label, alert, button).
+    const holder = element.parentElement!;
+    const children = up === 1 ? [...holder.children] : [holder];
+    const boxes = children.map((child) => child.getBoundingClientRect());
+    const top = Math.min(...boxes.map((b) => b.top));
+    const bottom = Math.max(...boxes.map((b) => b.bottom));
+    return { top, bottom };
+  }, levels);
+  const midX = (b: { x: number; width: number }) => b.x + b.width / 2;
+  expect(r.y, "Try again below the message").toBeGreaterThanOrEqual(
+    a.y + a.height,
+  );
+  expect(Math.abs(midX(a) - midX(area)), "message centred").toBeLessThanOrEqual(
+    1,
+  );
+  expect(
+    Math.abs(midX(r) - midX(area)),
+    "Try again centred",
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((stack.top + stack.bottom) / 2 - (area.y + area.height / 2)),
+    "centred vertically",
+  ).toBeLessThanOrEqual(1);
+}
+
 /** The sign-in gate is showing at the current URL. */
 export async function expectGate(page: Page): Promise<void> {
   await expect(
@@ -156,7 +206,8 @@ export interface StoredProject extends ProjectContent {
 /**
  * The editor server's CSRF-free test routes (`/__test/api/projects`, story
  * 5.2): the production handlers as `public`, for seeding a Project, reading
- * what is stored and saving from "elsewhere". Never the browser's session.
+ * what is stored and saving, publishing or discarding from "elsewhere".
+ * Never the browser's session.
  */
 const TEST_PROJECTS = `${CMS_EDITOR_URL}/__test/api/projects`;
 
@@ -201,6 +252,34 @@ export async function saveElsewhere(
       headers: { "if-match": etag },
     }),
     "saving elsewhere",
+  );
+}
+
+/** Publishes a Project from outside the browser (story 9.5's handler). */
+export async function publishElsewhere(
+  request: APIRequestContext,
+  id: string,
+  etag: string,
+): Promise<StoredProject> {
+  return stored(
+    await request.post(`${TEST_PROJECTS}/${id}/publish`, {
+      headers: { "if-match": etag },
+    }),
+    "publishing elsewhere",
+  );
+}
+
+/** Discards a Project's Pending Changes from outside the browser (story 5.7). */
+export async function discardElsewhere(
+  request: APIRequestContext,
+  id: string,
+  etag: string,
+): Promise<StoredProject> {
+  return stored(
+    await request.post(`${TEST_PROJECTS}/${id}/discard`, {
+      headers: { "if-match": etag },
+    }),
+    "discarding elsewhere",
   );
 }
 

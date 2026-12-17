@@ -79,6 +79,9 @@ New and changed UI in `apps/site`, `packages/public-ui` and `apps/cms` follows D
 - Programmatic focus in the CMS goes through `focusFor` (`lib/focus.ts`): the ring shows for keyboard use only.
 - Chamfered outlines stay continuous in every state (`chamfer-frame`, `chamfer-outline`, `chamfer-cut-lines`).
 - A control with nothing to do is disabled visibly (`button-unavailable`); `aria-disabled` when it must keep focus; recovery actions are never blocked.
+- CMS list pages put their primary creation action in the H1's row, right-aligned and centred from bp-medium, stacked and left-aligned below (`cms.list-header`).
+- A page-level load failure is centred where its loading indicator was, the alert above [Try again] (`PageLoadError`; the auth gate's unreachable state); inline, Save, conflict and session messages keep their places.
+- A nav item is current across its whole section (`navCurrent`): `aria-current="page"` on its own page, `"true"` on nested routes, drawn the same.
 - Links to other websites use `ExternalLink` (new tab, `noopener noreferrer`, hidden "(opens in a new tab)"); internal links, anchors and `mailto:` do not.
 
 ## Git and commits

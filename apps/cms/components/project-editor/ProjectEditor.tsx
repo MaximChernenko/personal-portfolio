@@ -9,6 +9,16 @@
 // ETag of the last confirmed load or Save (lib/save-flow.ts), and every
 // failure keeps every input exactly as entered (D11). No autosave, no
 // automatic retry, nothing in browser storage.
+//
+// Story 8.5: a 412 shows the conflict banner (ConflictBanner.tsx) with
+// [Copy my changes] and the confirmed [Keep my version] / [Load the saved
+// version], or, without unsaved edits, reloads quietly; Pending Changes
+// get [Discard changes] in the state block, confirmed. A result replaces
+// the form only if the form still equals what it was when the request
+// started (Load and Discard: at the confirmation); otherwise the edits stay
+// and the Owner decides again in the banner (plan D2, D4). The If-Match of
+// a plain Save is never replaced by a conflict: Keep alone uses the ETag
+// of the conflict the Owner confirmed (D1).
 import {
   contentItemIdSchema,
   REQUEST_BODY_LIMIT_BYTES,
@@ -16,11 +26,13 @@ import {
   type PreconditionReason,
   type RichText,
 } from "@portfolio/contracts";
+import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,7 +41,10 @@ import {
 } from "react";
 import { Checkbox } from "@/components/checkbox/Checkbox";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
-import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
+import {
+  PageLoadError,
+  PageLoading,
+} from "@/components/delayed-loading/DelayedLoading";
 import { ArrowLeftIcon } from "@/components/icons/Icons";
 import {
   formatYearMonth,
@@ -41,6 +56,21 @@ import { TechnologiesInput } from "@/components/technologies-input/TechnologiesI
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import {
+  checkDiscard,
+  clock,
+  arrival,
+  conflictMessage,
+  describeRead,
+  KEEP_WARNING,
+  keepConsequence,
+  runDiscard,
+  runKeep,
+  reloadFailedMessage,
+  runLoad,
+  type DiscardOutcome,
+} from "@/lib/conflict-flow";
+import {
+  changedFieldsText,
   errorCount,
   formsEqual,
   groupIssues,
@@ -66,6 +96,8 @@ import {
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { CONFLICT_COPY, ConflictBanner } from "./ConflictBanner";
 import { EditorActions, savedStatus, STATUS_UNSAVED } from "./EditorActions";
 import { EditorField } from "./EditorField";
 import { ErrorSummary, focusField } from "./ErrorSummary";
@@ -91,14 +123,20 @@ export const EDITOR_COPY = {
   tryAgain: "Try again",
 } as const;
 
-const TIME = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-/** "HH:MM" in local time. */
-const clock = (iso: string) => TIME.format(new Date(iso));
+/** Discard Pending Changes (EXPERIENCE.md button and title; Draft copy). */
+export const DISCARD_COPY = {
+  discard: "Discard changes",
+  discarding: "Discarding…",
+  consequence:
+    "Returns the project to its published version. The live version does not change.",
+  title: (title: string) => `Discard Pending Changes: ${title}`,
+  body: "Your saved edits are removed and the project returns to its published version. The live version does not change.",
+  dirty: "Your unsaved edits on this page are lost too.",
+  refused: "Could not discard. Nothing changed.",
+  unknown:
+    "Could not confirm whether the Pending Changes were discarded. Your edits are still here.",
+  checkAgain: "Check again",
+} as const;
 
 const kilobytes = (bytes: number) =>
   `${Math.ceil(bytes / 1024).toLocaleString("en-GB")} KB`;
@@ -113,22 +151,6 @@ export function tooLargeMessage(bytes: number | null): string {
       ? `the limit is ${kilobytes(REQUEST_BODY_LIMIT_BYTES)}`
       : `${kilobytes(bytes)}; the limit is ${kilobytes(REQUEST_BODY_LIMIT_BYTES)}`;
   return `Not saved: this project is too large to save at once (${size}). Shorten the longest texts or remove some links or formatting, then Save again. Your changes are still here.`;
-}
-
-/** Draft copy: the 412 alert, by reason. */
-export function staleMessage(
-  reason: PreconditionReason,
-  savedAt: string | null,
-): string {
-  const at = savedAt === null ? "" : ` at ${clock(savedAt)}`;
-  const what: Record<PreconditionReason, string> = {
-    saved_elsewhere: `It was saved elsewhere${at}.`,
-    published: `It was published${at}.`,
-    discarded: `Its pending changes were discarded${at}.`,
-    unpublished: `It was unpublished${at}.`,
-    restored: `It was restored from a backup${at}.`,
-  };
-  return `Not saved: this project changed since you opened it. ${what[reason]} Your edits are still here.`;
 }
 
 const LABEL_OPTIONS = [
@@ -181,11 +203,40 @@ type Alert =
       readonly bytes: number | null;
     }
   | {
-      readonly kind: "stale";
+      /** A Discard known not to have happened: [Try again] sends it again. */
+      readonly kind: "discard_refused" | "discard_unknown";
       readonly key: number;
-      readonly reason: PreconditionReason;
-      readonly savedAt: string | null;
+      /** The form at the Discard's confirmation (D2, D4). */
+      readonly snapshot: ProjectForm;
+      /** The ETag the Discard was sent with. */
+      readonly ifMatch: string;
     };
+
+/** A 412's facts: the reason, when, and the current version's ETag. */
+interface Stale {
+  readonly reason: PreconditionReason;
+  readonly savedAt: string | null;
+  readonly etag: string | null;
+}
+
+/** The conflict banner's state (plan I/O matrix). */
+interface Conflict extends Stale {
+  readonly key: number;
+  /**
+   * `choice`: unsaved edits, the Owner chooses. `reloaded`: no edits, the
+   * editor reloaded quietly. `unloaded`: no edits, but the quiet reload did
+   * not go through; only [Load the saved version] is offered.
+   */
+  readonly mode: ConflictMode;
+  /** What [Copy my changes] compares the form with. */
+  readonly base: ProjectForm;
+  /** A Copy, Keep or Load that did not go through. */
+  readonly notice: { readonly key: number; readonly text: string } | null;
+}
+
+type Busy = "save" | "keep" | "load" | "discard";
+type ConflictMode = "choice" | "reloaded" | "unloaded";
+type DialogKind = "keep" | "load" | "discard";
 
 /** The action bar's place: top from bp-medium, bottom (sticky) below it. */
 const WIDE = "(min-width: 720px)";
@@ -216,12 +267,24 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [confirmed, setConfirmed] = useState<Confirmed>(NEW_PROJECT);
   const [form, setForm] = useState<ProjectForm>(NEW_PROJECT.form);
-  const [saving, setSaving] = useState(false);
+  // The latest form, for answers that arrive after the Owner typed (D4).
+  const formRef = useRef(form);
+  useLayoutEffect(() => {
+    formRef.current = form;
+  });
+  // One request at a time: Save, Keep, Load and Discard share the guard.
+  const [busy, setBusy] = useState<Busy | null>(null);
   const inFlight = useRef(false);
   const [unknown, setUnknown] = useState<Unknown | null>(null);
   const [errors, setErrors] = useState<FieldErrors | null>(null);
   const [errorsKey, setErrorsKey] = useState(0);
   const [alert, setAlert] = useState<Alert | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
+  // The form [Copy my changes] copied; the status says so until it changes.
+  const [copiedForm, setCopiedForm] = useState<ProjectForm | null>(null);
+  const keys = useRef(0);
+  const nextKey = () => (keys.current += 1);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
   // Which locale each localized field shows (its own switch; not saved).
@@ -232,6 +295,9 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const summaryRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
+  const conflictRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const stateTextRef = useRef<HTMLParagraphElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   // What to focus after the next render.
   const pendingFocus = useRef<RefObject<HTMLElement | null> | FieldId | null>(
@@ -334,8 +400,13 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     setFocusRequest((count) => count + 1);
   }, []);
 
+  /** Focuses `target` after the next render, even if nothing else changed. */
+  function focusNext(target: RefObject<HTMLElement | null>) {
+    pendingFocus.current = target;
+    setFocusRequest((count) => count + 1);
+  }
+
   function apply(outcome: SaveOutcome, fromAlert: boolean) {
-    const nextKey = (alert?.key ?? 0) + 1;
     switch (outcome.kind) {
       case "clean":
         return;
@@ -348,6 +419,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         setUnknown(null);
         setErrors(null);
         setAlert(null);
+        setConflict(null);
         setExpired(0);
         setSavedTime(
           clock(outcome.confirmed.savedAt ?? new Date().toISOString()),
@@ -364,8 +436,9 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         setUnknown(outcome.unknown);
         setErrors(grouped);
         setErrorsKey((key) => key + 1);
-        // The conflict and an unresolved create stay until resolved.
-        if (alert?.kind !== "stale" && alert?.kind !== "unresolved") {
+        // An unresolved create and an unchecked Discard stay until
+        // resolved (the conflict too: it is not an alert).
+        if (alert?.kind !== "unresolved" && alert?.kind !== "discard_unknown") {
           setAlert(null);
         }
         const [first] = grouped.byField.keys();
@@ -374,15 +447,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         return;
       }
       case "stale":
-        setUnknown(outcome.unknown);
-        setErrors(null);
-        setAlert({
-          kind: "stale",
-          key: nextKey,
-          reason: outcome.reason,
-          savedAt: outcome.savedAt,
-        });
-        pendingFocus.current = alertRef;
+        // Handled by `conflicted` (it may read the item); never here.
         return;
       case "expired":
         setUnknown(outcome.unknown);
@@ -390,13 +455,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         pendingFocus.current = bannerRef;
         return;
       case "not_found":
-        setAlert({ kind: "gone", key: nextKey });
+        setConflict(null);
+        setAlert({ kind: "gone", key: nextKey() });
         if (fromAlert) pendingFocus.current = alertRef;
         return;
       case "failed":
         setUnknown(outcome.unknown);
         setErrors(null);
-        setAlert({ kind: "failure", key: nextKey });
+        setAlert({ kind: "failure", key: nextKey() });
         if (fromAlert) pendingFocus.current = alertRef;
         return;
       case "too_large":
@@ -404,13 +470,13 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         // If-Match stay; an unresolved create stays unresolved.
         setUnknown(outcome.unknown);
         setErrors(null);
-        setAlert({ kind: "too_large", key: nextKey, bytes: outcome.bytes });
+        setAlert({ kind: "too_large", key: nextKey(), bytes: outcome.bytes });
         pendingFocus.current = alertRef;
         return;
       case "unresolved":
         setUnknown(outcome.unknown);
         setErrors(null);
-        setAlert({ kind: "unresolved", key: nextKey });
+        setAlert({ kind: "unresolved", key: nextKey() });
         if (fromAlert || alert?.kind !== "unresolved") {
           pendingFocus.current = alertRef;
         }
@@ -418,19 +484,281 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     }
   }
 
-  async function save(mode: "save" | "create-new", fromAlert = false) {
+  /** Runs one request under the shared guard; a second press does nothing. */
+  async function run(kind: Busy, task: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
-    setSaving(true);
+    setBusy(kind);
     try {
-      apply(await runSave({ form, confirmed, unknown, mode }, api), fromAlert);
+      await task();
     } finally {
       inFlight.current = false;
-      setSaving(false);
+      setBusy(null);
     }
   }
 
+  async function save(mode: "save" | "create-new", fromAlert = false) {
+    await run("save", async () => {
+      const outcome = await runSave({ form, confirmed, unknown, mode }, api);
+      if (outcome.kind === "stale") {
+        setUnknown(outcome.unknown);
+        setErrors(null);
+        await conflicted(outcome);
+      } else {
+        apply(outcome, fromAlert);
+      }
+    });
+  }
+
+  /**
+   * Shows the conflict banner (with a choice unless `mode` says otherwise);
+   * the edits stay. It replaces any earlier message about a write.
+   */
+  function showConflict(
+    stale: Stale,
+    mode: ConflictMode = "choice",
+    base: ProjectForm = confirmed.form,
+  ) {
+    setAlert(null);
+    setConflict({ ...stale, key: nextKey(), mode, base, notice: null });
+    focusNext(conflictRef);
+  }
+
+  /** A line in the banner after a Copy, Keep or Load that did not go through. */
+  function showNotice(text: string) {
+    setConflict(
+      (current) => current && { ...current, notice: { key: nextKey(), text } },
+    );
+    focusNext(noticeRef);
+  }
+
+  /**
+   * A 412 (or a Discard check that found another version, `current`). With
+   * unsaved edits: the banner, nothing else changes. Without: the item is
+   * read and shown quietly, unless the Owner types meanwhile (D4).
+   */
+  async function conflicted(stale: Stale, current?: Confirmed) {
+    if (!formsEqual(formRef.current, confirmed.form) || confirmed.id === null) {
+      showConflict(stale);
+      return;
+    }
+    const snapshot = formRef.current;
+    const loaded = current
+      ? ({ kind: "loaded", confirmed: current } as const)
+      : await runLoad(confirmed.id, api);
+    switch (loaded.kind) {
+      case "loaded":
+        adopt(
+          loaded.confirmed,
+          snapshot,
+          "reload",
+          describeRead(stale, loaded.confirmed),
+        );
+        return;
+      case "expired":
+        // The conflict stays, to load the current version after sign-in.
+        showConflict(stale, "unloaded");
+        setExpired((count) => count + 1);
+        focusNext(bannerRef);
+        return;
+      case "not_found":
+        apply({ kind: "not_found" }, true);
+        return;
+      case "failed":
+        showConflict(stale, "unloaded");
+        return;
+    }
+  }
+
+  /**
+   * A version the API confirmed (a quiet reload, Load or Discard) becomes
+   * the baseline. The form is replaced only if it still equals `snapshot`,
+   * the form when the request started; otherwise the edits stay, the
+   * banner asks again, and a plain Save keeps its If-Match, so it is stale
+   * too (only a confirmed Keep, with this version's ETag, writes over it).
+   */
+  function adopt(
+    next: Confirmed,
+    snapshot: ProjectForm,
+    why: "reload" | "load" | "discard",
+    stale: Omit<Stale, "etag">,
+  ) {
+    setAlert(null);
+    // The API answered: the session is valid again.
+    setExpired(0);
+    const result = arrival(formRef.current, snapshot, next, confirmed);
+    if (result.kind === "keep_edits") {
+      // The edits stay, and so do their field errors.
+      setConfirmed(result.confirmed);
+      showConflict({ ...stale, etag: result.etag }, "choice", result.base);
+      return;
+    }
+    setConfirmed(next);
+    setForm(next.form);
+    setErrors(null);
+    setUnknown(null);
+    setSavedTime(null);
+    if (why === "reload") {
+      showConflict({ ...stale, etag: next.etag }, "reloaded", next.form);
+    } else {
+      setConflict(null);
+      focusNext(stateTextRef);
+    }
+  }
+
+  /** [Keep my version], confirmed: the conflict's ETag, never a newer one. */
+  async function keep() {
+    setDialog(null);
+    const etag = conflict?.etag;
+    if (etag == null) return;
+    await run("keep", async () => {
+      const outcome = await runKeep({ form, confirmed, etag }, api);
+      switch (outcome.kind) {
+        case "stale":
+          // A newer change: a new decision, never an automatic overwrite.
+          await conflicted(outcome);
+          return;
+        case "failed":
+          if (outcome.unknown === null) {
+            showNotice(EDITOR_COPY.saveFailed);
+          } else {
+            // No answer: the 8.3 [Try again] reconciliation, same ETag.
+            setConflict(null);
+            apply(outcome, true);
+          }
+          return;
+        case "saved":
+        case "not_found":
+          apply(outcome, true);
+          return;
+        case "clean":
+        case "unresolved":
+          return;
+        default:
+          // Refused before or by the API: the earlier unknown state stays.
+          apply({ ...outcome, unknown }, true);
+      }
+    });
+  }
+
+  /** [Load the saved version], confirmed. */
+  async function loadSaved() {
+    setDialog(null);
+    const id = confirmed.id;
+    if (id === null || conflict === null) return;
+    const snapshot = form;
+    await run("load", async () => {
+      const loaded = await runLoad(id, api);
+      switch (loaded.kind) {
+        case "loaded":
+          adopt(
+            loaded.confirmed,
+            snapshot,
+            "load",
+            describeRead(conflict, loaded.confirmed),
+          );
+          return;
+        case "expired":
+          setExpired((count) => count + 1);
+          focusNext(bannerRef);
+          return;
+        case "not_found":
+          apply({ kind: "not_found" }, true);
+          return;
+        case "failed":
+          showNotice(CONFLICT_COPY.loadFailed);
+          return;
+      }
+    });
+  }
+
+  /** What a Discard, or its check, ended in. */
+  async function discarded(
+    outcome: DiscardOutcome,
+    snapshot: ProjectForm,
+    ifMatch: string,
+  ) {
+    switch (outcome.kind) {
+      case "discarded":
+        adopt(outcome.confirmed, snapshot, "discard", {
+          reason: "discarded",
+          savedAt: new Date().toISOString(),
+        });
+        return;
+      case "stale":
+        setAlert(null);
+        await conflicted(outcome, outcome.current);
+        return;
+      case "refused":
+      case "unknown":
+        setAlert({
+          kind:
+            outcome.kind === "refused" ? "discard_refused" : "discard_unknown",
+          key: nextKey(),
+          snapshot,
+          ifMatch,
+        });
+        focusNext(alertRef);
+        return;
+      case "expired":
+        if (outcome.unknown) {
+          // Still to be checked after the sign-in: [Check again] stays.
+          setAlert({
+            kind: "discard_unknown",
+            key: nextKey(),
+            snapshot,
+            ifMatch,
+          });
+        }
+        setExpired((count) => count + 1);
+        focusNext(bannerRef);
+        return;
+      case "not_found":
+        apply({ kind: "not_found" }, true);
+        return;
+    }
+  }
+
+  /** Discard Pending Changes (confirmed, or [Try again] after nothing changed). */
+  async function discard(snapshot: ProjectForm, ifMatch: string | null) {
+    setDialog(null);
+    const id = confirmed.id;
+    if (id === null || ifMatch === null) return;
+    await run("discard", async () => {
+      await discarded(await runDiscard(id, ifMatch, api), snapshot, ifMatch);
+    });
+  }
+
+  /** [Check again]: reads the item; never sends the Discard again (D3). */
+  async function checkAgain(snapshot: ProjectForm, ifMatch: string) {
+    const id = confirmed.id;
+    if (id === null) return;
+    await run("discard", async () => {
+      await discarded(await checkDiscard(id, ifMatch, api), snapshot, ifMatch);
+    });
+  }
+
+  /** [Copy my changes]: non-destructive; a failure changes nothing (D5). */
+  async function copyChanges() {
+    const copied = form;
+    try {
+      // Undefined outside a secure context: that is a failure too.
+      await navigator.clipboard.writeText(
+        changedFieldsText(copied, conflict?.base ?? confirmed.form),
+      );
+    } catch {
+      showNotice(CONFLICT_COPY.copyFailed);
+      return;
+    }
+    setCopiedForm(copied);
+    setConflict((current) => current && { ...current, notice: null });
+  }
+
   const storedTitle = confirmed.content.body.title?.en;
+  const storedTitleOrUntitled =
+    storedTitle !== undefined && storedTitle.trim() !== ""
+      ? storedTitle
+      : UNTITLED;
   const heading =
     load.kind === "not_found"
       ? EDITOR_COPY.notFound
@@ -438,27 +766,33 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         ? EDITOR_COPY.editTitle
         : confirmed.id === null
           ? EDITOR_COPY.newTitle
-          : storedTitle !== undefined && storedTitle.trim() !== ""
-            ? storedTitle
-            : UNTITLED;
+          : storedTitleOrUntitled;
   const fieldErrors = errors?.byField ?? new Map<FieldId, string>();
   const count = errors === null ? 0 : errorCount(errors);
-  const status = dirty
-    ? STATUS_UNSAVED
-    : savedTime === null
-      ? ""
-      : savedStatus(savedTime);
+  const status =
+    conflict !== null && copiedForm === form
+      ? CONFLICT_COPY.copied
+      : dirty
+        ? STATUS_UNSAVED
+        : savedTime === null
+          ? ""
+          : savedStatus(savedTime);
   const state = CONTENT_STATE_TEXT[confirmed.contentState];
+  const pending = confirmed.contentState === "published_with_pending_changes";
+  // A Discard whose outcome is unknown is checked before any other (D3).
+  const discardUnavailable = busy !== null || alert?.kind === "discard_unknown";
 
-  // The message the last Save left, for the bar's [Show message].
+  // The message the last action left, for the bar's [Show message].
   const message: RefObject<HTMLElement | null> | null =
     expired > 0
       ? bannerRef
       : alert !== null
         ? alertRef
-        : errors !== null && count > 0
-          ? summaryRef
-          : null;
+        : conflict !== null && conflict.mode !== "reloaded"
+          ? conflictRef
+          : errors !== null && count > 0
+            ? summaryRef
+            : null;
   const showMessage =
     message === null
       ? undefined
@@ -479,8 +813,9 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       placement={wide ? "top" : "bottom"}
       dirty={dirty}
       // An unknown outcome may need a Save to reconcile, even when clean.
-      canSave={dirty || unknown !== null}
-      saving={saving}
+      // Another request running makes it unavailable for that time.
+      canSave={(dirty || unknown !== null) && busy === null}
+      saving={busy === "save" || busy === "keep"}
       status={status}
       onSave={() => void save("save")}
       saveRef={saveRef}
@@ -503,7 +838,26 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       {load.kind === "ready" && (
         <section aria-label="Content state" className={styles.stateBlock}>
           <StateChip state={confirmed.contentState} />
-          <p>{state.explanation}</p>
+          <p ref={stateTextRef} tabIndex={-1}>
+            {state.explanation}
+          </p>
+          {pending && (
+            <div className={styles.stateAction}>
+              <button
+                type="button"
+                aria-disabled={discardUnavailable ? true : undefined}
+                className={styles.secondary}
+                onClick={() => {
+                  if (!discardUnavailable) setDialog("discard");
+                }}
+              >
+                {busy === "discard"
+                  ? DISCARD_COPY.discarding
+                  : DISCARD_COPY.discard}
+              </button>
+              <p className={styles.hint}>{DISCARD_COPY.consequence}</p>
+            </div>
+          )}
         </section>
       )}
     </header>
@@ -517,24 +871,22 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
 
   if (load.kind !== "ready") {
     return (
-      <div className={styles.editor}>
+      <div
+        className={clsx(
+          styles.editor,
+          load.kind === "failed" && styles.editorFill,
+        )}
+      >
         {header}
         {load.kind === "failed" && (
-          <div className={styles.inline}>
-            <p role="alert" className={styles.alertText}>
-              {EDITOR_COPY.loadFailed}
-            </p>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => {
-                setLoad({ kind: "loading" });
-                setLoadAttempt((count) => count + 1);
-              }}
-            >
-              {EDITOR_COPY.tryAgain}
-            </button>
-          </div>
+          <PageLoadError
+            message={EDITOR_COPY.loadFailed}
+            attempt={loadAttempt}
+            onRetry={() => {
+              setLoad({ kind: "loading" });
+              setLoadAttempt((count) => count + 1);
+            }}
+          />
         )}
       </div>
     );
@@ -567,20 +919,43 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     <div className={styles.editor}>
       {header}
 
+      {/* One list of siblings: each key is prefixed, so the counters of
+          different notices never collide (a duplicate key duplicates DOM). */}
       <div className={styles.notices}>
-        {expired > 0 && <SessionBanner key={expired} ref={bannerRef} />}
+        {expired > 0 && (
+          <SessionBanner key={`session-${expired}`} ref={bannerRef} />
+        )}
         {alert !== null && (
           <div
-            key={alert.key}
+            key={`alert-${alert.key}`}
             ref={alertRef}
             role="alert"
             tabIndex={-1}
             className={styles.banner}
           >
-            {alert.kind === "stale" && (
-              <p className={styles.alertText}>
-                {staleMessage(alert.reason, alert.savedAt)}
-              </p>
+            {alert.kind === "discard_refused" && (
+              <div className={styles.inline}>
+                <p className={styles.alertText}>{DISCARD_COPY.refused}</p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => void discard(alert.snapshot, alert.ifMatch)}
+                >
+                  {EDITOR_COPY.tryAgain}
+                </button>
+              </div>
+            )}
+            {alert.kind === "discard_unknown" && (
+              <div className={styles.inline}>
+                <p className={styles.alertText}>{DISCARD_COPY.unknown}</p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => void checkAgain(alert.snapshot, alert.ifMatch)}
+                >
+                  {DISCARD_COPY.checkAgain}
+                </button>
+              </div>
             )}
             {alert.kind === "failure" && (
               <div className={styles.inline}>
@@ -632,9 +1007,38 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             )}
           </div>
         )}
+        {conflict !== null && (
+          <ConflictBanner
+            key={`conflict-${conflict.key}`}
+            ref={conflictRef}
+            message={
+              conflict.mode === "unloaded"
+                ? reloadFailedMessage(conflict.reason, conflict.savedAt)
+                : conflictMessage(
+                    conflict.reason,
+                    conflict.savedAt,
+                    conflict.mode === "choice",
+                  )
+            }
+            actions={
+              conflict.mode === "choice"
+                ? "all"
+                : conflict.mode === "unloaded"
+                  ? "load"
+                  : "none"
+            }
+            canKeep={conflict.etag !== null}
+            busy={busy !== null}
+            notice={conflict.notice}
+            noticeRef={noticeRef}
+            onCopy={() => void copyChanges()}
+            onKeep={() => setDialog("keep")}
+            onLoad={() => setDialog("load")}
+          />
+        )}
         {errors !== null && count > 1 && (
           <ErrorSummary
-            key={errorsKey}
+            key={`errors-${errorsKey}`}
             ref={summaryRef}
             errors={errors}
             count={count}
@@ -664,44 +1068,91 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         {localized("summary", "Summary", RICH_TEXT_HINT)}
         {localized("role", "Role", RICH_TEXT_HINT)}
         {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
-        <EditorField
-          field="technologies"
-          label="Technologies"
-          meta={{ requirement: "Optional", tier: NOT_TRANSLATED }}
-          hint={TECHNOLOGIES_HINT}
-          error={fieldErrors.get("technologies")}
-        >
-          {(wiring) => (
-            <TechnologiesInput
-              {...wiring}
-              value={form.technologies}
-              onChange={(value) => update("technologies", value)}
-            />
-          )}
-        </EditorField>
-        <PeriodFields form={form} errors={fieldErrors} update={update} />
-        <EditorField
-          field="evidenceLabel"
-          label="Evidence label"
-          meta={{ requirement: "Required", tier: NOT_TRANSLATED }}
-          hint="Commercial work is always NDA-sensitive."
-          error={fieldErrors.get("evidenceLabel")}
-          className={styles.single}
-        >
-          {(wiring) => (
-            <Select
-              {...wiring}
-              required
-              options={LABEL_OPTIONS}
-              value={form.evidenceLabel}
-              onChange={(value) => update("evidenceLabel", value)}
-            />
-          )}
-        </EditorField>
-        <NdaField form={form} update={update} />
+        {/* The metadata: two columns once there is room (a container
+            query, so the nav column and its hidden state count), else the
+            fields stack as above. DOM order is the reading order. */}
+        <div className={styles.metadata}>
+          <div className={styles.metadataColumns}>
+            <div className={styles.metadataColumn}>
+              <EditorField
+                field="technologies"
+                label="Technologies"
+                meta={{ requirement: "Optional", tier: NOT_TRANSLATED }}
+                hint={TECHNOLOGIES_HINT}
+                error={fieldErrors.get("technologies")}
+              >
+                {(wiring) => (
+                  <TechnologiesInput
+                    {...wiring}
+                    value={form.technologies}
+                    onChange={(value) => update("technologies", value)}
+                  />
+                )}
+              </EditorField>
+              <PeriodFields form={form} errors={fieldErrors} update={update} />
+            </div>
+            <div className={styles.metadataColumn}>
+              <EditorField
+                field="evidenceLabel"
+                label="Evidence label"
+                meta={{ requirement: "Required", tier: NOT_TRANSLATED }}
+                hint="Commercial work is always NDA-sensitive."
+                error={fieldErrors.get("evidenceLabel")}
+                className={styles.single}
+              >
+                {(wiring) => (
+                  <Select
+                    {...wiring}
+                    required
+                    options={LABEL_OPTIONS}
+                    value={form.evidenceLabel}
+                    onChange={(value) => update("evidenceLabel", value)}
+                  />
+                )}
+              </EditorField>
+              <NdaField form={form} update={update} />
+            </div>
+          </div>
+        </div>
       </form>
 
       {!wide && actions}
+
+      <ConfirmDialog
+        open={dialog === "keep" && conflict !== null}
+        title={CONFLICT_COPY.keepTitle}
+        body={[
+          KEEP_WARNING,
+          keepConsequence(
+            conflict?.reason ?? "saved_elsewhere",
+            conflict?.savedAt ?? null,
+          ),
+        ]}
+        cancelLabel={CONFLICT_COPY.cancel}
+        confirmLabel={CONFLICT_COPY.keep}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void keep()}
+      />
+      <ConfirmDialog
+        open={dialog === "load" && conflict !== null}
+        title={CONFLICT_COPY.loadTitle}
+        body={[CONFLICT_COPY.loadBody]}
+        cancelLabel={CONFLICT_COPY.cancel}
+        confirmLabel={CONFLICT_COPY.load}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void loadSaved()}
+      />
+      <ConfirmDialog
+        open={dialog === "discard" && pending}
+        title={DISCARD_COPY.title(storedTitleOrUntitled)}
+        body={
+          dirty ? [DISCARD_COPY.body, DISCARD_COPY.dirty] : [DISCARD_COPY.body]
+        }
+        cancelLabel={CONFLICT_COPY.cancel}
+        confirmLabel={DISCARD_COPY.discard}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void discard(form, confirmed.etag)}
+      />
     </div>
   );
 }

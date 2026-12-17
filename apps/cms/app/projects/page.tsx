@@ -6,7 +6,7 @@ import { ProjectList } from "@/components/project-list/ProjectList";
 export default function ProjectsPage() {
   return (
     <AuthGate>
-      <CmsShell current="projects">
+      <CmsShell>
         <ProjectList />
       </CmsShell>
     </AuthGate>

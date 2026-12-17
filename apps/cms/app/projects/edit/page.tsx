@@ -9,7 +9,7 @@ import { EditorRoute } from "@/components/project-editor/EditorRoute";
 export default function EditProjectPage() {
   return (
     <AuthGate>
-      <CmsShell current="projects" exact={false}>
+      <CmsShell>
         <Suspense fallback={null}>
           <EditorRoute />
         </Suspense>

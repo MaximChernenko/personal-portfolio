@@ -18,8 +18,12 @@
 //   - PUT: the retry reuses the same If-Match with the current form. A 412
 //     `saved_elsewhere` is followed by a GET: if the stored content equals a
 //     payload whose outcome was unknown, that Save happened, and its ETag is
-//     adopted; anything else is the stale-write alert. Remote changes are
-//     never overwritten.
+//     adopted; anything else is the stale-write conflict. Remote changes
+//     are never overwritten.
+//
+// Story 8.5 adds Discard to the API and the 412's current ETag to the
+// stale outcome; the conflict's actions live in lib/conflict-flow.ts and
+// reuse `put`, `confirmable` and `refused` from here.
 import {
   jsonBodyBytes,
   projectItemSchema,
@@ -112,6 +116,8 @@ export interface EditorApi {
     ifMatch: string,
     payload: ProjectSave,
   ): Promise<ApiResult<ProjectItem>>;
+  /** Discard Pending Changes (story 5.7): a bodyless POST with If-Match. */
+  discard(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
 }
 
 /** The real API, same-origin (lib/api.ts). */
@@ -156,6 +162,16 @@ export function httpEditorApi(fetchImpl: typeof fetch = fetch): EditorApi {
         },
         fetchImpl,
       ),
+    discard: (id, ifMatch) =>
+      apiRequest(
+        {
+          method: "POST",
+          path: `/api/projects/${encodeURIComponent(id)}/discard`,
+          schema: projectItemSchema,
+          headers: { "if-match": ifMatch },
+        },
+        fetchImpl,
+      ),
   };
 }
 
@@ -178,11 +194,15 @@ export type SaveOutcome =
       readonly issues: readonly FieldIssue[];
       readonly unknown: Unknown | null;
     }
-  /** 412: the item changed; nothing was saved. */
+  /**
+   * 412: the item changed; nothing was saved. `etag` is the current
+   * version's, from the 412 (`null` when it carried none).
+   */
   | {
       readonly kind: "stale";
       readonly reason: PreconditionReason;
       readonly savedAt: string | null;
+      readonly etag: string | null;
       readonly unknown: Unknown | null;
     }
   /** 401: the session ended. */
@@ -218,7 +238,7 @@ export interface SaveInput {
 }
 
 /** An item response the editor can confirm: a body and an ETag. */
-function confirmable(
+export function confirmable(
   result: ApiResult<ProjectItem>,
 ): result is { kind: "ok"; data: ProjectItem; etag: string } {
   return result.kind === "ok" && typeof result.etag === "string";
@@ -249,7 +269,7 @@ async function reconcileCreate(
 }
 
 /** A known refusal of a write: what to show; the unknown state is kept. */
-function refused(
+export function refused(
   result: Exclude<ApiResult<ProjectItem>, { kind: "ok" }>,
   unknown: Unknown | null,
 ): SaveOutcome {
@@ -263,6 +283,7 @@ function refused(
         kind: "stale",
         reason: result.reason,
         savedAt: result.savedAt,
+        etag: result.etag,
         unknown,
       };
     case "not_found":
@@ -307,7 +328,11 @@ async function create(
   return refused(result, keep);
 }
 
-async function put(
+/**
+ * One PUT with `ifMatch`. With `unknown` set (a retry), a 412
+ * `saved_elsewhere` is reconciled by an exact content match.
+ */
+export async function put(
   id: string,
   sent: Sent,
   ifMatch: string,

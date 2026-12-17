@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   OWNER_STATE,
+  expectCentredLoadError,
   pageAlert,
   SEEDED_ROWS,
   useOwnClient,
@@ -129,11 +130,63 @@ test("a list that cannot load says so, and Try again recovers", async ({
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
+  // Centred below the heading, which stays with the shell and its nav.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectCentredLoadError(page, 2);
+    expect(await reflowProblems(page), `${width}px`).toEqual([]);
+  }
   await expectNoBlockingViolations(page);
 
   await page.unroute("**/api/projects");
   await retry.click();
   await expect(page.getByRole("table")).toBeVisible();
   await expect(pageAlert(page)).toHaveCount(0);
+  await watch.expectClean();
+});
+
+test("New project shares the heading's row from bp-medium, right-aligned and centred, and stacks below", async ({
+  page,
+}) => {
+  const watch = await watchPage(page);
+  await page.goto("/projects/");
+  const heading = page.getByRole("heading", { level: 1, name: "Projects" });
+  const button = page.getByRole("link", { name: "New project" });
+  await expect(button).toBeVisible();
+  const box = async (part: typeof heading) => {
+    const found = await part.boundingBox();
+    expect(found).not.toBeNull();
+    return found!;
+  };
+  // The content container: the heading's row spans it.
+  const contentRight = () =>
+    heading.evaluate(
+      (element) => element.parentElement!.getBoundingClientRect().right,
+    );
+
+  for (const width of [1280, 720]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [h, b] = [await box(heading), await box(button)];
+    const middle = (r: { y: number; height: number }) => r.y + r.height / 2;
+    expect(
+      Math.abs(middle(h) - middle(b)),
+      `${width}px: centred`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(b.x + b.width - (await contentRight())),
+      `${width}px: right edge`,
+    ).toBeLessThanOrEqual(1);
+    expect(b.x, `${width}px: same row`).toBeGreaterThan(h.x);
+  }
+  for (const width of [719, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [h, b] = [await box(heading), await box(button)];
+    expect(b.y, `${width}px: stacked`).toBeGreaterThanOrEqual(h.y + h.height);
+    expect(Math.abs(b.x - h.x), `${width}px: left-aligned`).toBeLessThanOrEqual(
+      1,
+    );
+    expect(await reflowProblems(page), `${width}px`).toEqual([]);
+  }
   await watch.expectClean();
 });

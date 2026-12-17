@@ -103,8 +103,9 @@ const ALL_PROJECTS = [
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
   },
   // The editor (story 8.3), on its own server: signs in once with that
-  // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts
-  // and the controls of the UX upgrade (editor-controls.spec.ts).
+  // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts,
+  // the controls of the UX upgrade (editor-controls.spec.ts) and the
+  // conflicts and Discard (story 8.5, editor-conflict.spec.ts).
   {
     name: "cms-editor-setup",
     testDir: "e2e/cms",
@@ -114,7 +115,11 @@ const ALL_PROJECTS = [
   {
     name: "cms-editor",
     testDir: "e2e/cms",
-    testMatch: ["editor.spec.ts", "editor-controls.spec.ts"],
+    testMatch: [
+      "editor.spec.ts",
+      "editor-controls.spec.ts",
+      "editor-conflict.spec.ts",
+    ],
     dependencies: ["cms-editor-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
   },

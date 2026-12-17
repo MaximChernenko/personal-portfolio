@@ -160,6 +160,8 @@ $nav-width: 14rem;
 
 // One nav row: `body` 600, 44px; the current item carries a 3px `ink` bar,
 // a `surface-raised` fill and the weight (signal stays for the primary).
+// Current means its own page or any route in its section (any
+// `aria-current`, lib/nav.ts), in the column and in the top bar alike.
 .item {
   display: flex;
   align-items: center;
@@ -182,7 +184,8 @@ $nav-width: 14rem;
     border-inline-start: var(--border-width-indicator) solid transparent;
   }
 
-  &[aria-current="page"] {
+  &[aria-current="page"],
+  &[aria-current="true"] {
     border-color: var(--color-ink);
     background-color: var(--color-surface-raised);
   }

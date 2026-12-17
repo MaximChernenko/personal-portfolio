@@ -1,20 +1,9 @@
 @use "../../styles/cms";
 
-.failure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.alert {
-  padding-inline-start: var(--space-3);
-  border-inline-start: var(--border-width-indicator) solid var(--color-error);
-  font-weight: 600;
-}
-
-.retry {
-  @include cms.button-secondary;
+// The H1 and [New project] (cms.list-header): one row from bp-medium,
+// stacked and left-aligned below.
+.header {
+  @include cms.list-header;
 }
 
 // [New project]: navigation, so a link drawn as a secondary button (the

@@ -9,6 +9,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   EDITOR_STATE,
+  expectCentredLoadError,
   pageAlert,
   readProject,
   saveElsewhere,
@@ -389,9 +390,7 @@ test("a Save whose response was lost is reconciled on Try again, without a false
   expect((await put).headers()["if-match"]).toBe(etag);
   await expect(status(page)).toHaveText(SAVED);
   await expect(pageAlert(page)).toHaveCount(0);
-  await expect(page.getByText(/Not saved: this project changed/)).toHaveCount(
-    0,
-  );
+  await expect(page.getByText(/were not saved\.$/)).toHaveCount(0);
 
   // The adopted ETag is current: the next Save is accepted.
   await typeRichText(page, field(page, "Role EN"), "Then edited");
@@ -416,8 +415,9 @@ test("a stale Save shows the conflict, keeps the edits and never retries", async
   const writes = recordWrites(page);
   await typeRichText(page, field(page, "Summary EN"), "Mine");
   await saveButton(page).click();
+  // The conflict banner (story 8.5; editor-conflict.spec.ts drives it).
   const alert = page.getByText(
-    /^Not saved: this project changed since you opened it\. It was saved elsewhere at \d\d:\d\d\. Your edits are still here\.$/,
+    /^This item was saved elsewhere at \d\d:\d\d\. Your edits are still here and were not saved\.$/,
   );
   await expect(alert).toBeVisible();
   await expect(alert.locator("..")).toBeFocused();
@@ -486,12 +486,24 @@ test("leaving in the app asks first; Stay keeps everything, Leave goes", async (
   expect(page.url()).toBe(url);
   await expectBlocks(field(page, "Summary EN"), ["Unsaved text"]);
 
-  // Sign out asks too (Stay: the shared session must live on).
+  // Sign out asks once, in its own dialog, which names the unsaved changes
+  // too (story 8.5). Cancel: the shared session, the URL and the edits stay.
+  const signOut = page.getByRole("dialog", { name: "Sign out?" });
   await nav.getByRole("button", { name: "Sign out" }).click();
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Stay on page" }).click();
+  await expect(signOut).toBeVisible();
   await expect(dialog).toBeHidden();
-  await expect(nav).toBeVisible();
+  await expect(signOut).toHaveAccessibleDescription(
+    "You will need to sign in again using your password and two-factor authentication. Your unsaved changes on this page will be lost.",
+  );
+  await expect(signOut.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(signOut.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expectNoBlockingViolations(page);
+  await signOut.getByRole("button", { name: "Cancel" }).click();
+  await expect(signOut).toBeHidden();
+  await expect(nav.getByRole("button", { name: "Sign out" })).toBeFocused();
+  expect(page.url()).toBe(url);
+  await expectBlocks(field(page, "Summary EN"), ["Unsaved text"]);
+  await expect(page).toHaveTitle("• Portfolio CMS");
 
   await nav.getByRole("link", { name: "Projects" }).click();
   await dialog.getByRole("button", { name: "Leave and lose changes" }).click();
@@ -687,5 +699,163 @@ test("the CMS favicon is the site's, served, linked and decoded with no CSP viol
     return image.naturalWidth;
   }, href);
   expect(width).toBeGreaterThan(0);
+  await watch.expectClean();
+});
+
+test("the metadata stands in two top-aligned columns once its block is 880px wide, nav shown or hidden, and stacks below that", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, {
+    body: { title: { en: uniqueTitle("metadata") } },
+    governance: {},
+  });
+  await openEditor(page, id);
+  const technologies = page.locator("#project-technologies-label");
+  const period = page.getByRole("group", { name: "Period" });
+  const evidence = page.locator("#project-evidenceLabel-label");
+  const nda = page.locator("#project-ndaSensitive");
+  const layouts = new Set<string>();
+
+  async function check(label: string, reflow = true) {
+    // The nav's slide (180ms) and the column change settle first.
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((motion) => motion.finished)),
+    );
+    const [t, p, e, n] = await Promise.all(
+      [technologies, period, evidence, nda].map(async (part) => {
+        const box = await part.boundingBox();
+        expect(box, label).not.toBeNull();
+        return box!;
+      }),
+    );
+    // The query container's own width decides, whatever the viewport.
+    const width = await technologies.evaluate((element) => {
+      let node = element.parentElement;
+      while (node && getComputedStyle(node).containerName !== "editor-metadata")
+        node = node.parentElement;
+      return node?.getBoundingClientRect().width ?? 0;
+    });
+    // Reading order is kept in both layouts.
+    expect(p.y, label).toBeGreaterThan(t.y);
+    expect(n.y, label).toBeGreaterThan(e.y);
+    if (width >= 880) {
+      layouts.add("two columns");
+      expect(Math.abs(e.y - t.y), `${label}: top-aligned`).toBeLessThanOrEqual(
+        1,
+      );
+      expect(e.x, `${label}: right column`).toBeGreaterThanOrEqual(
+        t.x + t.width,
+      );
+    } else {
+      layouts.add("one column");
+      expect(e.y, `${label}: stacked`).toBeGreaterThanOrEqual(
+        p.y + p.height - 1,
+      );
+      expect(Math.abs(e.x - t.x), `${label}: one column`).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // The hidden nav is off-screen and invisible by design (shell.spec.ts).
+    if (reflow) expect(await reflowProblems(page), label).toEqual([]);
+  }
+
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await check(`${width}px, nav shown`);
+  }
+  await page.getByRole("button", { name: "Hide navigation" }).click();
+  await check("1280px, nav hidden", false);
+  await page.getByRole("button", { name: "Show navigation" }).click();
+  for (const width of [1024, 800, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await check(`${width}px`);
+  }
+  expect([...layouts].sort()).toEqual(["one column", "two columns"]);
+  await watch.expectClean();
+});
+
+test("a project that cannot load says so in the centre, keeps the shell, and Try again loads it", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, {
+    body: { title: { en: uniqueTitle("load failure") } },
+    governance: {},
+  });
+  // A network failure on the item's read only.
+  await page.route(`**/api/projects/${id}`, (route) => route.abort());
+  await page.goto(`/projects/edit/?id=${id}`);
+  await expect(pageAlert(page)).toHaveText("Could not load this project.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Edit project",
+  );
+  await expect(
+    page.getByRole("link", { name: "Back to projects" }),
+  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "CMS" })).toBeVisible();
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectCentredLoadError(page, 2);
+    expect(await reflowProblems(page), `${width}px`).toEqual([]);
+  }
+  await expectNoBlockingViolations(page);
+
+  await page.unroute(`**/api/projects/${id}`);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(field(page, "Title EN")).toHaveValue(/load failure/);
+  await expect(pageAlert(page)).toHaveCount(0);
+  await watch.expectClean();
+});
+
+test("Projects stays the current nav item across its section: list, new project and editor, whatever the query", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, {
+    body: { title: { en: uniqueTitle("nav") } },
+    governance: {},
+  });
+  const nav = page.getByRole("navigation", { name: "CMS" });
+  const projects = nav.getByRole("link", { name: "Projects" });
+  const drawn = () =>
+    projects.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [
+        style.backgroundColor,
+        style.borderInlineStartColor,
+        style.borderBlockEndColor,
+      ].join(" ");
+    });
+
+  // The column (from bp-max) and the top bar (below it).
+  for (const width of [1440, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/projects/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Projects",
+    );
+    await expect(projects).toHaveAttribute("aria-current", "page");
+    const active = await drawn();
+    // An item that is not current is drawn differently (Sign out).
+    expect(
+      await nav
+        .getByRole("button", { name: "Sign out" })
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).not.toBe(active.split(" ")[0]);
+    for (const url of [
+      "/projects/edit/",
+      `/projects/edit/?id=${id}`,
+      `/projects/edit/?id=${id}&from=list`,
+    ]) {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(projects, url).toHaveAttribute("aria-current", "true");
+      expect(await drawn(), `${width}px ${url}`).toBe(active);
+    }
+  }
   await watch.expectClean();
 });

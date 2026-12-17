@@ -12,6 +12,12 @@
   min-width: 0;
 }
 
+// A load failure: the editor fills the content area, so the error centres
+// in the space below the header (PageLoadError).
+.editorFill {
+  flex: 1;
+}
+
 .header {
   display: flex;
   flex-direction: column;
@@ -51,6 +57,15 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
+}
+
+// [Discard changes] and its one-line consequence, on a row of their own.
+.stateAction {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
 // ------------------------------------------------------------------ fields
@@ -126,6 +141,37 @@
 
 .single {
   max-width: 40rem;
+}
+
+// Technologies and Period on the left, Evidence label and NDA on the right,
+// top-aligned, once the metadata block itself is 880px wide (a container
+// query, like the Project list's: the viewport, the nav column and its
+// hidden state all count). Narrower, the columns stack with the form's own
+// gap, which is the single-column layout unchanged.
+$metadata-two-columns: 880px;
+
+.metadata {
+  container: editor-metadata / inline-size;
+  min-width: 0;
+}
+
+.metadataColumns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+
+  @container editor-metadata (min-width: #{$metadata-two-columns}) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.metadataColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
 }
 
 .field {
@@ -422,6 +468,12 @@
 
 .dialogTitle {
   @include cms.role(heading-item);
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .dialogActions {
