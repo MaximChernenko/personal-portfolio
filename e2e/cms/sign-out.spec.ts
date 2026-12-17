@@ -1,8 +1,9 @@
 // Backup-code sessions on the seeded server (story 8.1): signing in with a
 // backup code at the requested URL, and Sign out with sessions of their own
-// (never the shared one): the gate shows in place with focus on its heading,
-// a reload stays signed out, and a failed sign-out says so and keeps the
-// session. Every test here verifies a backup code for the same Owner, and the
+// (never the shared one): it asks first, in one dialog that also names
+// unsaved changes (story 8.5), and Cancel keeps everything; then the gate
+// shows in place with focus on its heading, a reload stays signed out, and a
+// failed sign-out says so and keeps the session. Every test here verifies a backup code for the same Owner, and the
 // API serializes that with a compare-and-swap (a concurrent loser gets 409),
 // so these tests run one at a time; no other seeded-server spec uses a
 // backup code (auth.setup.ts runs before all of them).
@@ -70,12 +71,33 @@ test("signs out to the gate, which a reload keeps", async ({
   await signInWithBackupCode(page, request, CMS_URL);
   await expect(page.getByRole("table")).toBeVisible();
 
+  // Unsaved changes in the editor (the Draft; nothing is saved).
+  await page.getByRole("link", { name: "Untitled project" }).click();
+  const title = page.getByLabel("Title EN", { exact: true });
+  await title.fill("Unsaved before sign-out");
+  await expect(page).toHaveTitle("• Portfolio CMS");
+  const url = page.url();
+  const nav = page.getByRole("navigation", { name: "CMS" });
+  const dialog = page.getByRole("dialog", { name: "Sign out?" });
+  const signOutPaths = recordPaths(page);
+
+  // Cancel keeps the session, the route and the editor state.
+  await nav.getByRole("button", { name: "Sign out" }).click();
+  await expect(dialog).toHaveAccessibleDescription(
+    "You will need to sign in again using your password and two-factor authentication. Your unsaved changes on this page will be lost.",
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(page.url()).toBe(url);
+  await expect(title).toHaveValue("Unsaved before sign-out");
+  expect(signOutPaths).not.toContain("/api/auth/sign-out");
+
+  // Confirmed once: no second (leave) dialog, straight to the gate.
   const response = page.waitForResponse("**/api/auth/sign-out");
-  await page
-    .getByRole("navigation", { name: "CMS" })
-    .getByRole("button", { name: "Sign out" })
-    .click();
+  await nav.getByRole("button", { name: "Sign out" }).click();
+  await dialog.getByRole("button", { name: "Sign out" }).click();
   expect((await response).status()).toBe(200);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectGate(page);
   await expect(
     page.getByRole("heading", { level: 1, name: "Sign in" }),
@@ -101,6 +123,14 @@ test("a failed sign-out says so and keeps the session", async ({
   await page.route("**/api/auth/sign-out", (route) => route.abort());
   const nav = page.getByRole("navigation", { name: "CMS" });
   await nav.getByRole("button", { name: "Sign out" }).click();
+  // Without unsaved changes the dialog says only what signing out means.
+  const dialog = page.getByRole("dialog", { name: "Sign out?" });
+  await expect(dialog).toHaveAccessibleDescription(
+    "You will need to sign in again using your password and two-factor authentication.",
+  );
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expectNoBlockingViolations(page);
+  await dialog.getByRole("button", { name: "Sign out" }).click();
   await expect(pageAlert(page)).toHaveText("Could not sign out. Try again.");
   await expect(nav).toBeVisible();
   await expect(page.getByRole("table")).toBeVisible();

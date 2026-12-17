@@ -104,6 +104,56 @@ export async function signInWithBackupCode(
 export const pageAlert = (page: Page) =>
   page.getByRole("main").getByRole("alert");
 
+/**
+ * A load failure is centred (story 8.5; DESIGN.md "Interaction and layout
+ * conventions"): the alert above [Try again], both horizontally centred,
+ * and the stack centred in `area`, the space its content would fill.
+ * `levels`: how many parents up from the alert that area is (1: the alert's
+ * own parent is the area).
+ */
+export async function expectCentredLoadError(
+  page: Page,
+  levels: 1 | 2,
+): Promise<void> {
+  const alert = pageAlert(page);
+  const retry = page.getByRole("main").getByRole("button", {
+    name: "Try again",
+  });
+  const a = (await alert.boundingBox())!;
+  const r = (await retry.boundingBox())!;
+  const area = await alert.evaluate((element, up) => {
+    let node: Element = element;
+    for (let i = 0; i < up; i++) node = node.parentElement!;
+    const box = node.getBoundingClientRect();
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  }, levels);
+  const stack = await alert.evaluate((element, up) => {
+    // The stack: the alert's parent (PageLoadError) or, when the area is
+    // that parent itself, every child of it (the gate's label, alert, button).
+    const holder = element.parentElement!;
+    const children = up === 1 ? [...holder.children] : [holder];
+    const boxes = children.map((child) => child.getBoundingClientRect());
+    const top = Math.min(...boxes.map((b) => b.top));
+    const bottom = Math.max(...boxes.map((b) => b.bottom));
+    return { top, bottom };
+  }, levels);
+  const midX = (b: { x: number; width: number }) => b.x + b.width / 2;
+  expect(r.y, "Try again below the message").toBeGreaterThanOrEqual(
+    a.y + a.height,
+  );
+  expect(Math.abs(midX(a) - midX(area)), "message centred").toBeLessThanOrEqual(
+    1,
+  );
+  expect(
+    Math.abs(midX(r) - midX(area)),
+    "Try again centred",
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((stack.top + stack.bottom) / 2 - (area.y + area.height / 2)),
+    "centred vertically",
+  ).toBeLessThanOrEqual(1);
+}
+
 /** The sign-in gate is showing at the current URL. */
 export async function expectGate(page: Page): Promise<void> {
   await expect(

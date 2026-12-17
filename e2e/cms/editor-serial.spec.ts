@@ -425,6 +425,10 @@ test.describe("focus and title over a session", () => {
       .getByRole("navigation", { name: "CMS" })
       .getByRole("button", { name: "Sign out" })
       .click();
+    await page
+      .getByRole("dialog", { name: "Sign out?" })
+      .getByRole("button", { name: "Sign out" })
+      .click();
     await expectGate(page);
     expect(await titles()).toEqual([
       "Portfolio CMS",

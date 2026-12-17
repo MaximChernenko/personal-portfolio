@@ -4,8 +4,10 @@
 // FR-25, plan D10). The editor reports whether it holds unsaved changes;
 // while it does:
 //
-// - in-app ways out (the shell's links, the list's links, Sign out) ask
-//   first, in the leave dialog: [Stay on page] / [Leave and lose changes];
+// - in-app ways out (the shell's links, the list's links) ask first, in
+//   the leave dialog: [Stay on page] / [Leave and lose changes];
+// - Sign out always asks, in its own confirmation (story 8.5), which adds
+//   the leave dialog's data-loss line while unsaved: one dialog, never two;
 // - reload, close and typed URLs get the browser's own `beforeunload`
 //   warning, installed only while unsaved;
 // - Back and Forward get the same dialog. A history entry of our own (the
@@ -31,6 +33,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { SignOutDialog } from "@/components/cms-shell/SignOutDialog";
 import { LeaveDialog } from "@/components/project-editor/LeaveDialog";
 
 /** History-state keys of the editor's own entry and of its sentinel. */
@@ -39,13 +42,16 @@ const SENTINEL_KEY = "cmsUnsavedSentinel";
 
 type Leave = () => void | Promise<boolean | void>;
 
+/** Which confirmation a way out needs. */
+type Ask = "leave" | "sign-out";
+
 interface GuardValue {
   /** The editor's report; ignored once the Owner chose to leave. */
   report(dirty: boolean): void;
   /** Whether a way out needs the dialog now. */
   isDirty(): boolean;
-  /** Opens the dialog; `leave` runs when the Owner leaves. */
-  ask(leave: Leave): void;
+  /** Opens the dialog; `leave` runs when the Owner confirms. */
+  ask(leave: Leave, kind?: Ask): void;
   /** Whether the sentinel entry is the current history entry. */
   onSentinel(): boolean;
   setOnSentinel(on: boolean): void;
@@ -68,7 +74,16 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   // Set once the Owner chose to leave: the editor's reports no longer count.
   const released = useRef(false);
   const sentinel = useRef(false);
-  const [pending, setPending] = useState<{ leave: Leave } | null>(null);
+  const [pending, setPending] = useState<{
+    readonly leave: Leave;
+    readonly kind: Ask;
+    /** Unsaved changes when it opened: the Sign out dialog says so. */
+    readonly unsaved: boolean;
+  } | null>(null);
+  // The sign-out dialog joins the page on the first Sign out, so the
+  // exported (signed-out) HTML never carries it; it then stays mounted, so
+  // closing it returns focus to Sign out.
+  const [signOutMounted, setSignOutMounted] = useState(false);
 
   const value = useMemo<GuardValue>(
     () => ({
@@ -76,7 +91,14 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         if (!released.current) dirty.current = next;
       },
       isDirty: () => dirty.current && !released.current,
-      ask: (leave) => setPending({ leave }),
+      ask(leave, kind = "leave") {
+        if (kind === "sign-out") setSignOutMounted(true);
+        setPending({
+          leave,
+          kind,
+          unsaved: dirty.current && !released.current,
+        });
+      },
       onSentinel: () => sentinel.current,
       setOnSentinel(on) {
         sentinel.current = on;
@@ -92,18 +114,31 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 
   const stay = useCallback(() => setPending(null), []);
   const leave = useCallback(async () => {
-    const action = pending?.leave;
+    if (pending === null) return;
+    const { leave: action, unsaved } = pending;
     setPending(null);
-    if (action === undefined) return;
-    released.current = true;
+    // Only a confirmed loss of unsaved changes releases the editor.
+    if (unsaved) released.current = true;
     // A way out that failed (Sign out) leaves the editor guarded again.
-    if ((await action()) === false) released.current = false;
+    if ((await action()) === false && unsaved) released.current = false;
   }, [pending]);
 
   return (
     <GuardContext value={value}>
       {children}
-      <LeaveDialog open={pending !== null} onStay={stay} onLeave={leave} />
+      <LeaveDialog
+        open={pending?.kind === "leave"}
+        onStay={stay}
+        onLeave={leave}
+      />
+      {signOutMounted && (
+        <SignOutDialog
+          open={pending?.kind === "sign-out"}
+          unsaved={pending?.unsaved ?? false}
+          onCancel={stay}
+          onSignOut={() => void leave()}
+        />
+      )}
     </GuardContext>
   );
 }
@@ -121,7 +156,7 @@ function isPlainClick(event: MouseEvent) {
 
 /**
  * For the app's own links and actions: `onLinkClick` for a `next/link`
- * (asks first while unsaved), `leave` for an action such as Sign out.
+ * (asks first while unsaved); `signOut`, which always asks first.
  */
 export function useLeaveGuard() {
   const guard = useGuard();
@@ -144,16 +179,12 @@ export function useLeaveGuard() {
     [guard, router],
   );
 
-  const leave = useCallback(
-    async (action: () => Promise<boolean>): Promise<boolean> => {
-      if (!guard.isDirty()) return action();
-      guard.ask(action);
-      return true;
-    },
+  const signOut = useCallback(
+    (action: () => Promise<boolean>) => guard.ask(action, "sign-out"),
     [guard],
   );
 
-  return { onLinkClick, leave };
+  return { onLinkClick, signOut };
 }
 
 /** History state without our keys: Next.js's own state for an entry. */

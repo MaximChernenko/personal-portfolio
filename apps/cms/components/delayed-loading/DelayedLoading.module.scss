@@ -4,6 +4,9 @@
 // a short opacity fade, instant under reduced motion (motion-lint
 // ALLOWLIST). SessionLoading: centred in the viewport (`.page` fills the
 // body). PageLoading: centred in the shell's main area (`.area` fills it).
+// PageLoadError uses the same area: its message above [Try again], centred.
+// The area grows with the page (flex) and has a minimum, never a viewport
+// height, so short or narrow screens neither clip nor scroll for it.
 .page {
   display: grid;
   flex: 1;
@@ -31,6 +34,25 @@
   flex: 1;
   place-items: center;
   min-height: calc(var(--space-target) * 4);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 40rem;
+  text-align: center;
+}
+
+.errorText {
+  @include cms.role(body);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.retry {
+  @include cms.button-secondary;
 }
 
 .revealed {

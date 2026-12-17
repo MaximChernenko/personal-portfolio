@@ -11,7 +11,10 @@ import { clsx } from "clsx";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
-import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
+import {
+  PageLoadError,
+  PageLoading,
+} from "@/components/delayed-loading/DelayedLoading";
 import { StateChip } from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
 import {
@@ -76,28 +79,27 @@ export function ProjectList() {
 
   return (
     <>
-      <PageHeading id={headingId}>Projects</PageHeading>
-      {state.kind === "loaded" && state.items.length > 0 && (
-        <p>
-          <Link
-            href={editorPath(null)}
-            className={styles.newProject}
-            onClick={(event) => guard.onLinkClick(event, editorPath(null))}
-          >
-            {LIST_COPY.newProject}
-          </Link>
-        </p>
-      )}
+      <div className={styles.header}>
+        <PageHeading id={headingId}>Projects</PageHeading>
+        {state.kind === "loaded" && state.items.length > 0 && (
+          <p>
+            <Link
+              href={editorPath(null)}
+              className={styles.newProject}
+              onClick={(event) => guard.onLinkClick(event, editorPath(null))}
+            >
+              {LIST_COPY.newProject}
+            </Link>
+          </p>
+        )}
+      </div>
       <StateExplainer />
       {state.kind === "failed" && (
-        <div className={styles.failure}>
-          <p role="alert" className={styles.alert}>
-            {LIST_COPY.failed}
-          </p>
-          <button type="button" className={styles.retry} onClick={retry}>
-            Try again
-          </button>
-        </div>
+        <PageLoadError
+          message={LIST_COPY.failed}
+          attempt={attempt}
+          onRetry={retry}
+        />
       )}
       {state.kind === "loaded" && state.items.length === 0 && (
         <div className={styles.empty}>

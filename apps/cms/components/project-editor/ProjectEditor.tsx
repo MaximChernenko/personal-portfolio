@@ -26,6 +26,7 @@ import {
   type PreconditionReason,
   type RichText,
 } from "@portfolio/contracts";
+import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -40,7 +41,10 @@ import {
 } from "react";
 import { Checkbox } from "@/components/checkbox/Checkbox";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
-import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
+import {
+  PageLoadError,
+  PageLoading,
+} from "@/components/delayed-loading/DelayedLoading";
 import { ArrowLeftIcon } from "@/components/icons/Icons";
 import {
   formatYearMonth,
@@ -867,24 +871,22 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
 
   if (load.kind !== "ready") {
     return (
-      <div className={styles.editor}>
+      <div
+        className={clsx(
+          styles.editor,
+          load.kind === "failed" && styles.editorFill,
+        )}
+      >
         {header}
         {load.kind === "failed" && (
-          <div className={styles.inline}>
-            <p role="alert" className={styles.alertText}>
-              {EDITOR_COPY.loadFailed}
-            </p>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => {
-                setLoad({ kind: "loading" });
-                setLoadAttempt((count) => count + 1);
-              }}
-            >
-              {EDITOR_COPY.tryAgain}
-            </button>
-          </div>
+          <PageLoadError
+            message={EDITOR_COPY.loadFailed}
+            attempt={loadAttempt}
+            onRetry={() => {
+              setLoad({ kind: "loading" });
+              setLoadAttempt((count) => count + 1);
+            }}
+          />
         )}
       </div>
     );
@@ -1066,41 +1068,52 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         {localized("summary", "Summary", RICH_TEXT_HINT)}
         {localized("role", "Role", RICH_TEXT_HINT)}
         {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
-        <EditorField
-          field="technologies"
-          label="Technologies"
-          meta={{ requirement: "Optional", tier: NOT_TRANSLATED }}
-          hint={TECHNOLOGIES_HINT}
-          error={fieldErrors.get("technologies")}
-        >
-          {(wiring) => (
-            <TechnologiesInput
-              {...wiring}
-              value={form.technologies}
-              onChange={(value) => update("technologies", value)}
-            />
-          )}
-        </EditorField>
-        <PeriodFields form={form} errors={fieldErrors} update={update} />
-        <EditorField
-          field="evidenceLabel"
-          label="Evidence label"
-          meta={{ requirement: "Required", tier: NOT_TRANSLATED }}
-          hint="Commercial work is always NDA-sensitive."
-          error={fieldErrors.get("evidenceLabel")}
-          className={styles.single}
-        >
-          {(wiring) => (
-            <Select
-              {...wiring}
-              required
-              options={LABEL_OPTIONS}
-              value={form.evidenceLabel}
-              onChange={(value) => update("evidenceLabel", value)}
-            />
-          )}
-        </EditorField>
-        <NdaField form={form} update={update} />
+        {/* The metadata: two columns once there is room (a container
+            query, so the nav column and its hidden state count), else the
+            fields stack as above. DOM order is the reading order. */}
+        <div className={styles.metadata}>
+          <div className={styles.metadataColumns}>
+            <div className={styles.metadataColumn}>
+              <EditorField
+                field="technologies"
+                label="Technologies"
+                meta={{ requirement: "Optional", tier: NOT_TRANSLATED }}
+                hint={TECHNOLOGIES_HINT}
+                error={fieldErrors.get("technologies")}
+              >
+                {(wiring) => (
+                  <TechnologiesInput
+                    {...wiring}
+                    value={form.technologies}
+                    onChange={(value) => update("technologies", value)}
+                  />
+                )}
+              </EditorField>
+              <PeriodFields form={form} errors={fieldErrors} update={update} />
+            </div>
+            <div className={styles.metadataColumn}>
+              <EditorField
+                field="evidenceLabel"
+                label="Evidence label"
+                meta={{ requirement: "Required", tier: NOT_TRANSLATED }}
+                hint="Commercial work is always NDA-sensitive."
+                error={fieldErrors.get("evidenceLabel")}
+                className={styles.single}
+              >
+                {(wiring) => (
+                  <Select
+                    {...wiring}
+                    required
+                    options={LABEL_OPTIONS}
+                    value={form.evidenceLabel}
+                    onChange={(value) => update("evidenceLabel", value)}
+                  />
+                )}
+              </EditorField>
+              <NdaField form={form} update={update} />
+            </div>
+          </div>
+        </div>
       </form>
 
       {!wide && actions}

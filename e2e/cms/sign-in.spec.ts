@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   CMS_URL,
+  expectCentredLoadError,
   expectGate,
   OWNER,
   pageAlert,
@@ -164,6 +165,8 @@ test("an unreachable session check says so, and Try again recovers to the gate",
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
   await expect(page.getByRole("navigation", { name: "CMS" })).toHaveCount(0);
+  // The whole CMS's load failure: centred where the loading indicator was.
+  await expectCentredLoadError(page, 1);
   await expectNoBlockingViolations(page);
 
   await page.unroute("**/api/auth/get-session");
