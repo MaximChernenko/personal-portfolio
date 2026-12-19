@@ -20,8 +20,24 @@
 // and on touch devices not while a text field has focus (the on-screen
 // keyboard); otherwise it sits in the flow. Its measured height becomes
 // the page's scroll padding, so a focused control never hides under it.
+//
+// [Preview] (story 8.8; EXPERIENCE.md action matrix) sits before Save, a
+// secondary button. With nothing unsaved it opens the Preview of the saved
+// version (a link, through the leave guard). With unsaved changes, or an
+// earlier Save whose outcome is unknown, it asks [Save and preview] /
+// [Cancel] first: Preview never shows unsaved edits. It is unavailable, with
+// its reason shown beside it, for a Project never saved and for a Published
+// one with nothing new to preview, and while a request runs.
 import { clsx } from "clsx";
-import { useEffect, useRef, useState, type Ref } from "react";
+import Link from "next/link";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type Ref,
+} from "react";
 import styles from "./ProjectEditor.module.scss";
 
 /** EXPERIENCE.md copy. */
@@ -30,6 +46,21 @@ export const SAVING = "Saving…";
 export const savedStatus = (time: string) => `Saved ${time}`;
 /** Draft copy. */
 export const SHOW_MESSAGE = "Show message";
+/** EXPERIENCE.md copy. */
+export const PREVIEW = "Preview";
+
+/** What [Preview] does now. */
+export type PreviewAction =
+  /** Nothing unsaved: open the saved version's Preview. */
+  | {
+      readonly kind: "open";
+      readonly href: string;
+      onClick(event: MouseEvent<HTMLAnchorElement>): void;
+    }
+  /** Unsaved changes (or an unknown outcome): ask to save first. */
+  | { readonly kind: "ask"; onAsk(): void }
+  /** Nothing to preview; `reason` is shown beside it (empty while busy). */
+  | { readonly kind: "unavailable"; readonly reason: string };
 
 /** The share of the viewport height all sticky chrome may use. */
 const STICKY_BUDGET = 0.25;
@@ -46,6 +77,7 @@ export interface EditorActionsProps {
   readonly saveRef?: Ref<HTMLButtonElement>;
   /** Present while a message about the last Save is showing. */
   readonly onShowMessage?: () => void;
+  readonly preview: PreviewAction;
 }
 
 /** Sticky while the bar fits the budget; publishes its height as padding. */
@@ -86,9 +118,12 @@ export function EditorActions({
   onSave,
   saveRef,
   onShowMessage,
+  preview,
 }: EditorActionsProps) {
   const { ref, fits } = useStickyBudget(placement);
   const unavailable = saving || !canSave;
+  const reasonId = useId();
+  const reason = preview.kind === "unavailable" ? preview.reason : "";
   return (
     <section
       ref={ref}
@@ -102,6 +137,11 @@ export function EditorActions({
       <p role="status" className={styles.status}>
         {status}
       </p>
+      {reason !== "" && (
+        <p id={reasonId} className={styles.previewReason}>
+          {reason}
+        </p>
+      )}
       {onShowMessage !== undefined && (
         <button
           type="button"
@@ -109,6 +149,27 @@ export function EditorActions({
           onClick={onShowMessage}
         >
           {SHOW_MESSAGE}
+        </button>
+      )}
+      {preview.kind === "open" ? (
+        <Link
+          href={preview.href}
+          className={clsx(styles.previewAction, styles.secondary)}
+          onClick={preview.onClick}
+        >
+          {PREVIEW}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          aria-disabled={preview.kind === "unavailable" ? true : undefined}
+          aria-describedby={reason !== "" ? reasonId : undefined}
+          className={clsx(styles.previewAction, styles.secondary)}
+          onClick={() => {
+            if (preview.kind === "ask") preview.onAsk();
+          }}
+        >
+          {PREVIEW}
         </button>
       )}
       <button

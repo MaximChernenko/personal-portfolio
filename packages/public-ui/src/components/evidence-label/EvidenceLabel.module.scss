@@ -1,0 +1,35 @@
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+.chip {
+  @include geometry.chamfer-frame(
+    var(--chamfer-sm),
+    currentColor,
+    var(--color-surface),
+    var(--border-width-hairline)
+  );
+  @include type.label-mono;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1_5);
+  min-height: var(--space-6);
+  padding-inline: var(--space-2) var(--space-2_5);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.personal {
+  color: var(--color-label-personal);
+}
+
+.commercial {
+  color: var(--color-label-commercial);
+}
+
+.square {
+  flex: none;
+  width: var(--space-1_5);
+  height: var(--space-1_5);
+  background-color: currentColor;
+}

@@ -8,7 +8,13 @@
 // shared 2:3 above and below it, so it sits a little above the centre; with
 // no free height (a short window, zoom, an on-screen keyboard) the spacers
 // collapse and the plate flows from the top padding, never clipped.
+//
+// The ground: the sign-in grid and the glow behind the plate (cms.ground).
+// The glow's centre follows the plate: near the top on mobile, and at the
+// 2:3 split from bp-medium (about 45% of the page at any common height).
 .page {
+  @include cms.ground(cms.$ground-auth, $glow: true);
+  --cms-glow-at: 50% 15rem;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -16,6 +22,7 @@
   padding: var(--space-8) var(--space-gutter-mobile);
 
   @media (min-width: breakpoints.$bp-medium) {
+    --cms-glow-at: 50% 45%;
     padding-block: var(--space-12);
 
     &::before,

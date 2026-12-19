@@ -226,6 +226,69 @@ export async function findProject(
   return row === undefined ? undefined : toRecord(row);
 }
 
+/**
+ * What Preview (story 8.8) reads of one Project: its Working Copy exactly as
+ * stored (never parsed or upgraded here; the render-model builder validates
+ * it) and its registry slug, in one statement, so both come from one
+ * snapshot. `undefined` when the item does not exist; `workingCopy: null`
+ * when it has none (a Published item). Read-only: nothing is locked, written
+ * or registered.
+ */
+export interface ProjectPreviewRead {
+  readonly workingCopy: {
+    readonly schemaVersion: unknown;
+    readonly body: unknown;
+    readonly governance: unknown;
+    /** RFC 3339 UTC with milliseconds, the database's clock. */
+    readonly savedAt: string;
+  } | null;
+  /** The item's `slug_registry` slug; `null` when it was never published. */
+  readonly registrySlug: string | null;
+}
+
+export async function readProjectPreview(
+  db: Kysely<DB>,
+  id: string,
+): Promise<ProjectPreviewRead | undefined> {
+  const row = await db
+    .selectFrom("content_item")
+    .innerJoin("project", "project.item_id", "content_item.id")
+    .select([
+      "content_item.working_body",
+      "content_item.working_governance",
+      "content_item.working_schema_version",
+      "content_item.working_saved_at",
+    ])
+    // A scalar subquery: an item holding two slugs (which Publish never
+    // writes) fails the statement rather than choosing one.
+    .select((eb) =>
+      eb
+        .selectFrom("slug_registry")
+        .select("slug_registry.slug")
+        .whereRef("slug_registry.item_id", "=", "content_item.id")
+        .where("slug_registry.type", "=", "project")
+        .as("registry_slug"),
+    )
+    .where("content_item.id", "=", id)
+    .executeTakeFirst();
+  if (row === undefined) return undefined;
+  const registrySlug = row.registry_slug ?? null;
+  if (row.working_body === null) return { workingCopy: null, registrySlug };
+  // content_item_working_copy_whole: the Working Copy is all set or all NULL.
+  if (row.working_governance === null || row.working_saved_at === null) {
+    throw new UnreadableProjectError("incomplete Working Copy");
+  }
+  return {
+    workingCopy: {
+      schemaVersion: row.working_schema_version,
+      body: row.working_body,
+      governance: row.working_governance,
+      savedAt: toSavedAt(row.working_saved_at),
+    },
+    registrySlug,
+  };
+}
+
 /** One row of the Project list: `ProjectListItem`, as the API sends it. */
 export type ProjectListRecord = ProjectListItem;
 

@@ -54,7 +54,7 @@ $key-column: 6rem;
   }
 }
 
-// Lede and Contact plate: stacked, side by side from bp-wide.
+// Introduction and Contact plate: stacked, side by side from bp-wide.
 .sub {
   @include layout.content-column;
 
@@ -69,10 +69,18 @@ $key-column: 6rem;
   }
 }
 
+// The introduction (story 8.8): body-lede paragraphs at the reading
+// measure, a paragraph's space apart; its own height, never stretched to the
+// Contact plate's beside it.
 .lede {
+  align-self: start;
   max-width: var(--space-measure);
   color: var(--color-ink);
   @include type.role(body-lede, var(--type-body-lede-fluid));
+
+  > * + * {
+    margin-block-start: var(--space-4);
+  }
 }
 
 .contact {

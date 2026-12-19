@@ -80,7 +80,7 @@
   --type-body-long-font-weight: 400;
   --type-body-long-font-size: 17px;
   --type-body-long-fluid: clamp(1.0625rem, 1.038rem + 0.109vw, 1.125rem);
-  --type-body-long-line-height: 1.65;
+  --type-body-long-line-height: 1.55;
   --type-body-long-letter-spacing: 0em;
   --type-body-font-family: var(--font-text);
   --type-body-font-weight: 400;
@@ -146,8 +146,7 @@
   --space-16: 64px;
   --space-gutter-mobile: 16px;
   --space-gutter-desktop: 48px;
-  --space-page-max: 1280px;
-  --space-cms-content-max: 1440px;
+  --space-page-max: 1440px;
   --space-measure: 68ch;
   --space-module-max: 900px;
   --space-rail: 212px;

@@ -3,7 +3,7 @@
 // leads to the Ukrainian Homepage (story 6.7).
 import { HomePage } from "@portfolio/public-ui";
 import { SitePageHeader } from "@/app/site-header";
-import { homePageProps } from "@/app/site-identity";
+import { homePageProps } from "@portfolio/public-ui/site";
 
 export default function Home() {
   return (

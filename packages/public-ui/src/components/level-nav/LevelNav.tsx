@@ -9,6 +9,12 @@ import styles from "./LevelNav.module.scss";
  */
 export type RouteHref = (ref: RouteRef) => string;
 
+/**
+ * Whether a ref's link opens in a new tab (story 8.8): CMS Preview's links
+ * that leave the previewed item for the live site; never on the site itself.
+ */
+export type RouteOpensInNewTab = (ref: RouteRef) => boolean;
+
 export interface LevelNavAncestor {
   /** The ancestor page; its href comes only from `routeHref`. */
   ref: RouteRef;
@@ -35,6 +41,10 @@ export interface LevelNavProps {
   ancestors: readonly LevelNavAncestor[];
   current: LevelNavCurrent;
   routeHref: RouteHref;
+  /** Absent on the public site: every link stays in the tab. */
+  opensInNewTab?: RouteOpensInNewTab;
+  /** The hidden note of a link that opens in a new tab, in the page's Locale. */
+  newTab?: string;
 }
 
 // IA levels L0–L4: the compact form's decorative scale has one cell each.
@@ -54,6 +64,8 @@ export function LevelNav({
   ancestors,
   current,
   routeHref,
+  opensInNewTab,
+  newTab,
 }: LevelNavProps) {
   const parentIndex = ancestors.length - 1;
 
@@ -71,7 +83,11 @@ export function LevelNav({
               index !== parentIndex && styles.distant,
             )}
           >
-            <a className={styles.link} href={routeHref(ancestor.ref)}>
+            <a
+              className={styles.link}
+              href={routeHref(ancestor.ref)}
+              {...newTabAttributes(opensInNewTab?.(ancestor.ref) === true)}
+            >
               {/* One inline run, so its spaces survive the flex link. */}
               <span>
                 <span className={styles.back} aria-hidden="true">
@@ -79,6 +95,9 @@ export function LevelNav({
                 </span>
                 <span aria-hidden="true">L{ancestor.level} </span>
                 {ancestor.label}
+                {opensInNewTab?.(ancestor.ref) === true && (
+                  <span className="visually-hidden"> {newTab}</span>
+                )}
               </span>
             </a>
           </li>
@@ -103,4 +122,11 @@ export function LevelNav({
       </span>
     </nav>
   );
+}
+
+/** A new-tab link's attributes (as ExternalLink's), or none. */
+export function newTabAttributes(newTab: boolean) {
+  return newTab
+    ? ({ target: "_blank", rel: "noopener noreferrer" } as const)
+    : {};
 }

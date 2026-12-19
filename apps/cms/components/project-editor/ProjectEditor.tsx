@@ -83,6 +83,7 @@ import {
   type RichTextKey,
   type TitleKey,
 } from "@/lib/project-form";
+import { previewPath } from "@/lib/preview";
 import { editorPath, UNTITLED } from "@/lib/projects";
 import { focusFor } from "@/lib/focus";
 import {
@@ -98,7 +99,12 @@ import { useSession } from "@/lib/session";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CONFLICT_COPY, ConflictBanner } from "./ConflictBanner";
-import { EditorActions, savedStatus, STATUS_UNSAVED } from "./EditorActions";
+import {
+  EditorActions,
+  type PreviewAction,
+  savedStatus,
+  STATUS_UNSAVED,
+} from "./EditorActions";
 import { EditorField } from "./EditorField";
 import { ErrorSummary, focusField } from "./ErrorSummary";
 import { LocalizedField } from "./LocalizedField";
@@ -121,6 +127,21 @@ export const EDITOR_COPY = {
   checkAgain: "Check again",
   createNew: "Create as a new project",
   tryAgain: "Try again",
+} as const;
+
+/**
+ * Preview from the editor (story 8.8): the dialog's buttons are
+ * EXPERIENCE.md's; the title, body and the reasons Preview is unavailable
+ * are Draft copy, except the Published reason (EXPERIENCE.md).
+ */
+export const PREVIEW_COPY = {
+  title: "Save before previewing?",
+  body: "Preview shows the saved version. Save your changes to see them in Preview.",
+  saveAndPreview: "Save and preview",
+  cancel: "Cancel",
+  neverSaved: "Save the project to preview it.",
+  published:
+    "Nothing to preview: the published version matches your saved version.",
 } as const;
 
 /** Discard Pending Changes (EXPERIENCE.md button and title; Draft copy). */
@@ -236,7 +257,7 @@ interface Conflict extends Stale {
 
 type Busy = "save" | "keep" | "load" | "discard";
 type ConflictMode = "choice" | "reloaded" | "unloaded";
-type DialogKind = "keep" | "load" | "discard";
+type DialogKind = "keep" | "load" | "discard" | "preview";
 
 /** The action bar's place: top from bp-medium, bottom (sticky) below it. */
 const WIDE = "(min-width: 720px)";
@@ -287,6 +308,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const nextKey = () => (keys.current += 1);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
+  // Preview's address after a confirmed [Save and preview], until it opens.
+  const previewAfterSave = useRef<string | null>(null);
   // Which locale each localized field shows (its own switch; not saved).
   const [locales, setLocales] = useState(DEFAULT_LOCALES);
   // A render that applies a pending focus when nothing else changed.
@@ -307,6 +330,17 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const dirty = load.kind === "ready" && !formsEqual(form, confirmed.form);
   const id = confirmed.id ?? initialId;
   useUnsavedChanges(dirty, editorPath(id));
+
+  // After the clean state is reported (the effect above runs first), open
+  // Preview through the leave guard, which would still ask if anything were
+  // unsaved: it is never bypassed. One chance only: an edit that is still
+  // unsaved by then cancels it.
+  useEffect(() => {
+    const href = previewAfterSave.current;
+    if (href === null) return;
+    previewAfterSave.current = null;
+    if (!dirty) guard.go(href);
+  });
 
   // D8: the title is "Portfolio CMS", marked "• " only while unsaved.
   useEffect(() => {
@@ -497,9 +531,15 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     }
   }
 
-  async function save(mode: "save" | "create-new", fromAlert = false) {
+  /** One Save through the shared flow; its outcome, or `null` if none ran. */
+  async function save(
+    mode: "save" | "create-new",
+    fromAlert = false,
+  ): Promise<SaveOutcome | null> {
+    let result: SaveOutcome | null = null;
     await run("save", async () => {
       const outcome = await runSave({ form, confirmed, unknown, mode }, api);
+      result = outcome;
       if (outcome.kind === "stale") {
         setUnknown(outcome.unknown);
         setErrors(null);
@@ -508,6 +548,24 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         apply(outcome, fromAlert);
       }
     });
+    return result;
+  }
+
+  /**
+   * [Save and preview] (story 8.8): the same Save as [Save], with its
+   * If-Match, conflict, expiry and unknown-outcome handling. Preview opens
+   * only after a confirmed Save with no edit typed meanwhile, once the
+   * editor reports itself clean (the effect below); any other outcome stays
+   * here with its message, and the edits stay.
+   */
+  async function saveAndPreview() {
+    setDialog(null);
+    const sentFrom = formRef.current;
+    const outcome = await save("save");
+    if (outcome?.kind !== "saved" || outcome.confirmed.id === null) return;
+    if (!formsEqual(formRef.current, sentFrom)) return;
+    previewAfterSave.current = previewPath(outcome.confirmed.id);
+    setFocusRequest((count) => count + 1);
   }
 
   /**
@@ -808,6 +866,26 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           message.current?.scrollIntoView({ block: "center" });
         };
 
+  // [Preview]: a Project never saved has nothing to preview, edits or not
+  // (its first Save is [Save] alone, which also settles its address);
+  // unsaved changes or an unknown outcome need a Save first.
+  const needsSave = dirty || unknown !== null;
+  const previewAction: PreviewAction =
+    busy !== null
+      ? { kind: "unavailable", reason: "" }
+      : confirmed.id === null
+        ? { kind: "unavailable", reason: PREVIEW_COPY.neverSaved }
+        : needsSave
+          ? { kind: "ask", onAsk: () => setDialog("preview") }
+          : confirmed.contentState === "published"
+            ? { kind: "unavailable", reason: PREVIEW_COPY.published }
+            : {
+                kind: "open",
+                href: previewPath(confirmed.id),
+                onClick: (event) =>
+                  guard.onLinkClick(event, previewPath(confirmed.id ?? "")),
+              };
+
   const actions = (
     <EditorActions
       placement={wide ? "top" : "bottom"}
@@ -820,6 +898,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       onSave={() => void save("save")}
       saveRef={saveRef}
       onShowMessage={showMessage}
+      preview={previewAction}
     />
   );
 
@@ -1152,6 +1231,16 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         confirmLabel={DISCARD_COPY.discard}
         onCancel={() => setDialog(null)}
         onConfirm={() => void discard(form, confirmed.etag)}
+      />
+      <ConfirmDialog
+        open={dialog === "preview"}
+        title={PREVIEW_COPY.title}
+        body={[PREVIEW_COPY.body]}
+        cancelLabel={PREVIEW_COPY.cancel}
+        confirmLabel={PREVIEW_COPY.saveAndPreview}
+        confirmTone="primary"
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void saveAndPreview()}
       />
     </div>
   );

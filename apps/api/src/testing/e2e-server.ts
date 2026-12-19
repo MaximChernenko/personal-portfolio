@@ -23,6 +23,11 @@
 //   authenticator code for now that no one has used (never the enrolment's
 //   claimed code), and `POST backup-code` the next unused backup code. Each
 //   code is handed out once; when none is left the probe answers 409.
+// - one seeding probe, `POST /__test/e2e/seed-project` (story 8.8): a
+//   Project in a published state with a given slug, through `seedProject`,
+//   so the Preview parity specs can mirror the site fixture's slugs;
+// - `--public-site-origin` (default `TEST_PUBLIC_SITE_ORIGIN`): Preview's
+//   public origin, the static site host in the browser tests.
 //
 // Startup failure prints one line and exits 1. Nothing here is reachable
 // from production: no route, flag or variable of the production root selects
@@ -30,6 +35,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { projectSaveSchema, slugSchema } from "@portfolio/contracts";
 import type { FastifyPluginAsync } from "fastify";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import {
@@ -47,7 +53,11 @@ import {
 import { loadCmsExport } from "#api/adapters/http/cms-static.js";
 import { sendProblem } from "#api/adapters/http/problem.js";
 import { createOwner } from "#api/cli/owner-admin.js";
-import { AUTH_RATE_LIMIT, authOrigin } from "#api/production.js";
+import {
+  AUTH_RATE_LIMIT,
+  authOrigin,
+  publicSiteOrigin,
+} from "#api/production.js";
 import { seedProject, type SeededState } from "./lifecycle-seed.js";
 import {
   adminHandle,
@@ -58,7 +68,7 @@ import {
   printedUri,
   ScriptedIo,
 } from "./owner-fixture.js";
-import { buildTestApp } from "./test-app.js";
+import { buildTestApp, TEST_PUBLIC_SITE_ORIGIN } from "./test-app.js";
 import { codeFromUri } from "./totp.js";
 
 export const SEEDS = ["all", "empty"] as const;
@@ -71,6 +81,8 @@ export interface E2eServerOptions {
   /** The CMS export directory. */
   readonly cms: string;
   readonly seed: Seed;
+  /** PUBLIC_SITE_ORIGIN: where Preview's links that leave the item go. */
+  readonly publicSiteOrigin: string;
 }
 
 /** Parses and checks the command line; throws naming the flag. */
@@ -82,6 +94,7 @@ export function parseOptions(args: readonly string[]): E2eServerOptions {
       origin: { type: "string" },
       cms: { type: "string" },
       seed: { type: "string" },
+      "public-site-origin": { type: "string" },
     },
     strict: true,
   });
@@ -96,7 +109,25 @@ export function parseOptions(args: readonly string[]): E2eServerOptions {
   if (!(SEEDS as readonly string[]).includes(values.seed ?? "")) {
     throw new Error(`--seed must be one of ${SEEDS.join(", ")}.`);
   }
-  return { port, origin, cms: values.cms, seed: values.seed as Seed };
+  let siteOrigin: string;
+  try {
+    // The production check, as for --origin.
+    siteOrigin = publicSiteOrigin({
+      PUBLIC_SITE_ORIGIN:
+        values["public-site-origin"] ?? TEST_PUBLIC_SITE_ORIGIN,
+    });
+  } catch {
+    throw new Error(
+      "--public-site-origin must be an https:// origin (http:// only for a loopback host) with no path.",
+    );
+  }
+  return {
+    port,
+    origin,
+    cms: values.cms,
+    seed: values.seed as Seed,
+    publicSiteOrigin: siteOrigin,
+  };
 }
 
 /** The roles may be created by a parallel server at the same moment. */
@@ -153,8 +184,34 @@ async function enrolOwner(db: TestDatabase): Promise<Enrolment> {
   }
 }
 
+const SEEDABLE: readonly SeededState[] = [
+  "published",
+  "published_with_pending_changes",
+  "unpublished",
+];
+
+/**
+ * The seeding probe's request: `{ state, slug, body, governance }`, with a
+ * seedable state, a valid slug and Save-tier content; `undefined` otherwise.
+ */
+function seedRequest(value: unknown) {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { state, slug, body, governance, ...rest } = value as Record<
+    string,
+    unknown
+  >;
+  if (Object.keys(rest).length > 0) return undefined;
+  const seedable = SEEDABLE.find((candidate) => candidate === state);
+  const parsedSlug = slugSchema.safeParse(slug);
+  const content = projectSaveSchema.safeParse({ body, governance });
+  if (seedable === undefined || !parsedSlug.success || !content.success) {
+    return undefined;
+  }
+  return { state: seedable, slug: parsedSlug.data, ...content.data };
+}
+
 /** The `/__test/e2e/` probes, handing each code out once. */
-function probes(enrolment: Enrolment): FastifyPluginAsync {
+function probes(enrolment: Enrolment, db: TestDatabase): FastifyPluginAsync {
   const used = new Set<string>([enrolment.claimed]);
   const backupCodes = [...enrolment.backupCodes];
   return async (app) => {
@@ -181,6 +238,21 @@ function probes(enrolment: Enrolment): FastifyPluginAsync {
         const code = backupCodes.shift();
         if (code === undefined) return sendProblem(reply, "conflict");
         return reply.header("cache-control", "no-store").send({ code });
+      },
+    );
+    app.post(
+      "/e2e/seed-project",
+      { config: { policy: "public" } },
+      async (request, reply) => {
+        const parsed = seedRequest(request.body);
+        if (parsed === undefined)
+          return sendProblem(reply, "validation_failed");
+        const { state, ...options } = parsed;
+        const seeded = await seedProject(db.as(MIGRATOR_ROLE), state, options);
+        return reply
+          .code(201)
+          .header("cache-control", "no-store")
+          .send({ id: seeded.id });
       },
     );
   };
@@ -222,8 +294,9 @@ export async function startE2eServer(
       rateLimit: AUTH_RATE_LIMIT,
       trustProxyHops: 1,
       origin: options.origin,
+      publicSiteOrigin: options.publicSiteOrigin,
       cms,
-      extraProbes: probes(enrolment),
+      extraProbes: probes(enrolment, db),
     });
     closeApp = () => app.close();
     if (options.seed === "all") {

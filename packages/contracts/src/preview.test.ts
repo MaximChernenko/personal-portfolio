@@ -1,0 +1,144 @@
+import { describe, expect, it } from "vitest";
+import {
+  isWebOrigin,
+  projectPreviewSchema,
+  webOriginSchema,
+} from "./preview.js";
+import type { ProjectRenderModel } from "./project-render-model.js";
+
+const doc = (text: string) => ({
+  type: "doc" as const,
+  content: [
+    {
+      type: "paragraph" as const,
+      content: [{ type: "text" as const, text }],
+    },
+  ],
+});
+const english = {
+  title: "Portfolio CMS",
+  summary: doc("A headless CMS."),
+  role: doc("Sole developer."),
+  keyOutcomes: doc("Shipped."),
+};
+/** A valid render model: English only, its `uk` page an English Fallback. */
+const MODEL: ProjectRenderModel = {
+  kind: "project",
+  slug: "portfolio-cms",
+  availableLocales: ["en"],
+  evidenceLabel: "personal",
+  technologies: [],
+  locales: {
+    en: {
+      lang: "en",
+      fallback: false,
+      route: { kind: "project", locale: "en", slug: "portfolio-cms" },
+      ...english,
+    },
+    uk: {
+      lang: "en",
+      fallback: true,
+      route: { kind: "project", locale: "uk", slug: "portfolio-cms" },
+      ...english,
+    },
+  },
+};
+const SAVED_AT = "2026-12-19T10:15:00.000Z";
+const ORIGIN = "https://site.example.test";
+
+describe("isWebOrigin", () => {
+  it.each([
+    "https://site.example.test",
+    "https://site.example.test:8443",
+    "http://localhost:3100",
+    "http://127.0.0.1:3100",
+    "http://[::1]:3100",
+  ])("accepts %s", (value) => {
+    expect(isWebOrigin(value)).toBe(true);
+    expect(webOriginSchema.safeParse(value).success).toBe(true);
+  });
+
+  it.each([
+    "",
+    "site.example.test",
+    "http://site.example.test",
+    "https://site.example.test/",
+    "https://site.example.test/en/",
+    "https://site.example.test?x=1",
+    "https://site.example.test#x",
+    "https://user:pass@site.example.test",
+    "HTTPS://SITE.EXAMPLE.TEST",
+    "ftp://site.example.test",
+    "https://site.example.test:65536",
+    "https://site.example.test:0",
+    "https://site.example.test:443",
+    "http://localhost:80",
+    "https://ünï.example.test",
+    "https://-site.example.test",
+    "https://site..example.test",
+    "http://localhost.example.test",
+    "javascript:alert(1)",
+  ])("refuses %j", (value) => {
+    expect(isWebOrigin(value)).toBe(false);
+    expect(webOriginSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("projectPreviewSchema", () => {
+  it("accepts a ready preview with a render model", () => {
+    const preview = {
+      savedAt: SAVED_AT,
+      publicOrigin: ORIGIN,
+      result: { status: "ready", model: MODEL },
+    };
+    expect(projectPreviewSchema.parse(preview)).toEqual(preview);
+  });
+
+  it.each(["not_publishable", "unrenderable"])(
+    "accepts an unavailable preview with the reason %s",
+    (reason) => {
+      const preview = {
+        savedAt: SAVED_AT,
+        publicOrigin: ORIGIN,
+        result: { status: "unavailable", reason },
+      };
+      expect(projectPreviewSchema.parse(preview)).toEqual(preview);
+    },
+  );
+
+  it.each([
+    ["an unknown reason", { status: "unavailable", reason: "invalid_source" }],
+    [
+      "issues on a refusal",
+      { status: "unavailable", reason: "not_publishable", issues: [] },
+    ],
+    [
+      "a model on a refusal",
+      { status: "unavailable", reason: "unrenderable", model: MODEL },
+    ],
+    ["a ready result without a model", { status: "ready" }],
+    ["an invalid model", { status: "ready", model: { kind: "project" } }],
+    ["an unknown status", { status: "partial", model: MODEL }],
+  ])("refuses %s", (_name, result) => {
+    expect(
+      projectPreviewSchema.safeParse({
+        savedAt: SAVED_AT,
+        publicOrigin: ORIGIN,
+        result,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a missing or malformed savedAt, a bad origin and extra keys", () => {
+    const ready = { status: "ready", model: MODEL };
+    for (const preview of [
+      { publicOrigin: ORIGIN, result: ready },
+      { savedAt: null, publicOrigin: ORIGIN, result: ready },
+      { savedAt: "2026-12-19", publicOrigin: ORIGIN, result: ready },
+      { savedAt: SAVED_AT, publicOrigin: `${ORIGIN}/`, result: ready },
+      { savedAt: SAVED_AT, publicOrigin: ORIGIN, result: ready, slug: "x" },
+    ]) {
+      expect(projectPreviewSchema.safeParse(preview).success).toBe(false);
+    }
+  });
+});

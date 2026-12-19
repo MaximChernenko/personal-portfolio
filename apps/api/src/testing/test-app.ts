@@ -53,6 +53,9 @@ export const TEST_AUTH_SECRET = randomBytes(32).toString("base64url");
 /** The origin the test root's auth trusts; requests send it as `Origin`. */
 export const TEST_AUTH_ORIGIN = "http://localhost";
 
+/** The public site origin the test root's Preview reports (story 8.8). */
+export const TEST_PUBLIC_SITE_ORIGIN = "http://localhost:3100";
+
 /**
  * The CMS's CSRF headers (story 7.4): the test origin and the fixed custom
  * header. A state-changing request on an owner or auth route needs them to
@@ -77,6 +80,7 @@ export function productionTestEnv(databaseUrl: string): NodeJS.ProcessEnv {
     EXPORT_CREDENTIAL_SHA256: TEST_EXPORT_CREDENTIAL_SHA256,
     BETTER_AUTH_SECRET: TEST_AUTH_SECRET,
     AUTH_ORIGIN: TEST_AUTH_ORIGIN,
+    PUBLIC_SITE_ORIGIN: TEST_PUBLIC_SITE_ORIGIN,
   };
 }
 
@@ -109,6 +113,12 @@ export interface TestAppOptions {
    * server (e2e-server.ts) passes the origin the browser loads the CMS from.
    */
   readonly origin?: string;
+  /**
+   * Production's PUBLIC_SITE_ORIGIN (story 8.8); default
+   * `TEST_PUBLIC_SITE_ORIGIN`. The browser tests' server passes the static
+   * site host's origin, so Preview's links lead to the built site.
+   */
+  readonly publicSiteOrigin?: string;
   /** The static CMS files, served at the root as production does; none by default. */
   readonly cms?: readonly CmsFile[];
   /** Extra test-only routes under `/__test` (e2e-server.ts's probes); none by default. */
@@ -209,10 +219,17 @@ async function findItem(
   return rows[0];
 }
 
-/** The production Project handlers, as `public` routes. */
+/**
+ * The production Project handlers, as `public` routes. Preview has no public
+ * twin (story 8.8): it is reachable only as `owner`, so its tests prove the
+ * Owner-only boundary rather than bypass it.
+ */
 function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
   return async (app) => {
-    const handlers = projectHandlers({ database });
+    const handlers = projectHandlers({
+      database,
+      publicSiteOrigin: TEST_PUBLIC_SITE_ORIGIN,
+    });
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "public" } }, handlers.create);
     app.get("/projects", { config: { policy: "public" } }, handlers.list);
@@ -409,6 +426,7 @@ export async function buildTestApp(options: TestAppOptions) {
           database: options.database,
           ownerAuth: auth,
           commit: TEST_API_COMMIT,
+          publicSiteOrigin: options.publicSiteOrigin ?? TEST_PUBLIC_SITE_ORIGIN,
           cms: options.cms,
         }),
       );

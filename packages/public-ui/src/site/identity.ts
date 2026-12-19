@@ -1,17 +1,19 @@
 // The one static source of the Owner's public identity (story 6.4, Owner
 // Decision 4) that is the same in every Locale: the monogram and the contact
-// destinations. The localized strings (name, title, lede, labels) are in
-// ./dictionaries (story 6.6). Components never hold this content: update it
-// here, without touching public-ui. Only Owner-supplied facts belong here;
-// anything not supplied is omitted, never filled with a placeholder.
-// CMS-managed Profile data replaces it in epic 13.
+// destinations. The localized strings (name, title, introduction, labels) are in
+// ./dictionaries (story 6.6). Moved here from apps/site in story 8.8 (Owner
+// D1): the public site and CMS Preview read this one copy, and no app holds
+// another. Components never hold this content; they receive it as props.
+// Only Owner-supplied facts belong here; anything not supplied is omitted,
+// never filled with a placeholder. CMS-managed Profile data replaces it in
+// epic 13. Its readers are all in this package (`homePageProps` here,
+// `siteHeaderProps` and `siteFooterProps` in ./compose, which `ProjectView`
+// uses), so that story changes them here, once, for the site and Preview
+// alike; `contactContent` already takes the channels as a value.
 import type { Locale } from "@portfolio/contracts";
-import type {
-  HomeContactRow,
-  HomePageProps,
-  SiteFooterContact,
-  SiteHeaderNavItem,
-} from "@portfolio/public-ui";
+import type { HomeContactRow, HomePageProps } from "#components/home-page";
+import type { SiteFooterContact } from "#components/site-footer";
+import type { SiteHeaderNavItem } from "#components/site-header";
 import { type Dictionary, dictionary } from "./dictionaries";
 
 interface ContactChannel {
@@ -102,7 +104,7 @@ export function homePageProps(locale: Locale): HomePageProps {
   return {
     name: dict.name,
     professionalTitle: dict.professionalTitle,
-    lede: dict.lede,
+    introduction: dict.introduction,
     contact: { heading: dict.contact, rows: contactRows, newTab: dict.newTab },
   };
 }

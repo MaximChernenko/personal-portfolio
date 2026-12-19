@@ -2,8 +2,9 @@
 // (playwright.config.ts `cms-editor-serial`), one at a time:
 //
 // - session expiry with sessions of their own: backup codes, which the API
-//   verifies one at a time (sign-out.spec.ts). Budget: 6 of the editor
-//   server's 10 backup codes here, 1 in editor.setup.ts (at most 7);
+//   verifies one at a time (sign-out.spec.ts). Budget: 7 of the editor
+//   server's 10 backup codes here (one for [Save and preview], story 8.8),
+//   1 in editor.setup.ts (at most 8);
 // - the create reconciliation, which compares the server's whole Project
 //   list, so no other test may create a Project meanwhile;
 // - the post-sign-in focus (an authenticator code: the probe has one free
@@ -105,6 +106,36 @@ async function editWithOwnSession(
 }
 
 test.describe("session expiry", () => {
+  test("[Save and preview] after expiry: the banner, the edits kept, and no Preview (story 8.8)", async ({
+    page,
+  }, testInfo) => {
+    const seeded = await editWithOwnSession(
+      page,
+      testInfo.workerIndex,
+      "Synthetic preview expiry",
+    );
+    await endSession(page);
+    await page
+      .getByRole("region", { name: "Editor actions" })
+      .getByRole("button", { name: "Preview", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Save before previewing?" })
+      .getByRole("button", { name: "Save and preview" })
+      .click();
+    await expect(pageAlert(page).filter({ hasText: EXPIRED })).toBeVisible();
+    await expect(page).toHaveURL(/\/projects\/edit\/\?id=/);
+    await expectBlocks(field(page, "Summary EN"), [
+      "Kept through expiry",
+      "",
+      "Two",
+    ]);
+    await expect(status(page)).toHaveText("Unsaved changes");
+    expect(
+      (await readProject(page.request, seeded.id)).body.summary,
+    ).toBeUndefined();
+  });
+
   test("the banner keeps the edits; after signing in again, Save sends the original If-Match", async ({
     page,
   }, testInfo) => {

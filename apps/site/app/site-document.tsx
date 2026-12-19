@@ -13,12 +13,11 @@ import "@portfolio/public-ui/tokens.css";
 import "@portfolio/public-ui/base.css";
 import type { Locale } from "@portfolio/contracts";
 import { SiteFooter, SkipLink } from "@portfolio/public-ui";
+import { dictionary, siteFooterProps } from "@portfolio/public-ui/site";
 import { displayFont, monoFont, textFont } from "./brand-fonts";
 import { ChunkReload } from "./chunk-reload";
 import { cmsUrl } from "./cms-link";
-import { dictionary } from "./dictionaries";
 import { LocaleChoice } from "./locale-choice";
-import { contactContent, identity } from "./site-identity";
 
 export interface SiteDocumentProps {
   locale: Locale;
@@ -33,9 +32,6 @@ export interface SiteDocumentProps {
 
 export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
   const dict = dictionary(locale);
-  const { footerContact } = contactContent(identity.contact, dict);
-  // Build time only: the environment's CMS, or no Admin link (./cms-link).
-  const cms = cmsUrl();
   return (
     <html
       lang={locale}
@@ -49,18 +45,9 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
       <body>
         <SkipLink label={dict.skipLink} />
         {children}
-        <SiteFooter
-          contact={footerContact}
-          admin={
-            cms === undefined
-              ? undefined
-              : {
-                  href: cms,
-                  label: dict.admin.label,
-                  newTab: dict.newTab,
-                }
-          }
-        />
+        {/* Build time only: the environment's CMS, or no Admin link
+            (./cms-link). The same footer closes CMS Preview (story 8.8). */}
+        <SiteFooter {...siteFooterProps(locale, cmsUrl())} />
         <LocaleChoice />
         <ChunkReload />
       </body>

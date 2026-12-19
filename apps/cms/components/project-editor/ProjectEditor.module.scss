@@ -343,6 +343,20 @@ $metadata-two-columns: 880px;
   min-width: calc(var(--space-target) * 2.5);
 }
 
+// [Preview] (story 8.8): secondary, before Save. Its reason, when it is
+// unavailable, is plain text beside it (the status is empty then).
+.previewAction {
+  flex: none;
+  text-decoration: none;
+}
+
+.previewReason {
+  min-width: 0;
+  @include cms.role(body-sm);
+  color: var(--color-ink-muted);
+  text-align: end;
+}
+
 .primary {
   @include cms.button-primary;
 }

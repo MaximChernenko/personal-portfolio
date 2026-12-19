@@ -1,0 +1,80 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The Preview bar (DESIGN.md `preview-bar`): a full-width bar in normal flow
+// above the public header, never overlaying it, always in CMS Dark values
+// whatever theme is previewed. The role tokens are pinned to their Dark
+// values here, so the bar and its button stay Dark once the previewed page
+// can be Light (story 17.1). Below bp-medium the status line sits above the
+// control row.
+.bar {
+  --color-ink: var(--color-dark-ink);
+  --color-line-strong: var(--color-dark-line-strong);
+  --color-focus: var(--color-dark-focus);
+  --color-surface: var(--color-dark-band);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--space-12);
+  padding: var(--space-2) var(--space-gutter-mobile);
+  background-color: var(--color-dark-band);
+  color: var(--color-dark-band-ink);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-inline: var(--space-gutter-desktop);
+  }
+}
+
+.status {
+  @include cms.label-mono;
+  font-weight: 600;
+}
+
+.back {
+  @include cms.button-secondary(var(--color-dark-band));
+  text-decoration: none;
+}
+
+// The previewed page: its header, main and footer lay out exactly as on the
+// public site, as children of the body (the wrapper only carries `lang`).
+.view {
+  display: contents;
+}
+
+// Loading, failure, nothing to preview and not found: the message centred
+// where the page would be (PageLoadError's place), heading first.
+.message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-gutter-mobile);
+  text-align: center;
+}
+
+// The message is one sentence (EXPERIENCE.md), so it reads at body size.
+.heading {
+  max-width: 40rem;
+  @include cms.role(body);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.secondary {
+  @include cms.button-secondary;
+  text-decoration: none;
+}
