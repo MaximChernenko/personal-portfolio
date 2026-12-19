@@ -9,10 +9,13 @@
 #
 #   tooling/site-release/provision.sh cloudflare   the Pages project (Direct
 #       Upload, production branch main), the Access service tokens, and two
-#       Access applications: the site with every per-deployment and alias
-#       hostname (the Owner's e-mail only), and /version.json (also both
-#       service tokens); stores the deploy job's token pair and variables,
-#       and the API's pair in Secret Manager (story 9.12, Owner D1)
+#       Access applications: every per-deployment and alias hostname (the
+#       Owner's e-mail only), and /version.json (also both service tokens);
+#       stores the deploy job's token pair and variables, and the API's pair
+#       in Secret Manager (story 9.12, Owner D1). The stable hostname's pages
+#       and assets are public and noindex (FR-42, Owner decision
+#       2026-12-19): no application covers them, and the read-back fails if
+#       one does
 #   tooling/site-release/provision.sh github       both deploy-site
 #       environments (main only), the build job's variable, a new artifact key
 #       in both environments, and a rotated export credential (the secret in
@@ -252,15 +255,18 @@ provision_cloudflare() {
   local api_service
   api_service="$(jq -n --arg id "$api_token_id" \
     '{name: "API version reader", decision: "non_identity", include: [{service_token: {token_id: $id}}]}')"
+  # Per-deployment and alias hostnames only: the stable hostname is public.
   upsert_app "$(app_body "$SITE_APP_NAME" \
-    "$(jq -n --arg host "$subdomain" '[{type: "public", uri: $host}, {type: "public", uri: ("*." + $host)}]')" \
+    "$(jq -n --arg host "$subdomain" '[{type: "public", uri: ("*." + $host)}]')" \
     "$(jq -n --argjson owner "$owner" '[$owner]')")"
   upsert_app "$(app_body "$VERSION_APP_NAME" \
     "$(jq -n --arg host "$subdomain" '[{type: "public", uri: ($host + "/version.json")}]')" \
     "$(jq -n --argjson owner "$owner" --argjson service "$service" --argjson api "$api_service" '[$service, $api, $owner]')")"
 
   step "Read back"
-  cf GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/apps?per_page=100" | jq -c \
+  local apps
+  apps="$(cf GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/apps?per_page=100")"
+  jq -c \
     --arg a "$SITE_APP_NAME" --arg b "$VERSION_APP_NAME" --argjson providers "${providers:-null}" '
     .result[] | select(.name == $a or .name == $b) | {
       name,
@@ -268,7 +274,18 @@ provision_cloudflare() {
       allowed_idps: [.allowed_idps[]? as $id | ($providers.result // [] | map(select(.id == $id)) | .[0].type // "unknown")],
       auto_redirect_to_identity,
       policies: [.policies[]? | {decision, include: [.include[]? | keys[0]]}]
-    }'
+    }' <<<"$apps"
+  # The access model, checked on what Cloudflare now holds: no application
+  # covers the stable hostname but the /version.json one, which admits both
+  # service tokens; the site application covers the wildcard.
+  jq -e --arg host "$subdomain" --arg site "$SITE_APP_NAME" --arg version "$VERSION_APP_NAME" \
+    --arg token "$token_id" --arg api "$api_token_id" '
+    [.result[] | (.destinations[]?.uri // empty) | select(. == $host or startswith($host + "/"))] == [$host + "/version.json"]
+    and ([.result[] | select(.name == $site) | .destinations[]?.uri] == ["*." + $host])
+    and ([.result[] | select(.name == $version) | .policies[]?.include[]?.service_token.token_id // empty] | sort == ([$token, $api] | sort))
+  ' <<<"$apps" >/dev/null ||
+    die "the Access applications do not match the staging access model (README \"Staging > Site\")"
+  echo "the stable hostname is public; /version.json and *.<site> stay behind Access"
 
   step "Deploy job variables"
   gh variable set CLOUDFLARE_ACCOUNT_ID --repo "$repo" --env "$DEPLOY_ENV" --body "$CLOUDFLARE_ACCOUNT_ID"

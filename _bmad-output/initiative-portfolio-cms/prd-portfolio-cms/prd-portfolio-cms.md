@@ -670,11 +670,11 @@ The Homepage, or profile context, provides minimal, accurate machine-readable st
 
 **Out of Scope:** a CMS feature for managing structured data. The schema implementation is technical.
 
-#### FR-42: Restricted, non-indexable staging
-The Technical MVP staging environment and any later non-production environment are restricted to authorized access and cannot be indexed. *MVP · Must.*
+#### FR-42: Non-indexable staging with restricted data and deployments
+The Technical MVP staging environment and any later non-production environment cannot be indexed, and their content data, CMS and per-deployment hostnames are restricted to authorized access. The stable staging site's pages and assets may be public, so the Owner can open them on any device, share links and test link previews; they then hold only synthetic content and content the Owner approved as public, never NDA-sensitive content. *MVP · Must. Revised by the Owner on 2026-12-19: the stable staging site was previously restricted too.*
 
 **Consequences (testable):**
-- An unauthenticated request to any staging page is denied.
+- An unauthenticated request to a staging per-deployment, preview or alias URL, to the deployed `version.json`, or for content data or the CMS is denied.
 - Staging responses instruct search engines not to index, and staging URLs are never in a public sitemap.
 - The primary domain is not used for staging.
 
@@ -745,7 +745,7 @@ The MoSCoW priorities and the split between Technical MVP and Professional Launc
 
 ### 6.1 Technical MVP
 
-**Purpose:** prove the complete Edit → Preview → Publish lifecycle on real infrastructure, not isolated CRUD. The target is about 2 months after implementation starts. This target is provisional, and the clock starts after the Brief, PRD, UX, Architecture and Implementation Planning are done. The MVP runs on access-restricted, non-indexed staging (FR-42).
+**Purpose:** prove the complete Edit → Preview → Publish lifecycle on real infrastructure, not isolated CRUD. The target is about 2 months after implementation starts. This target is provisional, and the clock starts after the Brief, PRD, UX, Architecture and Implementation Planning are done. The MVP runs on non-indexed staging with restricted data and deployments (FR-42).
 
 **Never cut** (Brief):
 - Secure single-user admin authentication: FR-19 to FR-23, with MFA subject to OQ-1.
