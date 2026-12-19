@@ -32,3 +32,29 @@
   color: var(--color-ink-muted);
   border-style: dashed;
 }
+
+// Visibility status chips (story 9.12): a dashed outline sets them apart
+// from the Content State; the words carry the meaning, never the colour.
+.status {
+  border-style: dashed;
+}
+
+.live {
+  color: var(--color-data);
+}
+
+.deploying {
+  color: var(--color-ink);
+}
+
+.attention {
+  color: var(--color-signal-text);
+}
+
+.failed {
+  color: var(--color-error);
+}
+
+.unknown {
+  color: var(--color-ink-muted);
+}

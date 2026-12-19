@@ -558,10 +558,27 @@ describe("Publish with the current ETag (criterion 1)", () => {
     const others = (await snapshot()).revisions;
 
     const before = await dbNow();
-    const { response, control } = await statementsOf(() => publish(id, etag));
+    const { response, control, statements } = await statementsOf(() =>
+      publish(id, etag),
+    );
     const after = await dbNow();
     const item = expectItem(response, 200);
-    expect(control).toEqual(["begin", "commit"]);
+    // One Publish transaction; after its commit, the deploy-site dispatch's
+    // two short statements (story 9.12): the attempt, then its outcome.
+    expect(control).toEqual([
+      "begin",
+      "commit",
+      "begin",
+      "commit",
+      "begin",
+      "commit",
+    ]);
+    const commit = statements.findIndex((text) => /^\s*commit\b/i.test(text));
+    expect(
+      writes(statements.slice(commit + 1)).every(
+        (write) => write === "update site_state",
+      ),
+    ).toBe(true);
     expect(item).toEqual({
       id,
       contentState: "published",

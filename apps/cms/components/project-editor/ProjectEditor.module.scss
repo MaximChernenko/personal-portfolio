@@ -59,6 +59,41 @@
   padding: var(--space-3) var(--space-4);
 }
 
+// The Content State's explanation fills the rest of the chips' row.
+.stateText {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+// The publication status (story 9.12): its text, its links and [Rebuild
+// site] on rows of their own, under the chips and the explanation.
+.visibility {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+
+  a {
+    color: var(--color-data);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.statusText {
+  min-width: 0;
+}
+
+.statusLabel {
+  font-weight: 600;
+}
+
+.rebuildFailed {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
 // [Discard changes] and its one-line consequence, on a row of their own.
 .stateAction {
   display: flex;
@@ -276,6 +311,7 @@ $metadata-two-columns: 880px;
 // sticky above the safe area, on surface-chrome. One row at 320.
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
   padding-block: var(--space-2);
@@ -322,7 +358,7 @@ $metadata-two-columns: 880px;
 }
 
 .status {
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
   @include cms.role(body);
   color: var(--color-ink);
@@ -338,9 +374,42 @@ $metadata-two-columns: 880px;
   text-underline-offset: 0.2em;
 }
 
+// Preview, Publish and Save (story 9.12: three) on one row, at the end.
+// Below 720px the row takes the bar's full width when the status does not
+// fit beside it, and the buttons share it: a label may wrap inside its
+// button, the buttons never leave the row.
+.actionButtons {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+// By the viewport, not the bar's placement, so no frame overflows while
+// the bar moves to the bottom after a resize.
+@media not all and (min-width: breakpoints.$bp-medium) {
+  .actionButtons {
+    flex: 1 1 18rem;
+
+    // Above `.save`'s and `.previewAction`'s own sizes.
+    > a,
+    > button {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: var(--space-2);
+    }
+  }
+}
+
 .save {
   flex: none;
   min-width: calc(var(--space-target) * 2.5);
+}
+
+// [Publish] (story 9.12): between Preview and Save; the signal once
+// everything is saved.
+.publishAction {
+  flex: none;
 }
 
 // [Preview] (story 8.8): secondary, before Save. Its reason, when it is
@@ -494,4 +563,41 @@ $metadata-two-columns: 880px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+// Publish Review's refusal (story 9.12): inside the dialog, above its
+// buttons, with the error edge of a banner.
+.dialogNotice {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    edged(var(--color-error))
+  );
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+  @include cms.role(body);
+  font-weight: 600;
+}
+
+// Publish Review as a sheet (EXPERIENCE.md: a full-screen sheet below
+// 720px, Cancel near the top and at the bottom; a centred dialog above).
+.sheetCancel {
+  align-self: flex-start;
+}
+
+@media (min-width: breakpoints.$bp-medium) {
+  .sheetCancel {
+    display: none;
+  }
+}
+
+@media not all and (min-width: breakpoints.$bp-medium) {
+  .sheet {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: var(--space-4) var(--space-gutter-mobile);
+    border-inline: 0;
+  }
 }

@@ -118,6 +118,8 @@ export interface EditorApi {
   ): Promise<ApiResult<ProjectItem>>;
   /** Discard Pending Changes (story 5.7): a bodyless POST with If-Match. */
   discard(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
+  /** Publish the saved Working Copy (story 9.12): a bodyless POST with If-Match. */
+  publish(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
 }
 
 /** The real API, same-origin (lib/api.ts). */
@@ -167,6 +169,16 @@ export function httpEditorApi(fetchImpl: typeof fetch = fetch): EditorApi {
         {
           method: "POST",
           path: `/api/projects/${encodeURIComponent(id)}/discard`,
+          schema: projectItemSchema,
+          headers: { "if-match": ifMatch },
+        },
+        fetchImpl,
+      ),
+    publish: (id, ifMatch) =>
+      apiRequest(
+        {
+          method: "POST",
+          path: `/api/projects/${encodeURIComponent(id)}/publish`,
           schema: projectItemSchema,
           headers: { "if-match": ifMatch },
         },

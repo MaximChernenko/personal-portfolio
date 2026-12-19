@@ -8,17 +8,20 @@
 # Pages-Edit-only token the Owner enters with `gh secret set` (README).
 #
 #   tooling/site-release/provision.sh cloudflare   the Pages project (Direct
-#       Upload, production branch main), the Access service token, and two
+#       Upload, production branch main), the Access service tokens, and two
 #       Access applications: the site with every per-deployment and alias
-#       hostname (the Owner's e-mail only), and /version.json (also the
-#       service token); stores the token pair and the deploy job's variables
+#       hostname (the Owner's e-mail only), and /version.json (also both
+#       service tokens); stores the deploy job's token pair and variables,
+#       and the API's pair in Secret Manager (story 9.12, Owner D1)
 #   tooling/site-release/provision.sh github       both deploy-site
 #       environments (main only), the build job's variable, a new artifact key
 #       in both environments, and a rotated export credential (the secret in
 #       staging-site-build, its digest in `staging`)
 #
 # Each step can be re-run. `cloudflare` updates the applications in place and
-# keeps an existing service token unless ROTATE_SERVICE_TOKEN=1; `github`
+# keeps an existing service token unless ROTATE_SERVICE_TOKEN=1 (the API's:
+# ROTATE_API_SERVICE_TOKEN=1, which also recovers a pair that was created but
+# not stored); `github`
 # rotates the artifact key and the export credential every time (the API
 # accepts the new credential from its next deploy, so run it before a `main`
 # run, never between a `main` run's API deploy and its deploy-site build).
@@ -32,13 +35,18 @@
 #   ACCESS_OWNER_EMAIL           cloudflare: the one e-mail Access admits
 #   PAGES_PROJECT                optional, default portfolio-site-staging
 #   GITHUB_REPOSITORY            owner/repo
+#   GCP_PROJECT_ID               cloudflare: the staging project whose Secret
+#                                Manager holds the API's Access pair (the
+#                                secrets exist: tooling/staging/provision.sh
+#                                publish; gcloud signed in)
 # Both Access applications admit only the One-time PIN identity provider
 # when the token can read identity providers; otherwise every configured
 # provider, which the step reports.
 #
 # Secrets are never printed, passed as arguments or written to files: they
 # are generated into variables or read from API responses and piped to
-# `gh secret set`, which reads stdin.
+# `gh secret set` or `gcloud secrets versions add --data-file=-`, which read
+# stdin.
 set -euo pipefail
 
 CF_API="https://api.cloudflare.com/client/v4"
@@ -46,6 +54,7 @@ BUILD_ENV="staging-site-build"
 DEPLOY_ENV="staging-site-deploy"
 API_ENV="staging"
 SERVICE_TOKEN_NAME="deploy-site-staging-version-reader"
+API_SERVICE_TOKEN_NAME="api-staging-version-reader"
 SITE_APP_NAME="portfolio-site-staging"
 VERSION_APP_NAME="portfolio-site-staging-version"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -156,10 +165,10 @@ upsert_app() {
 
 provision_cloudflare() {
   load_env_file
-  need CLOUDFLARE_PROVISION_TOKEN CLOUDFLARE_ACCOUNT_ID ACCESS_OWNER_EMAIL GITHUB_REPOSITORY
+  need CLOUDFLARE_PROVISION_TOKEN CLOUDFLARE_ACCOUNT_ID ACCESS_OWNER_EMAIL GITHUB_REPOSITORY GCP_PROJECT_ID
   [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || die "CLOUDFLARE_ACCOUNT_ID is not 32 hex characters"
   [[ "$PAGES_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]] || die "PAGES_PROJECT is not a Pages project name"
-  local repo="$GITHUB_REPOSITORY" project subdomain token_id credentials
+  local repo="$GITHUB_REPOSITORY" project subdomain token_id credentials api_token_id
 
   step "Pages project (Direct Upload, production branch main)"
   if ! project="$(cf GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROJECT" 2>/dev/null)"; then
@@ -190,6 +199,35 @@ provision_cloudflare() {
     unset credentials
   fi
 
+  step "The API's Access service token (reads /version.json only; story 9.12)"
+  # Both secrets must exist before a token is created or rotated: its secret
+  # is returned once, so a failed store would lose it.
+  local secret
+  for secret in staging-site-access-client-id staging-site-access-client-secret; do
+    gcloud secrets describe "$secret" --project="$GCP_PROJECT_ID" >/dev/null 2>&1 ||
+      die "secret $secret is missing in $GCP_PROJECT_ID: run tooling/staging/provision.sh publish first"
+  done
+  api_token_id="$(cf GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/service_tokens?per_page=100" |
+    jq -r --arg name "$API_SERVICE_TOKEN_NAME" '.result[] | select(.name == $name) | .id' | head -n 1)"
+  credentials=""
+  if [ -z "$api_token_id" ]; then
+    credentials="$(cf POST "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/service_tokens" \
+      "$(jq -n --arg name "$API_SERVICE_TOKEN_NAME" '{name: $name, duration: "8760h"}')")"
+    api_token_id="$(jq -r .result.id <<<"$credentials")"
+    echo "created the API's service token (expires in 1 year)"
+  elif [ "${ROTATE_API_SERVICE_TOKEN:-0}" = "1" ]; then
+    credentials="$(cf POST "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/service_tokens/$api_token_id/rotate")"
+    echo "rotated the API's service token"
+  fi
+  if [ -n "$credentials" ]; then
+    jq -j .result.client_id <<<"$credentials" |
+      gcloud secrets versions add staging-site-access-client-id --project="$GCP_PROJECT_ID" --data-file=- >/dev/null
+    jq -j .result.client_secret <<<"$credentials" |
+      gcloud secrets versions add staging-site-access-client-secret --project="$GCP_PROJECT_ID" --data-file=- >/dev/null
+    unset credentials
+    echo "stored the API's pair in Secret Manager; the API reads it from its next deploy"
+  fi
+
   step "Access applications"
   local owner service idps
   # The One-time PIN identity provider, when this token may read providers.
@@ -211,12 +249,15 @@ provision_cloudflare() {
     '{name: "Owner", decision: "allow", include: [{email: {email: $email}}]}')"
   service="$(jq -n --arg id "$token_id" \
     '{name: "deploy-site version reader", decision: "non_identity", include: [{service_token: {token_id: $id}}]}')"
+  local api_service
+  api_service="$(jq -n --arg id "$api_token_id" \
+    '{name: "API version reader", decision: "non_identity", include: [{service_token: {token_id: $id}}]}')"
   upsert_app "$(app_body "$SITE_APP_NAME" \
     "$(jq -n --arg host "$subdomain" '[{type: "public", uri: $host}, {type: "public", uri: ("*." + $host)}]')" \
     "$(jq -n --argjson owner "$owner" '[$owner]')")"
   upsert_app "$(app_body "$VERSION_APP_NAME" \
     "$(jq -n --arg host "$subdomain" '[{type: "public", uri: ($host + "/version.json")}]')" \
-    "$(jq -n --argjson owner "$owner" --argjson service "$service" '[$service, $owner]')")"
+    "$(jq -n --argjson owner "$owner" --argjson service "$service" --argjson api "$api_service" '[$service, $api, $owner]')")"
 
   step "Read back"
   cf GET "/accounts/$CLOUDFLARE_ACCOUNT_ID/access/apps?per_page=100" | jq -c \

@@ -1,8 +1,9 @@
 // How the CMS names and explains each Content State (story 8.1; EXPERIENCE.md
 // "Content States"). The labels are the PRD names; the explanations are the
-// approved text, except Published, which stays accurate for what is built
-// today (Owner Decision D4 d): its status beside it arrives with 9.12.
-// Explanation copy stays in the CMS, as contracts' visibility.ts records.
+// approved text, Published's with its status sentence since story 9.12
+// shows the publication status beside it (Owner Decision D4 d). Explanation
+// copy stays in the CMS; the status labels are contracts'
+// site-publication.ts.
 import type { ContentState } from "@portfolio/contracts";
 
 export interface ContentStateText {
@@ -17,7 +18,8 @@ export const CONTENT_STATE_TEXT = {
   },
   published: {
     label: "Published",
-    explanation: "Your saved version is the published version.",
+    explanation:
+      "Your saved version is the published version. The status beside it says whether the public site shows it yet.",
   },
   published_with_pending_changes: {
     label: "Published with Pending Changes",

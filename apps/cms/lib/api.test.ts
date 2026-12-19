@@ -5,7 +5,13 @@ import {
   signOutResponseSchema,
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
-import { apiRequest, requestHeaders, retryAfterSeconds } from "./api";
+import {
+  apiRequest,
+  readPublication,
+  rebuildSite,
+  requestHeaders,
+  retryAfterSeconds,
+} from "./api";
 
 const problem = (status: number, code: string) =>
   JSON.stringify({ title: "x", status, code });
@@ -243,11 +249,56 @@ describe("apiRequest for the editor (story 8.3)", () => {
       [409, "conflict"],
       [428, "precondition_required"],
       [503, "lock_timeout"],
+      [409, "nda_publish_blocked"],
     ] as const) {
       expect(
         await apiRequest(item, fakeFetch(status, problem(status, code)).impl),
         code,
-      ).toEqual({ kind: "rejected", status });
+      ).toEqual({ kind: "rejected", status, code });
     }
+  });
+});
+
+describe("the publication calls (story 9.12)", () => {
+  const body = JSON.stringify({
+    publicOrigin: "https://site.example",
+    items: [
+      {
+        id: "7",
+        status: "deploying",
+        publishedAt: "2026-12-19T10:00:00.000Z",
+        slug: "sample",
+      },
+    ],
+  });
+
+  it("reads the statuses with a GET", async () => {
+    const { impl, calls } = fakeFetch(200, body);
+    expect(await readPublication(impl)).toMatchObject({ kind: "ok" });
+    expect(calls[0]?.url).toBe("/api/site/publication");
+    expect(calls[0]?.init.method).toBe("GET");
+  });
+
+  it("rebuilds with one bodyless POST carrying the CSRF header", async () => {
+    const { impl, calls } = fakeFetch(200, body);
+    expect(await rebuildSite(impl)).toMatchObject({ kind: "ok" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/site/rebuild");
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(calls[0]?.init.body).toBeUndefined();
+    expect(calls[0]?.init.headers).toEqual({
+      [CSRF_HEADER.name]: CSRF_HEADER.value,
+    });
+  });
+
+  it("treats a status body that fails validation as unavailable", async () => {
+    const { impl } = fakeFetch(
+      200,
+      JSON.stringify({
+        publicOrigin: "https://site.example",
+        items: [{ id: "7" }],
+      }),
+    );
+    expect(await readPublication(impl)).toEqual({ kind: "unavailable" });
   });
 });

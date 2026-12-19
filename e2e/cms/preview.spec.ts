@@ -280,8 +280,9 @@ test("Published with nothing new: nothing to preview; in the editor [Preview] is
   await page.goto(`/projects/edit/?id=${id}`);
   const button = previewButton(page);
   await expect(button).toHaveAttribute("aria-disabled", "true");
+  // One line with Publish's reason (story 9.12).
   await expect(button).toHaveAccessibleDescription(
-    "Nothing to preview: the published version matches your saved version.",
+    "Nothing to preview or publish: the published version matches your saved version.",
   );
   // A press does nothing (force: Playwright waits on aria-disabled).
   await button.click({ force: true });
@@ -342,12 +343,15 @@ test("a new, never-saved Project: [Preview] is unavailable with its reason, edit
 }) => {
   await page.goto("/projects/edit/");
   const button = previewButton(page);
-  for (const title of ["", "Synthetic never saved"]) {
+  // Untouched, Publish has nothing to do either: one line says so for
+  // both (story 9.12); edited, Publish offers to save first.
+  for (const [title, reason] of [
+    ["", "Save the project to preview or publish it."],
+    ["Synthetic never saved", "Save the project to preview it."],
+  ] as const) {
     if (title !== "") await field(page, "Title EN").fill(title);
     await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAccessibleDescription(
-      "Save the project to preview it.",
-    );
+    await expect(button).toHaveAccessibleDescription(reason);
     await button.click({ force: true });
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page).toHaveURL(/\/projects\/edit\/$/);

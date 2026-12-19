@@ -50,6 +50,11 @@ const SENSITIVE_TERMS = [
   "bearer",
   "connectionstring",
   "databaseurl",
+  // Story 9.12: the Access service token's headers and configuration
+  // (CF-Access-Client-Id / -Secret, SITE_ACCESS_CLIENT_ID / _SECRET); the
+  // dispatch token's GITHUB_DISPATCH_TOKEN and `authorization` match above.
+  "cfaccess",
+  "accessclient",
 ];
 const MAX_DEPTH = 8;
 const SAFE_CODE = /^[A-Za-z0-9_.-]{1,64}$/;

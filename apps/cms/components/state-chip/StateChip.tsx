@@ -1,7 +1,13 @@
 // A Content State in words (story 8.1; DESIGN.md State chip): the PRD name,
 // never colour alone, on one line and never abbreviated; its container
 // sizes to it (the longest, "Published with Pending Changes", fits 320px).
-import type { ContentState } from "@portfolio/contracts";
+// Story 9.12: the visibility status's chip, dashed, so it never reads as a
+// second Content State.
+import {
+  VISIBILITY_PRESENTATION,
+  type ContentState,
+  type VisibilityStatus,
+} from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import styles from "./StateChip.module.scss";
@@ -21,6 +27,32 @@ export function StateChip({ state }: StateChipProps) {
   return (
     <span className={clsx(styles.chip, STATE_CLASS[state])}>
       {CONTENT_STATE_TEXT[state].label}
+    </span>
+  );
+}
+
+const STATUS_CLASS: Record<VisibilityStatus, string | undefined> = {
+  live: styles.live,
+  deploying: styles.deploying,
+  not_yet_deployed: styles.attention,
+  deployment_failed: styles.failed,
+  status_unavailable: styles.unknown,
+};
+
+export interface VisibilityChipProps {
+  /** `null` renders nothing (no status to show). */
+  readonly status: VisibilityStatus | null;
+}
+
+/**
+ * A publication visibility status in words (story 9.12; EXPERIENCE.md State
+ * chip: the second chip beside the Content State, never in its place).
+ */
+export function VisibilityChip({ status }: VisibilityChipProps) {
+  if (status === null) return null;
+  return (
+    <span className={clsx(styles.chip, styles.status, STATUS_CLASS[status])}>
+      {VISIBILITY_PRESENTATION[status].label}
     </span>
   );
 }

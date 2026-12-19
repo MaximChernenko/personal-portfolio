@@ -28,6 +28,14 @@
 // [Cancel] first: Preview never shows unsaved edits. It is unavailable, with
 // its reason shown beside it, for a Project never saved and for a Published
 // one with nothing new to preview, and while a request runs.
+//
+// [Publish] / [Publish changes] (story 9.12; EXPERIENCE.md Action bar and
+// the Publish gate order) sits between Preview and Save. It is the signal
+// once everything is saved; with unsaved changes Save is, and Publish asks
+// [Save and review publish] / [Cancel] first, never publishing unsaved
+// edits. It is unavailable, with its reason, for a Project never saved, a
+// Published one with nothing to publish, and while a request runs. One line
+// holds the reasons of every unavailable button, each linked to it.
 import { clsx } from "clsx";
 import Link from "next/link";
 import {
@@ -62,6 +70,14 @@ export type PreviewAction =
   /** Nothing to preview; `reason` is shown beside it (empty while busy). */
   | { readonly kind: "unavailable"; readonly reason: string };
 
+/** What [Publish] does now (lib/publish-flow.ts decides). */
+export interface PublishBarAction {
+  /** "Publish" or "Publish changes". */
+  readonly label: string;
+  readonly available: boolean;
+  onPress(): void;
+}
+
 /** The share of the viewport height all sticky chrome may use. */
 const STICKY_BUDGET = 0.25;
 
@@ -78,6 +94,9 @@ export interface EditorActionsProps {
   /** Present while a message about the last Save is showing. */
   readonly onShowMessage?: () => void;
   readonly preview: PreviewAction;
+  readonly publish: PublishBarAction;
+  /** The reasons of the unavailable buttons, in one line; empty for none. */
+  readonly reason: string;
 }
 
 /** Sticky while the bar fits the budget; publishes its height as padding. */
@@ -119,11 +138,13 @@ export function EditorActions({
   saveRef,
   onShowMessage,
   preview,
+  publish,
+  reason,
 }: EditorActionsProps) {
   const { ref, fits } = useStickyBudget(placement);
   const unavailable = saving || !canSave;
   const reasonId = useId();
-  const reason = preview.kind === "unavailable" ? preview.reason : "";
+  const describedBy = reason !== "" ? reasonId : undefined;
   return (
     <section
       ref={ref}
@@ -151,38 +172,59 @@ export function EditorActions({
           {SHOW_MESSAGE}
         </button>
       )}
-      {preview.kind === "open" ? (
-        <Link
-          href={preview.href}
-          className={clsx(styles.previewAction, styles.secondary)}
-          onClick={preview.onClick}
-        >
-          {PREVIEW}
-        </Link>
-      ) : (
+      <div className={styles.actionButtons}>
+        {preview.kind === "open" ? (
+          <Link
+            href={preview.href}
+            className={clsx(styles.previewAction, styles.secondary)}
+            onClick={preview.onClick}
+          >
+            {PREVIEW}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            aria-disabled={preview.kind === "unavailable" ? true : undefined}
+            aria-describedby={
+              preview.kind === "unavailable" ? describedBy : undefined
+            }
+            className={clsx(styles.previewAction, styles.secondary)}
+            onClick={() => {
+              if (preview.kind === "ask") preview.onAsk();
+            }}
+          >
+            {PREVIEW}
+          </button>
+        )}
         <button
           type="button"
-          aria-disabled={preview.kind === "unavailable" ? true : undefined}
-          aria-describedby={reason !== "" ? reasonId : undefined}
-          className={clsx(styles.previewAction, styles.secondary)}
+          aria-disabled={publish.available ? undefined : true}
+          aria-describedby={publish.available ? undefined : describedBy}
+          className={clsx(
+            styles.publishAction,
+            publish.available && !dirty ? styles.primary : styles.secondary,
+          )}
           onClick={() => {
-            if (preview.kind === "ask") preview.onAsk();
+            if (publish.available) publish.onPress();
           }}
         >
-          {PREVIEW}
+          {publish.label}
         </button>
-      )}
-      <button
-        ref={saveRef}
-        type="button"
-        aria-disabled={unavailable ? true : undefined}
-        className={clsx(styles.save, dirty ? styles.primary : styles.secondary)}
-        onClick={() => {
-          if (!unavailable) onSave();
-        }}
-      >
-        {saving ? SAVING : "Save"}
-      </button>
+        <button
+          ref={saveRef}
+          type="button"
+          aria-disabled={unavailable ? true : undefined}
+          className={clsx(
+            styles.save,
+            dirty ? styles.primary : styles.secondary,
+          )}
+          onClick={() => {
+            if (!unavailable) onSave();
+          }}
+        >
+          {saving ? SAVING : "Save"}
+        </button>
+      </div>
     </section>
   );
 }

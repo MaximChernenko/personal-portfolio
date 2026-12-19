@@ -52,6 +52,9 @@ function scripted(answers: {
       calls.push({ op: "save", ifMatch, payload });
       return next(answers.save, "save");
     },
+    publish: async () => {
+      throw new Error("unexpected publish");
+    },
     discard: async (_id, ifMatch) => {
       calls.push({ op: "discard", ifMatch });
       return next(answers.discard, "discard");
@@ -216,11 +219,11 @@ describe("runKeep", () => {
       [{ kind: "unauthenticated" }, { kind: "expired", unknown: null }],
       [{ kind: "not_found" }, { kind: "not_found" }],
       [
-        { kind: "rejected", status: 428 },
+        { kind: "rejected", status: 428, code: "precondition_required" },
         { kind: "failed", unknown: null },
       ],
       [
-        { kind: "rejected", status: 503 },
+        { kind: "rejected", status: 503, code: "lock_timeout" },
         { kind: "failed", unknown: null },
       ],
     ];
@@ -300,9 +303,18 @@ describe("runDiscard", () => {
     const cases: [ApiResult<ProjectItem>, object][] = [
       [{ kind: "unauthenticated" }, { kind: "expired", unknown: false }],
       [{ kind: "not_found" }, { kind: "not_found" }],
-      [{ kind: "rejected", status: 409 }, { kind: "refused" }],
-      [{ kind: "rejected", status: 428 }, { kind: "refused" }],
-      [{ kind: "rejected", status: 503 }, { kind: "refused" }],
+      [
+        { kind: "rejected", status: 409, code: "conflict" },
+        { kind: "refused" },
+      ],
+      [
+        { kind: "rejected", status: 428, code: "precondition_required" },
+        { kind: "refused" },
+      ],
+      [
+        { kind: "rejected", status: 503, code: "lock_timeout" },
+        { kind: "refused" },
+      ],
     ];
     for (const [answer, expected] of cases) {
       const { api, calls } = scripted({ discard: [answer] });

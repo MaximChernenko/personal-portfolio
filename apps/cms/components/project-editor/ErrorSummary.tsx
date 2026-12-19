@@ -29,6 +29,8 @@ export function focusField(field: FieldId): void {
 export interface ErrorSummaryProps {
   readonly errors: FieldErrors;
   readonly count: number;
+  /** The heading; the Save summary's by default (story 9.12: Publish's). */
+  readonly title?: string;
   readonly ref?: Ref<HTMLDivElement>;
   /** Shows the field (its locale) and focuses its control. */
   onSelect(field: FieldId): void;
@@ -37,6 +39,7 @@ export interface ErrorSummaryProps {
 export function ErrorSummary({
   errors,
   count,
+  title,
   ref,
   onSelect,
 }: ErrorSummaryProps) {
@@ -50,7 +53,7 @@ export function ErrorSummary({
       className={styles.summary}
     >
       <h2 id={titleId} className={styles.summaryTitle}>
-        {summaryTitle(count)}
+        {title ?? summaryTitle(count)}
       </h2>
       <ul className={styles.summaryList}>
         {[...errors.byField].map(([field, message]) => (

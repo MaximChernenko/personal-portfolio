@@ -107,6 +107,11 @@ export interface SessionMfa {
 export interface SiteState {
   content_version: Generated<Int8>;
   db_epoch: Generated<string>;
+  dispatch_attempt: Generated<Int8>;
+  last_dispatch_at: Timestamp | null;
+  last_dispatch_content_version: Int8 | null;
+  last_dispatch_outcome: string | null;
+  last_dispatch_run_id: Int8 | null;
   singleton: Generated<boolean>;
 }
 

@@ -19,6 +19,14 @@
 // and the Owner decides again in the banner (plan D2, D4). The If-Match of
 // a plain Save is never replaced by a conflict: Keep alone uses the ETag
 // of the conflict the Owner confirmed (D1).
+//
+// Story 9.12: [Publish] in the action bar through the gate order of
+// lib/publish-flow.ts (Save offer, the publish tier's error summary,
+// Publish Review, one request); the state block shows the item's
+// publication status from the API beside its Content State, with Live's
+// link, the failed run's link and [Rebuild site] where they apply. Focus
+// moves to the status after Publish and Rebuild; a status that changes on
+// its own is announced (assertively for a failure) and focus stays.
 import {
   contentItemIdSchema,
   REQUEST_BODY_LIMIT_BYTES,
@@ -26,6 +34,7 @@ import {
   type PreconditionReason,
   type RichText,
 } from "@portfolio/contracts";
+import { ExternalLink } from "@portfolio/public-ui";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,7 +60,7 @@ import {
   MonthYearPicker,
 } from "@/components/month-year-picker/MonthYearPicker";
 import { Select } from "@/components/select/Select";
-import { StateChip } from "@/components/state-chip/StateChip";
+import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
 import { TechnologiesInput } from "@/components/technologies-input/TechnologiesInput";
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
@@ -78,12 +87,31 @@ import {
   mergeAfterSave,
   type FieldErrors,
   type FieldId,
+  type FieldIssue,
   type LocalizedField as LocalizedFieldName,
   type ProjectForm,
   type RichTextKey,
   type TitleKey,
 } from "@/lib/project-form";
 import { previewPath } from "@/lib/preview";
+import {
+  checkPublish,
+  checkPublishable,
+  hasVisibility,
+  livePageUrl,
+  liveText,
+  publishAction,
+  publishLabel,
+  publishSummaryTitle,
+  PUBLISH_COPY,
+  REBUILD_COPY,
+  runPublish,
+  statusText,
+  unavailableReasons,
+  type PublishOutcome,
+  type StatusChange,
+} from "@/lib/publish-flow";
+import { usePublication } from "@/lib/use-publication";
 import { editorPath, UNTITLED } from "@/lib/projects";
 import { focusFor } from "@/lib/focus";
 import {
@@ -108,6 +136,7 @@ import {
 import { EditorField } from "./EditorField";
 import { ErrorSummary, focusField } from "./ErrorSummary";
 import { LocalizedField } from "./LocalizedField";
+import { PublishReview } from "./PublishReview";
 import { SessionBanner } from "./SessionBanner";
 import styles from "./ProjectEditor.module.scss";
 
@@ -223,6 +252,8 @@ type Alert =
       readonly key: number;
       readonly bytes: number | null;
     }
+  /** A Publish whose answer was lost and whose item could not be read. */
+  | { readonly kind: "publish_unresolved"; readonly key: number }
   | {
       /** A Discard known not to have happened: [Try again] sends it again. */
       readonly kind: "discard_refused" | "discard_unknown";
@@ -255,9 +286,17 @@ interface Conflict extends Stale {
   readonly notice: { readonly key: number; readonly text: string } | null;
 }
 
-type Busy = "save" | "keep" | "load" | "discard";
+type Busy = "save" | "keep" | "load" | "discard" | "publish";
 type ConflictMode = "choice" | "reloaded" | "unloaded";
-type DialogKind = "keep" | "load" | "discard" | "preview";
+type DialogKind =
+  "keep" | "load" | "discard" | "preview" | "publish-save" | "publish";
+
+/** A status change to announce; `key` repeats an announcement. */
+interface Announcement {
+  readonly key: number;
+  readonly text: string;
+  readonly assertive: boolean;
+}
 
 /** The action bar's place: top from bp-medium, bottom (sticky) below it. */
 const WIDE = "(min-width: 720px)";
@@ -299,6 +338,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [unknown, setUnknown] = useState<Unknown | null>(null);
   const [errors, setErrors] = useState<FieldErrors | null>(null);
   const [errorsKey, setErrorsKey] = useState(0);
+  // Which gate the shown errors come from: a Save, or the publish tier.
+  const [errorsFor, setErrorsFor] = useState<"save" | "publish">("save");
   const [alert, setAlert] = useState<Alert | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -314,6 +355,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [locales, setLocales] = useState(DEFAULT_LOCALES);
   // A render that applies a pending focus when nothing else changed.
   const [, setFocusRequest] = useState(0);
+  // Publish Review's refusal (nothing changed), and [Rebuild site].
+  const [refusal, setRefusal] = useState<{
+    readonly key: number;
+    readonly text: string;
+  } | null>(null);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [rebuildFailed, setRebuildFailed] = useState(false);
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
 
   const summaryRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -321,6 +370,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const conflictRef = useRef<HTMLDivElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const stateTextRef = useRef<HTMLParagraphElement>(null);
+  const statusTextRef = useRef<HTMLParagraphElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   // What to focus after the next render.
   const pendingFocus = useRef<RefObject<HTMLElement | null> | FieldId | null>(
@@ -330,6 +380,23 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const dirty = load.kind === "ready" && !formsEqual(form, confirmed.form);
   const id = confirmed.id ?? initialId;
   useUnsavedChanges(dirty, editorPath(id));
+
+  // The statuses (story 9.12): this item's changes are announced.
+  const itemId = confirmed.id;
+  const publication = usePublication(
+    useCallback(() => (itemId === null ? [] : [itemId]), [itemId]),
+    useCallback((changes: readonly StatusChange[]) => {
+      const [change] = changes;
+      if (change === undefined) return;
+      // A later read changed the status: Rebuild's message no longer holds.
+      setRebuildFailed(false);
+      setAnnouncement((current) => ({
+        key: (current?.key ?? 0) + 1,
+        text: change.text.label,
+        assertive: change.text.assertive,
+      }));
+    }, []),
+  );
 
   // After the clean state is reported (the effect above runs first), open
   // Preview through the leave guard, which would still ask if anything were
@@ -469,6 +536,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         const grouped = groupIssues(outcome.issues);
         setUnknown(outcome.unknown);
         setErrors(grouped);
+        setErrorsFor("save");
         setErrorsKey((key) => key + 1);
         // An unresolved create and an unchecked Discard stay until
         // resolved (the conflict too: it is not an alert).
@@ -796,6 +864,148 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     });
   }
 
+  /** The publish tier refused (browser or 422): the summary takes focus. */
+  function showPublishErrors(issues: readonly FieldIssue[]) {
+    setAlert(null);
+    setErrors(groupIssues(issues));
+    setErrorsFor("publish");
+    setErrorsKey((key) => key + 1);
+    focusNext(summaryRef);
+  }
+
+  /** Gates (2) and (3): the saved version's publish tier, then the review. */
+  function review(saved: Confirmed) {
+    const issues = checkPublishable(saved.content);
+    if (issues.length > 0) {
+      showPublishErrors(issues);
+      return;
+    }
+    setRefusal(null);
+    setDialog("publish");
+  }
+
+  /** [Publish]: gate (1) asks to save first; otherwise the review. */
+  function startPublish() {
+    const action = publishAction({
+      id: confirmed.id,
+      contentState: confirmed.contentState,
+      dirty,
+      unknownSave: unknown !== null,
+      busy: busy !== null,
+    });
+    if (action.kind === "ask") setDialog("publish-save");
+    else if (action.kind === "review") review(confirmed);
+  }
+
+  /**
+   * [Save and review publish]: the same Save as [Save]; the review opens
+   * only after a confirmed Save with no edit typed meanwhile.
+   */
+  async function saveAndReview() {
+    setDialog(null);
+    const sentFrom = formRef.current;
+    const outcome = await save("save");
+    if (outcome?.kind !== "saved" || outcome.confirmed.id === null) return;
+    if (!formsEqual(formRef.current, sentFrom)) return;
+    review(outcome.confirmed);
+  }
+
+  /** The item the API confirmed after a Publish (or its check). */
+  async function published(next: Confirmed) {
+    setDialog(null);
+    setRefusal(null);
+    setConfirmed(next);
+    setForm(next.form);
+    setErrors(null);
+    setUnknown(null);
+    setAlert(null);
+    setConflict(null);
+    setExpired(0);
+    setSavedTime(null);
+    setRebuildFailed(false);
+    // The status now, from the API; focus goes to it once it is shown, or
+    // to the state text when the re-read item has none (not published).
+    await publication.refresh();
+    focusNext(
+      next.id !== null && hasVisibility(next.contentState)
+        ? statusTextRef
+        : stateTextRef,
+    );
+  }
+
+  /** What one Publish (gate 4), or its check, ended in. */
+  async function publishedOutcome(outcome: PublishOutcome) {
+    switch (outcome.kind) {
+      case "published":
+      case "reread":
+        await published(outcome.confirmed);
+        return;
+      case "refused":
+        setRefusal({ key: nextKey(), text: outcome.message });
+        return;
+      case "invalid":
+        setDialog(null);
+        showPublishErrors(outcome.issues);
+        return;
+      case "stale":
+        setDialog(null);
+        await conflicted(outcome);
+        return;
+      case "expired":
+        setDialog(null);
+        setExpired((count) => count + 1);
+        focusNext(bannerRef);
+        return;
+      case "not_found":
+        setDialog(null);
+        apply({ kind: "not_found" }, true);
+        return;
+      case "unresolved":
+        setDialog(null);
+        setAlert({ kind: "publish_unresolved", key: nextKey() });
+        focusNext(alertRef);
+        return;
+    }
+  }
+
+  /** The confirmed Publish: one request with the reviewed ETag. */
+  async function publish() {
+    const id = confirmed.id;
+    const etag = confirmed.etag;
+    if (id === null || etag === null) return;
+    await run("publish", async () => {
+      await publishedOutcome(await runPublish(id, etag, api));
+    });
+  }
+
+  /** [Check again] after a lost Publish answer: a read, never a Publish. */
+  async function checkPublished() {
+    const id = confirmed.id;
+    if (id === null) return;
+    await run("publish", async () => {
+      await publishedOutcome(await checkPublish(id, api));
+    });
+  }
+
+  /** [Rebuild site]: one request; focus then moves to the status. */
+  async function rebuild() {
+    if (rebuilding) return;
+    setRebuilding(true);
+    const ok = await publication.rebuild();
+    setRebuilding(false);
+    setRebuildFailed(!ok);
+    // Focus goes to the status; the message beside it is announced (WCAG
+    // 4.1.3), politely, after the focused status is read.
+    if (!ok) {
+      setAnnouncement((current) => ({
+        key: (current?.key ?? 0) + 1,
+        text: REBUILD_COPY.failed,
+        assertive: false,
+      }));
+    }
+    focusNext(statusTextRef);
+  }
+
   /** [Copy my changes]: non-destructive; a failure changes nothing (D5). */
   async function copyChanges() {
     const copied = form;
@@ -886,6 +1096,22 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
                   guard.onLinkClick(event, previewPath(confirmed.id ?? "")),
               };
 
+  const publishNow = publishAction({
+    id: confirmed.id,
+    contentState: confirmed.contentState,
+    dirty,
+    unknownSave: unknown !== null,
+    busy: busy !== null,
+  });
+  const reason = unavailableReasons(
+    previewAction.kind === "unavailable" ? previewAction.reason : "",
+    publishNow.kind === "unavailable" ? publishNow.reason : "",
+    {
+      previewNeverSaved: PREVIEW_COPY.neverSaved,
+      previewPublished: PREVIEW_COPY.published,
+    },
+  );
+
   const actions = (
     <EditorActions
       placement={wide ? "top" : "bottom"}
@@ -899,8 +1125,33 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       saveRef={saveRef}
       onShowMessage={showMessage}
       preview={previewAction}
+      publish={{
+        label: publishLabel(confirmed.contentState),
+        available: publishNow.kind !== "unavailable",
+        onPress: startPublish,
+      }}
+      reason={reason}
     />
   );
+
+  // The item's publication status (story 9.12): `undefined` while the
+  // first read runs or for an item without one; `null` when the API could
+  // not answer (Status unavailable).
+  const visibility =
+    confirmed.id === null || !hasVisibility(confirmed.contentState)
+      ? undefined
+      : publication.state.kind === "loading"
+        ? undefined
+        : publication.state.kind === "unavailable"
+          ? null
+          : (publication.state.publication.items.find(
+              (item) => item.id === confirmed.id,
+            ) ?? null);
+  const shownStatus = visibility === undefined ? null : statusText(visibility);
+  const publicOrigin =
+    publication.state.kind === "ready"
+      ? publication.state.publication.publicOrigin
+      : null;
 
   // One heading for every state, so the focus it takes on arrival stays.
   const header = (
@@ -917,9 +1168,73 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       {load.kind === "ready" && (
         <section aria-label="Content state" className={styles.stateBlock}>
           <StateChip state={confirmed.contentState} />
-          <p ref={stateTextRef} tabIndex={-1}>
+          {shownStatus !== null && (
+            <VisibilityChip status={shownStatus.status} />
+          )}
+          <p ref={stateTextRef} tabIndex={-1} className={styles.stateText}>
             {state.explanation}
           </p>
+          {shownStatus !== null && visibility !== undefined && (
+            <div className={styles.visibility}>
+              <p
+                ref={statusTextRef}
+                tabIndex={-1}
+                className={styles.statusText}
+              >
+                {shownStatus.status === "live" && visibility !== null ? (
+                  <>
+                    {liveText(visibility.publishedAt)}
+                    {publicOrigin !== null && (
+                      <>
+                        {" · "}
+                        <ExternalLink
+                          href={livePageUrl(publicOrigin, visibility.slug)}
+                          newTab={REBUILD_COPY.newTab}
+                        >
+                          {REBUILD_COPY.viewLivePage}
+                        </ExternalLink>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className={styles.statusLabel}>
+                      {shownStatus.label}
+                    </span>
+                    {` ${shownStatus.explanation}`}
+                  </>
+                )}
+              </p>
+              {visibility?.runUrl !== undefined && (
+                <p>
+                  <ExternalLink
+                    href={visibility.runUrl}
+                    newTab={REBUILD_COPY.newTab}
+                  >
+                    {REBUILD_COPY.viewRun}
+                  </ExternalLink>
+                </p>
+              )}
+              {rebuildFailed && (
+                <p className={styles.rebuildFailed}>{REBUILD_COPY.failed}</p>
+              )}
+              {shownStatus.rebuild && (
+                <div className={styles.stateAction}>
+                  <button
+                    type="button"
+                    aria-disabled={rebuilding ? true : undefined}
+                    className={styles.secondary}
+                    onClick={() => void rebuild()}
+                  >
+                    {rebuilding
+                      ? REBUILD_COPY.rebuilding
+                      : REBUILD_COPY.rebuild}
+                  </button>
+                  <p className={styles.hint}>{REBUILD_COPY.consequence}</p>
+                </div>
+              )}
+            </div>
+          )}
           {pending && (
             <div className={styles.stateAction}>
               <button
@@ -939,6 +1254,28 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           )}
         </section>
       )}
+      {/* The status announcements (story 9.12): live regions present from
+          the start, empty until a status changes on its own; assertive for
+          a failure (role="alert"'s politeness, without a second alert role
+          beside the page's messages). */}
+      <p
+        aria-live="polite"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {announcement !== null && !announcement.assertive && (
+          <span key={announcement.key}>{announcement.text}</span>
+        )}
+      </p>
+      <p
+        aria-live="assertive"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {announcement !== null && announcement.assertive && (
+          <span key={announcement.key}>{announcement.text}</span>
+        )}
+      </p>
     </header>
   );
 
@@ -1051,6 +1388,18 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             {alert.kind === "gone" && (
               <p className={styles.alertText}>{EDITOR_COPY.gone}</p>
             )}
+            {alert.kind === "publish_unresolved" && (
+              <div className={styles.inline}>
+                <p className={styles.alertText}>{PUBLISH_COPY.unresolved}</p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => void checkPublished()}
+                >
+                  {PUBLISH_COPY.checkAgain}
+                </button>
+              </div>
+            )}
             {alert.kind === "too_large" && (
               <p className={styles.alertText}>{tooLargeMessage(alert.bytes)}</p>
             )}
@@ -1115,15 +1464,20 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             onLoad={() => setDialog("load")}
           />
         )}
-        {errors !== null && count > 1 && (
-          <ErrorSummary
-            key={`errors-${errorsKey}`}
-            ref={summaryRef}
-            errors={errors}
-            count={count}
-            onSelect={reveal}
-          />
-        )}
+        {errors !== null &&
+          (count > 1 ||
+            (errorsFor === "publish" && errors.byField.size === 1)) && (
+            <ErrorSummary
+              key={`errors-${errorsKey}`}
+              ref={summaryRef}
+              errors={errors}
+              count={count}
+              title={
+                errorsFor === "publish" ? publishSummaryTitle(count) : undefined
+              }
+              onSelect={reveal}
+            />
+          )}
         {errors !== null && count === 1 && errors.general.length === 1 && (
           <div
             ref={summaryRef}
@@ -1241,6 +1595,25 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         confirmTone="primary"
         onCancel={() => setDialog(null)}
         onConfirm={() => void saveAndPreview()}
+      />
+      <ConfirmDialog
+        open={dialog === "publish-save"}
+        title={PUBLISH_COPY.saveTitle}
+        body={[PUBLISH_COPY.saveBody]}
+        cancelLabel={PUBLISH_COPY.cancel}
+        confirmLabel={PUBLISH_COPY.saveAndReview}
+        confirmTone="primary"
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void saveAndReview()}
+      />
+      <PublishReview
+        open={dialog === "publish"}
+        title={storedTitleOrUntitled}
+        contentState={confirmed.contentState}
+        publishing={busy === "publish"}
+        refusal={refusal}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void publish()}
       />
     </div>
   );

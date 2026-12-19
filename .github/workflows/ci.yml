@@ -625,7 +625,12 @@ jobs:
       # --set-secrets replace, never merge. AUTH_ORIGIN is the service's own
       # origin, PUBLIC_SITE_ORIGIN the staging site's (story 8.8, Preview's
       # links) and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
-      # `provision.sh auth`); the API refuses to start without any of them. Anything not passed here (ingress,
+      # `provision.sh auth`); the API refuses to start without any of them.
+      # Story 9.12: GITHUB_REPOSITORY (this repository, Actions' own value)
+      # names the deploy-site workflow the API dispatches; its fine-grained
+      # dispatch token and its Access service token pair (the staging
+      # version.json only) come from Secret Manager (`provision.sh publish`,
+      # tooling/site-release/provision.sh cloudflare). Anything not passed here (ingress,
       # startup CPU boost, execution environment, ...) keeps the provisioned
       # value, and the allUsers invoker binding is set once, at provisioning.
       - name: Deploy by digest
@@ -638,8 +643,8 @@ jobs:
             --port 8080 --cpu 1 --memory 512Mi \
             --min-instances 0 --max-instances 1 \
             --concurrency 80 --timeout 30 --cpu-throttling \
-            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN" \
-            --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest" \
+            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY" \
+            --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest" \
             --quiet
 
       # The ready revision that serves 100 % of traffic runs exactly this

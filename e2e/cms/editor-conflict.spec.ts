@@ -38,7 +38,8 @@ test.beforeEach(async ({ page }, testInfo) => {
 const SAVED = /^Saved \d\d:\d\d$/;
 const TIME = "\\d\\d:\\d\\d";
 const KEPT = "Your edits are still here and were not saved.";
-const PUBLISHED = "Your saved version is the published version.";
+const PUBLISHED =
+  "Your saved version is the published version. The status beside it says whether the public site shows it yet.";
 const PENDING = "Published, but your saved edits are not published yet.";
 
 let titles = 0;

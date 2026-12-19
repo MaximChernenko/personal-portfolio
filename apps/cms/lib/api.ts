@@ -17,11 +17,14 @@
 import {
   CSRF_HEADER,
   fieldErrorSchema,
+  sitePublicationSchema,
   problemDocumentSchema,
   staleWriteProblemSchema,
   type FieldError,
   type PreconditionReason,
+  type ProblemCode,
   type ProblemDocument,
+  type SitePublication,
 } from "@portfolio/contracts";
 
 /** What the CMS needs of a contracts (Zod) schema. */
@@ -61,8 +64,14 @@ export type ApiResult<T> =
   /**
    * Any other valid problem document for its status (403, 409, 428, 503
    * `lock_timeout` …): the API refused the request and wrote nothing.
+   * `code` tells refusals of one status apart (story 9.12: a 409
+   * `conflict` or `nda_publish_blocked`).
    */
-  | { readonly kind: "rejected"; readonly status: number }
+  | {
+      readonly kind: "rejected";
+      readonly status: number;
+      readonly code: ProblemCode;
+    }
   /**
    * 413: the request body is over the size limit (the API's
    * `payload_too_large` problem, or a 413 from anything in front of it);
@@ -181,7 +190,7 @@ export async function resultOf<T>(
       // A server failure: whatever it was doing may have finished.
       return { kind: "unavailable" };
     default:
-      return { kind: "rejected", status: response.status };
+      return { kind: "rejected", status: response.status, code: problem.code };
   }
 }
 
@@ -205,4 +214,39 @@ export async function apiRequest<T>(
     return { kind: "unavailable" };
   }
   return resultOf(response, schema);
+}
+
+/**
+ * `GET /api/site/publication` (story 9.12): the public site's origin and
+ * every live item's visibility status, derived by the API.
+ */
+export function readPublication(
+  fetchImpl: typeof fetch = fetch,
+): Promise<ApiResult<SitePublication>> {
+  return apiRequest(
+    {
+      method: "GET",
+      path: "/api/site/publication",
+      schema: sitePublicationSchema,
+    },
+    fetchImpl,
+  );
+}
+
+/**
+ * `POST /api/site/rebuild` (story 9.12), bodyless: one deploy-site dispatch
+ * of what is already published, then every status as the GET answers it.
+ * Sent once per press; never repeated on its own.
+ */
+export function rebuildSite(
+  fetchImpl: typeof fetch = fetch,
+): Promise<ApiResult<SitePublication>> {
+  return apiRequest(
+    {
+      method: "POST",
+      path: "/api/site/rebuild",
+      schema: sitePublicationSchema,
+    },
+    fetchImpl,
+  );
 }
