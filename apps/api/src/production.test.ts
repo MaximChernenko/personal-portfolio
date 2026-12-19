@@ -193,11 +193,13 @@ describe("API_COMMIT_SHA and EXPORT_CREDENTIAL_SHA256 (criterion 12)", () => {
   });
 });
 
-describe("BETTER_AUTH_SECRET and AUTH_ORIGIN (story 7.1)", () => {
+describe("BETTER_AUTH_SECRET, AUTH_ORIGIN (story 7.1) and PUBLIC_SITE_ORIGIN (story 8.8)", () => {
   const SECRET = "BETTER_AUTH_SECRET";
   const ORIGIN = "AUTH_ORIGIN";
   const secretMessage = `${SECRET} must be at least 32 bytes.`;
   const originMessage = `${ORIGIN} must be an https:// origin (http:// only for a loopback host) with no path.`;
+  const SITE = "PUBLIC_SITE_ORIGIN";
+  const siteMessage = `${SITE} must be an https:// origin (http:// only for a loopback host) with no path.`;
 
   it.each([
     [SECRET, "unset", undefined, `${SECRET} is not set.`],
@@ -213,6 +215,13 @@ describe("BETTER_AUTH_SECRET and AUTH_ORIGIN (story 7.1)", () => {
     [ORIGIN, "upper case", "https://CMS.example.org", originMessage],
     [ORIGIN, "credentials", "https://u:p@cms.example.org", originMessage],
     [ORIGIN, "another scheme", "ftp://cms.example.org", originMessage],
+    [ORIGIN, "the default port", "https://cms.example.org:443", originMessage],
+    [SITE, "unset", undefined, `${SITE} is not set.`],
+    [SITE, "empty", "", `${SITE} is not set.`],
+    [SITE, "http on a public host", "http://site.example.org", siteMessage],
+    [SITE, "a path", "https://site.example.org/en/", siteMessage],
+    [SITE, "a trailing slash", "https://site.example.org/", siteMessage],
+    [SITE, "upper case", "https://Site.example.org", siteMessage],
   ])(
     "%s %s fails startup naming the variable only",
     async (variable, _name, value, message) => {
@@ -236,6 +245,7 @@ describe("BETTER_AUTH_SECRET and AUTH_ORIGIN (story 7.1)", () => {
     ["http on localhost", { [ORIGIN]: "http://localhost:3001" }],
     ["http on 127.0.0.1", { [ORIGIN]: "http://127.0.0.1:3001" }],
     ["http on [::1]", { [ORIGIN]: "http://[::1]:3001" }],
+    ["a public site origin", { [SITE]: "https://site.example.org" }],
   ])("%s is accepted", async (_name, overrides) => {
     const app = await buildProductionApp({
       env: { ...VALID, ...overrides },

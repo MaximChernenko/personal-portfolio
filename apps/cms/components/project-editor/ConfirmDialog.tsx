@@ -6,7 +6,8 @@
 // cancel action; Escape cancels; closing returns focus to where it was.
 // After a pointer or touch press neither shows the keyboard ring
 // (lib/focus.ts); keyboard use always does. The confirm button is the
-// destructive style (DESIGN.md: destructive confirms only).
+// destructive style (DESIGN.md: destructive confirms only), or the primary
+// for a confirmation that loses nothing ([Save and preview], story 8.8).
 import { useEffect, useId, useRef } from "react";
 import { focusFor, quietIfPointer } from "@/lib/focus";
 import styles from "./ProjectEditor.module.scss";
@@ -18,6 +19,8 @@ export interface ConfirmDialogProps {
   readonly body: readonly string[];
   readonly cancelLabel: string;
   readonly confirmLabel: string;
+  /** The confirm button's style; destructive unless nothing is lost. */
+  readonly confirmTone?: "destructive" | "primary";
   onCancel(): void;
   onConfirm(): void;
 }
@@ -28,6 +31,7 @@ export function ConfirmDialog({
   body,
   cancelLabel,
   confirmLabel,
+  confirmTone = "destructive",
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -82,7 +86,9 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          className={styles.destructive}
+          className={
+            confirmTone === "primary" ? styles.primary : styles.destructive
+          }
           onClick={onConfirm}
         >
           {confirmLabel}

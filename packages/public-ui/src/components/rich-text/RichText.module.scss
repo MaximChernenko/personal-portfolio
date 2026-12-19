@@ -2,16 +2,25 @@
 @use "../../styles/type";
 
 // Rich text on public pages (AD-18, story 8.3 D17): body-long at the 68ch
-// reading measure, block spacing as the Project page's paragraphs had it,
-// subheadings one and two levels below their section, lists with visible
-// markers, inline code and code blocks in code-mono. Every value is a token;
-// no radii, no effects, no motion.
+// reading measure, subheadings one and two levels below their section,
+// lists with visible markers, inline code and code blocks in code-mono.
+// Every value is a token, except the reading rhythm below; no radii, no
+// effects, no motion.
+//
+// The reading rhythm (story 8.8, Owner-approved for content-heavy Projects,
+// Case Studies and ADRs): blocks 0.75em apart and list items 0.35em of the
+// reading size (17–18px), whatever the block's own size (a code block's em
+// is smaller); body-long's line height is 1.55. Nothing has a fixed height,
+// so text-spacing overrides (WCAG 1.4.12) only add space. Subheadings keep
+// the larger space above them.
+$block-gap: calc(0.75 * var(--type-body-long-fluid));
+$item-gap: calc(0.35 * var(--type-body-long-fluid));
 
 .flow {
   min-width: 0;
 
   > * + * {
-    margin-block-start: var(--space-4);
+    margin-block-start: $block-gap;
   }
 
   // A subheading opens a new part: more space above it than between
@@ -54,8 +63,9 @@
   font-weight: var(--type-heading-item-font-weight);
 }
 
-// Lists: visible markers inside the reading measure; items spaced like
-// paragraphs, a nested list closer to its item.
+// Lists: visible markers inside the reading measure; items closer together
+// than paragraphs, and a nested list or second paragraph as close to its
+// item.
 .list {
   max-width: var(--space-measure);
   margin: 0;
@@ -64,7 +74,7 @@
   @include type.role(body-long, var(--type-body-long-fluid));
 
   > li + li {
-    margin-block-start: var(--space-2);
+    margin-block-start: $item-gap;
   }
 
   > li::marker {
@@ -72,7 +82,7 @@
   }
 
   li > * + * {
-    margin-block-start: var(--space-2);
+    margin-block-start: $item-gap;
   }
 
   // A paragraph inside an item keeps the item's measure, not its own.

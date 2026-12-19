@@ -109,7 +109,7 @@ for (const locale of LOCALES)
         test.use({ javaScriptEnabled: false });
 
         test(
-          "shows the level nav, title, summary, role and key outcomes in design order, with the breadcrumb list and without the Evidence Label, technologies or period (criteria 1, 2)",
+          "shows the level nav, the Evidence Label and period, title, summary, role, key outcomes and technologies in design order, with the breadcrumb list (criteria 1, 2; story 8.8)",
           engines,
           async ({ page }) => {
             await page.goto(PATH);
@@ -170,11 +170,29 @@ for (const locale of LOCALES)
               `nav ${ui.breadcrumb}`,
               `h1 ${PAGE.title}`,
               ...ui.sections.map((heading) => `h2 ${heading}`),
+              `h2 ${ui.technologies}`,
               "footer",
             ]);
-            // The H1 sits in the slim band, the first thing in main.
+            // Story 8.8: the Evidence Label chip and the period come first
+            // in main, then the H1 in the slim band.
+            const meta = page.locator("main > p:first-child");
+            const metaText = (await meta.textContent())?.replace(/\s+/g, " ");
+            expect(metaText).toContain(
+              `${ui.evidenceLabel.prefix} ${ui.evidenceLabel[project.evidenceLabel]}`,
+            );
+            expect(project.period).toBeDefined();
+            const { start, end } = project.period!;
+            const month = ({ year, month }: { year: number; month: number }) =>
+              `${ui.months[month - 1]} ${year}`;
+            await expect(meta.locator("time").first()).toHaveAttribute(
+              "datetime",
+              `${start.year}-${String(start.month).padStart(2, "0")}`,
+            );
+            expect(metaText).toContain(
+              `${month(start)} – ${end === undefined ? ui.ongoing : month(end)}`,
+            );
             await expect(
-              page.locator("main > :first-child").getByRole("heading", {
+              page.locator("main > :nth-child(2)").getByRole("heading", {
                 level: 1,
               }),
             ).toHaveCount(1);
@@ -183,21 +201,14 @@ for (const locale of LOCALES)
               page.locator('main section [aria-hidden="true"]', {
                 hasText: /^§\d\d$/,
               }),
-            ).toHaveText(["§01", "§02", "§03"]);
-
-            const text = await page.locator("body").innerText();
+            ).toHaveText(["§01", "§02", "§03", "§04"]);
+            // Technologies as chips, in the Owner's order.
             expect(project.technologies.length).toBeGreaterThan(0);
-            for (const technology of project.technologies) {
-              expect(text).not.toContain(technology);
-            }
-            expect(project.period).toBeDefined();
-            const { start, end } = project.period!;
-            for (const year of [start.year, end?.year]) {
-              if (year !== undefined) expect(text).not.toContain(String(year));
-            }
-            expect(text).not.toMatch(
-              new RegExp(`\\b${project.evidenceLabel}\\b`, "i"),
-            );
+            await expect(
+              main
+                .getByRole("region", { name: ui.technologies })
+                .getByRole("listitem"),
+            ).toHaveText([...project.technologies]);
 
             const items = breadcrumb.locator(":scope > ol > li");
             await expect(items).toHaveCount(ANCESTORS.length + 1);

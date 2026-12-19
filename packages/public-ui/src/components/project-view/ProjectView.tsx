@@ -1,0 +1,46 @@
+import type { Locale, ProjectRenderModel } from "@portfolio/contracts";
+import type { RouteHref, RouteOpensInNewTab } from "#components/level-nav";
+import { ProjectPage } from "#components/project-page";
+import { SiteHeader } from "#components/site-header";
+import { otherLocale, projectPageProps, siteHeaderProps } from "#site";
+
+export interface ProjectViewProps {
+  /** A built Project render model (AD-24). */
+  model: ProjectRenderModel;
+  /** The page's Locale: the route's, which may differ from the content's. */
+  locale: Locale;
+  /** The app's addressing function: the only source of internal hrefs. */
+  routeHref: RouteHref;
+  /**
+   * CMS Preview only (story 8.8): the refs whose links leave the previewed
+   * item for the live site, which then open in a new tab.
+   */
+  opensInNewTab?: RouteOpensInNewTab;
+}
+
+/**
+ * The public Project page composition (story 8.8, Owner D1): the persistent
+ * header, with the Language Switch to the same Project in the other Locale,
+ * then the Project page, both from one Locale of a render model. The public
+ * site renders it on its static Project pages and CMS Preview renders it
+ * client-side, so both show the same markup; the site's layout and Preview
+ * each add the footer (`siteFooterProps`). No client JavaScript.
+ */
+export function ProjectView({
+  model,
+  locale,
+  routeHref,
+  opensInNewTab,
+}: ProjectViewProps) {
+  const switchTo = model.locales[otherLocale(locale)].route;
+  return (
+    <>
+      <SiteHeader
+        {...siteHeaderProps(locale, switchTo, routeHref, opensInNewTab)}
+      />
+      <ProjectPage
+        {...projectPageProps(model, locale, routeHref, opensInNewTab)}
+      />
+    </>
+  );
+}

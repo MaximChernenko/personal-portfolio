@@ -44,6 +44,14 @@ body {
   outline-offset: var(--border-width-focus-offset);
 }
 
+/* Keyboard focus never lands flush against the viewport edge: a control
+   scrolled into view keeps its focus ring (3px offset + 2px) on screen, and
+   sub-pixel layout cannot clip it (WCAG 2.4.11; story 8.8). The CMS sets
+   its own scroll padding for its sticky bars. */
+html {
+  scroll-padding-block: var(--space-2);
+}
+
 /* The skip-link target receives focus only as a landing point, not as a
    control; the outline would frame the whole page. */
 main[tabindex="-1"]:focus {

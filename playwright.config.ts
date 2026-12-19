@@ -98,14 +98,17 @@ const ALL_PROJECTS = [
   {
     name: "cms-chromium",
     testDir: "e2e/cms",
-    testIgnore: [/editor[^/]*\.(spec|setup)\.ts$/],
+    // The editor and Preview specs run on the editor server (cms-editor).
+    testIgnore: [/(editor|preview)[^/]*\.(spec|setup)\.ts$/],
     dependencies: ["cms-chromium-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
   },
   // The editor (story 8.3), on its own server: signs in once with that
   // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts,
-  // the controls of the UX upgrade (editor-controls.spec.ts) and the
-  // conflicts and Discard (story 8.5, editor-conflict.spec.ts).
+  // the controls of the UX upgrade (editor-controls.spec.ts), the
+  // conflicts and Discard (story 8.5, editor-conflict.spec.ts), and Preview
+  // with its permanent parity test against the static site (story 8.8,
+  // preview.spec.ts and preview-parity.spec.ts).
   {
     name: "cms-editor-setup",
     testDir: "e2e/cms",
@@ -119,6 +122,8 @@ const ALL_PROJECTS = [
       "editor.spec.ts",
       "editor-controls.spec.ts",
       "editor-conflict.spec.ts",
+      "preview.spec.ts",
+      "preview-parity.spec.ts",
     ],
     dependencies: ["cms-editor-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
@@ -196,7 +201,8 @@ const cmsServer = (name: string, url: string, seed: "all" | "empty") => {
   const { port } = new URL(url);
   return {
     name,
-    command: `node --conditions=e2e ${E2E_SERVER} --port ${port} --origin ${url} --cms ${CMS_OUT} --seed ${seed}`,
+    // Preview's public origin is the static site host (story 8.8).
+    command: `node --conditions=e2e ${E2E_SERVER} --port ${port} --origin ${url} --cms ${CMS_OUT} --seed ${seed} --public-site-origin ${SITE_URL}`,
     port: Number(port),
     reuseExistingServer: false,
     // Migrating and enrolling take a few seconds on a cold runner.

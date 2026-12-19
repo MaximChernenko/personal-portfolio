@@ -964,7 +964,7 @@ describe("the staging delivery chain (story 4.1)", () => {
       "--min-instances 0 --max-instances 1",
       "--concurrency 80 --timeout 30 --cpu-throttling",
       '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest"',
-      ',AUTH_ORIGIN=$STAGING_URL"',
+      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN"',
     ]) {
       expect(run, flag).toContain(flag);
     }
@@ -973,6 +973,14 @@ describe("the staging delivery chain (story 4.1)", () => {
     expect(run).not.toMatch(/BETTER_AUTH_SECRET=\$/);
     expect(run).not.toContain("secrets.BETTER_AUTH_SECRET");
     expect(deploy.env.STAGING_URL).toBe("${{ vars.STAGING_URL }}");
+    // Preview's public origin (story 8.8): a variable of the staging
+    // environment, checked before the deploy, never a request header.
+    expect(deploy.env.SITE_ORIGIN).toBe("${{ vars.SITE_ORIGIN }}");
+    const check = deploy.steps.find(
+      (s) => s.name === "Check the configuration",
+    ).run;
+    expect(check).toContain("STAGING_URL SITE_ORIGIN");
+    expect(check).toContain('[[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]');
     expect(run).not.toContain("allow-unauthenticated");
     const verify = deploy.steps.find((s) => s.id === "verify").run;
     expect(verify).toContain('[ "$image" = "$IMAGE" ]');

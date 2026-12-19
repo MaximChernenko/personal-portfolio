@@ -58,11 +58,14 @@ describe("DICTIONARIES", () => {
     }
   });
 
-  it("keeps the English copy of stories 6.4 and 6.5", () => {
+  it("keeps the English copy of stories 6.4 and 6.5, with story 8.8's introduction and Project metadata", () => {
     expect(DICTIONARIES.en).toMatchObject({
       name: "Maksym Chernenko",
       professionalTitle: "Senior Frontend Engineer",
-      lede: "I engineer accessible, high-performance interfaces for complex products.",
+      introduction: [
+        "I specialize in building accessible, high-performance web applications with React and TypeScript, with a strong focus on frontend architecture, complex user interfaces, and long-term maintainability.",
+        "My approach combines engineering discipline, thoughtful user experience, and measurable improvements in performance and code quality. I take an end-to-end approach to software development, connecting frontend architecture, backend systems, and AI-driven engineering practices.",
+      ],
       skipLink: "Skip to content",
       primaryNav: "Primary",
       contact: "Contact",
@@ -71,7 +74,14 @@ describe("DICTIONARIES", () => {
         summary: "Summary",
         role: "Role",
         keyOutcomes: "Key outcomes",
+        technologies: "Technologies",
       },
+      evidenceLabel: {
+        prefix: "Evidence label:",
+        personal: "Personal",
+        commercial: "Commercial",
+      },
+      period: { label: "Period:", ongoing: "present" },
       levelNav: { label: "Breadcrumb", levelKey: "Level", home: "Home" },
       notFound: {
         heading: "Page not found",
@@ -86,7 +96,10 @@ describe("DICTIONARIES", () => {
     expect(DICTIONARIES.uk).toEqual({
       name: "Максим Черненко",
       professionalTitle: "Senior Frontend Engineer",
-      lede: "Розробляю доступні та високопродуктивні інтерфейси для складних продуктів.",
+      introduction: [
+        "Спеціалізуюся на розробці доступних і високопродуктивних вебзастосунків із використанням React та TypeScript, приділяючи особливу увагу frontend-архітектурі, складним користувацьким інтерфейсам і довгостроковій підтримуваності коду.",
+        "Мій підхід поєднує інженерну дисципліну, продуманий користувацький досвід і вимірювані покращення продуктивності та якості коду. Застосовую комплексний підхід до розробки програмного забезпечення, поєднуючи frontend-архітектуру, backend-системи та AI-driven інженерні практики.",
+      ],
       skipLink: "Перейти до основного вмісту",
       primaryNav: "Основна навігація",
       contact: "Контакти",
@@ -99,6 +112,31 @@ describe("DICTIONARIES", () => {
         summary: "Огляд",
         role: "Роль",
         keyOutcomes: "Ключові результати",
+        technologies: "Технології",
+      },
+      // Story 8.8: EXPERIENCE.md Draft copy, and Draft copy for the period.
+      evidenceLabel: {
+        prefix: "Тип доказу:",
+        personal: "Особистий",
+        commercial: "Комерційний",
+      },
+      period: {
+        label: "Період:",
+        ongoing: "дотепер",
+        months: [
+          "січень",
+          "лютий",
+          "березень",
+          "квітень",
+          "травень",
+          "червень",
+          "липень",
+          "серпень",
+          "вересень",
+          "жовтень",
+          "листопад",
+          "грудень",
+        ],
       },
       levelNav: {
         label: "Навігаційний ланцюжок",

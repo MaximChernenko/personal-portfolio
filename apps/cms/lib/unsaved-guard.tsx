@@ -156,27 +156,42 @@ function isPlainClick(event: MouseEvent) {
 
 /**
  * For the app's own links and actions: `onLinkClick` for a `next/link`
- * (asks first while unsaved); `signOut`, which always asks first.
+ * (asks first while unsaved); `go`, the same way out for an action that
+ * navigates (story 8.8: Preview after a confirmed Save); `signOut`, which
+ * always asks first.
  */
 export function useLeaveGuard() {
   const guard = useGuard();
   const router = useRouter();
 
+  // From the sentinel, replace it: the editor's own entry stays below.
+  const navigate = useCallback(
+    (href: string) =>
+      guard.onSentinel() ? router.replace(href) : router.push(href),
+    [guard, router],
+  );
+
   const onLinkClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>, href: string) => {
       if (!isPlainClick(event)) return;
-      // From the sentinel, replace it: the editor's own entry stays below.
-      const go = () =>
-        guard.onSentinel() ? router.replace(href) : router.push(href);
       if (guard.isDirty()) {
         event.preventDefault();
-        guard.ask(go);
+        guard.ask(() => navigate(href));
       } else if (guard.onSentinel()) {
         event.preventDefault();
-        go();
+        navigate(href);
       }
     },
-    [guard, router],
+    [guard, navigate],
+  );
+
+  /** Navigates to `href`, asking first while there are unsaved changes. */
+  const go = useCallback(
+    (href: string) => {
+      if (guard.isDirty()) guard.ask(() => navigate(href));
+      else navigate(href);
+    },
+    [guard, navigate],
   );
 
   const signOut = useCallback(
@@ -184,7 +199,7 @@ export function useLeaveGuard() {
     [guard],
   );
 
-  return { onLinkClick, signOut };
+  return { onLinkClick, go, signOut };
 }
 
 /** History state without our keys: Next.js's own state for an entry. */

@@ -1,5 +1,7 @@
 // Public components and compositions. Server Components only: no client
-// JavaScript. Every label is a prop; the apps hold the strings.
+// JavaScript. Every component takes its labels as props; the public site's
+// copy and identity, shared with CMS Preview, are in ./site
+// (`@portfolio/public-ui/site`, story 8.8).
 export {
   MAIN_CONTENT_ID,
   SkipLink,
@@ -17,6 +19,7 @@ export {
   type LevelNavCurrent,
   type LevelNavProps,
   type RouteHref,
+  type RouteOpensInNewTab,
 } from "#components/level-nav";
 export {
   LanguageAvailabilityIndicator,
@@ -47,5 +50,16 @@ export {
   type ProjectPageLabels,
   type ProjectPageLanguageNotice,
   type ProjectPageLevelNav,
+  type ProjectPagePeriod,
+  type ProjectPagePeriodPoint,
   type ProjectPageProps,
 } from "#components/project-page";
+export {
+  EvidenceLabel,
+  type EvidenceLabelProps,
+} from "#components/evidence-label";
+export {
+  TechnologyList,
+  type TechnologyListProps,
+} from "#components/technology-list";
+export { ProjectView, type ProjectViewProps } from "#components/project-view";

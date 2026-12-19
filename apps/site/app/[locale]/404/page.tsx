@@ -7,8 +7,12 @@
 // the other Locale's Homepage (story 6.7, Owner Decision 2).
 import type { Metadata } from "next";
 import { NotFoundPage } from "@portfolio/public-ui";
-import { dictionary, documentTitle } from "@/app/dictionaries";
-import { otherLocale, routeLocale } from "@/app/route-locale";
+import {
+  dictionary,
+  documentTitle,
+  otherLocale,
+} from "@portfolio/public-ui/site";
+import { routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
 import { SitePageHeader } from "@/app/site-header";
 

@@ -57,7 +57,8 @@ const PRODUCTION_PUBLIC = [
  * are the framework deleting a session it finds expired and, with the rate
  * limiter on, its `rateLimit` bookkeeping (insert or compare-and-set of the
  * caller's window, plus the lazy prune of expired rows), both accepted; the
- * Project list and item reads; the export. Static CMS files are added per file when
+ * Project list and item reads; Preview (story 8.8: one SELECT, nothing
+ * locked, written or registered); the export. Static CMS files are added per file when
  * CMS_STATIC_DIR is set and only read memory.
  */
 const PRODUCTION_READS = [
@@ -68,6 +69,8 @@ const PRODUCTION_READS = [
   "HEAD /api/projects",
   "GET /api/projects/:id",
   "HEAD /api/projects/:id",
+  "GET /api/projects/:id/preview",
+  "HEAD /api/projects/:id/preview",
   "GET /api/export",
   "HEAD /api/export",
 ];
@@ -227,6 +230,8 @@ describe("route enumeration (AC6)", () => {
       "HEAD /api/projects/:id owner",
       "PUT /api/projects/:id owner",
       "POST /api/projects/:id/discard owner",
+      "GET /api/projects/:id/preview owner",
+      "HEAD /api/projects/:id/preview owner",
       "POST /api/projects/:id/publish owner",
     ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
@@ -309,11 +314,11 @@ describe("route enumeration (AC6)", () => {
     await assertRoutePolicies(app, [...PRODUCTION_PUBLIC, ...TEST_PUBLIC]);
     expect(database.pool.totalCount).toBe(0);
     // The loop above really covered protected routes: the five owner and
-    // export probes, the eight production Project routes and the production
-    // export route with its HEAD twin.
+    // export probes, the ten production Project routes (Preview and its HEAD
+    // twin included) and the production export route with its HEAD twin.
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(15);
+    ).toHaveLength(17);
     await app.close();
   });
 });

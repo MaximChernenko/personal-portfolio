@@ -104,7 +104,7 @@ export const tokens = {
       "fontWeight": "400",
       "fontSize": "17px",
       "fluid": "clamp(1.0625rem, 1.038rem + 0.109vw, 1.125rem)",
-      "lineHeight": "1.65",
+      "lineHeight": "1.55",
       "letterSpacing": "0em",
     },
     "body": {
@@ -193,8 +193,7 @@ export const tokens = {
     "16": "64px",
     "gutter-mobile": "16px",
     "gutter-desktop": "48px",
-    "page-max": "1280px",
-    "cms-content-max": "1440px",
+    "page-max": "1440px",
     "measure": "68ch",
     "module-max": "900px",
     "rail": "212px",

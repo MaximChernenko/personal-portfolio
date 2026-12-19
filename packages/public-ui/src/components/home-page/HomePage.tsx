@@ -28,8 +28,11 @@ export interface HomePageProps {
   name: string;
   /** Professional title, set in the title band. */
   professionalTitle: string;
-  /** Optional one-line introduction; omitted when not supplied. */
-  lede?: string;
+  /**
+   * The introduction, one string per paragraph (story 8.8); omitted when not
+   * supplied or empty.
+   */
+  introduction?: readonly string[];
   contact?: HomeContact;
 }
 
@@ -46,15 +49,17 @@ function breakBeforeAt(text: string) {
 
 /**
  * The static MVP Homepage (Engineered Megastructure V2, no Launch effects):
- * tick rule › H1 name › full-bleed title band › lede and Contact plate.
+ * tick rule › H1 name › full-bleed title band › introduction and Contact
+ * plate.
  * The app renders the persistent header before it and the footer after it.
  */
 export function HomePage({
   name,
   professionalTitle,
-  lede,
+  introduction = [],
   contact,
 }: HomePageProps) {
+  const paragraphs = introduction.filter((text) => text.trim() !== "");
   const words = name.trim().split(/\s+/);
   const hasContact = contact !== undefined && contact.rows.length > 0;
   const contactHeadingId = "home-contact-heading";
@@ -74,9 +79,15 @@ export function HomePage({
           </h1>
         </div>
         <TitleBand>{professionalTitle}</TitleBand>
-        {(lede || hasContact) && (
+        {(paragraphs.length > 0 || hasContact) && (
           <div className={styles.sub}>
-            {lede && <p className={styles.lede}>{lede}</p>}
+            {paragraphs.length > 0 && (
+              <div className={styles.lede}>
+                {paragraphs.map((text) => (
+                  <p key={text}>{text}</p>
+                ))}
+              </div>
+            )}
             {hasContact && (
               <section
                 className={styles.contact}

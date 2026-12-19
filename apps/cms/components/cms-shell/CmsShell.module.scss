@@ -213,7 +213,8 @@ $nav-width: 14rem;
 }
 
 // The page's column: full width on phones and tablets, centred with a
-// max-width on large screens (1440px, every CMS page), so lines and
+// max-width on large screens (`page-max`, 1440px, every CMS page: the same
+// container cap as the public site and Preview, story 8.8), so lines and
 // columns stay readable. Sticky bars, loaders and headings live inside it.
 .content {
   display: flex;
@@ -221,7 +222,7 @@ $nav-width: 14rem;
   flex-direction: column;
   gap: var(--space-6);
   width: 100%;
-  max-width: var(--space-cms-content-max);
+  max-width: var(--space-page-max);
   min-width: 0;
   margin-inline: auto;
 }

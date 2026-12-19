@@ -1,7 +1,7 @@
 // Project routes: create a Draft Project and read a Project (story 5.2), Save
 // it (story 5.3) in any Content State (story 5.6), Discard its Pending
-// Changes (story 5.7), Publish its Working Copy (story 9.5), and list every
-// Project (story 5.4). Production
+// Changes (story 5.7), Publish its Working Copy (story 9.5), list every
+// Project (story 5.4), and Preview its Working Copy (story 8.8). Production
 // registers them as `owner` under `/api`, so until authentication exists
 // (epic 7) the guard answers every request with 401 before any lookup. The
 // test root registers the same handlers as `public` under `/__test`.
@@ -15,6 +15,7 @@ import {
   projectSaveSchema,
   type ProjectItem,
   type ProjectList,
+  type ProjectPreview,
 } from "@portfolio/contracts";
 import type {
   FastifyInstance,
@@ -28,10 +29,12 @@ import {
   findProject,
   listProjects,
   publishProject,
+  readProjectPreview,
   saveProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
+import { buildProjectPreview } from "#api/domain/project-preview.js";
 import { formatEtag, parseIfMatch } from "./etag.js";
 import {
   sendProblem,
@@ -41,6 +44,11 @@ import {
 
 export interface ProjectDeps {
   readonly database: Database;
+  /**
+   * The public site's origin (`PUBLIC_SITE_ORIGIN`, configuration only, never
+   * a request header): where Preview's links that leave the item go.
+   */
+  readonly publicSiteOrigin: string;
 }
 
 export interface ProjectHandlers {
@@ -86,6 +94,15 @@ export interface ProjectHandlers {
    * references, or 503 `lock_timeout` (root error handler).
    */
   readonly publish: RouteHandlerMethod;
+  /**
+   * `GET …/projects/:id/preview`: 200 with the last saved Working Copy's
+   * render model, or with a closed reason it cannot render (never a partial
+   * model, issues or content), plus `savedAt` and the public site's origin;
+   * 404 for a missing or malformed id; 409 `conflict` when the item has no
+   * Working Copy (Published: nothing to preview). Read-only, and
+   * `Cache-Control: private, no-store`.
+   */
+  readonly preview: RouteHandlerMethod;
 }
 
 function sendItem(
@@ -107,7 +124,10 @@ function sendItem(
     .send(item);
 }
 
-export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
+export function projectHandlers({
+  database,
+  publicSiteOrigin,
+}: ProjectDeps): ProjectHandlers {
   return {
     create: async (request, reply) => {
       const parsed = projectSaveSchema.safeParse(request.body);
@@ -224,6 +244,26 @@ export function projectHandlers({ database }: ProjectDeps): ProjectHandlers {
           return sendItem(reply, 200, outcome.record);
       }
     },
+    // Id syntax (404) before any connection; then one read-only statement.
+    preview: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const read = await readProjectPreview(database.db, id);
+      if (read === undefined) return sendProblem(reply, "not_found");
+      const { workingCopy, registrySlug } = read;
+      if (workingCopy === null) return sendProblem(reply, "conflict");
+      const preview: ProjectPreview = {
+        savedAt: workingCopy.savedAt,
+        publicOrigin: publicSiteOrigin,
+        result: buildProjectPreview({ ...workingCopy, registrySlug }),
+      };
+      return reply
+        .code(200)
+        .header("cache-control", "private, no-store")
+        .send(preview);
+    },
   };
 }
 
@@ -238,7 +278,8 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
 /**
  * `POST /projects`, `GET /projects` and `GET /projects/:id` (each with
  * `HEAD`), `PUT /projects/:id`, `POST /projects/:id/discard` and
- * `POST /projects/:id/publish`, as `owner`.
+ * `POST /projects/:id/publish` and `GET /projects/:id/preview` (with `HEAD`),
+ * as `owner`.
  */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
   return async (app) => {
@@ -257,6 +298,11 @@ export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
       "/projects/:id/publish",
       { config: { policy: "owner" } },
       handlers.publish,
+    );
+    app.get(
+      "/projects/:id/preview",
+      { config: { policy: "owner" } },
+      handlers.preview,
     );
   };
 }

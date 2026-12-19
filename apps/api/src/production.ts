@@ -1,9 +1,10 @@
 // Production composition root (story 5.1): the security frame plus the
 // production routes: `GET /api/health` (public), the five Owner sign-in
 // routes under `/api/auth` (public, story 7.1), the Project routes (owner,
-// story 5.2), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
+// story 5.2; Preview, story 8.8), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
 // is set, the static CMS export (public, story 4.1). It never imports test
 // code (src/testing/), statically or dynamically.
+import { isWebOrigin } from "@portfolio/contracts";
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import type { Kysely } from "kysely";
 import {
@@ -39,6 +40,7 @@ export const TRUST_PROXY_HOPS_VARIABLE = "TRUST_PROXY_HOPS";
 export const CMS_STATIC_DIR_VARIABLE = "CMS_STATIC_DIR";
 export const AUTH_SECRET_VARIABLE = "BETTER_AUTH_SECRET";
 export const AUTH_ORIGIN_VARIABLE = "AUTH_ORIGIN";
+export const PUBLIC_SITE_ORIGIN_VARIABLE = "PUBLIC_SITE_ORIGIN";
 export const PORT_VARIABLE = "PORT";
 export const HOST_VARIABLE = "HOST";
 
@@ -130,8 +132,6 @@ export function authSecret(env: NodeJS.ProcessEnv): string {
   return value;
 }
 
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 /**
  * AUTH_ORIGIN: the origin the CMS and the API are served on (story 7.1), the
  * only origin Better Auth trusts. An `https://` origin with no path, query or
@@ -139,23 +139,32 @@ const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * tests). Cookies are `Secure` and `__Secure-` prefixed on https.
  */
 export function authOrigin(env: NodeJS.ProcessEnv): string {
-  const value = env[AUTH_ORIGIN_VARIABLE];
-  if (!value) {
-    throw new ConfigurationError(`${AUTH_ORIGIN_VARIABLE} is not set.`);
+  return originVariable(env, AUTH_ORIGIN_VARIABLE);
+}
+
+/**
+ * PUBLIC_SITE_ORIGIN: the public site's origin (story 8.8, Owner D2), where
+ * Preview's links that leave the previewed item go. Required, with the same
+ * rule as AUTH_ORIGIN; it is configuration only, never derived from a request
+ * header.
+ */
+export function publicSiteOrigin(env: NodeJS.ProcessEnv): string {
+  return originVariable(env, PUBLIC_SITE_ORIGIN_VARIABLE);
+}
+
+/**
+ * A required origin variable: lowercase `https://host[:port]` with no path,
+ * query, fragment or credentials; `http://` only for a loopback host
+ * (`isWebOrigin` in `packages/contracts`).
+ */
+function originVariable(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (!value) throw new ConfigurationError(`${name} is not set.`);
+  if (!isWebOrigin(value)) {
+    throw new ConfigurationError(
+      `${name} must be an https:// origin (http:// only for a loopback host) with no path.`,
+    );
   }
-  const invalid = new ConfigurationError(
-    `${AUTH_ORIGIN_VARIABLE} must be an https:// origin (http:// only for a loopback host) with no path.`,
-  );
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw invalid;
-  }
-  const secure =
-    url.protocol === "https:" ||
-    (url.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname));
-  if (!secure || url.origin !== value) throw invalid;
   return value;
 }
 
@@ -271,6 +280,8 @@ export interface ProductionDeps {
   readonly ownerAuth: OwnerAuth;
   /** The commit the API runs, for the export envelope. */
   readonly commit: string;
+  /** PUBLIC_SITE_ORIGIN, for Preview. */
+  readonly publicSiteOrigin: string;
   /** The static CMS files, served at the root; none by default. */
   readonly cms?: readonly CmsFile[];
 }
@@ -283,6 +294,7 @@ export function productionRoutes({
   database,
   ownerAuth: { auth, origin, cookies, db },
   commit,
+  publicSiteOrigin,
   cms = [],
 }: ProductionDeps): FastifyPluginAsync {
   return async (app) => {
@@ -291,7 +303,9 @@ export function productionRoutes({
     await app.register(authRoutes({ auth, origin, cookies, db }), {
       prefix: "/api/auth",
     });
-    await app.register(projectRoutes({ database }), { prefix: "/api" });
+    await app.register(projectRoutes({ database, publicSiteOrigin }), {
+      prefix: "/api",
+    });
     await app.register(exportRoutes({ database, commit }), { prefix: "/api" });
     await app.register(cmsStaticRoutes(cms));
   };
@@ -312,6 +326,7 @@ export async function buildProductionApp({
   const digest = exportCredentialDigest(env);
   const secret = authSecret(env);
   const origin = authOrigin(env);
+  const siteOrigin = publicSiteOrigin(env);
   const hops = trustProxyHops(env);
   const cms = await cmsFiles(env);
   const database = createDatabase(url);
@@ -322,7 +337,13 @@ export async function buildProductionApp({
       rateLimit: AUTH_RATE_LIMIT,
     });
     return await buildApp({
-      routes: productionRoutes({ database, ownerAuth: auth, commit, cms }),
+      routes: productionRoutes({
+        database,
+        ownerAuth: auth,
+        commit,
+        publicSiteOrigin: siteOrigin,
+        cms,
+      }),
       exportCredentialDigest: digest,
       ownerAuthenticated: auth.ownerAuthenticated,
       csrfOrigin: origin,

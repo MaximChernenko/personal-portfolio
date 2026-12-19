@@ -3,7 +3,7 @@
 // Story 6.6: the same in both Locales, with each Locale's labels.
 import { describe, expect, it } from "vitest";
 import { dictionary } from "./dictionaries";
-import { contactContent, homePageProps, identity } from "./site-identity";
+import { contactContent, homePageProps, identity } from "./identity";
 
 const { email, github, linkedin } = identity.contact;
 const en = dictionary("en");
@@ -70,12 +70,12 @@ describe("homePageProps", () => {
     expect(homePageProps("uk")).toMatchObject({
       name: "Максим Черненко",
       professionalTitle: "Senior Frontend Engineer",
-      lede: uk.lede,
+      introduction: uk.introduction,
       contact: { heading: "Контакти" },
     });
     expect(homePageProps("en")).toMatchObject({
       name: "Maksym Chernenko",
-      lede: en.lede,
+      introduction: en.introduction,
       contact: { heading: "Contact" },
     });
   });

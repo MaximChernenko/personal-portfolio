@@ -1,4 +1,5 @@
 import { clsx } from "clsx";
+import { newTabAttributes } from "#components/level-nav";
 import styles from "./SiteHeader.module.scss";
 
 export interface SiteHeaderNavItem {
@@ -36,6 +37,11 @@ export interface SiteHeaderProps {
   monogram: string;
   /** Homepage path the identity links to. */
   homeHref: string;
+  /**
+   * The hidden note when the identity link opens in a new tab (CMS Preview,
+   * story 8.8); absent on the public site.
+   */
+  homeNewTab?: string;
   /** Accessible name of the navigation landmark, e.g. "Primary". */
   navLabel: string;
   /** Only items with real destinations; the nav is omitted when empty. */
@@ -56,6 +62,7 @@ export function SiteHeader({
   name,
   monogram,
   homeHref,
+  homeNewTab,
   navLabel,
   items,
   languageSwitch,
@@ -71,11 +78,20 @@ export function SiteHeader({
         (cells.length > 0 || languageSwitch !== undefined) && styles.hasRow2,
       )}
     >
-      <a className={styles.identity} href={homeHref}>
+      <a
+        className={styles.identity}
+        href={homeHref}
+        {...newTabAttributes(homeNewTab !== undefined)}
+      >
         <span className={styles.monogram} aria-hidden="true">
           {monogram}
         </span>
-        <span className={styles.name}>{name}</span>
+        <span className={styles.name}>
+          {name}
+          {homeNewTab !== undefined && (
+            <span className="visually-hidden"> {homeNewTab}</span>
+          )}
+        </span>
       </a>
       {items.length > 0 && (
         <nav className={styles.nav} aria-label={navLabel}>

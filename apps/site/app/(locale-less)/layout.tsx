@@ -5,14 +5,14 @@
 // (./locale-head-script). Only this document carries the script; any other
 // locale-less path gets the root English 404.
 import type { Metadata } from "next";
-import { dictionary, siteTitle } from "@/app/dictionaries";
+import { dictionary, siteTitle } from "@portfolio/public-ui/site";
 import { LOCALE_HEAD_SCRIPT } from "@/app/locale-head-script";
 import { siteRouteHref } from "@/app/site-addressing";
 import { SiteDocument } from "@/app/site-document";
 
 export const metadata: Metadata = {
   title: siteTitle("en"),
-  description: dictionary("en").lede,
+  description: dictionary("en").introduction[0],
 };
 
 // Relative until the production origin exists (epic 18, deferred-work.md).

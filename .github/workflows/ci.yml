@@ -574,6 +574,8 @@ jobs:
       GCP_REGION: ${{ vars.GCP_REGION }}
       CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
       STAGING_URL: ${{ vars.STAGING_URL }}
+      # The staging public site's origin, for Preview's links (story 8.8).
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
       TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
       EXPORT_CREDENTIAL_SHA256: ${{ vars.EXPORT_CREDENTIAL_SHA256 }}
     steps:
@@ -594,7 +596,7 @@ jobs:
         if: steps.head.outputs.current == 'true'
         run: |
           missing=""
-          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
+          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL SITE_ORIGIN TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -604,6 +606,7 @@ jobs:
           [[ "$TRUST_PROXY_HOPS" =~ ^[0-9]$ ]] || { echo "::error::TRUST_PROXY_HOPS must be 0-9."; exit 1; }
           [[ "$EXPORT_CREDENTIAL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::EXPORT_CREDENTIAL_SHA256 must be 64 lowercase hex."; exit 1; }
           [[ "$STAGING_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::STAGING_URL must be an https:// origin."; exit 1; }
+          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::SITE_ORIGIN must be an https:// origin."; exit 1; }
 
       - name: Authenticate to Google Cloud (deploy)
         if: steps.head.outputs.current == 'true'
@@ -620,8 +623,9 @@ jobs:
 
       # The settings below are passed on each deploy; --set-env-vars and
       # --set-secrets replace, never merge. AUTH_ORIGIN is the service's own
-      # origin and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
-      # `provision.sh auth`); the API refuses to start without either. Anything not passed here (ingress,
+      # origin, PUBLIC_SITE_ORIGIN the staging site's (story 8.8, Preview's
+      # links) and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
+      # `provision.sh auth`); the API refuses to start without any of them. Anything not passed here (ingress,
       # startup CPU boost, execution environment, ...) keeps the provisioned
       # value, and the allUsers invoker binding is set once, at provisioning.
       - name: Deploy by digest
@@ -634,7 +638,7 @@ jobs:
             --port 8080 --cpu 1 --memory 512Mi \
             --min-instances 0 --max-instances 1 \
             --concurrency 80 --timeout 30 --cpu-throttling \
-            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL" \
+            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN" \
             --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest" \
             --quiet
 
