@@ -3,7 +3,7 @@ title: 'Story 8.5: Conflict handling, Pending Changes and Discard in the editor'
 type: 'feature'
 ticket: '5'
 created: '2026-12-17'
-status: 'built'
+status: 'done'
 baseline_revision: '208e944c2ad9bd12a714ab31304e47337d38990f'
 route: 'full'
 route_source: 'auto'
@@ -166,6 +166,10 @@ Build, 2026-12-17 (uncommitted on `story/8-5-conflicts-pending-changes-discard`,
 - **Authorized flow:** separate commits for the maintenance staging-checklist update and for this story, push, PR, the 7 regular CI checks on the final head, then a merge pinned to that head, the post-merge `main` run with staging deploy and smoke, and branch clean-up. No check is bypassed or rerun automatically.
 - **Staging:** the combined 8.3 + 8.5 Owner session stays pending until the Owner confirms it. Discard and the `published` conflict reason stay with the 9.12 staging run.
 - **Follow-up before 8.8:** the CMS background refinement, recorded in `deferred-work.md`, not implemented here.
+
+## Closure (2026-12-17)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved (R4 and R5 accepted), CI green and the Owner's merge approval. Merged as **05cc73f** (PR #56, pinned to head 3040685). The PR checks passed; Integration was skipped by path scoping. The `main` run 50090881568 passed all 13 jobs and deployed `portfolio-api-staging-00011-2m2`. The combined 8.3 + 8.5 staging session passed (Owner-reported, 2026-12-17; `docs/staging-checklist.md`). Discard and the `published` reason stay with the 9.12 staging run.
 
 ## Plan Change Log
 
