@@ -4,8 +4,8 @@
 id = 1
 type = "story"
 title = "Profile Singleton on the content lifecycle"
-description = "The Profile Singleton (identity, professional title, primary expertise, Homepage fields, Experience entries with Employer Disclosure, Skills, optional Education, contacts) as an expand migration, reusing the Project lifecycle (Save, Pending Changes, Discard, Publish, export, render model) made generic over the two types; CMS form and Preview. Anonymized employers never reach the export."
-verify = "Integration tests for the Singleton lifecycle and its export projection, including an Anonymized employer absent from the export; Playwright for the CMS form, Save and Preview; axe clean."
+description = "The Profile Singleton with identity (name, professional title), the Homepage introduction and contacts, as an expand migration that seeds it already Published with the approved public identity (Owner decision 2026-12-19), on the Project lifecycle (Save, Pending Changes, Discard, Publish, export, render model, deployment status) shared by the two types; CMS form and Homepage Preview; the public Homepage, header and footer read the live Profile and the hardcoded identity is removed. Experience, primary expertise, Skills and Education are 13.3 (split 2026-12-19)."
+verify = "Integration tests for the migration seed and the Singleton lifecycle and its export projection (export v2); the Project suites unchanged; Playwright for the CMS form, Save, Publish and Preview and the Homepage, header and footer from the Profile; axe clean."
 covers = []
 after = ["9.12"]
 hitl = false
@@ -19,7 +19,19 @@ title = "Identity-first Homepage, Work index and Profile page"
 description = "The Launch Homepage from the Profile (hero, readout bay, featured content), the Work index at /work/ (Projects newest first by period, then first publish; the approved empty state), the Profile page with Experience and Skills, and the header Work and Profile cells, including mobile row 2 (deferred findings F2–F5)."
 verify = "Playwright for the Homepage, Work index (order and empty state) and Profile page in both locales, the header nav and contact disclosure, 360 px identity (FR-1); axe clean; the build scan finds no Anonymized employer name."
 covers = []
-after = [1]
+after = [1, 3]
 hitl = false
 risk = "medium"
+refine = false
+
+[[entry]]
+id = 3
+type = "story"
+title = "Experience, primary expertise, Skills and Education in the Profile"
+description = "Experience entries (role title, period, summary, Employer Disclosure Named or Anonymized with a required neutral descriptor, an Owner-only NDA flag per AD-9), primary expertise, Skills as ordered Owner-defined groups with localized group names and localized skill names (no nested categories, ratings or taxonomy; Owner decision 2026-12-19), and optional Education entries, added to the Profile from 13.1: CMS form, save and publish tiers, Tier-1 availability, and the export projection. Anonymized employer names, the disclosure setting and NDA flags never reach the export (build-scan markers). Public rendering is 13.2's (Profile page, readout). Split from 13.1, 2026-12-19."
+verify = "Unit tests for the tiers and the projection; integration tests for an Anonymized employer absent from the export and the NDA Publish block and export fail-closed; Playwright for the entry, Skills and Education editing; axe clean."
+covers = []
+after = [1]
+hitl = false
+risk = "high"
 refine = false
