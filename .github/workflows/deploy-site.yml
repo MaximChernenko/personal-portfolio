@@ -259,27 +259,24 @@ jobs:
           echo "version=$(jq -r .contentVersion "$version_file")" >>"$GITHUB_OUTPUT"
           echo "commit=$(jq -r .commit "$version_file")" >>"$GITHUB_OUTPUT"
 
-      # Staging must never be public: deploy nothing unless Access already
-      # refuses unauthenticated requests on the site (any 200 or error fails).
-      # A per-deployment hostname that does not exist yet has no certificate
-      # (TLS fails, observed 2026-12-10), so the new deployment's own URL is
-      # checked right after the upload, before anything else.
-      - name: Check that Access refuses unauthenticated requests
+      # The staging access model (FR-42, Owner decision 2026-12-19): the stable
+      # origin's pages and assets are public and noindex (checked after the
+      # upload); version.json and every per-deployment and alias hostname stay
+      # behind Access. Deploy nothing unless Access refuses an unauthenticated
+      # version.json read (any 200 or error fails). A per-deployment hostname
+      # that does not exist yet has no certificate (TLS fails, observed
+      # 2026-12-10), so the new deployment's own URL is checked right after the
+      # upload, before anything else.
+      - name: Check that Access refuses unauthenticated version.json reads
         run: |
-          refused() {
-            local status location
-            read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
-              --write-out '%{http_code} %{redirect_url}\n' "$2" || echo "error -")
-            if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
-              echo "Access refuses an unauthenticated request to $1 ($status)."
-            else
-              echo "::error::$1 answered $status to an unauthenticated request. Nothing is deployed."
-              exit 1
-            fi
-          }
-          refused "the site root" "$SITE_ORIGIN/"
-          refused "version.json" "$SITE_ORIGIN/version.json"
-          refused "an unknown path" "$SITE_ORIGIN/deploy-site-check/"
+          read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
+            --write-out '%{http_code} %{redirect_url}\n' "$SITE_ORIGIN/version.json" || echo "error -")
+          if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+            echo "Access refuses an unauthenticated request to version.json ($status)."
+          else
+            echo "::error::version.json answered $status to an unauthenticated request. Nothing is deployed."
+            exit 1
+          fi
 
       # The deployed identity: the Pages project's canonical deployment, and
       # if there is one, the version.json it serves, read through Access with
@@ -454,6 +451,27 @@ jobs:
           echo "::error::The site does not serve the release's version.json (last answer: $status)."
           exit 1
 
+      # The stable origin, read anonymously: public with noindex (FR-42), or
+      # behind Access while the Owner restricts it during an emergency
+      # takedown (AD-11), when a rebuild must still deploy. Anything else, a
+      # public page without noindex included, fails the run.
+      # tooling/deploy-site-wiring.test.mjs runs this exact script.
+      - name: Check the stable origin's exposure
+        run: |
+          headers="$RUNNER_TEMP/root-headers.txt"
+          read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
+            --dump-header "$headers" --header 'Cache-Control: no-cache' \
+            --write-out '%{http_code} %{redirect_url}\n' \
+            "$SITE_ORIGIN/?deploy-site=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || echo "error -")
+          if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+            echo "::notice title=Restricted::Access refuses an unauthenticated request to the site root ($status): the stable origin is restricted."
+          elif [ "$status" = "200" ] && grep -Eiq '^x-robots-tag:[[:space:]]*noindex' "$headers"; then
+            echo "The site root is public and sends noindex."
+          else
+            echo "::error::The site root answered $status to an unauthenticated request, neither public with noindex nor refused by Access."
+            exit 1
+          fi
+
       # Every deployment but the one now serving is deleted, so no older
       # per-deployment URL holds removed content (AD-12; V1 Owner Decisions 6
       # and 8). Rollback is revert and redeploy (AD-24). The serving
@@ -522,5 +540,5 @@ jobs:
         run: |
           {
             echo "### deploy-site"
-            echo "Serving content version $ARTIFACT_VERSION at \`$ARTIFACT_COMMIT\`; Access refuses unauthenticated requests; superseded deployments deleted."
+            echo "Serving content version $ARTIFACT_VERSION at \`$ARTIFACT_COMMIT\`; Access refuses unauthenticated version.json and per-deployment requests; superseded deployments deleted."
           } >>"$GITHUB_STEP_SUMMARY"

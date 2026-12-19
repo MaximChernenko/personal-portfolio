@@ -13,7 +13,7 @@ status: done
 
 ## Description
 
-A usable staging environment (Simplification 2): the API image, which also serves the static CMS, is deployed by digest through the main pipeline after an expand-only migration, on a host chosen in 4.1 by deploying to it. The static site reaches staging only through `deploy-site` (9.15), behind Cloudflare Access.
+A usable staging environment (Simplification 2): the API image, which also serves the static CMS, is deployed by digest through the main pipeline after an expand-only migration, on a host chosen in 4.1 by deploying to it. The static site reaches staging only through `deploy-site` (9.15); its stable hostname is public and noindex, with Cloudflare Access on `version.json` and every per-deployment and alias hostname (FR-42 as revised 2026-12-19).
 
 ## Outcome
 
@@ -21,7 +21,7 @@ Every later story is deployed and checked on staging the way production will be.
 
 ## Requirements
 
-- R1 (parent R44): the staging site denies unauthenticated requests (Access on every preview, per-deployment and alias URL), sends noindex and never uses the primary domain; the API/CMS origin protects all data with the owner policy and sends noindex (noindex is not access control).
+- R1 (parent R44, revised 2026-12-19): the staging site's stable hostname is public and holds only synthetic or Owner-approved public content; Access denies unauthenticated requests to `version.json` and every preview, per-deployment and alias URL; the site sends noindex and never uses the primary domain; the API/CMS origin protects all data with the owner policy and sends noindex (noindex is not access control).
 - R2 (parent R61): HTTPS only with HSTS and the security headers on every staging origin.
 - R3 (parent R63): no secret in the repository, image or CI logs; config and secrets outside the image; a staging secret inventory (owner, storage, rotation).
 - R4 (parent R66; AD-20): one image built once and deployed by digest; expand-only migration under the migration role before the deploy; a failed migration stops the pipeline.

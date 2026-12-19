@@ -75,7 +75,7 @@ Each line carries its milestone and MoSCoW from the PRD. "VALIDATE" marks a targ
 - R41 (FR-39): Launch Must, MVP no decorative motion: reduced motion removes non-essential animation without losing content or function; nothing flashes more than 3 times per second; auto-moving content over 5 s can be paused; essential information is never only in or after an animation
 - R42 (FR-40): Launch Must: every published public page is indexable with a canonical URL; the sitemap lists every published page per available Locale; Unpublished, Draft, Preview and CMS URLs are never in the sitemap or indexable
 - R43 (FR-41): Launch Must: Person structured data validates without errors, holds only information visible on the site, never Anonymized employer names
-- R44 (FR-42): MVP Must: staging and every non-production environment deny unauthenticated requests, send noindex, never appear in a public sitemap and never use the primary domain
+- R44 (FR-42, revised 2026-12-19): MVP Must: staging and every non-production environment send noindex, never appear in a public sitemap and never use the primary domain; they deny unauthenticated requests for content data, the CMS, `version.json` and every per-deployment, preview and alias URL; the stable staging site's pages and assets may be public and then hold only synthetic or Owner-approved public content
 - R45 (FR-43): Launch Should: a dated accessibility statement in both Locales (WCAG 2.2 AA target, verification performed, known issues) is reachable from every public page and updated when known issues change
 - R46 (NFR-PERF-1): Launch gate, MVP measured and non-blocking, VALIDATE: Homepage, Project, Case Study and Public ADR meet LCP <=2.5 s, CLS <=0.1, TBT <=200 ms under a defined repeatable mobile lab profile, multi-run, in both Themes and Locales
 - R47 (NFR-PERF-2): conditional, not a gate: INP <=200 ms at p75 only if reliable field data exists
@@ -114,13 +114,13 @@ Each line carries its milestone and MoSCoW from the PRD. "VALIDATE" marks a targ
 - C4 (PRD 2.2, 7): one Owner and this portfolio only; never a generic or multi-user CMS; the 7 Won't list stays out
 - C5 (PRD 6.1 Never cut, capacity rule, 4.5, SM-C3): security, accessibility, correctness and the essential end-to-end workflow are never cut for schedule; simplify depth and drop optional capabilities first; if still unrealistic raise the trade-off explicitly; Unpublish and Delete are the named MVP-cuttable items; validate Preview feasibility early
 - C6 (PRD 6.1 delivery guardrails, 6.2, OQ-8): about 10-15 h per week is a baseline, not a cap; estimates include learning and testing; work ships in deployable increments with regular scope reviews; the ~2-month MVP target is provisional; the Launch date is set once the MVP works
-- C7 (PRD 1, 6.1): the CMS is the source of truth for structured content and publishing needs no file edits, commits or deployment steps; the MVP runs on access-restricted, non-indexed staging
+- C7 (PRD 1, 6.1): the CMS is the source of truth for structured content and publishing needs no file edits, commits or deployment steps; the MVP runs on non-indexed staging with restricted data and deployments (FR-42)
 - C8 (PRD 5 preamble): a VALIDATE target is a requirement to confirm, not assumed achievable; if disproportionately costly the trade-off is raised, never silently weakened
 - C9 (PRD 7): no browser-language redirects or prompts, no automated NDA verification or in-product external approval, no custom observability platform, SLA or custom backup system
 
 ## Done when
 
-- **MVP (SM-1):** on access-restricted staging, the Owner signs in with MFA, creates a Project, Saves, Previews and Publishes it, and a Visitor opens it. R4 (Projects), R13–R14, R16, R20–R31, R36, R44 and R52–R54 are verified (R52 as the non-gating NFR-PUB-1 expectation); R32–R33 moved to Launch (Simplification 2, 2026-12-09).
+- **MVP (SM-1):** on staging, the Owner signs in with MFA, creates a Project, Saves, Previews and Publishes it, and a Visitor opens it. R4 (Projects), R13–R14, R16, R20–R31, R36, R44 and R52–R54 are verified (R52 as the non-gating NFR-PUB-1 expectation); R32–R33 moved to Launch (Simplification 2, 2026-12-09).
 - **MVP floors hold:** the backend never-cut items (C5) and the architecture's never-cut floors are implemented, and their gates passed with recorded evidence. Implementation alone does not count.
 - **Launch (SM-2):** every Must is done and LR-1..LR-5 (R69–R73) pass. Production runs on the primary domain with no unfinished or misleading public experience.
 - **Quality (SM-3, SM-4):** WCAG 2.2 AA and NFR-PERF-1 are met on the final design in both Themes and Locales. Published pages stay available with CMS, API and DB stopped.

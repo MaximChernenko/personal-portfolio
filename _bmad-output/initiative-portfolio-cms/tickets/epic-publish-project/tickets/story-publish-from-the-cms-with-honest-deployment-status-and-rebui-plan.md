@@ -3,7 +3,7 @@ title: 'Story 9.12: Publish from the CMS with honest deployment status and Rebui
 type: 'feature'
 ticket: '12'
 created: '2026-12-19'
-status: 'built'
+status: 'done'
 baseline_revision: '508bc45661d45a39f51c778dfdf70308dcad9f9b'
 route: 'full'
 route_source: 'auto'
@@ -160,6 +160,10 @@ Patches applied in a resumed session (2026-12-19; the first session stopped befo
 Owner accessibility check (2026-12-19, WCAG 2.2 SC 4.1.3): #5's rejection stands (the two `aria-live` regions announce every status change). One gap was found and fixed: the message after a Rebuild request that did not answer was shown but never announced, since focus goes to the status text beside it. It is now also announced through the polite region. `publish.spec.ts` covers it: a new test checks the message, the announcement, the focus and that a later status change clears it.
 
 Owner review (2026-12-19): the local visual review against the stubs passed and the implementation is approved; the #5 deviation and the accessibility correction are approved. Staging verification follows the merge.
+
+## Closure (2026-12-19)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green and the Owner's merge approval. Merged as **a099c16** (PR #58, pinned to head 8382aa9) after the Owner provisioned the staging secrets and a read-only check confirmed them. The PR checks passed (run 50518535550), and so did the `cross-engine` run on Firefox and WebKit (50518537125). The `main` run 50523071019 passed all its jobs, including migrate (`0009`), the API deploy (`portfolio-api-staging-00013-2zh`, 100 %), both deploy-site jobs and staging smoke. The Owner's staging pass, with synthetic content only, is recorded in `docs/staging-checklist.md` (Owner-reported, Owner-approved): Publish reached Deploying, then Live (run 50525263324, 1 min 31 s); Preview parity; Discard; the published stale-write banner across two tabs; and a cancelled run (50526190333) shown as Deployment failed, then Rebuild to Live (50526338164). NFR-REL-1 passed as a public API unavailability test: ingress was `internal` from 18:56:57 to 19:01:17 UTC, then restored to `all`, with health 200 again. The service was not shut down. The CSP console result on staging was not reported separately.
 
 ## Owner Learning Summary
 

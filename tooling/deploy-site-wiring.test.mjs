@@ -3,7 +3,9 @@
 // the step order, the call from the main pipeline, and the version and
 // ancestry decision step, run as the exact bash script the workflow holds.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -193,7 +195,7 @@ describe("the deploy job", () => {
   it("checks Access, the version and ancestry before deploying, then verifies, cleans up and purges", () => {
     const order = [
       "Decrypt the release",
-      "Check that Access refuses unauthenticated requests",
+      "Check that Access refuses unauthenticated version.json reads",
       "Read the deployed version",
       "Compare commits",
       "Refuse a stale release",
@@ -201,6 +203,7 @@ describe("the deploy job", () => {
       "Read the new deployment",
       "Check that Access refuses the new deployment's URL",
       "Verify the served version",
+      "Check the stable origin's exposure",
       "Delete superseded deployments",
       "Purge the cache",
       "Record the deployment",
@@ -318,6 +321,108 @@ describe("the version and ancestry decision (AD-10)", () => {
     const result = decide(env);
     expect(result.status).toBe(1);
     expect(result.stdout).toMatch(/^::error title=Refused::/m);
+  });
+});
+
+describe("the staging access checks (FR-42)", () => {
+  // A stand-in curl on PATH: it writes STUB_HEADERS to the --dump-header
+  // file and prints "<status> <redirect>" as the --write-out answer.
+  const bin = mkdtempSync(join(tmpdir(), "deploy-site-curl-"));
+  writeFileSync(
+    join(bin, "curl"),
+    [
+      "#!/usr/bin/env bash",
+      'while [ "$#" -gt 0 ]; do',
+      '  if [ "$1" = "--dump-header" ]; then printf "%b" "$STUB_HEADERS" >"$2"; shift; fi',
+      "  shift",
+      "done",
+      '[ "$STUB_STATUS" = "fail" ] && exit 7',
+      'printf "%s %s\\n" "$STUB_STATUS" "${STUB_LOCATION:--}"',
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "curl"), 0o755);
+  const run = (name, env) =>
+    spawnSync(
+      "bash",
+      [
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
+        "-c",
+        deploy.steps[stepIndex(deploy, name)].run,
+      ],
+      {
+        env: {
+          PATH: `${bin}:${process.env.PATH}`,
+          RUNNER_TEMP: bin,
+          SITE_ORIGIN: "https://site.pages.dev",
+          GITHUB_RUN_ID: "1",
+          GITHUB_RUN_ATTEMPT: "1",
+          STUB_HEADERS: "",
+          ...env,
+        },
+        encoding: "utf8",
+      },
+    );
+  const login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/x";
+  const noindex = "HTTP/2 200\r\nx-robots-tag: noindex, nofollow\r\n\r\n";
+
+  it.each([
+    ["public with noindex", { STUB_STATUS: "200", STUB_HEADERS: noindex }],
+    [
+      "restricted by Access (a redirect to its login)",
+      { STUB_STATUS: "302", STUB_LOCATION: login },
+    ],
+    ["restricted by Access (403)", { STUB_STATUS: "403" }],
+  ])("accepts a stable origin that is %s", (_case, env) => {
+    const result = run("Check the stable origin's exposure", env);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
+
+  it.each([
+    [
+      "public without noindex",
+      { STUB_STATUS: "200", STUB_HEADERS: "HTTP/2 200\r\n\r\n" },
+    ],
+    [
+      "redirected elsewhere",
+      { STUB_STATUS: "302", STUB_LOCATION: "https://example.com/" },
+    ],
+    ["missing", { STUB_STATUS: "404", STUB_HEADERS: noindex }],
+    ["unreachable", { STUB_STATUS: "fail" }],
+  ])("fails a stable origin that is %s", (_case, env) => {
+    const result = run("Check the stable origin's exposure", env);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/^::error::/m);
+  });
+
+  it.each([
+    [
+      "a redirect to the Access login",
+      { STUB_STATUS: "302", STUB_LOCATION: login },
+    ],
+    ["403", { STUB_STATUS: "403" }],
+  ])("deploys when version.json answers %s", (_case, env) => {
+    const result = run(
+      "Check that Access refuses unauthenticated version.json reads",
+      env,
+    );
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  });
+
+  it.each([
+    ["200 (public)", { STUB_STATUS: "200" }],
+    ["404", { STUB_STATUS: "404" }],
+    ["an error", { STUB_STATUS: "fail" }],
+  ])("deploys nothing when version.json answers %s", (_case, env) => {
+    const result = run(
+      "Check that Access refuses unauthenticated version.json reads",
+      env,
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/^::error::/m);
   });
 });
 
