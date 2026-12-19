@@ -7,17 +7,19 @@ import {
   projectPeriodSchema,
   projectTechnologiesSchema,
 } from "./project.js";
+import { profileRenderModelSchema } from "./profile-render-model.js";
 import { richTextHasText, richTextSchema } from "./rich-text.js";
 import { routeRefSchema, slugSchema } from "./routes.js";
 import { hasVisibleText, safeTextSchema } from "./text.js";
 
 /*
- * Project render-model v1 and the public export (AD-6, AD-19, AD-24). Every
- * key is on an explicit public allowlist: the schema is written field by field,
- * never derived from the body by removing private keys, and every object is
- * strict, so an Owner-only value has no key to travel in. English Fallback is
- * whole-item and pre-resolved per Locale by the single builder (8.7);
- * components read `lang` and `fallback` and never compute them.
+ * Project render-model v1 and the public export (AD-6, AD-19, AD-24; export
+ * v2 adds the Profile, story 13.1). Every key is on an explicit public
+ * allowlist: the schema is written field by field, never derived from the
+ * body by removing private keys, and every object is strict, so an
+ * Owner-only value has no key to travel in. English Fallback is whole-item
+ * and pre-resolved per Locale by the single builder (8.7); components read
+ * `lang` and `fallback` and never compute them.
  */
 
 const publishedTitleSchema = safeTextSchema(
@@ -141,8 +143,12 @@ export const projectRenderModelSchema = z
 
 export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
 
-/** The export schema version the public site build validates (AD-24). */
-export const EXPORT_SCHEMA_VERSION = 1;
+/**
+ * The export schema version the public site build validates (AD-24). v2
+ * (story 13.1) adds the live Profile; a v1 site build refuses it, and a v2
+ * build refuses a v1 export, before upload.
+ */
+export const EXPORT_SCHEMA_VERSION = 2;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
@@ -155,6 +161,8 @@ export const exportSchema = z
     contentVersion: z.int().min(0),
     /** The commit the export was served from. */
     commit: commitSchema,
+    /** The live Profile: the Homepage, header and footer identity. */
+    profile: profileRenderModelSchema,
     /** The live Project render models. */
     projects: z.array(projectRenderModelSchema),
   })

@@ -98,8 +98,9 @@ const ALL_PROJECTS = [
   {
     name: "cms-chromium",
     testDir: "e2e/cms",
-    // The editor and Preview specs run on the editor server (cms-editor).
-    testIgnore: [/(editor|preview|publish)[^/]*\.(spec|setup)\.ts$/],
+    // The editor, Preview, Publish and Profile specs run on the editor
+    // server (cms-editor, cms-publish, cms-profile).
+    testIgnore: [/(editor|preview|publish|profile)[^/]*\.(spec|setup)\.ts$/],
     dependencies: ["cms-chromium-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
   },
@@ -147,6 +148,16 @@ const ALL_PROJECTS = [
     testDir: "e2e/cms",
     testMatch: "publish.spec.ts",
     dependencies: ["cms-editor-serial"],
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
+  },
+  // The Profile Singleton (story 13.1), last on the editor server: it is one
+  // item per server, Project Preview renders its live revision and the
+  // publication statuses list it, so nothing else may run there meanwhile.
+  {
+    name: "cms-profile",
+    testDir: "e2e/cms",
+    testMatch: "profile.spec.ts",
+    dependencies: ["cms-publish"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
   },
   {

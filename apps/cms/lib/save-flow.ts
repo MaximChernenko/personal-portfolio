@@ -24,77 +24,63 @@
 // Story 8.5 adds Discard to the API and the 412's current ETag to the
 // stale outcome; the conflict's actions live in lib/conflict-flow.ts and
 // reuse `put`, `confirmable` and `refused` from here.
+//
+// Story 13.1: the flows are built from a content type's form
+// (`saveFlowFor`, lib/form-kind.ts), so the Profile editor runs the same
+// Save. The exports below are the Project's, bound to `PROJECT_FORM_KIND`,
+// with their names, signatures and behaviour unchanged. The Profile always
+// exists, so its Saves are always PUTs: the create path is the Project's.
 import {
   jsonBodyBytes,
   projectItemSchema,
   projectListSchema,
   REQUEST_BODY_LIMIT_BYTES,
   type ContentState,
+  type FieldError,
   type PreconditionReason,
   type ProjectItem,
   type ProjectSave,
 } from "@portfolio/contracts";
 import { apiRequest, type ApiResult } from "./api";
+import type { Content, FieldIssueOf, FormKind, ItemOf } from "./form-kind";
 import {
   contentEqual,
   EMPTY_CONTENT,
-  formsEqual,
-  serverIssues,
-  toForm,
-  toPayload,
-  validateForm,
-  type FieldIssue,
+  PROJECT_FORM_KIND,
+  type FieldId,
   type ProjectForm,
 } from "./project-form";
 
 /** What the editor last confirmed with the API: the baseline of "unsaved". */
-export interface Confirmed {
-  /** `null` until the first Save creates the Project. */
+export interface ConfirmedOf<C extends Content, F> {
+  /** `null` until the first Save creates the item (Projects only). */
   readonly id: string | null;
-  /** The If-Match of the next Save; `null` before the Project exists. */
+  /** The If-Match of the next Save; `null` before the item exists. */
   readonly etag: string | null;
   readonly contentState: ContentState;
   readonly savedAt: string | null;
   /** The stored body and governance, exactly as the API returned them. */
-  readonly content: ProjectSave;
+  readonly content: C;
   /** `toForm(content)`. */
-  readonly form: ProjectForm;
+  readonly form: F;
 }
 
-/** The baseline of a Project not created yet. */
-export const NEW_PROJECT: Confirmed = {
-  id: null,
-  etag: null,
-  contentState: "draft",
-  savedAt: null,
-  content: EMPTY_CONTENT,
-  form: toForm(EMPTY_CONTENT),
-};
-
-/** A loaded or saved item, with its ETag. */
-export function confirmedFrom(item: ProjectItem, etag: string): Confirmed {
-  const content = { body: item.body, governance: item.governance };
-  return {
-    id: item.id,
-    etag,
-    contentState: item.contentState,
-    savedAt: item.savedAt,
-    content,
-    form: toForm(content),
-  };
-}
+/** A Project's baseline. */
+export type Confirmed = ConfirmedOf<ProjectSave, ProjectForm>;
 
 /** A request body sent, and the form it was built from. */
-export interface Sent {
-  readonly payload: ProjectSave;
-  readonly form: ProjectForm;
+export interface SentOf<C extends Content, F> {
+  readonly payload: C;
+  readonly form: F;
 }
 
+export type Sent = SentOf<ProjectSave, ProjectForm>;
+
 /** A write whose outcome is unknown, kept until it is reconciled. */
-export type Unknown =
+export type UnknownOf<C extends Content, F> =
   | {
       readonly kind: "create";
-      readonly sent: Sent;
+      readonly sent: SentOf<C, F>;
       /** The list's ids just before the POST. */
       readonly before: readonly string[];
     }
@@ -103,23 +89,25 @@ export type Unknown =
       /** The If-Match every retry reuses. */
       readonly ifMatch: string;
       /** Each payload sent with it whose outcome is unknown. */
-      readonly sent: readonly Sent[];
+      readonly sent: readonly SentOf<C, F>[];
     };
 
-/** The editor's calls to the API. */
-export interface EditorApi {
-  list(): Promise<ApiResult<readonly string[]>>;
-  read(id: string): Promise<ApiResult<ProjectItem>>;
-  create(payload: ProjectSave): Promise<ApiResult<ProjectItem>>;
-  save(
-    id: string,
-    ifMatch: string,
-    payload: ProjectSave,
-  ): Promise<ApiResult<ProjectItem>>;
+export type Unknown = UnknownOf<ProjectSave, ProjectForm>;
+
+/** An editor's calls to the API for one item: read and the three writes. */
+export interface ItemApi<C extends Content, I extends ItemOf<C> = ItemOf<C>> {
+  read(id: string): Promise<ApiResult<I>>;
+  save(id: string, ifMatch: string, payload: C): Promise<ApiResult<I>>;
   /** Discard Pending Changes (story 5.7): a bodyless POST with If-Match. */
-  discard(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
+  discard(id: string, ifMatch: string): Promise<ApiResult<I>>;
   /** Publish the saved Working Copy (story 9.12): a bodyless POST with If-Match. */
-  publish(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
+  publish(id: string, ifMatch: string): Promise<ApiResult<I>>;
+}
+
+/** The Project editor's calls to the API: an item's, plus list and create. */
+export interface EditorApi extends ItemApi<ProjectSave, ProjectItem> {
+  list(): Promise<ApiResult<readonly string[]>>;
+  create(payload: ProjectSave): Promise<ApiResult<ProjectItem>>;
 }
 
 /** The real API, same-origin (lib/api.ts). */
@@ -188,7 +176,7 @@ export function httpEditorApi(fetchImpl: typeof fetch = fetch): EditorApi {
 }
 
 /** What one Save attempt ended in; `unknown` is the state to keep after it. */
-export type SaveOutcome =
+export type SaveOutcomeOf<C extends Content, F, Id extends string> =
   /** Nothing to save: the form equals the confirmed content. */
   | { readonly kind: "clean" }
   /**
@@ -197,14 +185,14 @@ export type SaveOutcome =
    */
   | {
       readonly kind: "saved";
-      readonly confirmed: Confirmed;
-      readonly sent: ProjectForm;
+      readonly confirmed: ConfirmedOf<C, F>;
+      readonly sent: F;
     }
   /** Refused by validation (the browser's or a 422): nothing was saved. */
   | {
       readonly kind: "invalid";
-      readonly issues: readonly FieldIssue[];
-      readonly unknown: Unknown | null;
+      readonly issues: readonly FieldIssueOf<Id>[];
+      readonly unknown: UnknownOf<C, F> | null;
     }
   /**
    * 412: the item changed; nothing was saved. `etag` is the current
@@ -215,19 +203,19 @@ export type SaveOutcome =
       readonly reason: PreconditionReason;
       readonly savedAt: string | null;
       readonly etag: string | null;
-      readonly unknown: Unknown | null;
+      readonly unknown: UnknownOf<C, F> | null;
     }
   /** 401: the session ended. */
-  | { readonly kind: "expired"; readonly unknown: Unknown | null }
-  /** 404: the Project no longer exists. */
+  | { readonly kind: "expired"; readonly unknown: UnknownOf<C, F> | null }
+  /** 404: the item no longer exists. */
   | { readonly kind: "not_found" }
   /**
    * Not saved, or not known to be: with `unknown` set, the next attempt
    * reconciles first.
    */
-  | { readonly kind: "failed"; readonly unknown: Unknown | null }
+  | { readonly kind: "failed"; readonly unknown: UnknownOf<C, F> | null }
   /** A create's outcome is still unknown after reconciliation. */
-  | { readonly kind: "unresolved"; readonly unknown: Unknown }
+  | { readonly kind: "unresolved"; readonly unknown: UnknownOf<C, F> }
   /**
    * The request body is over the API's limit: refused before sending
    * (`bytes` measured) or by a 413 (`bytes` null). Nothing was written.
@@ -235,13 +223,15 @@ export type SaveOutcome =
   | {
       readonly kind: "too_large";
       readonly bytes: number | null;
-      readonly unknown: Unknown | null;
+      readonly unknown: UnknownOf<C, F> | null;
     };
 
-export interface SaveInput {
-  readonly form: ProjectForm;
-  readonly confirmed: Confirmed;
-  readonly unknown: Unknown | null;
+export type SaveOutcome = SaveOutcomeOf<ProjectSave, ProjectForm, FieldId>;
+
+export interface SaveInputOf<C extends Content, F> {
+  readonly form: F;
+  readonly confirmed: ConfirmedOf<C, F>;
+  readonly unknown: UnknownOf<C, F> | null;
   /**
    * `save`: Save, Try again and Check again. `create-new`: the Owner's
    * explicit [Create as a new project] after an unresolved create.
@@ -249,189 +239,277 @@ export interface SaveInput {
   readonly mode: "save" | "create-new";
 }
 
+export type SaveInput = SaveInputOf<ProjectSave, ProjectForm>;
+
 /** An item response the editor can confirm: a body and an ETag. */
-export function confirmable(
-  result: ApiResult<ProjectItem>,
-): result is { kind: "ok"; data: ProjectItem; etag: string } {
+export function confirmable<I>(
+  result: ApiResult<I>,
+): result is { kind: "ok"; data: I; etag: string } {
   return result.kind === "ok" && typeof result.etag === "string";
 }
 
-/** After an unknown create: adopt only an unambiguous match. */
-async function reconcileCreate(
-  unknown: Extract<Unknown, { kind: "create" }>,
-  api: EditorApi,
-): Promise<SaveOutcome> {
-  const list = await api.list();
-  if (list.kind === "unauthenticated") return { kind: "expired", unknown };
-  if (list.kind !== "ok") return { kind: "unresolved", unknown };
-  const added = list.data.filter((id) => !unknown.before.includes(id));
-  if (added.length !== 1) return { kind: "unresolved", unknown };
-  const item = await api.read(added[0]);
-  if (item.kind === "unauthenticated") return { kind: "expired", unknown };
-  if (!confirmable(item)) return { kind: "unresolved", unknown };
-  const stored = { body: item.data.body, governance: item.data.governance };
-  if (!contentEqual(stored, unknown.sent.payload)) {
-    return { kind: "unresolved", unknown };
-  }
-  return {
-    kind: "saved",
-    confirmed: confirmedFrom(item.data, item.etag),
-    sent: unknown.sent.form,
-  };
-}
-
-/** A known refusal of a write: what to show; the unknown state is kept. */
-export function refused(
-  result: Exclude<ApiResult<ProjectItem>, { kind: "ok" }>,
-  unknown: Unknown | null,
-): SaveOutcome {
-  switch (result.kind) {
-    case "unauthenticated":
-      return { kind: "expired", unknown };
-    case "invalid":
-      return { kind: "invalid", issues: serverIssues(result.errors), unknown };
-    case "stale":
-      return {
-        kind: "stale",
-        reason: result.reason,
-        savedAt: result.savedAt,
-        etag: result.etag,
-        unknown,
-      };
-    case "not_found":
-      return { kind: "not_found" };
-    case "too_large":
-      return { kind: "too_large", bytes: null, unknown };
-    default:
-      return { kind: "failed", unknown };
-  }
+/** The create calls only the Project editor's API has. */
+interface CreateApi<C extends Content> {
+  list(): Promise<ApiResult<readonly string[]>>;
+  create(payload: C): Promise<ApiResult<ItemOf<C>>>;
 }
 
 /**
- * `keep`: the unknown state to keep when this create writes nothing (the
- * earlier unresolved create of a [Create as a new project]), so it is never
- * forgotten and a later plain Save still only reconciles.
+ * The Save flow of one content type's form. `runSave` creates only through
+ * an API with `list` and `create` (the Project's); every other Save is a PUT.
  */
-async function create(
-  sent: Sent,
-  keep: Unknown | null,
-  api: EditorApi,
-): Promise<SaveOutcome> {
-  // The snapshot first: without it an unknown outcome could never be
-  // reconciled, so nothing is sent.
-  const list = await api.list();
-  if (list.kind === "unauthenticated")
-    return { kind: "expired", unknown: keep };
-  if (list.kind !== "ok") return { kind: "failed", unknown: keep };
-  const result = await api.create(sent.payload);
-  if (confirmable(result)) {
+export function saveFlowFor<C extends Content, F, Id extends string>(
+  kind: FormKind<C, F, Id>,
+) {
+  type Outcome = SaveOutcomeOf<C, F, Id>;
+  type UnknownState = UnknownOf<C, F>;
+
+  /** A loaded or saved item, with its ETag. */
+  function confirmedFrom(item: ItemOf<C>, etag: string): ConfirmedOf<C, F> {
+    const content = { body: item.body, governance: item.governance } as C;
+    return {
+      id: item.id,
+      etag,
+      contentState: item.contentState,
+      savedAt: item.savedAt,
+      content,
+      form: kind.toForm(content),
+    };
+  }
+
+  /** After an unknown create: adopt only an unambiguous match. */
+  async function reconcileCreate(
+    unknown: Extract<UnknownState, { kind: "create" }>,
+    api: ItemApi<C> & CreateApi<C>,
+  ): Promise<Outcome> {
+    const list = await api.list();
+    if (list.kind === "unauthenticated") return { kind: "expired", unknown };
+    if (list.kind !== "ok") return { kind: "unresolved", unknown };
+    const added = list.data.filter((id) => !unknown.before.includes(id));
+    if (added.length !== 1) return { kind: "unresolved", unknown };
+    const item = await api.read(added[0]);
+    if (item.kind === "unauthenticated") return { kind: "expired", unknown };
+    if (!confirmable(item)) return { kind: "unresolved", unknown };
+    const stored = { body: item.data.body, governance: item.data.governance };
+    if (!contentEqual(stored, unknown.sent.payload)) {
+      return { kind: "unresolved", unknown };
+    }
     return {
       kind: "saved",
-      confirmed: confirmedFrom(result.data, result.etag),
-      sent: sent.form,
+      confirmed: confirmedFrom(item.data, item.etag),
+      sent: unknown.sent.form,
     };
   }
-  if (result.kind === "ok" || result.kind === "unavailable") {
-    return {
-      kind: "failed",
-      unknown: { kind: "create", sent, before: list.data },
-    };
+
+  /** A known refusal of a write: what to show; the unknown state is kept. */
+  function refused(
+    result: Exclude<ApiResult<ItemOf<C>>, { kind: "ok" }>,
+    unknown: UnknownState | null,
+  ): Outcome {
+    switch (result.kind) {
+      case "unauthenticated":
+        return { kind: "expired", unknown };
+      case "invalid":
+        return {
+          kind: "invalid",
+          issues: kind.serverIssues(result.errors as readonly FieldError[]),
+          unknown,
+        };
+      case "stale":
+        return {
+          kind: "stale",
+          reason: result.reason,
+          savedAt: result.savedAt,
+          etag: result.etag,
+          unknown,
+        };
+      case "not_found":
+        return { kind: "not_found" };
+      case "too_large":
+        return { kind: "too_large", bytes: null, unknown };
+      default:
+        return { kind: "failed", unknown };
+    }
   }
-  return refused(result, keep);
+
+  /**
+   * `keep`: the unknown state to keep when this create writes nothing (the
+   * earlier unresolved create of a [Create as a new project]), so it is never
+   * forgotten and a later plain Save still only reconciles.
+   */
+  async function create(
+    sent: SentOf<C, F>,
+    keep: UnknownState | null,
+    api: ItemApi<C> & CreateApi<C>,
+  ): Promise<Outcome> {
+    // The snapshot first: without it an unknown outcome could never be
+    // reconciled, so nothing is sent.
+    const list = await api.list();
+    if (list.kind === "unauthenticated")
+      return { kind: "expired", unknown: keep };
+    if (list.kind !== "ok") return { kind: "failed", unknown: keep };
+    const result = await api.create(sent.payload);
+    if (confirmable(result)) {
+      return {
+        kind: "saved",
+        confirmed: confirmedFrom(result.data, result.etag),
+        sent: sent.form,
+      };
+    }
+    if (result.kind === "ok" || result.kind === "unavailable") {
+      return {
+        kind: "failed",
+        unknown: { kind: "create", sent, before: list.data },
+      };
+    }
+    return refused(result, keep);
+  }
+
+  /**
+   * One PUT with `ifMatch`. With `unknown` set (a retry), a 412
+   * `saved_elsewhere` is reconciled by an exact content match.
+   */
+  async function put(
+    id: string,
+    sent: SentOf<C, F>,
+    ifMatch: string,
+    unknown: Extract<UnknownState, { kind: "put" }> | null,
+    api: ItemApi<C>,
+  ): Promise<Outcome> {
+    const result = await api.save(id, ifMatch, sent.payload);
+    if (confirmable(result)) {
+      return {
+        kind: "saved",
+        confirmed: confirmedFrom(result.data, result.etag),
+        sent: sent.form,
+      };
+    }
+    if (result.kind === "ok" || result.kind === "unavailable") {
+      return {
+        kind: "failed",
+        unknown: {
+          kind: "put",
+          ifMatch,
+          sent: [...(unknown?.sent ?? []), sent],
+        },
+      };
+    }
+    if (
+      result.kind === "stale" &&
+      result.reason === "saved_elsewhere" &&
+      unknown !== null
+    ) {
+      // Was it our own earlier Save? Only an exact content match says so.
+      const current = await api.read(id);
+      if (current.kind === "unauthenticated") {
+        return { kind: "expired", unknown };
+      }
+      if (!confirmable(current)) return { kind: "failed", unknown };
+      const stored = {
+        body: current.data.body,
+        governance: current.data.governance,
+      };
+      const match = unknown.sent.find((entry) =>
+        contentEqual(stored, entry.payload),
+      );
+      if (match !== undefined) {
+        return {
+          kind: "saved",
+          confirmed: confirmedFrom(current.data, current.etag),
+          sent: match.form,
+        };
+      }
+    }
+    return refused(result, unknown);
+  }
+
+  /** One Save attempt. Never throws; never retries. */
+  async function runSave(
+    { form, confirmed, unknown, mode }: SaveInputOf<C, F>,
+    api: ItemApi<C> & Partial<CreateApi<C>>,
+  ): Promise<Outcome> {
+    const creator =
+      api.list !== undefined && api.create !== undefined
+        ? (api as ItemApi<C> & CreateApi<C>)
+        : null;
+    if (mode === "save" && unknown?.kind === "create") {
+      return creator === null
+        ? { kind: "unresolved", unknown }
+        : reconcileCreate(unknown, creator);
+    }
+    const pending = mode === "create-new" ? null : unknown;
+    if (
+      pending === null &&
+      mode === "save" &&
+      kind.formsEqual(form, confirmed.form)
+    ) {
+      return { kind: "clean" };
+    }
+    const payload = kind.toPayload(form, confirmed);
+    const issues = kind.validateForm(form, payload);
+    // Nothing is sent: an unresolved create stays unresolved.
+    if (issues.length > 0) return { kind: "invalid", issues, unknown };
+    // The exact body `fetch` would send, against the API's limit: a request
+    // the server would refuse is never sent.
+    const bytes = jsonBodyBytes(payload);
+    if (bytes > REQUEST_BODY_LIMIT_BYTES) {
+      return { kind: "too_large", bytes, unknown };
+    }
+    const sent = { payload, form };
+    if (
+      confirmed.id === null ||
+      confirmed.etag === null ||
+      mode === "create-new"
+    ) {
+      if (creator === null) return { kind: "failed", unknown };
+      return create(sent, mode === "create-new" ? unknown : null, creator);
+    }
+    const ifMatch = pending?.kind === "put" ? pending.ifMatch : confirmed.etag;
+    return put(
+      confirmed.id,
+      sent,
+      ifMatch,
+      pending?.kind === "put" ? pending : null,
+      api,
+    );
+  }
+
+  return { confirmedFrom, refused, put, runSave };
 }
 
-/**
- * One PUT with `ifMatch`. With `unknown` set (a retry), a 412
- * `saved_elsewhere` is reconciled by an exact content match.
- */
-export async function put(
+const project = saveFlowFor(PROJECT_FORM_KIND);
+
+/** A loaded or saved Project, with its ETag. */
+export const confirmedFrom: (item: ProjectItem, etag: string) => Confirmed =
+  project.confirmedFrom;
+
+/** The baseline of a Project not created yet. */
+export const NEW_PROJECT: Confirmed = {
+  id: null,
+  etag: null,
+  contentState: "draft",
+  savedAt: null,
+  content: EMPTY_CONTENT,
+  form: PROJECT_FORM_KIND.toForm(EMPTY_CONTENT),
+};
+
+/** A known refusal of a Project write (see `saveFlowFor`). */
+export const refused: (
+  result: Exclude<ApiResult<ProjectItem>, { kind: "ok" }>,
+  unknown: Unknown | null,
+) => SaveOutcome = project.refused;
+
+/** One Project PUT (see `saveFlowFor`). */
+export const put: (
   id: string,
   sent: Sent,
   ifMatch: string,
   unknown: Extract<Unknown, { kind: "put" }> | null,
   api: EditorApi,
-): Promise<SaveOutcome> {
-  const result = await api.save(id, ifMatch, sent.payload);
-  if (confirmable(result)) {
-    return {
-      kind: "saved",
-      confirmed: confirmedFrom(result.data, result.etag),
-      sent: sent.form,
-    };
-  }
-  if (result.kind === "ok" || result.kind === "unavailable") {
-    return {
-      kind: "failed",
-      unknown: {
-        kind: "put",
-        ifMatch,
-        sent: [...(unknown?.sent ?? []), sent],
-      },
-    };
-  }
-  if (
-    result.kind === "stale" &&
-    result.reason === "saved_elsewhere" &&
-    unknown !== null
-  ) {
-    // Was it our own earlier Save? Only an exact content match says so.
-    const current = await api.read(id);
-    if (current.kind === "unauthenticated") return { kind: "expired", unknown };
-    if (!confirmable(current)) return { kind: "failed", unknown };
-    const stored = {
-      body: current.data.body,
-      governance: current.data.governance,
-    };
-    const match = unknown.sent.find((entry) =>
-      contentEqual(stored, entry.payload),
-    );
-    if (match !== undefined) {
-      return {
-        kind: "saved",
-        confirmed: confirmedFrom(current.data, current.etag),
-        sent: match.form,
-      };
-    }
-  }
-  return refused(result, unknown);
-}
+) => Promise<SaveOutcome> = project.put;
 
-/** One Save attempt. Never throws; never retries. */
-export async function runSave(
-  { form, confirmed, unknown, mode }: SaveInput,
+/** One Project Save attempt. Never throws; never retries. */
+export const runSave: (
+  input: SaveInput,
   api: EditorApi,
-): Promise<SaveOutcome> {
-  if (mode === "save" && unknown?.kind === "create") {
-    return reconcileCreate(unknown, api);
-  }
-  const pending = mode === "create-new" ? null : unknown;
-  if (pending === null && mode === "save" && formsEqual(form, confirmed.form)) {
-    return { kind: "clean" };
-  }
-  const payload = toPayload(form, confirmed);
-  const issues = validateForm(form, payload);
-  // Nothing is sent: an unresolved create stays unresolved.
-  if (issues.length > 0) return { kind: "invalid", issues, unknown };
-  // The exact body `fetch` would send, against the API's limit: a request
-  // the server would refuse is never sent.
-  const bytes = jsonBodyBytes(payload);
-  if (bytes > REQUEST_BODY_LIMIT_BYTES) {
-    return { kind: "too_large", bytes, unknown };
-  }
-  const sent = { payload, form };
-  if (
-    confirmed.id === null ||
-    confirmed.etag === null ||
-    mode === "create-new"
-  ) {
-    return create(sent, mode === "create-new" ? unknown : null, api);
-  }
-  const ifMatch = pending?.kind === "put" ? pending.ifMatch : confirmed.etag;
-  return put(
-    confirmed.id,
-    sent,
-    ifMatch,
-    pending?.kind === "put" ? pending : null,
-    api,
-  );
-}
+) => Promise<SaveOutcome> = project.runSave;

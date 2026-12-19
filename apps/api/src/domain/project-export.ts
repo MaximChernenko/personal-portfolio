@@ -1,7 +1,7 @@
-// The public export fold (story 9.6; AD-9, AD-24, R6, R8, R9). Pure and
-// framework-free: from the stored rows one snapshot read, it builds the
-// export envelope or one failure, and imports only `@portfolio/contracts` and
-// the domain directory.
+// The public export fold (story 9.6; AD-9, AD-24, R6, R8, R9; the Profile,
+// export v2, story 13.1). Pure and framework-free: from the stored rows one
+// snapshot read, it builds the export envelope or one failure, and imports
+// only `@portfolio/contracts` and the domain directory.
 //
 // Fail-closed and all-or-nothing: the first failing check fails the whole
 // export. A failure carries a reason from a closed list and, where one
@@ -11,17 +11,21 @@
 // deterministic.
 import {
   EXPORT_SCHEMA_VERSION,
+  PROFILE_SLUG,
   exportSchema,
   type Export,
+  type ProfileRenderModel,
   type ProjectGovernance,
   type ProjectRenderModel,
 } from "@portfolio/contracts";
 import { effectiveSensitivity } from "./nda.js";
+import { buildProfileRenderModelFromRevision } from "./profile-render-model.js";
 import { buildProjectRenderModelFromRevision } from "./project-render-model.js";
 
 /** The closed list of reasons an export fails for. */
 export const EXPORT_FAILURE_REASONS = [
   "site_state_missing",
+  "profile_missing",
   "live_revision_missing",
   "nda_snapshot_sensitive",
   "nda_effective_sensitive",
@@ -64,11 +68,16 @@ export interface LiveProjectRow {
   readonly ndaEffectiveSensitive: unknown;
 }
 
+/** The live Profile as stored: the same columns as a live Project. */
+export type LiveProfileRow = LiveProjectRow;
+
 export interface ProjectExportInput {
   /** `site_state.content_version`; `undefined` when the row is missing. */
   readonly contentVersion: string | undefined;
   /** The commit the API runs (`API_COMMIT_SHA`). */
   readonly commit: string;
+  /** The live Profile; `null` when there is none. */
+  readonly profile: LiveProfileRow | null;
   /** The live items, in a deterministic order. */
   readonly rows: readonly LiveProjectRow[];
 }
@@ -90,7 +99,7 @@ function decimal(value: unknown): bigint | undefined {
 function fail(
   reason: ExportFailureReason,
   row?: LiveProjectRow,
-): ProjectExportResult {
+): { readonly ok: false; readonly failure: ExportFailure } {
   if (row === undefined) return { ok: false, failure: { reason } };
   const failure: ExportFailure =
     row.revisionId === null
@@ -116,23 +125,60 @@ function bySlug(a: ProjectRenderModel, b: ProjectRenderModel): number {
 }
 
 /**
+ * The live Profile's render model, or the export's failure (story 13.1),
+ * with the same checks as a live Project: the revision, the NDA snapshot and
+ * `effectiveSensitivity` strictly `false`, the fixed slug, the builder, and
+ * `1 ≤ live_content_version ≤ version`.
+ */
+function liveProfile(
+  row: LiveProfileRow | null,
+  version: bigint,
+):
+  | { readonly ok: true; readonly model: ProfileRenderModel }
+  | { readonly ok: false; readonly failure: ExportFailure } {
+  if (row === null) return fail("profile_missing");
+  if (row.revisionId === null) return fail("live_revision_missing", row);
+  if (row.ndaEffectiveSensitive !== false) {
+    return fail("nda_snapshot_sensitive", row);
+  }
+  if (effectiveSensitivity(row.governance, "profile")) {
+    return fail("nda_effective_sensitive", row);
+  }
+  if (row.slug !== PROFILE_SLUG) return fail("invalid_source", row);
+  const result = buildProfileRenderModelFromRevision({
+    schemaVersion: row.schemaVersion,
+    body: row.body,
+    governance: row.governance,
+    availableLocales: row.availableLocales,
+  });
+  if (!result.ok) return fail(result.reason, row);
+  const live = decimal(row.liveContentVersion);
+  if (live === undefined || live < 1n || live > version) {
+    return fail("version_out_of_range", row);
+  }
+  return { ok: true, model: result.model };
+}
+
+/**
  * The export envelope from one snapshot's rows, or the first failure:
  *
  * 1. a missing `site_state` row is `site_state_missing`; a `contentVersion`
  *    that is not a safe integer is `version_out_of_range`;
- * 2. per row, in order: a live pointer without its revision is
+ * 2. the live Profile (`liveProfile`): a missing one is `profile_missing`;
+ * 3. per row, in order: a live pointer without its revision is
  *    `live_revision_missing`; the stored NDA snapshot, then
  *    `effectiveSensitivity` of the stored governance, must be strictly
  *    `false` (`nda_snapshot_sensitive`, `nda_effective_sensitive`); the
  *    render-model builder on the stored values (its refusal reason, never its
  *    issues); `1 ≤ live_content_version ≤ contentVersion` as `BigInt`
  *    (`version_out_of_range`);
- * 3. the models ordered by slug; a repeated slug is `duplicate_slug`;
- * 4. the envelope must pass `exportSchema` (`invalid_envelope`).
+ * 4. the models ordered by slug; a repeated slug is `duplicate_slug`;
+ * 5. the envelope must pass `exportSchema` (`invalid_envelope`).
  */
 export function buildProjectExport({
   contentVersion,
   commit,
+  profile,
   rows,
 }: ProjectExportInput): ProjectExportResult {
   if (contentVersion === undefined) return fail("site_state_missing");
@@ -140,6 +186,8 @@ export function buildProjectExport({
   if (version === undefined || version > MAX_SAFE) {
     return fail("version_out_of_range");
   }
+  const profileModel = liveProfile(profile, version);
+  if (!profileModel.ok) return profileModel;
 
   const built: { model: ProjectRenderModel; row: LiveProjectRow }[] = [];
   for (const row of rows) {
@@ -174,6 +222,7 @@ export function buildProjectExport({
     exportSchemaVersion: EXPORT_SCHEMA_VERSION,
     contentVersion: Number(version),
     commit,
+    profile: profileModel.model,
     projects: built.map(({ model }) => model),
   });
   // The Zod error is dropped unread: it may echo content.

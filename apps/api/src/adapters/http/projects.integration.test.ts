@@ -116,8 +116,10 @@ async function admin<Row extends pg.QueryResultRow>(
 }
 
 async function itemCount(): Promise<number> {
+  // Project items only: 0010 seeds the Profile Singleton, which has no
+  // subtype row (story 13.1).
   const [row] = await admin<{ items: number; projects: number }>(
-    "SELECT (SELECT count(*)::int FROM content_item) AS items, (SELECT count(*)::int FROM project) AS projects",
+    "SELECT (SELECT count(*)::int FROM content_item WHERE type = 'project') AS items, (SELECT count(*)::int FROM project) AS projects",
   );
   expect(row.projects).toBe(row.items);
   return row.items;

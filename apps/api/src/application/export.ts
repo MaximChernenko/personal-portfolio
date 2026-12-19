@@ -1,7 +1,7 @@
 // The public export read (story 9.6; AD-5, AD-24, R6, Owner D3). One
-// REPEATABLE READ, READ ONLY transaction reads `site_state.content_version`
-// and the live set; the pure fold (`buildProjectExport`) then builds the
-// envelope or one failure.
+// REPEATABLE READ, READ ONLY transaction reads `site_state.content_version`,
+// the live Projects and the live Profile (story 13.1); the pure fold
+// (`buildProjectExport`) then builds the envelope or one failure.
 //
 // PostgreSQL takes a REPEATABLE READ transaction's snapshot at its first
 // snapshot-taking statement, not at BEGIN. `SET LOCAL` takes none, so the
@@ -13,6 +13,7 @@
 // fails with 55P03, which the root error handler answers with 503.
 import { sql, type Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
+import { readLiveProfile } from "./profile.js";
 import { WRITE_LOCK_TIMEOUT } from "./projects.js";
 import {
   buildProjectExport,
@@ -32,7 +33,7 @@ export async function readProjectExport(
   db: Kysely<DB>,
   commit: string,
 ): Promise<ProjectExportResult> {
-  const { contentVersion, rows } = await db
+  const { contentVersion, profile, rows } = await db
     .transaction()
     .setIsolationLevel("repeatable read")
     .setAccessMode("read only")
@@ -71,11 +72,14 @@ export async function readProjectExport(
         .where("content_item.live_revision_id", "is not", null)
         .orderBy("content_item.id")
         .execute();
-      return { contentVersion: site?.content_version, rows: live };
+      // The live Profile, in the same snapshot (story 13.1).
+      const profile = await readLiveProfile(trx);
+      return { contentVersion: site?.content_version, profile, rows: live };
     });
   return buildProjectExport({
     contentVersion,
     commit,
+    profile,
     rows: rows.map((row): LiveProjectRow => ({
       itemId: row.item_id,
       liveContentVersion: row.live_content_version,

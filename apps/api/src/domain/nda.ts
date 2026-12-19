@@ -1,7 +1,7 @@
-// Effective NDA sensitivity (story 9.5; AD-9, R9, Owner D7). The only place
-// the rule lives: every gate that needs it calls `effectiveSensitivity`, and
-// no other code recomputes it. Framework-free: it imports only
-// `@portfolio/contracts`.
+// Effective NDA sensitivity (story 9.5; AD-9, R9, Owner D7; the Profile,
+// story 13.1). The only place the rule lives: every gate that needs it calls
+// `effectiveSensitivity`, and no other code recomputes it. Framework-free:
+// it imports only `@portfolio/contracts`.
 import type { ProjectGovernance } from "@portfolio/contracts";
 
 /**
@@ -22,7 +22,33 @@ import type { ProjectGovernance } from "@portfolio/contracts";
  * walk of AD-9's signature arrives with the first content type that has one
  * (epic 14; story plan P3).
  */
-export function effectiveSensitivity(governance: ProjectGovernance): boolean {
+export function effectiveSensitivity(governance: ProjectGovernance): boolean;
+/**
+ * The Profile (story 13.1): its governance is `{}` until the Experience
+ * entries' own NDA flags arrive (13.3), and anything else, stored as read,
+ * is NDA-sensitive (fail-closed): a key of any kind, a non-object, an array
+ * or JSON `null`.
+ */
+export function effectiveSensitivity(
+  governance: unknown,
+  type: "profile",
+): boolean;
+export function effectiveSensitivity(
+  governance: unknown,
+  type: "project" | "profile" = "project",
+): boolean {
+  if (type === "profile") {
+    return (
+      typeof governance !== "object" ||
+      governance === null ||
+      Array.isArray(governance) ||
+      Object.keys(governance).length > 0
+    );
+  }
+  return projectSensitivity(governance as ProjectGovernance);
+}
+
+function projectSensitivity(governance: ProjectGovernance): boolean {
   const ownFlag =
     governance.ndaSensitive !== undefined && governance.ndaSensitive !== false;
   const personal = (governance.evidenceLabel as unknown) === "personal";

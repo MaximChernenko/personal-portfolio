@@ -1,11 +1,45 @@
 // Story 6.4 matrix row "Missing contact value": a channel the Owner leaves out
 // is rendered nowhere, and the header's Contact link goes when nothing is left.
-// Story 6.6: the same in both Locales, with each Locale's labels.
+// Story 6.6: the same in both Locales, with each Locale's labels. Story 13.1:
+// the identity and contacts come from the Profile's render model; an English
+// Fallback shows the English identity with its language and the notice.
+import type { ProfileRenderModel } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import { dictionary } from "./dictionaries";
-import { contactContent, homePageProps, identity } from "./identity";
+import { contactContent, homePageProps } from "./identity";
 
-const { email, github, linkedin } = identity.contact;
+const PROFILE: ProfileRenderModel = {
+  kind: "profile",
+  availableLocales: ["en", "uk"],
+  contact: {
+    email: { href: "mailto:owner@example.org", text: "owner@example.org" },
+    github: {
+      href: "https://github.com/synthetic",
+      text: "github.com/synthetic",
+    },
+    linkedin: {
+      href: "https://www.linkedin.com/in/synthetic/",
+      text: "linkedin.com/in/synthetic",
+    },
+  },
+  locales: {
+    en: {
+      lang: "en",
+      fallback: false,
+      name: "Synthetic Owner",
+      professionalTitle: "Synthetic Engineer",
+      introduction: ["One.", "Two."],
+    },
+    uk: {
+      lang: "uk",
+      fallback: false,
+      name: "Синтетичний Власник",
+      professionalTitle: "Синтетичний інженер",
+      introduction: ["Один."],
+    },
+  },
+};
+const { email, github, linkedin } = PROFILE.contact;
 const en = dictionary("en");
 const uk = dictionary("uk");
 
@@ -66,17 +100,37 @@ describe("contactContent", () => {
 });
 
 describe("homePageProps", () => {
-  it("builds each Locale's Homepage from its dictionary", () => {
-    expect(homePageProps("uk")).toMatchObject({
-      name: "Максим Черненко",
-      professionalTitle: "Senior Frontend Engineer",
-      introduction: uk.introduction,
+  it("builds each Locale's Homepage from the Profile's page, with no lang or notice", () => {
+    const ukProps = homePageProps(PROFILE, "uk");
+    expect(ukProps).toMatchObject({
+      name: "Синтетичний Власник",
+      professionalTitle: "Синтетичний інженер",
+      introduction: ["Один."],
       contact: { heading: "Контакти" },
     });
-    expect(homePageProps("en")).toMatchObject({
-      name: "Maksym Chernenko",
-      introduction: en.introduction,
+    expect(ukProps.lang).toBeUndefined();
+    expect(ukProps.languageNotice).toBeUndefined();
+    expect(homePageProps(PROFILE, "en")).toMatchObject({
+      name: "Synthetic Owner",
+      introduction: ["One.", "Two."],
       contact: { heading: "Contact" },
+    });
+  });
+
+  it("shows the English identity on a Ukrainian English Fallback, in English, under the notice", () => {
+    const fallback: ProfileRenderModel = {
+      ...PROFILE,
+      availableLocales: ["en"],
+      locales: {
+        en: PROFILE.locales.en,
+        uk: { ...PROFILE.locales.en, fallback: true },
+      },
+    };
+    expect(homePageProps(fallback, "uk")).toMatchObject({
+      name: "Synthetic Owner",
+      lang: "en",
+      languageNotice: { plate: "EN", text: uk.englishFallbackNotice },
+      contact: { heading: "Контакти" },
     });
   });
 });

@@ -1,7 +1,47 @@
 {
-  "exportSchemaVersion": 1,
+  "exportSchemaVersion": 2,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
+  "profile": {
+    "kind": "profile",
+    "availableLocales": ["en", "uk"],
+    "contact": {
+      "email": {
+        "href": "mailto:chernenko.maxim.14@gmail.com",
+        "text": "chernenko.maxim.14@gmail.com"
+      },
+      "github": {
+        "href": "https://github.com/MaximChernenko",
+        "text": "github.com/MaximChernenko"
+      },
+      "linkedin": {
+        "href": "https://www.linkedin.com/in/maksym-chernenko/",
+        "text": "linkedin.com/in/maksym-chernenko"
+      }
+    },
+    "locales": {
+      "en": {
+        "lang": "en",
+        "fallback": false,
+        "name": "Maksym Chernenko",
+        "professionalTitle": "Senior Frontend Engineer",
+        "introduction": [
+          "I specialize in building accessible, high-performance web applications with React and TypeScript, with a strong focus on frontend architecture, complex user interfaces, and long-term maintainability.",
+          "My approach combines engineering discipline, thoughtful user experience, and measurable improvements in performance and code quality. I take an end-to-end approach to software development, connecting frontend architecture, backend systems, and AI-driven engineering practices."
+        ]
+      },
+      "uk": {
+        "lang": "uk",
+        "fallback": false,
+        "name": "Максим Черненко",
+        "professionalTitle": "Senior Frontend Engineer",
+        "introduction": [
+          "Спеціалізуюся на розробці доступних і високопродуктивних вебзастосунків із використанням React та TypeScript, приділяючи особливу увагу frontend-архітектурі, складним користувацьким інтерфейсам і довгостроковій підтримуваності коду.",
+          "Мій підхід поєднує інженерну дисципліну, продуманий користувацький досвід і вимірювані покращення продуктивності та якості коду. Застосовую комплексний підхід до розробки програмного забезпечення, поєднуючи frontend-архітектуру, backend-системи та AI-driven інженерні практики."
+        ]
+      }
+    }
+  },
   "projects": [
     {
       "kind": "project",

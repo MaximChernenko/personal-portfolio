@@ -58,7 +58,9 @@ const PRODUCTION_PUBLIC = [
  * limiter on, its `rateLimit` bookkeeping (insert or compare-and-set of the
  * caller's window, plus the lazy prune of expired rows), both accepted; the
  * Project list and item reads; Preview (story 8.8: one SELECT, nothing
- * locked, written or registered); the export; the site publication status
+ * locked, written or registered; story 13.1 adds a read of the live
+ * Profile); the Profile read and its Preview (story 13.1: SELECTs only); the
+ * export; the site publication status
  * (story 9.12: one read-only snapshot and the external reads, never the
  * attempt record). Static CMS files are added per file when
  * CMS_STATIC_DIR is set and only read memory.
@@ -73,6 +75,10 @@ const PRODUCTION_READS = [
   "HEAD /api/projects/:id",
   "GET /api/projects/:id/preview",
   "HEAD /api/projects/:id/preview",
+  "GET /api/profile",
+  "HEAD /api/profile",
+  "GET /api/profile/preview",
+  "HEAD /api/profile/preview",
   "GET /api/export",
   "HEAD /api/export",
   "GET /api/site/publication",
@@ -92,6 +98,11 @@ const TEST_PUBLIC = [
   "PUT /__test/api/projects/:id",
   "POST /__test/api/projects/:id/discard",
   "POST /__test/api/projects/:id/publish",
+  "GET /__test/api/profile",
+  "HEAD /__test/api/profile",
+  "PUT /__test/api/profile",
+  "POST /__test/api/profile/discard",
+  "POST /__test/api/profile/publish",
   "GET /__test/public/items/:id",
   "HEAD /__test/public/items/:id",
   "POST /__test/public/validate",
@@ -319,11 +330,13 @@ describe("route enumeration (AC6)", () => {
     expect(database.pool.totalCount).toBe(0);
     // The loop above really covered protected routes: the five owner and
     // export probes, the ten production Project routes (Preview and its HEAD
-    // twin included), the production export route with its HEAD twin and
-    // the three site publication routes (story 9.12).
+    // twin included), the production export route with its HEAD twin, the
+    // three site publication routes (story 9.12) and the seven production
+    // Profile routes (story 13.1: read and Preview with their HEAD twins,
+    // Save, Discard, Publish).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(20);
+    ).toHaveLength(27);
     await app.close();
   });
 });

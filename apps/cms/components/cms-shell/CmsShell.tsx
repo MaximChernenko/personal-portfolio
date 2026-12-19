@@ -1,12 +1,13 @@
 "use client";
 
 // The signed-in frame (story 8.1; DESIGN.md CMS nav): the skip link (in the
-// layout) moves past a `nav` labelled "CMS" holding Projects and Sign out.
+// layout) moves past a `nav` labelled "CMS" holding Profile (story 13.1),
+// Projects and Sign out.
 // The current item follows the route by section (lib/nav.ts, story 8.5):
 // `aria-current="page"` on its own page, `"true"` on every route nested
 // under it (the editor, a new Project), drawn the same in the column and
 // in the top bar. Below bp-max (1280px:
-// phones, tablets, smaller desktop windows) a top bar with the two items
+// phones, tablets, smaller desktop windows) a top bar with the items
 // and full-width content; from bp-max a left column (the Menu button
 // arrives when the nav outgrows them, Owner Decision D4 c). Each page
 // renders one H1 through PageHeading. While the editor holds unsaved
@@ -48,6 +49,8 @@ export interface CmsShellProps {
   readonly children: ReactNode;
 }
 
+/** The Profile (story 13.1): the Singleton's editor. */
+const PROFILE_HREF = "/profile/";
 /** The Projects section: the list and every route under it. */
 const PROJECTS_HREF = "/projects/";
 
@@ -141,6 +144,16 @@ export function CmsShell({ children }: CmsShellProps) {
           </button>
         </div>
         <ul className={styles.items}>
+          <li>
+            <Link
+              href={PROFILE_HREF}
+              className={styles.item}
+              aria-current={navCurrent(pathname, PROFILE_HREF)}
+              onClick={(event) => guard.onLinkClick(event, PROFILE_HREF)}
+            >
+              Profile
+            </Link>
+          </li>
           <li>
             <Link
               href={PROJECTS_HREF}

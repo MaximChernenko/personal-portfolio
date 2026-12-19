@@ -13,6 +13,7 @@
 // a test-local Kysely plugin that pauses the export after its version read
 // (Design Notes), never on a fixed sleep.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import {
@@ -428,11 +429,26 @@ async function liveRevisions(env: Env) {
        FROM content_item i
        JOIN published_revision r
          ON r.id = i.live_revision_id AND r.item_id = i.id
+      -- The live Projects; the seeded Profile is exported apart (13.1).
+      WHERE i.type = 'project'
       ORDER BY r.slug COLLATE "C"`,
   );
 }
 
 /** The builder's model for a stored live revision. */
+/**
+ * The public site fixture's Profile (story 13.1): today's identity exactly
+ * as the site rendered it before the Profile existed.
+ */
+const SITE_FIXTURE_PROFILE = exportSchema.parse(
+  JSON.parse(
+    readFileSync(
+      new URL("../../../../site/fixtures/site-export.json", import.meta.url),
+      "utf8",
+    ),
+  ),
+).profile;
+
 function builderModel(row: Awaited<ReturnType<typeof liveRevisions>>[number]) {
   const result = buildProjectRenderModelFromRevision({
     schemaVersion: row.schema_version,
@@ -729,12 +745,23 @@ describe("the live set (criteria 5, 6 and 8)", () => {
     await draftItem(env, ready(unique()));
     const body = expectExport(await exportRequest(env.app));
     expect(body).toEqual({
-      exportSchemaVersion: 1,
+      exportSchemaVersion: 2,
       contentVersion: await contentVersion(env),
       commit: TEST_API_COMMIT,
+      profile: SITE_FIXTURE_PROFILE,
       projects: [],
     });
+    // The 0010 Profile seed's version, then the seeded Project's.
+    expect(body.contentVersion).toBe(2);
+  });
+
+  it("carries the 0010 seed's Profile: exactly the identity the site showed before (story 13.1)", async () => {
+    const env = await fresh();
+    const body = expectExport(await exportRequest(env.app));
+    expect(body.exportSchemaVersion).toBe(2);
     expect(body.contentVersion).toBe(1);
+    expect(body.projects).toEqual([]);
+    expect(body.profile).toEqual(SITE_FIXTURE_PROFILE);
   });
 
   it("repeated exports of unchanged state are byte-identical", async () => {
@@ -999,6 +1026,7 @@ describe("one snapshot (criterion 4)", () => {
       "set local lock_timeout",
       'select "content_version" from',
       'select "content_item"."id" as',
+      'select "content_item"."id" as',
       "commit",
     ]);
     expect(statements[0].trim().toLowerCase()).toBe(
@@ -1011,6 +1039,11 @@ describe("one snapshot (criterion 4)", () => {
     );
     // Only the pointer and revision columns: no Working Copy, epoch or marker.
     expect(statements[3]).not.toMatch(/working_|db_epoch|discarded_at/);
+    // The live Profile, in the same snapshot (story 13.1), likewise.
+    expect(statements[4]).toMatch(
+      /from "content_item" left join "published_revision"/,
+    );
+    expect(statements[4]).not.toMatch(/working_|db_epoch|discarded_at/);
   });
 
   it("a Publish committed between the version read and the live-set read is invisible to both", async () => {
@@ -1139,7 +1172,8 @@ describe("one snapshot (criterion 4)", () => {
         .map(builderModel);
       expect(body.projects).toEqual(expected);
     }
-    expect(Math.min(...versions)).toBe(1);
-    expect(Math.max(...versions)).toBe(count + 1);
+    // From the Profile seed's version 1 and the baseline's 2.
+    expect(Math.min(...versions)).toBe(2);
+    expect(Math.max(...versions)).toBe(count + 2);
   });
 });

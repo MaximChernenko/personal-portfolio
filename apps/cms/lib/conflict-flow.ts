@@ -15,24 +15,27 @@
 //   read decides. Same ETag: nothing changed, and the Owner may try again.
 //   Published with no Working Copy: it was discarded. Anything else: the
 //   item changed, a `saved_elsewhere` conflict with the read's ETag.
+//
+// Story 13.1: built from a content type's form (`conflictFlowFor`), so the
+// Profile editor runs the same conflict and Discard; the exports below are
+// the Project's, unchanged.
 import {
   jsonBodyBytes,
   REQUEST_BODY_LIMIT_BYTES,
   type PreconditionReason,
+  type ProjectSave,
 } from "@portfolio/contracts";
-import {
-  formsEqual,
-  toPayload,
-  validateForm,
-  type ProjectForm,
-} from "./project-form";
+import type { Content, FormKind } from "./form-kind";
+import { PROJECT_FORM_KIND, type ProjectForm } from "./project-form";
 import {
   confirmable,
-  confirmedFrom,
-  put,
+  saveFlowFor,
   type Confirmed,
+  type ConfirmedOf,
   type EditorApi,
+  type ItemApi,
   type SaveOutcome,
+  type SaveOutcomeOf,
 } from "./save-flow";
 
 const TIME = new Intl.DateTimeFormat("en-GB", {
@@ -120,40 +123,20 @@ export function keepConsequence(
   }
 }
 
-export interface KeepInput {
-  readonly form: ProjectForm;
+export interface KeepInputOf<C extends Content, F> {
+  readonly form: F;
   /** The loaded version: its id, and the base of `toPayload`. */
-  readonly confirmed: Confirmed;
+  readonly confirmed: ConfirmedOf<C, F>;
   /** The ETag of the 412 the Owner confirmed Keep for. */
   readonly etag: string;
 }
 
-/**
- * [Keep my version], confirmed: one PUT of the whole editor version with
- * the conflict's ETag. Its outcome is a Save outcome: `saved`; `stale` (a
- * newer change: a new decision); `failed` with `unknown` (no answer: the
- * 8.3 [Try again] reconciliation, with this ETag); or a refusal that wrote
- * nothing (`unknown: null`; the component keeps its own unknown state).
- */
-export async function runKeep(
-  { form, confirmed, etag }: KeepInput,
-  api: EditorApi,
-): Promise<SaveOutcome> {
-  if (confirmed.id === null) return { kind: "failed", unknown: null };
-  const payload = toPayload(form, confirmed);
-  const issues = validateForm(form, payload);
-  if (issues.length > 0) return { kind: "invalid", issues, unknown: null };
-  const bytes = jsonBodyBytes(payload);
-  if (bytes > REQUEST_BODY_LIMIT_BYTES) {
-    return { kind: "too_large", bytes, unknown: null };
-  }
-  return put(confirmed.id, { payload, form }, etag, null, api);
-}
+export type KeepInput = KeepInputOf<ProjectSave, ProjectForm>;
 
 /** What to do with a version that arrived after a request (plan D2, D4). */
-export type Arrival =
+export type ArrivalOf<C extends Content, F> =
   /** The form is as it was when the request started: show `confirmed`. */
-  | { readonly kind: "replace"; readonly confirmed: Confirmed }
+  | { readonly kind: "replace"; readonly confirmed: ConfirmedOf<C, F> }
   /**
    * The Owner typed meanwhile: the form stays, `confirmed` is the new
    * version with the previous If-Match (a plain Save stays stale), and the
@@ -162,30 +145,12 @@ export type Arrival =
    */
   | {
       readonly kind: "keep_edits";
-      readonly confirmed: Confirmed;
+      readonly confirmed: ConfirmedOf<C, F>;
       readonly etag: string | null;
-      readonly base: ProjectForm;
+      readonly base: F;
     };
 
-/**
- * A quiet reload, Load or Discard answered with `next`. `snapshot` is the
- * form when the request started (Load and Discard: at the confirmation),
- * `now` the form when the answer arrived, `previous` the baseline then.
- */
-export function arrival(
-  now: ProjectForm,
-  snapshot: ProjectForm,
-  next: Confirmed,
-  previous: Confirmed,
-): Arrival {
-  if (formsEqual(now, snapshot)) return { kind: "replace", confirmed: next };
-  return {
-    kind: "keep_edits",
-    confirmed: { ...next, etag: previous.etag },
-    etag: next.etag,
-    base: previous.form,
-  };
-}
+export type Arrival = ArrivalOf<ProjectSave, ProjectForm>;
 
 /**
  * The reason and time a banner shows for `next`, a version read after a
@@ -199,7 +164,7 @@ export function describeRead(
     readonly savedAt: string | null;
     readonly etag: string | null;
   },
-  next: Confirmed,
+  next: Pick<Confirmed, "etag" | "savedAt">,
 ): { readonly reason: PreconditionReason; readonly savedAt: string | null } {
   return next.etag === stale.etag
     ? { reason: stale.reason, savedAt: stale.savedAt }
@@ -207,33 +172,18 @@ export function describeRead(
 }
 
 /** What a read of the current version ended in. */
-export type LoadOutcome =
-  | { readonly kind: "loaded"; readonly confirmed: Confirmed }
+export type LoadOutcomeOf<C extends Content, F> =
+  | { readonly kind: "loaded"; readonly confirmed: ConfirmedOf<C, F> }
   | { readonly kind: "expired" }
   | { readonly kind: "not_found" }
   | { readonly kind: "failed" };
 
-/** [Load the saved version] and the quiet reload: one GET, never a write. */
-export async function runLoad(
-  id: string,
-  api: EditorApi,
-): Promise<LoadOutcome> {
-  const result = await api.read(id);
-  if (confirmable(result)) {
-    return {
-      kind: "loaded",
-      confirmed: confirmedFrom(result.data, result.etag),
-    };
-  }
-  if (result.kind === "unauthenticated") return { kind: "expired" };
-  if (result.kind === "not_found") return { kind: "not_found" };
-  return { kind: "failed" };
-}
+export type LoadOutcome = LoadOutcomeOf<ProjectSave, ProjectForm>;
 
 /** What one Discard (or its check) ended in. */
-export type DiscardOutcome =
+export type DiscardOutcomeOf<C extends Content, F> =
   /** Discarded: `confirmed` is the live revision, the new baseline. */
-  | { readonly kind: "discarded"; readonly confirmed: Confirmed }
+  | { readonly kind: "discarded"; readonly confirmed: ConfirmedOf<C, F> }
   /**
    * The item changed: a 412, or a check that found another version.
    * `current` is that version when it was read (the check), else absent.
@@ -243,7 +193,7 @@ export type DiscardOutcome =
       readonly reason: PreconditionReason;
       readonly savedAt: string | null;
       readonly etag: string | null;
-      readonly current?: Confirmed;
+      readonly current?: ConfirmedOf<C, F>;
     }
   /** Known not to have happened: the Owner may try again. */
   | { readonly kind: "refused" }
@@ -253,69 +203,175 @@ export type DiscardOutcome =
   | { readonly kind: "expired"; readonly unknown: boolean }
   | { readonly kind: "not_found" };
 
-/**
- * After a Discard with an unknown outcome: one read decides, and nothing
- * is sent again. `ifMatch` is the ETag that Discard was sent with.
- */
-export async function checkDiscard(
-  id: string,
-  ifMatch: string,
-  api: EditorApi,
-): Promise<DiscardOutcome> {
-  const result = await api.read(id);
-  if (result.kind === "unauthenticated") {
-    return { kind: "expired", unknown: true };
-  }
-  if (result.kind === "not_found") return { kind: "not_found" };
-  if (!confirmable(result)) return { kind: "unknown" };
-  // A Discard changes the version: the same one means it did not happen.
-  if (result.etag === ifMatch) return { kind: "refused" };
-  const current = confirmedFrom(result.data, result.etag);
-  if (
-    result.data.contentState === "published" &&
-    result.data.savedAt === null
-  ) {
-    return { kind: "discarded", confirmed: current };
-  }
-  return {
-    kind: "stale",
-    reason: "saved_elsewhere",
-    savedAt: result.data.savedAt,
-    etag: result.etag,
-    current,
-  };
-}
+export type DiscardOutcome = DiscardOutcomeOf<ProjectSave, ProjectForm>;
 
-/** Discard Pending Changes, confirmed: one POST with the confirmed ETag. */
-export async function runDiscard(
-  id: string,
-  ifMatch: string,
-  api: EditorApi,
-): Promise<DiscardOutcome> {
-  const result = await api.discard(id, ifMatch);
-  if (confirmable(result)) {
+/** The conflict and Discard flows of one content type's form. */
+export function conflictFlowFor<C extends Content, F, Id extends string>(
+  kind: FormKind<C, F, Id>,
+) {
+  const { confirmedFrom, put } = saveFlowFor(kind);
+
+  /**
+   * [Keep my version], confirmed: one PUT of the whole editor version with
+   * the conflict's ETag. Its outcome is a Save outcome: `saved`; `stale` (a
+   * newer change: a new decision); `failed` with `unknown` (no answer: the
+   * 8.3 [Try again] reconciliation, with this ETag); or a refusal that wrote
+   * nothing (`unknown: null`; the component keeps its own unknown state).
+   */
+  async function runKeep(
+    { form, confirmed, etag }: KeepInputOf<C, F>,
+    api: ItemApi<C>,
+  ): Promise<SaveOutcomeOf<C, F, Id>> {
+    if (confirmed.id === null) return { kind: "failed", unknown: null };
+    const payload = kind.toPayload(form, confirmed);
+    const issues = kind.validateForm(form, payload);
+    if (issues.length > 0) return { kind: "invalid", issues, unknown: null };
+    const bytes = jsonBodyBytes(payload);
+    if (bytes > REQUEST_BODY_LIMIT_BYTES) {
+      return { kind: "too_large", bytes, unknown: null };
+    }
+    return put(confirmed.id, { payload, form }, etag, null, api);
+  }
+
+  /**
+   * A quiet reload, Load or Discard answered with `next`. `snapshot` is the
+   * form when the request started (Load and Discard: at the confirmation),
+   * `now` the form when the answer arrived, `previous` the baseline then.
+   */
+  function arrival(
+    now: F,
+    snapshot: F,
+    next: ConfirmedOf<C, F>,
+    previous: ConfirmedOf<C, F>,
+  ): ArrivalOf<C, F> {
+    if (kind.formsEqual(now, snapshot)) {
+      return { kind: "replace", confirmed: next };
+    }
     return {
-      kind: "discarded",
-      confirmed: confirmedFrom(result.data, result.etag),
+      kind: "keep_edits",
+      confirmed: { ...next, etag: previous.etag },
+      etag: next.etag,
+      base: previous.form,
     };
   }
-  switch (result.kind) {
-    case "ok":
-    case "unavailable":
-      return checkDiscard(id, ifMatch, api);
-    case "stale":
+
+  /** [Load the saved version] and the quiet reload: one GET, never a write. */
+  async function runLoad(
+    id: string,
+    api: ItemApi<C>,
+  ): Promise<LoadOutcomeOf<C, F>> {
+    const result = await api.read(id);
+    if (confirmable(result)) {
       return {
-        kind: "stale",
-        reason: result.reason,
-        savedAt: result.savedAt,
-        etag: result.etag,
+        kind: "loaded",
+        confirmed: confirmedFrom(result.data, result.etag),
       };
-    case "unauthenticated":
-      return { kind: "expired", unknown: false };
-    case "not_found":
-      return { kind: "not_found" };
-    default:
-      // 409, 428, 429, the 503 `lock_timeout`…: nothing was written.
-      return { kind: "refused" };
+    }
+    if (result.kind === "unauthenticated") return { kind: "expired" };
+    if (result.kind === "not_found") return { kind: "not_found" };
+    return { kind: "failed" };
   }
+
+  /**
+   * After a Discard with an unknown outcome: one read decides, and nothing
+   * is sent again. `ifMatch` is the ETag that Discard was sent with.
+   */
+  async function checkDiscard(
+    id: string,
+    ifMatch: string,
+    api: ItemApi<C>,
+  ): Promise<DiscardOutcomeOf<C, F>> {
+    const result = await api.read(id);
+    if (result.kind === "unauthenticated") {
+      return { kind: "expired", unknown: true };
+    }
+    if (result.kind === "not_found") return { kind: "not_found" };
+    if (!confirmable(result)) return { kind: "unknown" };
+    // A Discard changes the version: the same one means it did not happen.
+    if (result.etag === ifMatch) return { kind: "refused" };
+    const current = confirmedFrom(result.data, result.etag);
+    if (
+      result.data.contentState === "published" &&
+      result.data.savedAt === null
+    ) {
+      return { kind: "discarded", confirmed: current };
+    }
+    return {
+      kind: "stale",
+      reason: "saved_elsewhere",
+      savedAt: result.data.savedAt,
+      etag: result.etag,
+      current,
+    };
+  }
+
+  /** Discard Pending Changes, confirmed: one POST with the confirmed ETag. */
+  async function runDiscard(
+    id: string,
+    ifMatch: string,
+    api: ItemApi<C>,
+  ): Promise<DiscardOutcomeOf<C, F>> {
+    const result = await api.discard(id, ifMatch);
+    if (confirmable(result)) {
+      return {
+        kind: "discarded",
+        confirmed: confirmedFrom(result.data, result.etag),
+      };
+    }
+    switch (result.kind) {
+      case "ok":
+      case "unavailable":
+        return checkDiscard(id, ifMatch, api);
+      case "stale":
+        return {
+          kind: "stale",
+          reason: result.reason,
+          savedAt: result.savedAt,
+          etag: result.etag,
+        };
+      case "unauthenticated":
+        return { kind: "expired", unknown: false };
+      case "not_found":
+        return { kind: "not_found" };
+      default:
+        // 409, 428, 429, the 503 `lock_timeout`…: nothing was written.
+        return { kind: "refused" };
+    }
+  }
+
+  return { runKeep, arrival, runLoad, checkDiscard, runDiscard };
 }
+
+const project = conflictFlowFor(PROJECT_FORM_KIND);
+
+/** [Keep my version] of a Project (see `conflictFlowFor`). */
+export const runKeep: (
+  input: KeepInput,
+  api: EditorApi,
+) => Promise<SaveOutcome> = project.runKeep;
+
+/** A Project version that arrived after a request (see `conflictFlowFor`). */
+export const arrival: (
+  now: ProjectForm,
+  snapshot: ProjectForm,
+  next: Confirmed,
+  previous: Confirmed,
+) => Arrival = project.arrival;
+
+/** A Project's [Load the saved version] and quiet reload. */
+export const runLoad: (id: string, api: EditorApi) => Promise<LoadOutcome> =
+  project.runLoad;
+
+/** After a Project Discard with an unknown outcome: one read decides. */
+export const checkDiscard: (
+  id: string,
+  ifMatch: string,
+  api: EditorApi,
+) => Promise<DiscardOutcome> = project.checkDiscard;
+
+/** Discard a Project's Pending Changes: one POST with the confirmed ETag. */
+export const runDiscard: (
+  id: string,
+  ifMatch: string,
+  api: EditorApi,
+) => Promise<DiscardOutcome> = project.runDiscard;

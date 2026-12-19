@@ -12,6 +12,7 @@ import {
   LOCALES,
   PROJECT_LIMITS,
   RICH_TEXT_LIMITS,
+  projectPublishSchema,
   projectSaveSchema,
   type EvidenceLabel,
   type FieldError,
@@ -20,6 +21,13 @@ import {
   type ProjectSave,
   type RichText,
 } from "@portfolio/contracts";
+import {
+  errorCountOf,
+  groupIssuesIn,
+  type FieldErrorsOf,
+  type FieldIssueOf,
+  type FormKind,
+} from "./form-kind";
 
 export const LOCALIZED_FIELDS = [
   "title",
@@ -489,10 +497,7 @@ export function contentEqual(a: unknown, b: unknown): boolean {
 // ---------------------------------------------------------------- validation
 
 /** One problem to show: on its field, or (`field: null`) for the form. */
-export interface FieldIssue {
-  readonly field: FieldId | null;
-  readonly message: string;
-}
+export type FieldIssue = FieldIssueOf<FieldId>;
 
 /** The field a body path (from the request body's root) belongs to. */
 export function fieldOfPath(
@@ -665,10 +670,7 @@ export function serverIssues(errors: readonly FieldError[]): FieldIssue[] {
 }
 
 /** One message per field (the first), in form order, then form-level ones. */
-export interface FieldErrors {
-  readonly byField: ReadonlyMap<FieldId, string>;
-  readonly general: readonly string[];
-}
+export type FieldErrors = FieldErrorsOf<FieldId>;
 
 /** The fields in the editor's order. */
 export const FIELD_ORDER: readonly FieldId[] = [
@@ -688,26 +690,40 @@ export const FIELD_ORDER: readonly FieldId[] = [
 ];
 
 export function groupIssues(issues: readonly FieldIssue[]): FieldErrors {
-  const found = new Map<FieldId, string>();
-  const general: string[] = [];
-  for (const { field, message } of issues) {
-    if (field === null) {
-      if (!general.includes(message)) general.push(message);
-    } else if (!found.has(field)) {
-      found.set(field, message);
-    }
-  }
-  const byField = new Map<FieldId, string>();
-  for (const field of FIELD_ORDER) {
-    const message = found.get(field);
-    if (message !== undefined) byField.set(field, message);
-  }
-  return { byField, general };
+  return groupIssuesIn(FIELD_ORDER, issues);
 }
 
 /** How many things the Owner has to fix. */
-export const errorCount = (errors: FieldErrors) =>
-  errors.byField.size + errors.general.length;
+export const errorCount = (errors: FieldErrors) => errorCountOf(errors);
 
 /** The rich-text limits, for hints. */
 export const LIMITS = { ...RICH_TEXT_LIMITS, ...PROJECT_LIMITS } as const;
+
+/**
+ * Draft copy: a publish-tier message by the contracts' text (story 9.12;
+ * moved here from publish-flow.ts in story 13.1, which re-exports it).
+ */
+export function publishMessage(text: string): string {
+  if (/Required in English for Publish/.test(text)) {
+    return "Required in English to publish.";
+  }
+  if (/An Evidence Label is required for Publish/.test(text)) {
+    return "Choose an Evidence label to publish.";
+  }
+  if (/The period must not end before it starts/.test(text)) {
+    return "The end date must not be before the start date.";
+  }
+  return messageFromText(text) ?? GENERIC_FIELD_MESSAGE;
+}
+
+/** The Project's form, for the shared editor flows (story 13.1). */
+export const PROJECT_FORM_KIND: FormKind<ProjectSave, ProjectForm, FieldId> = {
+  toForm,
+  toPayload,
+  validateForm,
+  formsEqual,
+  serverIssues,
+  fieldOfPath,
+  publishSchema: projectPublishSchema,
+  publishMessage,
+};

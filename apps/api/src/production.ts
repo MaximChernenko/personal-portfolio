@@ -42,6 +42,7 @@ import {
   RoutePolicyError,
   type OwnerAuthenticated,
 } from "#api/adapters/http/policies.js";
+import { profileRoutes } from "#api/adapters/http/profile.js";
 import { projectRoutes } from "#api/adapters/http/projects.js";
 import { siteRoutes } from "#api/adapters/http/site.js";
 
@@ -401,6 +402,9 @@ export function productionRoutes({
       prefix: "/api/auth",
     });
     await app.register(projectRoutes({ database, publicSiteOrigin, github }), {
+      prefix: "/api",
+    });
+    await app.register(profileRoutes({ database, publicSiteOrigin, github }), {
       prefix: "/api",
     });
     await app.register(

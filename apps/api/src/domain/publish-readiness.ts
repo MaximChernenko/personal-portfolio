@@ -2,7 +2,12 @@
 // publish tier (AD-6, R3, FR-26). Every rule comes from the contracts publish
 // schema; this module adds, removes and reorders none, and never converts or
 // defaults a value. Framework-free: it imports only `@portfolio/contracts`.
-import { projectPublishSchema, type ProjectSave } from "@portfolio/contracts";
+import {
+  profilePublishSchema,
+  projectPublishSchema,
+  type ProfileSave,
+  type ProjectSave,
+} from "@portfolio/contracts";
 
 /**
  * A publish-tier issue as Zod reports it: `path` from the Working Copy root
@@ -39,6 +44,26 @@ export function checkProjectPublishReadiness(
   schema: typeof projectPublishSchema = projectPublishSchema,
 ): PublishReadiness {
   const parsed = schema.safeParse(workingCopy);
+  if (parsed.success) return { ready: true };
+  return {
+    ready: false,
+    issues: parsed.error.issues.map(({ path, message }) => ({
+      path,
+      message,
+    })),
+  };
+}
+
+/**
+ * The same check for the Profile's Working Copy (story 13.1): the Profile
+ * publish tier (the English name, professional title and introduction, and
+ * the save-tier rules re-run). Called by Profile Publish inside its
+ * transaction, like the Project's.
+ */
+export function checkProfilePublishReadiness(
+  workingCopy: ProfileSave,
+): PublishReadiness {
+  const parsed = profilePublishSchema.safeParse(workingCopy);
   if (parsed.success) return { ready: true };
   return {
     ready: false,

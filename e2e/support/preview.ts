@@ -84,6 +84,11 @@ export interface HrefMap {
   readonly id?: string;
   readonly slug?: string;
   readonly cmsOrigin?: string;
+  /**
+   * Profile Preview (story 13.1): its own routes, `/profile/preview/?locale=`,
+   * are the Homepage's public paths.
+   */
+  readonly profile?: boolean;
 }
 
 /**
@@ -117,6 +122,10 @@ export async function compositionTree(
           if (own !== null && own[1] === map.id) {
             out = `/${own[2]}/work/${map.slug}/`;
           }
+        }
+        if (map.profile === true) {
+          const own = /^\/profile\/preview\/\?locale=(en|uk)$/.exec(out);
+          if (own !== null) out = `/${own[1]}/`;
         }
         if (map.cmsOrigin !== undefined && out === `${map.cmsOrigin}/`) {
           out = "https://cms.example.test/";

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   isWebOrigin,
+  profilePreviewSchema,
   projectPreviewSchema,
   webOriginSchema,
 } from "./preview.js";
+import type { ProfileRenderModel } from "./profile-render-model.js";
 import type { ProjectRenderModel } from "./project-render-model.js";
 
 const doc = (text: string) => ({
@@ -41,6 +43,21 @@ const MODEL: ProjectRenderModel = {
       route: { kind: "project", locale: "uk", slug: "portfolio-cms" },
       ...english,
     },
+  },
+};
+/** A valid Profile model: English only, its `uk` page an English Fallback. */
+const identity = {
+  name: "Synthetic Owner",
+  professionalTitle: "Synthetic Engineer",
+  introduction: ["One paragraph."],
+};
+const PROFILE: ProfileRenderModel = {
+  kind: "profile",
+  availableLocales: ["en"],
+  contact: {},
+  locales: {
+    en: { lang: "en", fallback: false, ...identity },
+    uk: { lang: "en", fallback: true, ...identity },
   },
 };
 const SAVED_AT = "2026-12-19T10:15:00.000Z";
@@ -85,11 +102,11 @@ describe("isWebOrigin", () => {
 });
 
 describe("projectPreviewSchema", () => {
-  it("accepts a ready preview with a render model", () => {
+  it("accepts a ready preview with a render model and the live Profile", () => {
     const preview = {
       savedAt: SAVED_AT,
       publicOrigin: ORIGIN,
-      result: { status: "ready", model: MODEL },
+      result: { status: "ready", model: MODEL, profile: PROFILE },
     };
     expect(projectPreviewSchema.parse(preview)).toEqual(preview);
   });
@@ -116,8 +133,16 @@ describe("projectPreviewSchema", () => {
       "a model on a refusal",
       { status: "unavailable", reason: "unrenderable", model: MODEL },
     ],
-    ["a ready result without a model", { status: "ready" }],
-    ["an invalid model", { status: "ready", model: { kind: "project" } }],
+    ["a ready result without a model", { status: "ready", profile: PROFILE }],
+    ["a ready result without the Profile", { status: "ready", model: MODEL }],
+    [
+      "an invalid model",
+      { status: "ready", model: { kind: "project" }, profile: PROFILE },
+    ],
+    [
+      "an invalid Profile",
+      { status: "ready", model: MODEL, profile: { kind: "profile" } },
+    ],
     ["an unknown status", { status: "partial", model: MODEL }],
   ])("refuses %s", (_name, result) => {
     expect(
@@ -130,7 +155,7 @@ describe("projectPreviewSchema", () => {
   });
 
   it("refuses a missing or malformed savedAt, a bad origin and extra keys", () => {
-    const ready = { status: "ready", model: MODEL };
+    const ready = { status: "ready", model: MODEL, profile: PROFILE };
     for (const preview of [
       { publicOrigin: ORIGIN, result: ready },
       { savedAt: null, publicOrigin: ORIGIN, result: ready },
@@ -140,5 +165,42 @@ describe("projectPreviewSchema", () => {
     ]) {
       expect(projectPreviewSchema.safeParse(preview).success).toBe(false);
     }
+  });
+});
+
+describe("profilePreviewSchema", () => {
+  it("accepts a ready preview with a Profile model", () => {
+    const preview = {
+      savedAt: SAVED_AT,
+      publicOrigin: ORIGIN,
+      result: { status: "ready", model: PROFILE },
+    };
+    expect(profilePreviewSchema.parse(preview)).toEqual(preview);
+  });
+
+  it("accepts an unavailable preview with a reason", () => {
+    const preview = {
+      savedAt: SAVED_AT,
+      publicOrigin: ORIGIN,
+      result: { status: "unavailable", reason: "not_publishable" },
+    };
+    expect(profilePreviewSchema.parse(preview)).toEqual(preview);
+  });
+
+  it.each([
+    ["a Project model", { status: "ready", model: MODEL }],
+    [
+      "a model on a refusal",
+      { status: "unavailable", reason: "unrenderable", model: PROFILE },
+    ],
+    ["an extra key", { status: "ready", model: PROFILE, profile: PROFILE }],
+  ])("refuses %s", (_name, result) => {
+    expect(
+      profilePreviewSchema.safeParse({
+        savedAt: SAVED_AT,
+        publicOrigin: ORIGIN,
+        result,
+      }).success,
+    ).toBe(false);
   });
 });

@@ -7,11 +7,14 @@
 // chips) comes from `children`, which receives the ids to wire.
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
-import type { FieldId } from "@/lib/project-form";
 import styles from "./ProjectEditor.module.scss";
 
-/** The DOM id of a field's control. */
-export const inputId = (field: FieldId) => `project-${field}`;
+/**
+ * The DOM id of a field's control: `project-‹field›`, or with the editor's
+ * own prefix (the Profile editor's `profile`, story 13.1).
+ */
+export const inputId = (field: string, prefix = "project") =>
+  `${prefix}-${field}`;
 
 /** EXPERIENCE.md copy: an empty Tier-1 Ukrainian field. */
 export const UKRAINIAN_MISSING = "Ukrainian missing";
@@ -31,7 +34,9 @@ export interface ControlWiring {
 }
 
 export interface EditorFieldProps {
-  readonly field: FieldId;
+  readonly field: string;
+  /** The editor's id prefix (`inputId`); `project` by default. */
+  readonly idPrefix?: string;
   readonly label: ReactNode;
   /** Shown under the label; omitted inside a group that shows its own. */
   readonly meta?: FieldMeta;
@@ -47,6 +52,7 @@ export interface EditorFieldProps {
 
 export function EditorField({
   field,
+  idPrefix,
   label,
   meta,
   hint,
@@ -56,7 +62,7 @@ export function EditorField({
   className,
   children,
 }: EditorFieldProps) {
-  const id = inputId(field);
+  const id = inputId(field, idPrefix);
   const labelId = `${id}-label`;
   const metaId = `${id}-meta`;
   const hintId = `${id}-hint`;

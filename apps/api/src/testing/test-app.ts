@@ -16,9 +16,10 @@
 // origin a caller passes, story 8.1: the browser tests' server).
 //
 // It also serves the production Project handlers as `public` routes under
-// `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
-// real create, read, Save, Discard and Publish paths over HTTP while
-// production keeps them `owner`.
+// `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), and the Profile's
+// under `/__test/api/profile` (story 13.1), so tests reach the real create,
+// read, Save, Discard and Publish paths over HTTP while production keeps them
+// `owner`.
 //
 // Story 9.12: deploy-site's GitHub and the public site's `version.json` are
 // the stub of site-stub.ts (a `fetch` behind the real adapters), so no test
@@ -37,6 +38,7 @@ import {
   PROBLEM_CONTENT_TYPE,
   sendProblem,
 } from "#api/adapters/http/problem.js";
+import { profileHandlers } from "#api/adapters/http/profile.js";
 import {
   jsonBodiesOnly,
   projectHandlers,
@@ -282,6 +284,36 @@ function publicProjectRoutes(
   };
 }
 
+/**
+ * The production Profile handlers, as `public` routes (story 13.1). Like
+ * Project Preview, Profile Preview has no public twin.
+ */
+function publicProfileRoutes(
+  { database }: TestAppOptions,
+  stub: SiteStub,
+): FastifyPluginAsync {
+  return async (app) => {
+    const handlers = profileHandlers({
+      database,
+      publicSiteOrigin: TEST_PUBLIC_SITE_ORIGIN,
+      github: stub.githubPort(),
+    });
+    jsonBodiesOnly(app);
+    app.get("/profile", { config: { policy: "public" } }, handlers.read);
+    app.put("/profile", { config: { policy: "public" } }, handlers.save);
+    app.post(
+      "/profile/discard",
+      { config: { policy: "public" } },
+      handlers.discard,
+    );
+    app.post(
+      "/profile/publish",
+      { config: { policy: "public" } },
+      handlers.publish,
+    );
+  };
+}
+
 function probeRoutes(
   options: TestAppOptions,
   stub: SiteStub,
@@ -289,6 +321,7 @@ function probeRoutes(
   const { lookups } = options;
   return async (app) => {
     await app.register(publicProjectRoutes(options, stub), { prefix: "/api" });
+    await app.register(publicProfileRoutes(options, stub), { prefix: "/api" });
 
     // Owner probes inside a child plugin whose own hooks count lookups.
     await app.register(

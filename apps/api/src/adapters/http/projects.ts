@@ -16,7 +16,6 @@
 import {
   contentItemIdSchema,
   projectSaveSchema,
-  type ProjectItem,
   type ProjectList,
   type ProjectPreview,
 } from "@portfolio/contracts";
@@ -34,10 +33,12 @@ import {
   publishProject,
   readProjectPreview,
   saveProject,
-  type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
 import type { GitHubPort } from "#api/adapters/github.js";
+import type { ItemRecord } from "#api/application/content-lifecycle.js";
+import { readLiveProfile } from "#api/application/profile.js";
+import { buildProfileRenderModelFromRevision } from "#api/domain/profile-render-model.js";
 import { buildProjectPreview } from "#api/domain/project-preview.js";
 import { formatEtag, parseIfMatch } from "./etag.js";
 import {
@@ -108,18 +109,24 @@ export interface ProjectHandlers {
    * render model, or with a closed reason it cannot render (never a partial
    * model, issues or content), plus `savedAt` and the public site's origin;
    * 404 for a missing or malformed id; 409 `conflict` when the item has no
-   * Working Copy (Published: nothing to preview). Read-only, and
+   * Working Copy (Published: nothing to preview). The header and footer
+   * come from the live Profile (story 13.1), never its Working Copy; without
+   * a renderable live Profile the result is `unrenderable`. Read-only, and
    * `Cache-Control: private, no-store`.
    */
   readonly preview: RouteHandlerMethod;
 }
 
-function sendItem(
+/**
+ * An item response (a Project's, or the Profile's, story 13.1): the item,
+ * its Content State from the database, and a strong ETag; never cached.
+ */
+export function sendItem<Body, Governance>(
   reply: FastifyReply,
   status: number,
-  record: ProjectRecord,
+  record: ItemRecord<Body, Governance>,
 ): FastifyReply {
-  const item: ProjectItem = {
+  const item = {
     id: record.id,
     contentState: record.contentState,
     body: record.body,
@@ -270,7 +277,10 @@ export function projectHandlers({
       const preview: ProjectPreview = {
         savedAt: workingCopy.savedAt,
         publicOrigin: publicSiteOrigin,
-        result: buildProjectPreview({ ...workingCopy, registrySlug }),
+        result: buildProjectPreview(
+          { ...workingCopy, registrySlug },
+          await liveProfileModel(database),
+        ),
       };
       return reply
         .code(200)
@@ -278,6 +288,17 @@ export function projectHandlers({
         .send(preview);
     },
   };
+}
+
+/**
+ * The live Profile's render model for a Project's Preview (story 13.1), or
+ * `null` when there is none or the builder refuses it. Read-only.
+ */
+async function liveProfileModel(database: Database) {
+  const live = await readLiveProfile(database.db);
+  if (live === null || live.revisionId === null) return null;
+  const built = buildProfileRenderModelFromRevision(live);
+  return built.ok ? built.model : null;
 }
 
 /**

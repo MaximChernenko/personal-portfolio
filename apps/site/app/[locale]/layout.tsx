@@ -2,9 +2,10 @@
 // static tree per Locale, each document with its own `lang`. No head script:
 // an explicit locale URL never redirects.
 import type { Metadata } from "next";
-import { dictionary, siteTitle } from "@portfolio/public-ui/site";
+import { siteTitle } from "@portfolio/public-ui/site";
 import { localeParams, routeLocale } from "@/app/route-locale";
 import { SiteDocument } from "@/app/site-document";
+import { siteExport } from "@/app/site-export";
 
 export const dynamicParams = false;
 
@@ -16,10 +17,12 @@ export async function generateMetadata({
   params,
 }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const locale = routeLocale((await params).locale);
-  // The introduction's first paragraph describes the site (story 8.8).
+  // The Profile's page in the Locale (story 13.1); its introduction's first
+  // paragraph describes the site (story 8.8).
+  const identity = siteExport().profile.locales[locale];
   return {
-    title: siteTitle(locale),
-    description: dictionary(locale).introduction[0],
+    title: siteTitle(identity),
+    description: identity.introduction[0],
   };
 }
 

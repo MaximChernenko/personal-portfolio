@@ -1,6 +1,6 @@
 // The public page composition's props (story 8.8, Owner D1): the one place
-// a render model, a Locale and the site's copy and identity become the props
-// of the public header, Project page and footer. The public site (static
+// a render model, a Locale, the site's copy and the Profile's identity (story
+// 13.1) become the props of the public header, Project page and footer. The public site (static
 // pages) and CMS Preview (client-rendered) both build their props here, so
 // the two cannot drift; the Preview parity test proves that they do not.
 // Pure: the caller supplies the addressing function (AD-24), which is the
@@ -11,6 +11,7 @@
 import {
   LOCALES,
   type Locale,
+  type ProfileRenderModel,
   type ProjectPeriod,
   type ProjectRenderLocale,
   type ProjectRenderModel,
@@ -44,9 +45,11 @@ export function otherLocale(locale: Locale): Locale {
 /**
  * The persistent header of a page in `locale` (story 6.7, Owner Decision 7):
  * the one route-specific input is the Language Switch target, the same item
- * in the other Locale.
+ * in the other Locale. The name and the Contact action come from `profile`
+ * (story 13.1): the live Profile, or in Profile Preview its Working Copy.
  */
 export function siteHeaderProps(
+  profile: ProfileRenderModel,
   locale: Locale,
   switchTo: RouteRef,
   routeHref: RouteHref,
@@ -58,7 +61,8 @@ export function siteHeaderProps(
     );
   }
   const dict = dictionary(locale);
-  const { navItems } = contactContent(identity.contact, dict);
+  const page = profile.locales[locale];
+  const { navItems } = contactContent(profile.contact, dict);
   // The target Locale names itself, in its own language (Decision 6).
   const { token, name } = dictionary(switchTo.locale).languageSwitch;
   if (!name.startsWith(token)) {
@@ -67,7 +71,9 @@ export function siteHeaderProps(
     );
   }
   return {
-    name: dict.name,
+    name: page.name,
+    // An English Fallback names the Owner in English (story 13.1).
+    nameLang: page.fallback ? page.lang : undefined,
     monogram: identity.monogram,
     homeHref: routeHref({ kind: "home", locale }),
     homeNewTab:
@@ -86,15 +92,17 @@ export function siteHeaderProps(
 }
 
 /**
- * The footer of a page in `locale`: the contact group and, when the
- * environment has a CMS (`adminHref`, its absolute URL), the Admin link.
+ * The footer of a page in `locale`: the contact group, from `profile`'s
+ * contacts (story 13.1), and, when the environment has a CMS (`adminHref`,
+ * its absolute URL), the Admin link.
  */
 export function siteFooterProps(
+  profile: ProfileRenderModel,
   locale: Locale,
   adminHref: string | undefined,
 ): SiteFooterProps {
   const dict = dictionary(locale);
-  const { footerContact } = contactContent(identity.contact, dict);
+  const { footerContact } = contactContent(profile.contact, dict);
   return {
     contact: footerContact,
     admin:

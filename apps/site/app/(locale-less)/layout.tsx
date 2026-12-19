@@ -5,15 +5,20 @@
 // (./locale-head-script). Only this document carries the script; any other
 // locale-less path gets the root English 404.
 import type { Metadata } from "next";
-import { dictionary, siteTitle } from "@portfolio/public-ui/site";
+import { siteTitle } from "@portfolio/public-ui/site";
 import { LOCALE_HEAD_SCRIPT } from "@/app/locale-head-script";
 import { siteRouteHref } from "@/app/site-addressing";
 import { SiteDocument } from "@/app/site-document";
+import { siteExport } from "@/app/site-export";
 
-export const metadata: Metadata = {
-  title: siteTitle("en"),
-  description: dictionary("en").introduction[0],
-};
+// The English Homepage's identity, from the export's live Profile (13.1).
+export function generateMetadata(): Metadata {
+  const identity = siteExport().profile.locales.en;
+  return {
+    title: siteTitle(identity),
+    description: identity.introduction[0],
+  };
+}
 
 // Relative until the production origin exists (epic 18, deferred-work.md).
 const CANONICAL = siteRouteHref({ kind: "home", locale: "en" });

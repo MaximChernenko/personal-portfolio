@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { ExternalLink } from "#components/external-link";
+import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TickScale } from "#components/tick-scale";
 import { TitleBand } from "#components/title-band";
@@ -33,6 +34,14 @@ export interface HomePageProps {
    * supplied or empty.
    */
   introduction?: readonly string[];
+  /**
+   * The identity's language when the page shows it in another one (a
+   * whole-item English Fallback, story 13.1), set on the name, title and
+   * introduction; absent otherwise.
+   */
+  lang?: string;
+  /** The English Fallback notice, under the title band, only with `lang`. */
+  languageNotice?: { plate: string; text: string };
   contact?: HomeContact;
 }
 
@@ -57,6 +66,8 @@ export function HomePage({
   name,
   professionalTitle,
   introduction = [],
+  lang,
+  languageNotice,
   contact,
 }: HomePageProps) {
   const paragraphs = introduction.filter((text) => text.trim() !== "");
@@ -69,7 +80,7 @@ export function HomePage({
       <TickScale />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
         <div className={styles.hero}>
-          <h1 className={styles.name}>
+          <h1 className={styles.name} lang={lang}>
             {words.map((word, index) => (
               <span key={index}>
                 {word}
@@ -78,13 +89,21 @@ export function HomePage({
             ))}
           </h1>
         </div>
-        <TitleBand>{professionalTitle}</TitleBand>
+        <TitleBand lang={lang}>{professionalTitle}</TitleBand>
+        {languageNotice !== undefined && (
+          <LanguageAvailabilityIndicator
+            plate={languageNotice.plate}
+            text={languageNotice.text}
+            className={styles.notice}
+          />
+        )}
         {(paragraphs.length > 0 || hasContact) && (
           <div className={styles.sub}>
             {paragraphs.length > 0 && (
-              <div className={styles.lede}>
-                {paragraphs.map((text) => (
-                  <p key={text}>{text}</p>
+              <div className={styles.lede} lang={lang}>
+                {/* Owner content may repeat a paragraph: keyed by place. */}
+                {paragraphs.map((text, index) => (
+                  <p key={index}>{text}</p>
                 ))}
               </div>
             )}

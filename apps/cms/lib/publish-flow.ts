@@ -23,8 +23,11 @@
 //   most 15 minutes from the page's load or the Owner's last Publish or
 //   Rebuild (then a reload checks again), so an unavailable reading turns
 //   Live by itself once the site serves it.
+//
+// Story 13.1: gates (2) and (4) are built from a content type's form
+// (`publishFlowFor`), so the Profile editor publishes the same way; the
+// exports below are the Project's, unchanged.
 import {
-  projectPublishSchema,
   routePath,
   VISIBILITY_PRESENTATION,
   offersRebuild,
@@ -35,18 +38,23 @@ import {
   type ProjectSave,
   type VisibilityStatus,
 } from "@portfolio/contracts";
+import type { Content, FieldIssueOf, FormKind } from "./form-kind";
 import {
-  fieldOfPath,
   GENERIC_FIELD_MESSAGE,
-  messageFromText,
+  PROJECT_FORM_KIND,
+  type FieldId,
   type FieldIssue,
+  type ProjectForm,
 } from "./project-form";
 import {
   confirmable,
-  confirmedFrom,
-  type Confirmed,
+  saveFlowFor,
+  type ConfirmedOf,
   type EditorApi,
+  type ItemApi,
 } from "./save-flow";
+
+export { publishMessage } from "./project-form";
 
 // -------------------------------------------------------------------- copy
 
@@ -60,10 +68,13 @@ export const PUBLISH_COPY = {
   publishChanges: "Publish changes",
   /** Confirmation buttons. */
   confirmProject: "Publish project",
+  /** The Profile's (story 13.1, Draft copy). */
+  confirmProfile: "Publish profile",
   confirmChanges: "Publish changes",
   publishing: "Publishing…",
   cancel: "Cancel",
   reviewTitle: (title: string) => `Publish project: ${title}`,
+  profileReviewTitle: (name: string) => `Publish profile: ${name}`,
   changesTitle: (title: string) => `Publish changes: ${title}`,
   /** What will happen (Draft copy). */
   firstPublish:
@@ -251,57 +262,13 @@ export function unavailableReasons(
   return [preview, publish].filter((reason) => reason !== "").join(" ");
 }
 
-// ------------------------------------------------- gate (2): the publish tier
+// ------------------------------------------- gates (2) and (4), by content type
 
-/** Draft copy: a publish-tier message by the contracts' text. */
-export function publishMessage(text: string): string {
-  if (/Required in English for Publish/.test(text)) {
-    return "Required in English to publish.";
-  }
-  if (/An Evidence Label is required for Publish/.test(text)) {
-    return "Choose an Evidence label to publish.";
-  }
-  if (/The period must not end before it starts/.test(text)) {
-    return "The end date must not be before the start date.";
-  }
-  return messageFromText(text) ?? GENERIC_FIELD_MESSAGE;
-}
-
-/** Publish-tier field errors (the browser's or a 422's) as issues. */
-export function publishIssues(errors: readonly FieldError[]): FieldIssue[] {
-  if (errors.length === 0) {
-    return [{ field: null, message: GENERIC_FIELD_MESSAGE }];
-  }
-  return errors.map((error) => ({
-    field: fieldOfPath(error.path),
-    message: publishMessage(error.message),
-  }));
-}
-
-/**
- * The publish tier on the saved version, in the browser: what blocks
- * Publish before anything opens. The API checks the same schema again.
- */
-export function checkPublishable(saved: ProjectSave): FieldIssue[] {
-  const parsed = projectPublishSchema.safeParse(saved);
-  if (parsed.success) return [];
-  return publishIssues(
-    parsed.error.issues.map((issue) => ({
-      path: issue.path.filter(
-        (segment): segment is string | number => typeof segment !== "symbol",
-      ),
-      message: issue.message,
-    })),
-  );
-}
-
-// ------------------------------------------------ gate (4): one request
-
-export type PublishOutcome =
+export type PublishOutcomeOf<C extends Content, F, Id extends string> =
   /** Committed: `confirmed` is the new baseline (Published, no edits). */
-  | { readonly kind: "published"; readonly confirmed: Confirmed }
+  | { readonly kind: "published"; readonly confirmed: ConfirmedOf<C, F> }
   /** 422: the publish tier refused; nothing changed. */
-  | { readonly kind: "invalid"; readonly issues: readonly FieldIssue[] }
+  | { readonly kind: "invalid"; readonly issues: readonly FieldIssueOf<Id>[] }
   /** Refused with nothing changed; `message` shows in Publish Review. */
   | { readonly kind: "refused"; readonly message: string }
   /** 412: the item changed since the review. */
@@ -317,74 +284,145 @@ export type PublishOutcome =
    * The answer was lost and the item was read again: `confirmed` is its
    * actual state, whichever it is.
    */
-  | { readonly kind: "reread"; readonly confirmed: Confirmed }
+  | { readonly kind: "reread"; readonly confirmed: ConfirmedOf<C, F> }
   /** The answer was lost and the item could not be read. */
   | { readonly kind: "unresolved" };
 
-/** The item as it is now, after a lost answer; nothing is sent again. */
-export async function checkPublish(
-  id: string,
-  api: Pick<EditorApi, "read">,
-): Promise<PublishOutcome> {
-  const current = await api.read(id);
-  if (confirmable(current)) {
-    return {
-      kind: "reread",
-      confirmed: confirmedFrom(current.data, current.etag),
-    };
+export type PublishOutcome = PublishOutcomeOf<
+  ProjectSave,
+  ProjectForm,
+  FieldId
+>;
+
+/** The publish gates of one content type's form. */
+export function publishFlowFor<C extends Content, F, Id extends string>(
+  kind: FormKind<C, F, Id>,
+) {
+  const { confirmedFrom } = saveFlowFor(kind);
+  type Outcome = PublishOutcomeOf<C, F, Id>;
+
+  /** Publish-tier field errors (the browser's or a 422's) as issues. */
+  function publishIssues(errors: readonly FieldError[]): FieldIssueOf<Id>[] {
+    if (errors.length === 0) {
+      return [{ field: null, message: GENERIC_FIELD_MESSAGE }];
+    }
+    return errors.map((error) => ({
+      field: kind.fieldOfPath(error.path),
+      message: kind.publishMessage(error.message),
+    }));
   }
-  if (current.kind === "unauthenticated") return { kind: "expired" };
-  if (current.kind === "not_found") return { kind: "not_found" };
-  return { kind: "unresolved" };
+
+  /**
+   * Gate (2), the publish tier on the saved version, in the browser: what
+   * blocks Publish before anything opens. The API checks the same schema
+   * again.
+   */
+  function checkPublishable(saved: C): FieldIssueOf<Id>[] {
+    const parsed = kind.publishSchema.safeParse(saved);
+    if (parsed.success) return [];
+    return publishIssues(
+      parsed.error.issues.map((issue) => ({
+        path: issue.path.filter(
+          (segment): segment is string | number => typeof segment !== "symbol",
+        ),
+        message: issue.message,
+      })),
+    );
+  }
+
+  /** The item as it is now, after a lost answer; nothing is sent again. */
+  async function checkPublish(
+    id: string,
+    api: Pick<ItemApi<C>, "read">,
+  ): Promise<Outcome> {
+    const current = await api.read(id);
+    if (confirmable(current)) {
+      return {
+        kind: "reread",
+        confirmed: confirmedFrom(current.data, current.etag),
+      };
+    }
+    if (current.kind === "unauthenticated") return { kind: "expired" };
+    if (current.kind === "not_found") return { kind: "not_found" };
+    return { kind: "unresolved" };
+  }
+
+  /** Gate (4): one Publish with the reviewed ETag. Never throws; never retries. */
+  async function runPublish(
+    id: string,
+    etag: string,
+    api: Pick<ItemApi<C>, "publish" | "read">,
+  ): Promise<Outcome> {
+    const result = await api.publish(id, etag);
+    if (confirmable(result)) {
+      return {
+        kind: "published",
+        confirmed: confirmedFrom(result.data, result.etag),
+      };
+    }
+    switch (result.kind) {
+      case "ok":
+      case "unavailable":
+        // The Publish may have committed: read, never guess.
+        return checkPublish(id, api);
+      case "invalid":
+        return {
+          kind: "invalid",
+          issues: publishIssues(result.errors as readonly FieldError[]),
+        };
+      case "stale":
+        return {
+          kind: "stale",
+          reason: result.reason,
+          savedAt: result.savedAt,
+          etag: result.etag,
+        };
+      case "unauthenticated":
+        return { kind: "expired" };
+      case "not_found":
+        return { kind: "not_found" };
+      case "rejected":
+        if (result.code === "nda_publish_blocked") {
+          return { kind: "refused", message: PUBLISH_COPY.ndaBlocked };
+        }
+        if (result.code === "conflict") {
+          return {
+            kind: "refused",
+            message: `${PUBLISH_COPY.refused} ${PUBLISH_COPY.nothingToPublish}`,
+          };
+        }
+        return { kind: "refused", message: PUBLISH_COPY.refused };
+      case "rate_limited":
+      case "too_large":
+        return { kind: "refused", message: PUBLISH_COPY.refused };
+    }
+  }
+
+  return { publishIssues, checkPublishable, checkPublish, runPublish };
 }
 
-/** One Publish with the reviewed ETag. Never throws; never retries. */
-export async function runPublish(
+const project = publishFlowFor(PROJECT_FORM_KIND);
+
+/** Publish-tier field errors of a Project as issues. */
+export const publishIssues: (errors: readonly FieldError[]) => FieldIssue[] =
+  project.publishIssues;
+
+/** Gate (2) on a Project's saved version, in the browser. */
+export const checkPublishable: (saved: ProjectSave) => FieldIssue[] =
+  project.checkPublishable;
+
+/** A Project as it is now, after a lost Publish answer. */
+export const checkPublish: (
+  id: string,
+  api: Pick<EditorApi, "read">,
+) => Promise<PublishOutcome> = project.checkPublish;
+
+/** One Project Publish with the reviewed ETag. */
+export const runPublish: (
   id: string,
   etag: string,
   api: Pick<EditorApi, "publish" | "read">,
-): Promise<PublishOutcome> {
-  const result = await api.publish(id, etag);
-  if (confirmable(result)) {
-    return {
-      kind: "published",
-      confirmed: confirmedFrom(result.data, result.etag),
-    };
-  }
-  switch (result.kind) {
-    case "ok":
-    case "unavailable":
-      // The Publish may have committed: read, never guess.
-      return checkPublish(id, api);
-    case "invalid":
-      return { kind: "invalid", issues: publishIssues(result.errors) };
-    case "stale":
-      return {
-        kind: "stale",
-        reason: result.reason,
-        savedAt: result.savedAt,
-        etag: result.etag,
-      };
-    case "unauthenticated":
-      return { kind: "expired" };
-    case "not_found":
-      return { kind: "not_found" };
-    case "rejected":
-      if (result.code === "nda_publish_blocked") {
-        return { kind: "refused", message: PUBLISH_COPY.ndaBlocked };
-      }
-      if (result.code === "conflict") {
-        return {
-          kind: "refused",
-          message: `${PUBLISH_COPY.refused} ${PUBLISH_COPY.nothingToPublish}`,
-        };
-      }
-      return { kind: "refused", message: PUBLISH_COPY.refused };
-    case "rate_limited":
-    case "too_large":
-      return { kind: "refused", message: PUBLISH_COPY.refused };
-  }
-}
+) => Promise<PublishOutcome> = project.runPublish;
 
 // ------------------------------------------------------ polling and changes
 

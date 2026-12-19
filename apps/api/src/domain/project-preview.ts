@@ -13,7 +13,11 @@
 // A refusal (D2) becomes one closed, content-free reason; the builder's
 // issues are dropped, so no path, code or value of refused content leaves
 // the API. Nothing partial is returned.
-import { slugify, type ProjectPreviewResult } from "@portfolio/contracts";
+import {
+  slugify,
+  type ProfileRenderModel,
+  type ProjectPreviewResult,
+} from "@portfolio/contracts";
 import { buildProjectRenderModelFromWorkingCopy } from "#api/domain/project-render-model.js";
 
 /** A Working Copy as stored: every value untrusted. */
@@ -40,9 +44,15 @@ export function previewSlug(source: ProjectPreviewSource): string {
   return slugify(typeof en === "string" ? en : "");
 }
 
-/** The Working Copy's render model, or why it cannot be previewed. */
+/**
+ * The Working Copy's render model, with the live Profile's (story 13.1:
+ * the header and footer show the live identity, never the Profile's
+ * Working Copy), or why it cannot be previewed. Without a live Profile
+ * model (`null`: none, or one the builder refused) nothing can be rendered.
+ */
 export function buildProjectPreview(
   source: ProjectPreviewSource,
+  profile: ProfileRenderModel | null,
 ): ProjectPreviewResult {
   const built = buildProjectRenderModelFromWorkingCopy({
     schemaVersion: source.schemaVersion,
@@ -50,7 +60,11 @@ export function buildProjectPreview(
     governance: source.governance,
     slug: previewSlug(source),
   });
-  if (built.ok) return { status: "ready", model: built.model };
+  if (built.ok) {
+    return profile === null
+      ? { status: "unavailable", reason: "unrenderable" }
+      : { status: "ready", model: built.model, profile };
+  }
   return {
     status: "unavailable",
     reason:
