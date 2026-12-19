@@ -169,8 +169,14 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "working_saved_at",
       "working_schema_version",
     ]);
+    // Story 9.12 (0009) adds the dispatch attempt's five columns.
     expect(await columnPrivileges("site_state", "UPDATE")).toEqual([
       "content_version",
+      "dispatch_attempt",
+      "last_dispatch_at",
+      "last_dispatch_content_version",
+      "last_dispatch_outcome",
+      "last_dispatch_run_id",
     ]);
     expect(await columnPrivileges("site_state", "INSERT")).toEqual([]);
     for (const privilege of ["INSERT", "UPDATE"]) {

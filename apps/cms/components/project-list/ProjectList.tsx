@@ -7,15 +7,22 @@
 // to its editor, and [New project] opens the editor for a new one (story
 // 8.3), also in the empty state. A 401 shows the sign-in gate in place; any
 // other failure says so and offers [Try again].
+//
+// Story 9.12: a Published item's publication status, from the API, is a
+// second chip beside its Content State, for every status but Live (which
+// the editor's state block shows); a status that changes while the list is
+// open (lib/publish-flow.ts polling) is announced with the item's title,
+// assertively for a failure, and focus stays.
+import type { ContentState, VisibilityStatus } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { PageHeading } from "@/components/cms-shell/CmsShell";
 import {
   PageLoadError,
   PageLoading,
 } from "@/components/delayed-loading/DelayedLoading";
-import { StateChip } from "@/components/state-chip/StateChip";
+import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
 import {
   editorPath,
@@ -23,7 +30,13 @@ import {
   rowTitle,
   type ListState,
 } from "@/lib/projects";
+import {
+  hasVisibility,
+  statusText,
+  type StatusChange,
+} from "@/lib/publish-flow";
 import { useSession } from "@/lib/session";
+import { usePublication } from "@/lib/use-publication";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
 import styles from "./ProjectList.module.scss";
 
@@ -53,6 +66,57 @@ export function ProjectList() {
   const [state, setState] = useState<ListState>({ kind: "loading" });
   // Each [Try again] loads the list once more.
   const [attempt, setAttempt] = useState(0);
+  const [announcement, setAnnouncement] = useState<{
+    readonly key: number;
+    readonly text: string;
+    readonly assertive: boolean;
+  } | null>(null);
+
+  const items = state.kind === "loaded" ? state.items : null;
+  const publication = usePublication(
+    useCallback(
+      () =>
+        (items ?? [])
+          .filter((item) => hasVisibility(item.contentState))
+          .map((item) => item.id),
+      [items],
+    ),
+    useCallback(
+      (changes: readonly StatusChange[]) => {
+        const text = changes
+          .map((change) => {
+            const item = items?.find((entry) => entry.id === change.id);
+            const title = item === undefined ? "" : `${rowTitle(item)}: `;
+            return `${title}${change.text.label}`;
+          })
+          .join(". ");
+        const assertive = changes.some((change) => change.text.assertive);
+        setAnnouncement((current) => ({
+          key: (current?.key ?? 0) + 1,
+          text,
+          assertive,
+        }));
+      },
+      [items],
+    ),
+  );
+
+  /** The second chip's status, or `null` for none (Live, or not yet read). */
+  function shownStatus(
+    id: string,
+    contentState: ContentState,
+  ): VisibilityStatus | null {
+    if (!hasVisibility(contentState)) return null;
+    if (publication.state.kind === "loading") return null;
+    const item =
+      publication.state.kind === "ready"
+        ? (publication.state.publication.items.find(
+            (entry) => entry.id === id,
+          ) ?? null)
+        : null;
+    const text = statusText(item);
+    return text.status === "live" ? null : text.status;
+  }
 
   useEffect(() => {
     let active = true;
@@ -79,6 +143,26 @@ export function ProjectList() {
 
   return (
     <>
+      {/* The status announcements (story 9.12): live regions present from
+          the start, assertive for a failure. */}
+      <p
+        aria-live="polite"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {announcement !== null && !announcement.assertive && (
+          <span key={announcement.key}>{announcement.text}</span>
+        )}
+      </p>
+      <p
+        aria-live="assertive"
+        aria-atomic="true"
+        className={styles.visuallyHidden}
+      >
+        {announcement !== null && announcement.assertive && (
+          <span key={announcement.key}>{announcement.text}</span>
+        )}
+      </p>
       <div className={styles.header}>
         <PageHeading id={headingId}>Projects</PageHeading>
         {state.kind === "loaded" && state.items.length > 0 && (
@@ -151,7 +235,12 @@ export function ProjectList() {
                     <span aria-hidden="true" className={styles.cellLabel}>
                       State
                     </span>
-                    <StateChip state={item.contentState} />
+                    <span className={styles.chips}>
+                      <StateChip state={item.contentState} />
+                      <VisibilityChip
+                        status={shownStatus(item.id, item.contentState)}
+                      />
+                    </span>
                   </td>
                   <td role="cell" className={clsx(styles.cell, styles.fit)}>
                     <span aria-hidden="true" className={styles.cellLabel}>

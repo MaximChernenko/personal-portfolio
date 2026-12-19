@@ -14,7 +14,7 @@
 // 2:3 split from bp-medium (about 45% of the page at any common height).
 .page {
   @include cms.ground(cms.$ground-auth, $glow: true);
-  --cms-glow-at: 50% 15rem;
+  --ground-glow-at: 50% 15rem;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -22,7 +22,7 @@
   padding: var(--space-8) var(--space-gutter-mobile);
 
   @media (min-width: breakpoints.$bp-medium) {
-    --cms-glow-at: 50% 45%;
+    --ground-glow-at: 50% 45%;
     padding-block: var(--space-12);
 
     &::before,

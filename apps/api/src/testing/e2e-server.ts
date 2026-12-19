@@ -27,7 +27,15 @@
 //   Project in a published state with a given slug, through `seedProject`,
 //   so the Preview parity specs can mirror the site fixture's slugs;
 // - `--public-site-origin` (default `TEST_PUBLIC_SITE_ORIGIN`): Preview's
-//   public origin, the static site host in the browser tests.
+//   public origin, the static site host in the browser tests;
+// - the stub GitHub and public site (story 9.12, site-stub.ts), with no
+//   cache of external reads, and its controls: `POST /__test/e2e/site-stub`
+//   with any of `{dispatch, site, run}` (or `{reset: true}`) sets the
+//   dispatch's mode (`ok`, `refused`, `timeout`, `server_error`,
+//   `no_content`, `invalid_body`), the served version (`"follow"`,
+//   `"unreadable"` or a number) and every run's state (`{status,
+//   conclusion}` or `"unreadable"`); `GET` answers how many dispatch
+//   requests reached the stub and the desired content version.
 //
 // Startup failure prints one line and exits 1. Nothing here is reachable
 // from production: no route, flag or variable of the production root selects
@@ -68,7 +76,16 @@ import {
   printedUri,
   ScriptedIo,
 } from "./owner-fixture.js";
-import { buildTestApp, TEST_PUBLIC_SITE_ORIGIN } from "./test-app.js";
+import {
+  DISPATCH_MODES,
+  type SiteStub,
+  type SiteStubState,
+} from "./site-stub.js";
+import {
+  buildTestApp,
+  siteStubFor,
+  TEST_PUBLIC_SITE_ORIGIN,
+} from "./test-app.js";
 import { codeFromUri } from "./totp.js";
 
 export const SEEDS = ["all", "empty"] as const;
@@ -210,8 +227,58 @@ function seedRequest(value: unknown) {
   return { state: seedable, slug: parsedSlug.data, ...content.data };
 }
 
+/** The stub control's request, or `undefined` when it is not one. */
+function stubUpdate(
+  value: unknown,
+): Partial<SiteStubState> | "reset" | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { dispatch, site, run, reset, ...rest } = value as Record<
+    string,
+    unknown
+  >;
+  if (Object.keys(rest).length > 0) return undefined;
+  if (reset === true) return "reset";
+  const update: { -readonly [K in keyof SiteStubState]?: SiteStubState[K] } =
+    {};
+  if (dispatch !== undefined) {
+    const mode = DISPATCH_MODES.find((candidate) => candidate === dispatch);
+    if (mode === undefined) return undefined;
+    update.dispatch = mode;
+  }
+  if (site !== undefined) {
+    if (site === "follow") update.site = { kind: "follow" };
+    else if (site === "unreadable") update.site = { kind: "unreadable" };
+    else if (Number.isSafeInteger(site) && (site as number) >= 0) {
+      update.site = { kind: "version", contentVersion: site as number };
+    } else return undefined;
+  }
+  if (run !== undefined) {
+    if (run === "unreadable") update.run = { kind: "unreadable" };
+    else if (
+      typeof run === "object" &&
+      run !== null &&
+      typeof (run as { status?: unknown }).status === "string"
+    ) {
+      const { status, conclusion = null } = run as {
+        status: string;
+        conclusion?: unknown;
+      };
+      if (conclusion !== null && typeof conclusion !== "string") {
+        return undefined;
+      }
+      update.run = { kind: "run", status, conclusion };
+    } else return undefined;
+  }
+  return update;
+}
+
 /** The `/__test/e2e/` probes, handing each code out once. */
-function probes(enrolment: Enrolment, db: TestDatabase): FastifyPluginAsync {
+function probes(
+  enrolment: Enrolment,
+  db: TestDatabase,
+  stub: SiteStub,
+  desired: () => Promise<number>,
+): FastifyPluginAsync {
   const used = new Set<string>([enrolment.claimed]);
   const backupCodes = [...enrolment.backupCodes];
   return async (app) => {
@@ -255,6 +322,31 @@ function probes(enrolment: Enrolment, db: TestDatabase): FastifyPluginAsync {
           .send({ id: seeded.id });
       },
     );
+    app.get(
+      "/e2e/site-stub",
+      { config: { policy: "public" } },
+      async (_request, reply) =>
+        reply.header("cache-control", "no-store").send({
+          dispatches: stub.dispatches,
+          contentVersion: await desired(),
+        }),
+    );
+    app.post(
+      "/e2e/site-stub",
+      { config: { policy: "public" } },
+      async (request, reply) => {
+        const update = stubUpdate(request.body);
+        if (update === undefined) {
+          return sendProblem(reply, "validation_failed");
+        }
+        if (update === "reset") stub.reset();
+        else stub.set(update);
+        return reply.header("cache-control", "no-store").send({
+          dispatches: stub.dispatches,
+          contentVersion: await desired(),
+        });
+      },
+    );
   };
 }
 
@@ -286,7 +378,9 @@ export async function startE2eServer(
       statementTimeout: "60s",
     });
     const enrolment = await enrolOwner(db);
-    database = createDatabase(db.url(API_ROLE));
+    const apiDatabase = createDatabase(db.url(API_ROLE));
+    database = apiDatabase;
+    const stub = siteStubFor(apiDatabase);
     const app = await buildTestApp({
       database,
       lookups: { count: 0 },
@@ -296,7 +390,15 @@ export async function startE2eServer(
       origin: options.origin,
       publicSiteOrigin: options.publicSiteOrigin,
       cms,
-      extraProbes: probes(enrolment, db),
+      siteStub: stub,
+      siteCacheMs: 0,
+      extraProbes: probes(enrolment, db, stub, async () => {
+        const { content_version } = await apiDatabase.db
+          .selectFrom("site_state")
+          .select("content_version")
+          .executeTakeFirstOrThrow();
+        return Number(content_version);
+      }),
     });
     closeApp = () => app.close();
     if (options.seed === "all") {

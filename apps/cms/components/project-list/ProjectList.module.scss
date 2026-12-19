@@ -166,3 +166,16 @@ $table-min: 900px;
 .meta {
   color: var(--color-ink-muted);
 }
+
+// The Content State and, beside it, a publication status (story 9.12):
+// stacked, so the State column stays as narrow as its longest chip.
+.chips {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.visuallyHidden {
+  @include cms.visually-hidden;
+}

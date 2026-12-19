@@ -1,11 +1,17 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/type";
 
-// Rich text on public pages (AD-18, story 8.3 D17): body-long at the 68ch
-// reading measure, subheadings one and two levels below their section,
+// Rich text on public pages (AD-18, story 8.3 D17): body-long at the
+// reading width, subheadings one and two levels below their section,
 // lists with visible markers, inline code and code blocks in code-mono.
 // Every value is a token, except the reading rhythm below; no radii, no
 // effects, no motion.
+//
+// The reading width (refinement 2026-12-19): `reading-max` (1040px) for
+// every text block, code blocks included, so a desktop Project uses its
+// column instead of the 68ch measure. Each block carries its own cap and
+// the flow none, so a later non-prose block (a diagram, an image) can take
+// the whole content column.
 //
 // The reading rhythm (story 8.8, Owner-approved for content-heavy Projects,
 // Case Studies and ADRs): blocks 0.75em apart and list items 0.35em of the
@@ -15,6 +21,7 @@
 // the larger space above them.
 $block-gap: calc(0.75 * var(--type-body-long-fluid));
 $item-gap: calc(0.35 * var(--type-body-long-fluid));
+$reading-width: var(--space-reading-max);
 
 .flow {
   min-width: 0;
@@ -31,14 +38,14 @@ $item-gap: calc(0.35 * var(--type-body-long-fluid));
 }
 
 .paragraph {
-  @include type.reading-body;
+  @include type.reading-body($reading-width);
 }
 
 // Stored level 2: heading-item (its desktop size from bp-medium) under a
 // `line` hairline, so a part reads as a part and the level-3 heading below
 // it stays distinct.
 .subheading {
-  max-width: var(--space-measure);
+  max-width: $reading-width;
   padding-block-start: var(--space-3);
   border-block-start: var(--border-width-hairline) solid var(--color-line);
   color: var(--color-ink);
@@ -52,7 +59,7 @@ $item-gap: calc(0.35 * var(--type-body-long-fluid));
 
 // Stored level 3: body-long 600, the reading size with heading weight.
 .minorHeading {
-  max-width: var(--space-measure);
+  max-width: $reading-width;
   color: var(--color-ink);
   @include type.role(body-long, var(--type-body-long-fluid));
   font-weight: var(--type-heading-item-font-weight);
@@ -63,11 +70,11 @@ $item-gap: calc(0.35 * var(--type-body-long-fluid));
   font-weight: var(--type-heading-item-font-weight);
 }
 
-// Lists: visible markers inside the reading measure; items closer together
+// Lists: visible markers inside the reading width; items closer together
 // than paragraphs, and a nested list or second paragraph as close to its
 // item.
 .list {
-  max-width: var(--space-measure);
+  max-width: $reading-width;
   margin: 0;
   padding-inline-start: var(--space-6);
   color: var(--color-ink);
@@ -85,7 +92,7 @@ $item-gap: calc(0.35 * var(--type-body-long-fluid));
     margin-block-start: $item-gap;
   }
 
-  // A paragraph inside an item keeps the item's measure, not its own.
+  // A paragraph inside an item keeps the item's width, not its own.
   .paragraph {
     max-width: none;
   }
@@ -113,10 +120,11 @@ $item-gap: calc(0.35 * var(--type-body-long-fluid));
   overflow-wrap: anywhere;
 }
 
-// A code block: whitespace and line feeds as authored; a line longer than
-// the column wraps (WCAG 1.4.10 reflow), so nothing scrolls sideways.
+// A code block: whitespace and line feeds as authored, at the reading
+// width; a line longer than that wraps (WCAG 1.4.10 reflow), so nothing
+// scrolls sideways.
 .codeBlock {
-  max-width: var(--space-measure);
+  max-width: $reading-width;
   margin-inline: 0;
   margin-block-end: 0;
   padding: var(--space-3) var(--space-4);

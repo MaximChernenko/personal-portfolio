@@ -2,12 +2,14 @@
 
 // "What the states mean" (story 8.1; EXPERIENCE.md State explainer): a
 // disclosure above the list, listing each Content State with its one-line
-// explanation in persistent text. Visibility and removal statuses join it
-// when their stories ship (D4 d).
-import { CONTENT_STATES } from "@portfolio/contracts";
+// explanation in persistent text, then (story 9.12) each publication
+// visibility status with its explanation. Removal statuses join it with
+// Unpublish (12.1).
+import { CONTENT_STATES, VISIBILITY_STATUSES } from "@portfolio/contracts";
 import { useId, useState } from "react";
-import { StateChip } from "@/components/state-chip/StateChip";
+import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
+import { LIVE_EXPLANATION, VISIBILITY_EXPLANATION } from "@/lib/publish-flow";
 import styles from "./StateExplainer.module.scss";
 
 export function StateExplainer() {
@@ -37,6 +39,18 @@ export function StateExplainer() {
             </dt>
             <dd className={styles.explanation}>
               {CONTENT_STATE_TEXT[state].explanation}
+            </dd>
+          </div>
+        ))}
+        {VISIBILITY_STATUSES.map((status) => (
+          <div key={status} className={styles.row}>
+            <dt>
+              <VisibilityChip status={status} />
+            </dt>
+            <dd className={styles.explanation}>
+              {status === "live"
+                ? LIVE_EXPLANATION
+                : VISIBILITY_EXPLANATION[status]}
             </dd>
           </div>
         ))}

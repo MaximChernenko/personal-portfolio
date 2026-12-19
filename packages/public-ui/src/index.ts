@@ -63,3 +63,7 @@ export {
   type TechnologyListProps,
 } from "#components/technology-list";
 export { ProjectView, type ProjectViewProps } from "#components/project-view";
+export {
+  ExternalLink,
+  type ExternalLinkProps,
+} from "#components/external-link";

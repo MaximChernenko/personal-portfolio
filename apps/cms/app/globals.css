@@ -25,7 +25,12 @@ html {
 
 /* Programmatic focus after a pointer or touch press (lib/focus.ts): the
    element has focus, for assistive tech, but no keyboard ring until a key
-   is pressed (DESIGN.md "Focus ring"). */
-[data-focus-quiet]:focus-visible {
+   is pressed (DESIGN.md "Focus ring"). A text field focused by a press
+   shows its frame's `ink` edge instead (cms.input-frame) until it loses
+   focus; keyboard focus keeps the ring. An invalid field keeps the ring:
+   its edge shows the error, so the ring is its only focus indicator (the
+   field Save moves focus to, for one). */
+[data-focus-quiet]:focus-visible,
+[data-focus-pointer]:not([aria-invalid="true"]):focus-visible {
   outline: none;
 }

@@ -132,10 +132,23 @@ export {
   STATUS_ACTIONS,
   type StatusAction,
   type StatusPresentation,
-  VISIBILITY_PRESENTATION,
-  VISIBILITY_STATUSES,
-  type VisibilityStatus,
   removalStatusSchema,
   statusActionSchema,
+} from "./removal.js";
+export {
+  type Announcement,
+  offersRebuild,
+  type PublicationItem,
+  publicationItemSchema,
+  runUrlSchema,
+  type SitePublication,
+  sitePublicationSchema,
+  VISIBILITY_PRESENTATION,
+  VISIBILITY_REASONS,
+  VISIBILITY_STATUSES,
+  type VisibilityPresentation,
+  type VisibilityReason,
+  type VisibilityStatus,
+  visibilityReasonSchema,
   visibilityStatusSchema,
-} from "./visibility.js";
+} from "./site-publication.js";

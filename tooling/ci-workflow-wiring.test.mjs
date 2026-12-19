@@ -963,8 +963,8 @@ describe("the staging delivery chain (story 4.1)", () => {
       "--cpu 1 --memory 512Mi",
       "--min-instances 0 --max-instances 1",
       "--concurrency 80 --timeout 30 --cpu-throttling",
-      '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest"',
-      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN"',
+      '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest"',
+      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY"',
     ]) {
       expect(run, flag).toContain(flag);
     }
@@ -972,6 +972,16 @@ describe("the staging delivery chain (story 4.1)", () => {
     // a plain environment variable or a workflow value (story 7.1).
     expect(run).not.toMatch(/BETTER_AUTH_SECRET=\$/);
     expect(run).not.toContain("secrets.BETTER_AUTH_SECRET");
+    // Story 9.12: the dispatch token and the Access pair likewise, from
+    // Secret Manager only; no workflow secret or plain value carries them.
+    for (const name of [
+      "GITHUB_DISPATCH_TOKEN",
+      "SITE_ACCESS_CLIENT_ID",
+      "SITE_ACCESS_CLIENT_SECRET",
+    ]) {
+      expect(run).not.toMatch(new RegExp(`${name}=\\$`));
+      expect(JSON.stringify(deploy)).not.toContain(`secrets.${name}`);
+    }
     expect(deploy.env.STAGING_URL).toBe("${{ vars.STAGING_URL }}");
     // Preview's public origin (story 8.8): a variable of the staging
     // environment, checked before the deploy, never a request header.

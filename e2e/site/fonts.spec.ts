@@ -254,10 +254,40 @@ test("font tokens fall back to the family stacks without the next/font variables
 });
 
 // DESIGN.md display-hero: two whole-word lines below bp-medium, one line from
-// it, never a word split at default text spacing, with each Locale's fitted
-// sizes (story 6.6: the Ukrainian name on /uk/). `/en/` renders the same
-// English hero as `/`.
+// it, never a word split at default text spacing, at the one fitted size
+// every Locale shares (story 6.6: the Ukrainian name on /uk/; refinement
+// 2026-12-19). `/en/` renders the same English hero as `/`.
 const HERO_WIDTHS = [320, 360, 390, BP_MEDIUM - 1, BP_MEDIUM, 1024, 1280, 1440];
+
+// The hero's size never depends on the Locale (refinement 2026-12-19): the
+// Ukrainian name, narrower at 1em, sets at the English size and the same
+// line height, so switching Locale keeps the hero block's scale. Each
+// width's line count and fit are checked per Locale below.
+test("the hero name has the same size and height in every Locale", async ({
+  page,
+}) => {
+  for (const width of HERO_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const sizes: string[] = [];
+    for (const { path: homePath } of HOMEPAGES) {
+      await page.goto(homePath);
+      await brandFontsLoaded(page);
+      const hero = page.getByRole("heading", { level: 1 });
+      const { fontSize, lineHeight, height } = await hero.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          fontSize: style.fontSize,
+          lineHeight: style.lineHeight,
+          height: Math.round(el.getBoundingClientRect().height),
+        };
+      });
+      sizes.push(`${fontSize} / ${lineHeight} / ${height}px`);
+    }
+    expect(new Set(sizes).size, `hero at ${width}px: ${sizes.join(", ")}`).toBe(
+      1,
+    );
+  }
+});
 
 for (const { path: homePath } of HOMEPAGES.filter(({ path }) =>
   isRepresentative(path),

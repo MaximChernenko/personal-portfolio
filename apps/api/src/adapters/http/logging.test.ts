@@ -56,6 +56,21 @@ describe("isSensitiveKey", () => {
     expect(isSensitiveKey(key)).toBe(true);
   });
 
+  // Story 9.12: the GitHub dispatch token and the Access service token, as
+  // request headers and as configuration names.
+  it.each([
+    "authorization",
+    "cf-access-client-secret",
+    "cf-access-client-id",
+    "CF-Access-Client-Id",
+    "GITHUB_DISPATCH_TOKEN",
+    "SITE_ACCESS_CLIENT_ID",
+    "SITE_ACCESS_CLIENT_SECRET",
+    "siteAccessClientId",
+  ])("%s (story 9.12) is sensitive", (key) => {
+    expect(isSensitiveKey(key)).toBe(true);
+  });
+
   it.each([
     "id",
     "method",
@@ -67,6 +82,11 @@ describe("isSensitiveKey", () => {
     "passage",
     "side",
     "reqId",
+    // Story 9.12: the deploy-site dispatch fields logged by name.
+    "dispatchAttempt",
+    "dispatchOutcome",
+    "upstreamStatus",
+    "upstreamCause",
   ])("%s is not", (key) => {
     expect(isSensitiveKey(key)).toBe(false);
   });

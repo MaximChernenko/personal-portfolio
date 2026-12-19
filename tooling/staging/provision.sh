@@ -20,6 +20,15 @@
 #   tooling/staging/provision.sh auth     the auth secret (story 7.1): Secret
 #                                         Manager `staging-auth-secret`, generated
 #                                         once, readable by the runtime account
+#   tooling/staging/provision.sh publish  the API's publication secrets (story 9.12):
+#                                         Secret Manager `staging-github-dispatch-token`
+#                                         (the fine-grained PAT, entered at a hidden
+#                                         prompt) and the Access pair's
+#                                         `staging-site-access-client-id` and
+#                                         `-secret` (their values come from
+#                                         tooling/site-release/provision.sh
+#                                         cloudflare), each readable by the runtime
+#                                         account only
 #   tooling/staging/provision.sh admin-role
 #                                         the admin CLI's role portfolio_admin
 #                                         (neon-admin-role.sql) and its URL in
@@ -35,7 +44,11 @@
 # exists, and `admin-role` sets the role's password only when it creates the
 # role (or with ROTATE_ADMIN_PASSWORD=1). The export credential is rotated by
 # tooling/site-release/provision.sh github (story 9.15), which also stores it
-# for deploy-site.
+# for deploy-site. `publish` runs before the first pipeline run that deploys
+# an API requiring GITHUB_DISPATCH_TOKEN (story 9.12), and before
+# tooling/site-release/provision.sh cloudflare stores the Access pair; it
+# adds a token version only when there is none or with
+# ROTATE_GITHUB_DISPATCH_TOKEN=1 (rotation, README "Secret inventory").
 #
 # Environment:
 #   GCP_PROJECT_ID       all steps
@@ -55,6 +68,8 @@
 #                        default `user:` + the active gcloud account
 #   ROTATE_ADMIN_PASSWORD  admin-role: 1 sets a new portfolio_admin password
 #                        and stores a new URL version (rotation)
+#   ROTATE_GITHUB_DISPATCH_TOKEN  publish: 1 stores a new PAT version
+#                        (rotation, before the old token expires)
 #
 # Secrets are never printed, passed as arguments or written to files: they
 # are read with `read -rs` or generated into variables and piped to the
@@ -68,6 +83,9 @@ SERVICE="portfolio-api-staging"
 SECRET="staging-database-url"
 AUTH_SECRET="staging-auth-secret"
 ADMIN_URL_SECRET="staging-admin-database-url"
+DISPATCH_TOKEN_SECRET="staging-github-dispatch-token"
+ACCESS_ID_SECRET="staging-site-access-client-id"
+ACCESS_SECRET_SECRET="staging-site-access-client-secret"
 WIF_POOL="github"
 WIF_PROVIDER="github-actions"
 ENVIRONMENT="staging"
@@ -471,6 +489,38 @@ provision_auth() {
   echo "== Done."
 }
 
+provision_publish() {
+  need GCP_PROJECT_ID
+  local name
+  for name in "$DISPATCH_TOKEN_SECRET" "$ACCESS_ID_SECRET" "$ACCESS_SECRET_SECRET"; do
+    step "Secret $name (readable by api-staging only)"
+    ensure_secret "$name"
+    gcloud secrets add-iam-policy-binding "$name" "$(project_args)" \
+      --member="serviceAccount:$(sa_email api-staging)" \
+      --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+  done
+  if has_enabled_version "$DISPATCH_TOKEN_SECRET" && [ "${ROTATE_GITHUB_DISPATCH_TOKEN:-0}" != "1" ]; then
+    echo "== $DISPATCH_TOKEN_SECRET already has a version; it is kept (rotation: ROTATE_GITHUB_DISPATCH_TOKEN=1)."
+  else
+    [ -t 0 ] || die "the dispatch token is read from a terminal only"
+    local token
+    # The fine-grained PAT (README "Secret inventory"): never echoed, an
+    # argument or a file; piped to Secret Manager and unset.
+    read -rs -p "GitHub dispatch token (fine-grained, this repository, Actions: read and write): " token
+    echo
+    [[ "$token" =~ ^github_pat_[A-Za-z0-9_]{20,240}$ ]] || {
+      unset token
+      die "that is not a fine-grained personal access token"
+    }
+    printf '%s' "$token" |
+      gcloud secrets versions add "$DISPATCH_TOKEN_SECRET" "$(project_args)" --data-file=-
+    unset token
+  fi
+  has_enabled_version "$ACCESS_ID_SECRET" && has_enabled_version "$ACCESS_SECRET_SECRET" ||
+    echo "== The Access pair has no version yet: run tooling/site-release/provision.sh cloudflare next."
+  echo "== Done. The API reads the new values from its next deploy (a main run)."
+}
+
 provision_admin_role() {
   need GCP_PROJECT_ID NEON_DIRECT_HOST
   check_neon_host
@@ -530,8 +580,9 @@ probe) provision_probe ;;
 github) provision_github ;;
 auth) provision_auth ;;
 admin-role) provision_admin_role ;;
+publish) provision_publish ;;
 *)
-  echo "usage: $0 gcp | neon | probe | github | auth | admin-role" >&2
+  echo "usage: $0 gcp | neon | probe | github | auth | admin-role | publish" >&2
   exit 2
   ;;
 esac

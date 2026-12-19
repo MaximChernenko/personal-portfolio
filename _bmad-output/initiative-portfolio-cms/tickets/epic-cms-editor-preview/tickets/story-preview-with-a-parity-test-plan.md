@@ -3,7 +3,7 @@ title: 'Story 8.8: Preview with a parity test'
 type: 'feature'
 ticket: '8'
 created: '2026-12-19'
-status: 'built'
+status: 'done'
 baseline_revision: '05cc73f41aa6313384d85ece95dd60459de1746f'
 route: 'full'
 route_source: 'auto'
@@ -249,6 +249,10 @@ On the final tree (after review patches), 2026-12-19, local macOS, PostgreSQL 18
 - `test:e2e:cross-engine` locally: Firefox 68 and WebKit 68 passed. The PR still needs the `cross-engine` label run.
 - Screenshots (Chromium) checked: Homepage EN and UK at 1440 and 360, a Project page at 1920 (1440 container, header and footer aligned), the CMS list at 1920, a long-form Preview at 1440 and 360.
 - Not rerun: `test:integration` (the API is unchanged since the last full run).
+
+## Closure (2026-12-19)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green and the Owner's merge approval. Merged as **f1086a6** (PR #57, pinned to head dc70c26). The PR checks passed (run 50426078920), and so did the `cross-engine` run on Firefox and WebKit (50426481289). The `main` run 50426736160 was cancelled on its first attempt (the Change scope job timed out while setting up Node.js). The Owner approved one rerun of the failed jobs, and attempt 2 passed all 13 jobs, deploying `portfolio-api-staging-00012-bjv` and the staging site, with the smoke checks passing. The Preview staging review passed (Owner-reported, Owner-approved, 2026-12-19; `docs/staging-checklist.md`). Parity between Preview and a published Project's live staging page was not checked on staging and stays pending until the 9.12 staging run.
 
 ## Owner Learning Summary
 

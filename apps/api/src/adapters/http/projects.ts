@@ -1,7 +1,10 @@
 // Project routes: create a Draft Project and read a Project (story 5.2), Save
 // it (story 5.3) in any Content State (story 5.6), Discard its Pending
 // Changes (story 5.7), Publish its Working Copy (story 9.5), list every
-// Project (story 5.4), and Preview its Working Copy (story 8.8). Production
+// Project (story 5.4), and Preview its Working Copy (story 8.8). After a
+// Publish commits, the handler dispatches deploy-site once and records the
+// attempt (story 9.12, site.ts) before answering; the dispatch's failure or
+// ambiguity never changes the Publish's answer. Production
 // registers them as `owner` under `/api`, so until authentication exists
 // (epic 7) the guard answers every request with 401 before any lookup. The
 // test root registers the same handlers as `public` under `/__test`.
@@ -34,6 +37,7 @@ import {
   type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
+import type { GitHubPort } from "#api/adapters/github.js";
 import { buildProjectPreview } from "#api/domain/project-preview.js";
 import { formatEtag, parseIfMatch } from "./etag.js";
 import {
@@ -41,6 +45,7 @@ import {
   sendStaleWriteProblem,
   sendValidationProblem,
 } from "./problem.js";
+import { dispatchAfterPublish } from "./site.js";
 
 export interface ProjectDeps {
   readonly database: Database;
@@ -49,6 +54,8 @@ export interface ProjectDeps {
    * a request header): where Preview's links that leave the item go.
    */
   readonly publicSiteOrigin: string;
+  /** deploy-site's dispatch, after a committed Publish (story 9.12). */
+  readonly github: GitHubPort;
 }
 
 export interface ProjectHandlers {
@@ -91,7 +98,9 @@ export interface ProjectHandlers {
    * `conflict` when it has no Working Copy, 422 with the publish tier's field
    * errors, 409 `nda_publish_blocked` (no content) when it or its live
    * revision is Commercial or NDA-sensitive, 500 when its working slot holds
-   * references, or 503 `lock_timeout` (root error handler).
+   * references, or 503 `lock_timeout` (root error handler). The 200 comes
+   * after the one dispatch attempt that follows the commit (story 9.12),
+   * whatever its outcome.
    */
   readonly publish: RouteHandlerMethod;
   /**
@@ -127,6 +136,7 @@ function sendItem(
 export function projectHandlers({
   database,
   publicSiteOrigin,
+  github,
 }: ProjectDeps): ProjectHandlers {
   return {
     create: async (request, reply) => {
@@ -241,6 +251,9 @@ export function projectHandlers({
         case "nda_blocked":
           return sendProblem(reply, "nda_publish_blocked");
         case "published":
+          // Committed: the dispatch runs outside the transaction, inside
+          // the request (Cloud Run throttles the CPU once it is answered).
+          await dispatchAfterPublish(database, github, request.log);
           return sendItem(reply, 200, outcome.record);
       }
     },

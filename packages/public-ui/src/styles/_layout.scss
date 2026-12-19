@@ -2,6 +2,7 @@
 // full-bleed parts (header, rules, band, footer) with it while their
 // background runs edge to edge.
 @use "../../tokens/breakpoints";
+@use "./ground";
 
 // The distance from a full-width box's edge to the page-max content column,
 // never less than $gutter. Percentages resolve against the containing block,
@@ -32,8 +33,14 @@
 
 // A page composition's <main>: it grows to fill the body's flex column
 // (base.css `body`), so the footer sits at the bottom of a short page, and
-// keeps the space above the footer.
+// keeps the space above the footer. It carries the page ground, the
+// structural grid (./ground; refinement 2026-12-19): everything outside it
+// (header, level nav, footer) has a solid fill, so the grid runs on the
+// page ground only, and CMS Preview, which renders the same <main> under
+// its bar, shows the same grid from the same origin.
 @mixin page-main {
+  @include ground.ground(ground.$structural);
+
   flex: 1 0 auto;
   padding-block-end: var(--space-12);
 }

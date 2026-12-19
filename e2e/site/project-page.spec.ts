@@ -360,6 +360,62 @@ test.describe("rich text renders every D17 node (story 8.3)", () => {
   }
 });
 
+// The desktop reading width, the Technologies row and the page ground
+// (refinement 2026-12-19). At 1440 the content column is page-max less the
+// gutters: every text block, code blocks included, stops at `reading-max`;
+// the Technologies chips use the whole column. The structural grid is on
+// <main> only (the header, level nav and footer keep opaque fills) and is
+// dropped under forced colours. Chromium: the widths are tokens, not engine
+// layout.
+test("desktop text runs to the reading width, Technologies to the column, on the page ground", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(routePath(BILINGUAL_PROJECT.locales.en.route));
+  const main = page.getByRole("main");
+  const column = await main
+    .locator("section")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().width);
+  expect(column).toBe(1440 - 2 * 48);
+  const blocks = await main
+    .locator("section > div > :is(p, ul, ol, pre, h3, h4)")
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+  expect(blocks.length).toBeGreaterThan(0);
+  for (const width of blocks) expect(width).toBe(1040);
+  const technologies = main.getByRole("region", {
+    name: UI.en.technologies,
+  });
+  expect(
+    await technologies
+      .getByRole("list")
+      .evaluate((el) => el.getBoundingClientRect().width),
+  ).toBe(column);
+
+  const ground = async (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(await ground("main")).toMatch(/^linear-gradient\(.*linear-gradient\(/);
+  for (const solid of [
+    "body > header",
+    `nav[aria-label="${UI.en.breadcrumb}"]`,
+    "body > footer",
+  ]) {
+    // An opaque fill covers the grid (`rgb()`, never `rgba()`).
+    expect(
+      await page
+        .locator(solid)
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+      solid,
+    ).toMatch(/^rgb\(/);
+  }
+  await page.emulateMedia({ forcedColors: "active" });
+  expect(await ground("main")).toBe("none");
+});
+
 test.describe("hostile rich text stays inert (criterion 2, R12)", () => {
   const PAGE = COMPLETE_PROJECT.locales.en;
   const PATH = routePath(PAGE.route);

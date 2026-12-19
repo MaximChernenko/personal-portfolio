@@ -82,11 +82,9 @@ typography:
     lineHeight: '0.82'
     letterSpacing: -0.01em
     fluid:
-      oneLineEn: 'min(12vw - 0.72rem, 8.875rem)'
-      oneLineUk: 'min(12.75vw - 0.765rem, 8.875rem)'
-      stackedEn: 'max(3.875rem, 21.15vw - 0.423rem)'
-      stackedUk: 'max(3.875rem, 23.9vw - 0.478rem)'
-    note: 'Homepage name only; uppercase. Fitted per locale string to 96% of the measure, floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (EN 145px at 719). Two stacked lines below bp-medium, one line from it. Never nowrap: under zoom or text spacing it may break onto more lines instead of overflowing.'
+      oneLine: 'min(12vw - 0.72rem, 8.875rem)'
+      stacked: 'max(3.875rem, 21.15vw - 0.423rem)'
+    note: 'Homepage name only; uppercase. One size in every locale (2026-12-19), fitted to the English name, the widest at 1em, at 96% of the measure, floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (EN 145px at 719). Two stacked lines below bp-medium, one line from it. Never nowrap: under zoom or text spacing it may break onto more lines instead of overflowing.'
   display-title:
     fontFamily: Fira Sans Extra Condensed
     fontWeight: '800'
@@ -150,7 +148,7 @@ typography:
     fluid: 'clamp(1.0625rem, 1.038rem + 0.109vw, 1.125rem)'
     lineHeight: '1.55'
     letterSpacing: 0em
-    note: 'long-form reading text; measure 68ch; 17–18px fitted 360 → 1280; 1.55 for content-heavy Projects, Case Studies and ADRs (story 8.8); rich text spaces paragraphs 0.75em and list items 0.35em'
+    note: 'long-form reading text; Project rich text at reading-max (1040px, 2026-12-19), other long-form text at the 68ch measure; 17–18px fitted 360 → 1280; 1.55 for content-heavy Projects, Case Studies and ADRs (story 8.8); rich text spaces paragraphs 0.75em and list items 0.35em'
   body:
     fontFamily: Fira Sans
     fontWeight: '400'
@@ -241,6 +239,7 @@ spacing:
   gutter-desktop: 48px
   page-max: 1440px          # the one content-container cap: public site, Preview and CMS (story 8.8); bands and rules run full-bleed
   measure: 68ch             # body-long reading measure (≈ 680px at 18px)
+  reading-max: 1040px       # Project rich-text blocks, code blocks included (2026-12-19); Technologies use the whole column
   module-max: 900px         # decisions, evidence board
   rail: 212px               # Case Study station rail; column gap {spacing.14}
   header-desktop: 72px
@@ -906,7 +905,7 @@ Three families, four self-hosted files (one per face: Fira Sans Extra Condensed 
 | `heading-band` | 19–28px | Title-band statement |
 | `heading-item` | 17 / 18px (stepped) | Decision titles, outcomes, evidence items, notices, dialog titles |
 | `body-lede` | 17–22px | Hero intro, Case Study standfirst |
-| `body-long` | 17–18px / 1.65 | Long-form reading, measure 68ch |
+| `body-long` | 17–18px / 1.65 | Long-form reading: Project rich text at `reading-max` (1040px), otherwise measure 68ch |
 | `body` | 16px / 1.5 | UI body, rationale, menus, all CMS text |
 | `body-sm` | 14px | Timeline segments, footer links, captions, hints |
 | `readout-value` | 15–18px | Readout values, always `data` |
@@ -922,7 +921,7 @@ Rules:
 - **Mono floor:** anything meaningful in mono is at least 11px. Ten pixels only when the same meaning exists elsewhere. Sizes may grow, or layouts change, for Ukrainian, zoom or narrow widths; no new roles are added for that.
 - **Cyrillic is not enough:** letterforms must be standard Ukrainian forms. Verify д, т, в, ж, к, Д, Л. Fonts that default to Bulgarian-style Cyrillic (Sofia Sans) are banned.
 - **Fluid sizes are rem-based** (`fluid` fields), so text follows the user's font-size setting; vw-only sizing is not allowed.
-- **Hero fit:** fitted per locale to 96% of the measure (1184px at 1280), floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (English 145px at 719, Ukrainian about 164px by calculation). The fit was 99% with a 148px cap until 6.10; measured in the self-hosted fonts (Chromium, Firefox and WebKit agree within 0.1px), that left 0.9px spare for English at the cap and 3px at 320, and a classic 15–17px desktop scrollbar (which `vw` does not subtract) wrapped the one-line name at 720–1280 (simulated in Chromium) and, by calculation, would split the stacked surname in desktop windows below 720. Widths at 1em: "MAKSYM CHERNENKO" 7.994, "CHERNENKO" 4.538, "МАКСИМ ЧЕРНЕНКО" 7.531, "ЧЕРНЕНКО" 4.017. English now leaves 25px spare at 720, 49px at 1280 (142px), 6.6px at 320 (the 62px floor) and 13px at 360 (69.4px); Ukrainian follows the same 96% rule. The hero is never `nowrap`.
+- **Hero fit:** one size in every locale (2026-12-19, Owner-requested): the English name, the widest at 1em on both lines, is fitted, and the Ukrainian name sets at the same size and line height, so switching locale keeps the hero's scale and block height (it had its own fit, about 13% larger on a phone, until then). Fitted to 96% of the measure (1184px at 1280), floor 62px; the one-line size is capped at 142px, the stacked size is uncapped (145px at 719). The fit was 99% with a 148px cap until 6.10; measured in the self-hosted fonts (Chromium, Firefox and WebKit agree within 0.1px), that left 0.9px spare for English at the cap and 3px at 320, and a classic 15–17px desktop scrollbar (which `vw` does not subtract) wrapped the one-line name at 720–1280 (simulated in Chromium) and, by calculation, would split the stacked surname in desktop windows below 720. Widths at 1em: "MAKSYM CHERNENKO" 7.994, "CHERNENKO" 4.538, "МАКСИМ ЧЕРНЕНКО" 7.531, "ЧЕРНЕНКО" 4.017. English now leaves 25px spare at 720, 49px at 1280 (142px), 6.6px at 320 (the 62px floor) and 13px at 360 (69.4px); the Ukrainian name, narrower, leaves more. The hero is never `nowrap`.
 - **The CMS** uses `body` for everything, `heading-section` for the page H1 only, and mono at 11px or more for metadata only.
 
 ## Layout & Spacing
@@ -939,7 +938,7 @@ A 4px base scale from `{spacing.1}` (4px) to `{spacing.16}` (64px), with 2px hal
 | 1280 (`bp-max`) | Content grows to `page-max` (1440px, reached at 1440; story 8.8); bands, rules and grid keep running full-bleed; hero name stops at 142px. CMS: the nav becomes a left column (below it, a top bar and full-width content) |
 
 - **Gutters:** `{spacing.gutter-mobile}` and `{spacing.gutter-desktop}`.
-- **Measures:** long-form `{spacing.measure}`; decision and evidence modules `{spacing.module-max}`; Case Study rail `{spacing.rail}` with a `{spacing.14}` column gap.
+- **Measures:** long-form `{spacing.measure}`, Project rich text `{spacing.reading-max}` (each text block capped, the flow not, so later diagrams and images can take the whole column); decision and evidence modules `{spacing.module-max}`; Case Study rail `{spacing.rail}` with a `{spacing.14}` column gap.
 - **Structure:** the shared motif is a measurement scale with an 8px minor and 80px major interval, the same 80px as the structural grid. The hero composition is not a two-column layout: the name runs full width, and the readout is docked into the title band.
 - **Switch points (6.10, measured in the self-hosted fonts, EN):** the header (two-row mobile ↔ single-row desktop) and the hero (stacked ↔ one line) both switch at `bp-medium` (720). From 720 the English header identity is one line at 25px and the hero one line at 74.9px; below it the hero is two whole-word lines. The stacked size grows to 145px at 719, so the hero changes scale sharply at the switch; each side fits. [ASSUMPTION] The Ukrainian header switch is confirmed when 6.6 adds the Ukrainian header; the rail ↔ mobile TOC switch point is not yet a number and is set by real-font fit tests in EN and UK.
 
@@ -949,9 +948,9 @@ Depth comes from tone and geometry, never from blur.
 
 - **Dark:** tonal steps `surface-sunken` < `surface` < `surface-chrome` < `surface-raised` < `band`. Plates sit on solid offset slabs (`{effects.dark-slab-lg}`, `{effects.dark-slab-sm}`). **One glow per viewport:** the 2px lit edge on the Homepage title band *or* the current rail station on a Case Study, never both in one viewport and never on text or controls.
 - **Light:** hard offset slabs at ink 18% (`{effects.light-slab-lg}`, `{effects.light-slab-sm}`), engraved 1px highlights (`{effects.light-engrave}`) under the header, footer, level nav, rules, scales and monumental type, 1.5px graphite frames on every plate. No lit edge: the graphite band and its slab carry the title band.
-- **Atmosphere (Launch):** the 80px structural grid, the Dark radial wash, the Light sheen.
+- **Atmosphere:** the 80px structural grid, static, on the page ground (`main`) of every public page and Preview since 2026-12-19 (Owner-requested; at V2's Dark grid strength, `line` 35%, dropped under forced colours and `prefers-contrast: more`; headers, level nav, footers, bands and plates keep solid fills; one shared implementation, `@portfolio/public-ui/ground.scss`, which the CMS ground uses too). Launch: the Dark radial wash, the Light sheen; the CMS sign-in glow is never on public pages.
 
-**Milestones and cutting.** Every effect is Professional Launch only and independently removable without harming layout or hierarchy. The Technical MVP ships Dark values with no effects at all. When a performance or complexity budget bites, cut in this order: (1) the Dark glow (the band keeps its unblurred 2px edge), (2) the Light sheen (flat `light-surface`; contrast improves), (3) drop-shadow filters (replace with solid slabs of the same geometry; pseudo-element slabs are one non-binding way), (4) the structural grid. Chamfers, tick scales and slab geometry are identity and are never cut.
+**Milestones and cutting.** Every effect is Professional Launch only and independently removable without harming layout or hierarchy. The Technical MVP ships Dark values with no effects except the structural grid (2026-12-19). When a performance or complexity budget bites, cut in this order: (1) the Dark glow (the band keeps its unblurred 2px edge), (2) the Light sheen (flat `light-surface`; contrast improves), (3) drop-shadow filters (replace with solid slabs of the same geometry; pseudo-element slabs are one non-binding way), (4) the structural grid. Chamfers, tick scales and slab geometry are identity and are never cut.
 
 ## Shapes
 
@@ -1044,7 +1043,7 @@ These apply to every new and changed component in `apps/site`, `packages/public-
 - **Viewport height.** A page fills the *small* viewport: `min-height: 100vh; min-height: 100svh` on `body` (base.css), and pages fill it with flex (`flex: 1`), never with their own `vh`. `100vh` alone is the large viewport on mobile Safari and makes short pages scroll. Use `dvh` only for something that must track the visible viewport live (a dialog's `max-height`), `svh` where stable sizing is wanted; never hide real overflow with `overflow: hidden`. Long content scrolls the document; the public footer follows it.
 - **Loading (CMS).** The request starts at once; a page whose content depends on it shows only the delayed indicator (`PageLoading`; the whole CMS: `SessionLoading`), centred in the area it will fill, revealed after 200ms with a short opacity fade (instant under reduced motion), never for fast responses, with no minimum display time and no placeholder heading. Its `role="status"` text is present from the start; a failure replaces it with the page heading, an alert and a way to retry.
 - **Hover, press and touch.** `:hover` styles apply only under `@media (hover: hover) and (pointer: fine)` (`cms.hover` mixin), because a touch screen keeps them after the finger lifts. Touch gets transient `:active` feedback where a control needs it. Persistent states (`aria-pressed`, checked, `aria-expanded`, selected, current) never depend on hover or press. No JavaScript device detection.
-- **Focus ring.** Keyboard use always shows the 2px Focus ring. Programmatic focus (a heading after navigation, a dialog's safe action, a message after Save) stays for assistive tech, but after a pointer or touch press it shows no ring until a key is pressed (`focusFor`, `data-focus-quiet` in the CMS). Static headings stay out of the tab order (`tabindex="-1"`).
+- **Focus ring.** Keyboard use always shows the 2px Focus ring. Programmatic focus (a heading after navigation, a dialog's safe action, a message after Save) stays for assistive tech, but after a pointer or touch press it shows no ring until a key is pressed (`focusFor`, `data-focus-quiet` in the CMS). Static headings stay out of the tab order (`tabindex="-1"`). Text fields (2026-12-19): every engine matches `:focus-visible` on a text input, textarea or editable area after a click or tap too, so a field focused by a pointer or touch press shows its chamfered edge in `ink` (as an open Select or date picker does) without the ring (`data-focus-pointer`, `lib/focus.ts`); typing keeps it; keyboard focus shows the ring and the `ink` edge. An invalid field keeps its `error` edge and shows the ring on any focus.
 - **Chamfer continuity.** A chamfered outline stays continuous in every state (hover, active, focus, disabled, selected): draw the edge on pseudo-elements (`chamfer-frame`) or, for a real border with `clip-path`, draw the cut edges too (`chamfer-outline` / `chamfer-cut-lines`). A state fill inside a chamfered box follows the cut (clip the fill, not the box's focus ring).
 - **Unavailable controls.** A control with nothing to do is disabled, in words and visibly (muted `line-strong` text, `line` edge, `not-allowed` cursor; `button-unavailable`): `disabled`, or `aria-disabled` when it must keep focus (Save after a Save or while saving). Never a control that silently does nothing; never block a recovery action.
 - **List page header (CMS, Owner-approved 2026-12-17).** A list page with a primary creation action ([New project]) puts the action in the H1's row, at the content's right edge, both vertically centred, from bp-medium (720px); narrower, they stack, left-aligned, with the page's gap. The button keeps its own style. The `cms.list-header` mixin is the default for every future CMS list page.

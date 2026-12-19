@@ -99,7 +99,7 @@ const ALL_PROJECTS = [
     name: "cms-chromium",
     testDir: "e2e/cms",
     // The editor and Preview specs run on the editor server (cms-editor).
-    testIgnore: [/(editor|preview)[^/]*\.(spec|setup)\.ts$/],
+    testIgnore: [/(editor|preview|publish)[^/]*\.(spec|setup)\.ts$/],
     dependencies: ["cms-chromium-setup"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_URL },
   },
@@ -137,6 +137,16 @@ const ALL_PROJECTS = [
     testDir: "e2e/cms",
     testMatch: "editor-serial.spec.ts",
     dependencies: ["cms-editor"],
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
+  },
+  // Publish and the publication statuses (story 9.12), after the serial
+  // specs: GitHub and the site are one stub per server, whose modes these
+  // tests set, so nothing else may run on the editor server meanwhile.
+  {
+    name: "cms-publish",
+    testDir: "e2e/cms",
+    testMatch: "publish.spec.ts",
+    dependencies: ["cms-editor-serial"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
   },
   {

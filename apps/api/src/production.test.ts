@@ -4,6 +4,8 @@
 // criterion 12) are checked at startup and never printed. TRUST_PROXY_HOPS,
 // CMS_STATIC_DIR, PORT and HOST, and the shutdown on SIGTERM (story 4.1).
 // BETTER_AUTH_SECRET and AUTH_ORIGIN are required (story 7.1).
+// GITHUB_REPOSITORY and GITHUB_DISPATCH_TOKEN are required, and
+// SITE_ACCESS_CLIENT_ID/_SECRET come as a pair (story 9.12).
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -247,6 +249,47 @@ describe("BETTER_AUTH_SECRET, AUTH_ORIGIN (story 7.1) and PUBLIC_SITE_ORIGIN (st
     ["http on [::1]", { [ORIGIN]: "http://[::1]:3001" }],
     ["a public site origin", { [SITE]: "https://site.example.org" }],
   ])("%s is accepted", async (_name, overrides) => {
+    const app = await buildProductionApp({
+      env: { ...VALID, ...overrides },
+      logStream: silent,
+    });
+    await app.close();
+  });
+});
+
+describe("GITHUB_REPOSITORY, GITHUB_DISPATCH_TOKEN and the Access pair (story 9.12)", () => {
+  const REPO = "GITHUB_REPOSITORY";
+  const TOKEN = "GITHUB_DISPATCH_TOKEN";
+  const ID = "SITE_ACCESS_CLIENT_ID";
+  const SECRET = "SITE_ACCESS_CLIENT_SECRET";
+  const valueMessage = (name: string) =>
+    `${name} must be 20 to 255 letters, digits, '.', '_' or '-'.`;
+  const pairMessage = `${ID} and ${SECRET} must be set together.`;
+  const planted = `planted_${randomUUID().replaceAll("-", "")}`;
+
+  it.each([
+    [REPO, "unset", { [REPO]: undefined }, `${REPO} is not set.`],
+    [REPO, "not owner/repo", { [REPO]: "repo" }, `${REPO} must be owner/repo.`],
+    [REPO, "a path", { [REPO]: "o/r/x" }, `${REPO} must be owner/repo.`],
+    [TOKEN, "unset", { [TOKEN]: undefined }, `${TOKEN} is not set.`],
+    [TOKEN, "empty", { [TOKEN]: "" }, `${TOKEN} is not set.`],
+    [TOKEN, "too short", { [TOKEN]: "short" }, valueMessage(TOKEN)],
+    [TOKEN, "with a space", { [TOKEN]: `${planted} x` }, valueMessage(TOKEN)],
+    [ID, "alone", { [SECRET]: undefined }, pairMessage],
+    [SECRET, "alone", { [ID]: "" }, pairMessage],
+    [SECRET, "malformed", { [SECRET]: `${planted}\n` }, valueMessage(SECRET)],
+  ])(
+    "%s %s fails startup naming the variable only",
+    async (_variable, _name, overrides, message) => {
+      const error = await startupError({ ...VALID, ...overrides }, [planted]);
+      expect((error as Error).message).toBe(message);
+    },
+  );
+
+  it.each([
+    ["the test values", {}],
+    ["no Access pair (a public site)", { [ID]: undefined, [SECRET]: "" }],
+  ])("%s start the app", async (_name, overrides) => {
     const app = await buildProductionApp({
       env: { ...VALID, ...overrides },
       logStream: silent,

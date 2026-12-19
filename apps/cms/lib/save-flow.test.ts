@@ -59,6 +59,9 @@ function scripted(answers: {
       calls.push({ op: "save", id, ifMatch, payload });
       return next(answers.save, "save");
     },
+    publish: async () => {
+      throw new Error("unexpected publish");
+    },
     discard: async () => {
       throw new Error("unexpected discard");
     },
@@ -151,11 +154,11 @@ describe("runSave: Save of an existing Project", () => {
       ],
       [{ kind: "not_found" }, { kind: "not_found" }],
       [
-        { kind: "rejected", status: 503 },
+        { kind: "rejected", status: 503, code: "lock_timeout" },
         { kind: "failed", unknown: null },
       ],
       [
-        { kind: "rejected", status: 428 },
+        { kind: "rejected", status: 428, code: "precondition_required" },
         { kind: "failed", unknown: null },
       ],
     ];
@@ -431,7 +434,7 @@ describe("runSave: the first Save creates the Project", () => {
   it("a known refusal of the POST is not an unknown outcome", async () => {
     const { api } = scripted({
       list: [ids()],
-      create: [{ kind: "rejected", status: 403 }],
+      create: [{ kind: "rejected", status: 403, code: "forbidden" }],
     });
     expect(await runSave(fresh("N"), api)).toEqual({
       kind: "failed",

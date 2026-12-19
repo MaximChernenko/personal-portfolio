@@ -19,6 +19,12 @@
 // `/__test/api/projects` (stories 5.2, 5.3, 5.7 and 9.5), so tests reach the
 // real create, read, Save, Discard and Publish paths over HTTP while
 // production keeps them `owner`.
+//
+// Story 9.12: deploy-site's GitHub and the public site's `version.json` are
+// the stub of site-stub.ts (a `fetch` behind the real adapters), so no test
+// calls GitHub or Cloudflare; a test passes its own `SiteStub` to set modes
+// and count dispatches. The status reuses no external read (`siteCacheMs`
+// 0) unless a test asks.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CSRF_HEADER } from "@portfolio/contracts";
 import type { FastifyPluginAsync } from "fastify";
@@ -36,6 +42,12 @@ import {
   projectHandlers,
 } from "#api/adapters/http/projects.js";
 import { ownerAuth, productionRoutes } from "#api/production.js";
+import {
+  SiteStub,
+  TEST_GITHUB_REPOSITORY,
+  TEST_GITHUB_TOKEN,
+  TEST_SITE_ACCESS,
+} from "./site-stub.js";
 
 export const TEST_PREFIX = "/__test";
 
@@ -81,7 +93,21 @@ export function productionTestEnv(databaseUrl: string): NodeJS.ProcessEnv {
     BETTER_AUTH_SECRET: TEST_AUTH_SECRET,
     AUTH_ORIGIN: TEST_AUTH_ORIGIN,
     PUBLIC_SITE_ORIGIN: TEST_PUBLIC_SITE_ORIGIN,
+    GITHUB_REPOSITORY: TEST_GITHUB_REPOSITORY,
+    GITHUB_DISPATCH_TOKEN: TEST_GITHUB_TOKEN,
+    SITE_ACCESS_CLIENT_ID: TEST_SITE_ACCESS.clientId,
+    SITE_ACCESS_CLIENT_SECRET: TEST_SITE_ACCESS.clientSecret,
   };
+}
+
+/** A stub whose `follow` mode serves this database's desired version. */
+export function siteStubFor(database: Database): SiteStub {
+  return new SiteStub(async () => {
+    const { rows } = await sql<{ content_version: string }>`
+      SELECT content_version FROM site_state
+    `.execute(database.db);
+    return Number(rows[0]?.content_version ?? 0);
+  });
 }
 
 /** In the thrown probe error's message, an enumerable property and its cause. */
@@ -123,6 +149,10 @@ export interface TestAppOptions {
   readonly cms?: readonly CmsFile[];
   /** Extra test-only routes under `/__test` (e2e-server.ts's probes); none by default. */
   readonly extraProbes?: FastifyPluginAsync;
+  /** The stub GitHub and site (story 9.12); `siteStubFor(database)` by default. */
+  readonly siteStub?: SiteStub;
+  /** How long the status reuses external reads; 0 (never) by default. */
+  readonly siteCacheMs?: number;
 }
 
 /** Valid problems a public probe sends as-is, with an `x-probe` header. */
@@ -224,11 +254,15 @@ async function findItem(
  * twin (story 8.8): it is reachable only as `owner`, so its tests prove the
  * Owner-only boundary rather than bypass it.
  */
-function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
+function publicProjectRoutes(
+  { database }: TestAppOptions,
+  stub: SiteStub,
+): FastifyPluginAsync {
   return async (app) => {
     const handlers = projectHandlers({
       database,
       publicSiteOrigin: TEST_PUBLIC_SITE_ORIGIN,
+      github: stub.githubPort(),
     });
     jsonBodiesOnly(app);
     app.post("/projects", { config: { policy: "public" } }, handlers.create);
@@ -248,10 +282,13 @@ function publicProjectRoutes({ database }: TestAppOptions): FastifyPluginAsync {
   };
 }
 
-function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
+function probeRoutes(
+  options: TestAppOptions,
+  stub: SiteStub,
+): FastifyPluginAsync {
   const { lookups } = options;
   return async (app) => {
-    await app.register(publicProjectRoutes(options), { prefix: "/api" });
+    await app.register(publicProjectRoutes(options, stub), { prefix: "/api" });
 
     // Owner probes inside a child plugin whose own hooks count lookups.
     await app.register(
@@ -409,6 +446,8 @@ function probeRoutes(options: TestAppOptions): FastifyPluginAsync {
 /** The production routes plus the `/__test` probes, on the same frame. */
 export async function buildTestApp(options: TestAppOptions) {
   const origin = options.origin ?? TEST_AUTH_ORIGIN;
+  const stub = options.siteStub ?? siteStubFor(options.database);
+  const publicSiteOrigin = options.publicSiteOrigin ?? TEST_PUBLIC_SITE_ORIGIN;
   const auth = await ownerAuth(options.database, {
     secret: TEST_AUTH_SECRET,
     origin,
@@ -426,11 +465,14 @@ export async function buildTestApp(options: TestAppOptions) {
           database: options.database,
           ownerAuth: auth,
           commit: TEST_API_COMMIT,
-          publicSiteOrigin: options.publicSiteOrigin ?? TEST_PUBLIC_SITE_ORIGIN,
+          publicSiteOrigin,
+          github: stub.githubPort(),
+          siteVersion: stub.siteVersionPort(publicSiteOrigin),
+          siteCacheMs: options.siteCacheMs ?? 0,
           cms: options.cms,
         }),
       );
-      await app.register(probeRoutes(options), { prefix: TEST_PREFIX });
+      await app.register(probeRoutes(options, stub), { prefix: TEST_PREFIX });
       if (options.extraProbes !== undefined) {
         await app.register(options.extraProbes, { prefix: TEST_PREFIX });
       }

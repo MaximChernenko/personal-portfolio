@@ -58,7 +58,9 @@ const PRODUCTION_PUBLIC = [
  * limiter on, its `rateLimit` bookkeeping (insert or compare-and-set of the
  * caller's window, plus the lazy prune of expired rows), both accepted; the
  * Project list and item reads; Preview (story 8.8: one SELECT, nothing
- * locked, written or registered); the export. Static CMS files are added per file when
+ * locked, written or registered); the export; the site publication status
+ * (story 9.12: one read-only snapshot and the external reads, never the
+ * attempt record). Static CMS files are added per file when
  * CMS_STATIC_DIR is set and only read memory.
  */
 const PRODUCTION_READS = [
@@ -73,6 +75,8 @@ const PRODUCTION_READS = [
   "HEAD /api/projects/:id/preview",
   "GET /api/export",
   "HEAD /api/export",
+  "GET /api/site/publication",
+  "HEAD /api/site/publication",
 ];
 
 /** GET routes registered without a HEAD twin, on purpose. */
@@ -315,10 +319,11 @@ describe("route enumeration (AC6)", () => {
     expect(database.pool.totalCount).toBe(0);
     // The loop above really covered protected routes: the five owner and
     // export probes, the ten production Project routes (Preview and its HEAD
-    // twin included) and the production export route with its HEAD twin.
+    // twin included), the production export route with its HEAD twin and
+    // the three site publication routes (story 9.12).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(17);
+    ).toHaveLength(20);
     await app.close();
   });
 });

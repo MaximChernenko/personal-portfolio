@@ -1,7 +1,8 @@
 // Production composition root (story 5.1): the security frame plus the
 // production routes: `GET /api/health` (public), the five Owner sign-in
 // routes under `/api/auth` (public, story 7.1), the Project routes (owner,
-// story 5.2; Preview, story 8.8), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
+// story 5.2; Preview, story 8.8), the site publication routes (owner, story
+// 9.12), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
 // is set, the static CMS export (public, story 4.1). It never imports test
 // code (src/testing/), statically or dynamically.
 import { isWebOrigin } from "@portfolio/contracts";
@@ -15,6 +16,16 @@ import {
 } from "#api/adapters/auth/auth.js";
 import { ownerSessionCheck } from "#api/adapters/auth/owner-session.js";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
+import {
+  createGitHub,
+  REPOSITORY_PATTERN,
+  type GitHubPort,
+} from "#api/adapters/github.js";
+import {
+  createSiteVersion,
+  type SiteAccessCredentials,
+  type SiteVersionPort,
+} from "#api/adapters/site-version.js";
 import { buildApp } from "#api/adapters/http/app.js";
 import { authRoutes } from "#api/adapters/http/auth-routes.js";
 import {
@@ -32,6 +43,7 @@ import {
   type OwnerAuthenticated,
 } from "#api/adapters/http/policies.js";
 import { projectRoutes } from "#api/adapters/http/projects.js";
+import { siteRoutes } from "#api/adapters/http/site.js";
 
 export const DATABASE_URL_VARIABLE = "DATABASE_URL";
 export const API_COMMIT_VARIABLE = "API_COMMIT_SHA";
@@ -41,6 +53,10 @@ export const CMS_STATIC_DIR_VARIABLE = "CMS_STATIC_DIR";
 export const AUTH_SECRET_VARIABLE = "BETTER_AUTH_SECRET";
 export const AUTH_ORIGIN_VARIABLE = "AUTH_ORIGIN";
 export const PUBLIC_SITE_ORIGIN_VARIABLE = "PUBLIC_SITE_ORIGIN";
+export const GITHUB_REPOSITORY_VARIABLE = "GITHUB_REPOSITORY";
+export const GITHUB_DISPATCH_TOKEN_VARIABLE = "GITHUB_DISPATCH_TOKEN";
+export const SITE_ACCESS_CLIENT_ID_VARIABLE = "SITE_ACCESS_CLIENT_ID";
+export const SITE_ACCESS_CLIENT_SECRET_VARIABLE = "SITE_ACCESS_CLIENT_SECRET";
 export const PORT_VARIABLE = "PORT";
 export const HOST_VARIABLE = "HOST";
 
@@ -169,6 +185,78 @@ function originVariable(env: NodeJS.ProcessEnv, name: string): string {
 }
 
 /**
+ * GITHUB_REPOSITORY: the repository whose `deploy-site.yml` the API
+ * dispatches and whose runs it reads, `owner/repo` (story 9.12). Run links
+ * are built from it.
+ */
+export function githubRepository(env: NodeJS.ProcessEnv): string {
+  const value = env[GITHUB_REPOSITORY_VARIABLE];
+  if (!value) {
+    throw new ConfigurationError(`${GITHUB_REPOSITORY_VARIABLE} is not set.`);
+  }
+  if (!REPOSITORY_PATTERN.test(value)) {
+    throw new ConfigurationError(
+      `${GITHUB_REPOSITORY_VARIABLE} must be owner/repo.`,
+    );
+  }
+  return value;
+}
+
+/** A token or Access value: header-safe ASCII, no whitespace. */
+const CREDENTIAL_VALUE = /^[A-Za-z0-9._-]{20,255}$/;
+
+/**
+ * GITHUB_DISPATCH_TOKEN: the fine-grained token (this repository only;
+ * Actions: read and write) the API dispatches deploy-site and reads its
+ * runs with (story 9.12, Owner D2). Held by the API only, from Secret
+ * Manager; never logged or returned.
+ */
+export function githubDispatchToken(env: NodeJS.ProcessEnv): string {
+  const value = env[GITHUB_DISPATCH_TOKEN_VARIABLE];
+  if (!value) {
+    throw new ConfigurationError(
+      `${GITHUB_DISPATCH_TOKEN_VARIABLE} is not set.`,
+    );
+  }
+  if (!CREDENTIAL_VALUE.test(value)) {
+    throw new ConfigurationError(
+      `${GITHUB_DISPATCH_TOKEN_VARIABLE} must be 20 to 255 letters, digits, '.', '_' or '-'.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * SITE_ACCESS_CLIENT_ID and SITE_ACCESS_CLIENT_SECRET: the API's Cloudflare
+ * Access service token, admitted only by the staging `/version.json`
+ * application (story 9.12, Owner D1). Both or neither: neither means the
+ * public site is read without Access (production's public origin).
+ */
+export function siteAccess(
+  env: NodeJS.ProcessEnv,
+): SiteAccessCredentials | undefined {
+  const clientId = env[SITE_ACCESS_CLIENT_ID_VARIABLE] ?? "";
+  const clientSecret = env[SITE_ACCESS_CLIENT_SECRET_VARIABLE] ?? "";
+  if (clientId === "" && clientSecret === "") return undefined;
+  if (clientId === "" || clientSecret === "") {
+    throw new ConfigurationError(
+      `${SITE_ACCESS_CLIENT_ID_VARIABLE} and ${SITE_ACCESS_CLIENT_SECRET_VARIABLE} must be set together.`,
+    );
+  }
+  for (const [name, value] of [
+    [SITE_ACCESS_CLIENT_ID_VARIABLE, clientId],
+    [SITE_ACCESS_CLIENT_SECRET_VARIABLE, clientSecret],
+  ] as const) {
+    if (!CREDENTIAL_VALUE.test(value)) {
+      throw new ConfigurationError(
+        `${name} must be 20 to 255 letters, digits, '.', '_' or '-'.`,
+      );
+    }
+  }
+  return { clientId, clientSecret };
+}
+
+/**
  * TRUST_PROXY_HOPS: how many proxies in front of the API append to
  * `X-Forwarded-For`, a single digit 0–9; unset or empty means 0 (trust no
  * header). Set to the hop count measured on the host (story 4.1, README
@@ -280,8 +368,14 @@ export interface ProductionDeps {
   readonly ownerAuth: OwnerAuth;
   /** The commit the API runs, for the export envelope. */
   readonly commit: string;
-  /** PUBLIC_SITE_ORIGIN, for Preview. */
+  /** PUBLIC_SITE_ORIGIN, for Preview and the publication status. */
   readonly publicSiteOrigin: string;
+  /** deploy-site's dispatch and run reads (story 9.12). */
+  readonly github: GitHubPort;
+  /** The public site's served `version.json` (story 9.12). */
+  readonly siteVersion: SiteVersionPort;
+  /** For tests: how long the status reuses external reads (default 10 s). */
+  readonly siteCacheMs?: number;
   /** The static CMS files, served at the root; none by default. */
   readonly cms?: readonly CmsFile[];
 }
@@ -295,6 +389,9 @@ export function productionRoutes({
   ownerAuth: { auth, origin, cookies, db },
   commit,
   publicSiteOrigin,
+  github,
+  siteVersion,
+  siteCacheMs,
   cms = [],
 }: ProductionDeps): FastifyPluginAsync {
   return async (app) => {
@@ -303,9 +400,19 @@ export function productionRoutes({
     await app.register(authRoutes({ auth, origin, cookies, db }), {
       prefix: "/api/auth",
     });
-    await app.register(projectRoutes({ database, publicSiteOrigin }), {
+    await app.register(projectRoutes({ database, publicSiteOrigin, github }), {
       prefix: "/api",
     });
+    await app.register(
+      siteRoutes({
+        database,
+        github,
+        siteVersion,
+        publicSiteOrigin,
+        cacheMs: siteCacheMs,
+      }),
+      { prefix: "/api" },
+    );
     await app.register(exportRoutes({ database, commit }), { prefix: "/api" });
     await app.register(cmsStaticRoutes(cms));
   };
@@ -327,6 +434,9 @@ export async function buildProductionApp({
   const secret = authSecret(env);
   const origin = authOrigin(env);
   const siteOrigin = publicSiteOrigin(env);
+  const repository = githubRepository(env);
+  const token = githubDispatchToken(env);
+  const access = siteAccess(env);
   const hops = trustProxyHops(env);
   const cms = await cmsFiles(env);
   const database = createDatabase(url);
@@ -342,6 +452,8 @@ export async function buildProductionApp({
         ownerAuth: auth,
         commit,
         publicSiteOrigin: siteOrigin,
+        github: createGitHub({ repository, token }),
+        siteVersion: createSiteVersion({ origin: siteOrigin, access }),
         cms,
       }),
       exportCredentialDigest: digest,
