@@ -8,7 +8,10 @@
 // action bar, the list's stacked rows and other controls keep theirs.
 $nav-width: 14rem;
 
+// The quiet grid sits on the shell, not on the main area, so it stays put
+// while the nav column slides; the nav's solid fill covers it.
 .shell {
+  @include cms.ground(cms.$ground-quiet);
   display: flex;
   flex: 1;
   flex-direction: column;

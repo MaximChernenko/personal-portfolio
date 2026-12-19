@@ -3,8 +3,9 @@
 // The unreachable state, the whole CMS's load failure (story 8.5): plain
 // text on the ground, centred where SessionLoading's indicator was, the
 // alert above [Try again]. It fills the body with flex, never a viewport
-// height.
+// height. On the quiet grid, like SessionLoading (cms.ground).
 .status {
+  @include cms.ground(cms.$ground-quiet);
   display: flex;
   flex: 1;
   flex-direction: column;
