@@ -9,6 +9,7 @@
     "./tokens.css": "./tokens/tokens.css",
     "./base.css": "./src/styles/base.css",
     "./breakpoints.scss": "./tokens/_breakpoints.scss",
+    "./ground.scss": "./src/styles/_ground.scss",
     "./site": "./src/site/index.ts"
   },
   "imports": {

@@ -108,7 +108,7 @@ const SECTION_LEVEL = 2;
  * slim title band with the H1 › the English Fallback notice (only on a
  * fallback page) › §01 Summary › §02 Role › §03 Key outcomes › §04
  * Technologies (only when there are any), each under a V2 section header
- * with its body at the reading measure. Rendered after the page's header and
+ * with its body at the reading width. Rendered after the page's header and
  * before the layout's footer, from one Locale of a Project render model. No
  * related records or media (Launch).
  */

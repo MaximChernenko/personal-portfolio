@@ -30,10 +30,8 @@
   --type-display-hero-font-size: 62px;
   --type-display-hero-line-height: 0.82;
   --type-display-hero-letter-spacing: -0.01em;
-  --type-display-hero-fluid-one-line-en: min(12vw - 0.72rem, 8.875rem);
-  --type-display-hero-fluid-one-line-uk: min(12.75vw - 0.765rem, 8.875rem);
-  --type-display-hero-fluid-stacked-en: max(3.875rem, 21.15vw - 0.423rem);
-  --type-display-hero-fluid-stacked-uk: max(3.875rem, 23.9vw - 0.478rem);
+  --type-display-hero-fluid-one-line: min(12vw - 0.72rem, 8.875rem);
+  --type-display-hero-fluid-stacked: max(3.875rem, 21.15vw - 0.423rem);
   --type-display-title-font-family: var(--font-display);
   --type-display-title-font-weight: 800;
   --type-display-title-font-size: 56px;
@@ -148,6 +146,7 @@
   --space-gutter-desktop: 48px;
   --space-page-max: 1440px;
   --space-measure: 68ch;
+  --space-reading-max: 1040px;
   --space-module-max: 900px;
   --space-rail: 212px;
   --space-header-desktop: 72px;

@@ -8,12 +8,46 @@
 // its `:focus-visible` ring (globals.css); the next key press removes every
 // mark, so a keyboard user always sees where focus is. Native focus
 // behaviour (Tab, clicks, text fields) is never changed.
+//
+// Text fields (refinement 2026-12-19): every engine matches `:focus-visible`
+// on a text input, textarea or editable area however it got focus, so a
+// tap or click drew the keyboard ring there (checked in Chromium, Firefox
+// and WebKit, with WebKit's iPhone touch emulation). A text field that
+// takes focus right after a pointer or touch press is marked
+// `data-focus-pointer` until it loses focus: it shows the frame's `ink`
+// edge without the ring (cms.input-frame, globals.css). Typing keeps the
+// mark, since typing is not a focus move; Tab or Shift+Tab moves focus
+// with keyboard modality, so the next field shows the ring. An invalid
+// field keeps the ring whatever the input: its edge shows the error.
 
 type Modality = "keyboard" | "pointer";
 
 const QUIET = "data-focus-quiet";
+const POINTER = "data-focus-pointer";
 let modality: Modality | null = null;
 let installed = false;
+
+// Inputs a user types into; the others (checkbox, radio, buttons, range,
+// colour, file) get the ring only from the keyboard in every engine.
+const NOT_TEXT = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** Whether `target` is a text field: every engine rings it on any focus. */
+function isTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (target instanceof HTMLInputElement) return !NOT_TEXT.has(target.type);
+  return target.isContentEditable;
+}
 
 function unquiet() {
   for (const element of document.querySelectorAll(`[${QUIET}]`)) {
@@ -36,6 +70,19 @@ function install() {
     "pointerdown",
     () => {
       modality = "pointer";
+    },
+    true,
+  );
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      const target = event.target;
+      if (modality !== "pointer" || !isTextField(target)) return;
+      const field = target as HTMLElement;
+      field.setAttribute(POINTER, "");
+      field.addEventListener("blur", () => field.removeAttribute(POINTER), {
+        once: true,
+      });
     },
     true,
   );

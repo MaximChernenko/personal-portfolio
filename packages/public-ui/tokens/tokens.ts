@@ -37,10 +37,8 @@ export const tokens = {
       "lineHeight": "0.82",
       "letterSpacing": "-0.01em",
       "fluid": {
-        "oneLineEn": "min(12vw - 0.72rem, 8.875rem)",
-        "oneLineUk": "min(12.75vw - 0.765rem, 8.875rem)",
-        "stackedEn": "max(3.875rem, 21.15vw - 0.423rem)",
-        "stackedUk": "max(3.875rem, 23.9vw - 0.478rem)",
+        "oneLine": "min(12vw - 0.72rem, 8.875rem)",
+        "stacked": "max(3.875rem, 21.15vw - 0.423rem)",
       },
     },
     "display-title": {
@@ -195,6 +193,7 @@ export const tokens = {
     "gutter-desktop": "48px",
     "page-max": "1440px",
     "measure": "68ch",
+    "reading-max": "1040px",
     "module-max": "900px",
     "rail": "212px",
     "header-desktop": "72px",

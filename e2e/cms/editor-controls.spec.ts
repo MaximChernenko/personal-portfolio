@@ -1144,6 +1144,162 @@ test.describe("maintenance pass", () => {
     });
   });
 
+  // Refinement 2026-12-19: a browser that copies a rendered IDE selection
+  // writes `white-space: pre` onto every line it serializes, with no
+  // wrapper (the clipboard Chromium and WebKit produced, styles shortened),
+  // so each line arrived as its own code block. A run of such lines is one
+  // code block, blank lines, a tab and nesting kept; a real <pre>, or any
+  // content between, still separates blocks. Saved, reloaded and previewed
+  // as one container per block.
+  test("code: a browser-copied IDE selection is one code block through save, reload and Preview", async ({
+    page,
+    request,
+  }) => {
+    // Publishable apart from the summary, so Preview renders it.
+    const text = (value: string) => ({
+      en: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [t(value)] }],
+      },
+    });
+    const { id } = await seedAndOpen(
+      page,
+      request,
+      "copied code",
+      {
+        role: text("Synthetic role."),
+        keyOutcomes: text("Synthetic outcome."),
+      },
+      { evidenceLabel: "personal" },
+    );
+    const code = "function a() {\n  if (x) {\n\n\n\treturn 1;\n  }\n}";
+    const line = (text: string) =>
+      `<div style="color: rgb(0, 0, 0); white-space: pre;"><span>${text}</span></div>`;
+    const blank = '<br style="color: rgb(0, 0, 0); white-space: pre;">';
+    const html =
+      "<meta charset='utf-8'><!--StartFragment-->" +
+      [line("function a() {"), line("  if (x) {"), blank, blank]
+        .concat([line("\treturn 1;"), line("  }"), line("}")])
+        .join("\n") +
+      "<p>Then:</p><pre>second();</pre><p>And:</p>" +
+      line("third();") +
+      "<!--EndFragment-->";
+    const summary = field(page, "Summary EN");
+    await summary.click();
+    await summary.evaluate(
+      (element, [text, markup]) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", text!);
+        data.setData("text/html", markup!);
+        element.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      [code, html],
+    );
+    const blocks = [code, "second();", "third();"];
+    await expect(summary.locator("pre")).toHaveText(blocks);
+
+    await saveButton(page).click();
+    await expect(status(page)).toHaveText(SAVED);
+    expect((await readProject(request, id)).body.summary).toEqual({
+      en: {
+        type: "doc",
+        content: [
+          { type: "codeBlock", content: [t(code)] },
+          { type: "paragraph", content: [t("Then:")] },
+          { type: "codeBlock", content: [t("second();")] },
+          { type: "paragraph", content: [t("And:")] },
+          { type: "codeBlock", content: [t("third();")] },
+        ],
+      },
+    });
+
+    await page.reload();
+    await expect(field(page, "Summary EN").locator("pre")).toHaveText(blocks);
+
+    await page.goto(`/projects/preview/?id=${id}&locale=en`);
+    const rendered = page
+      .locator("[data-preview-view]")
+      .getByRole("region", { name: "Summary" })
+      .locator("pre");
+    await expect(rendered).toHaveText(blocks);
+    // The text exactly as stored: the blank lines and the tab included.
+    expect(await rendered.first().evaluate((el) => el.textContent)).toBe(code);
+  });
+
+  // Refinement 2026-12-19: every engine matches :focus-visible on a text
+  // field however it got focus, so a click or tap drew the keyboard ring.
+  // A press now shows the frame's `ink` edge (the open Select's); typing
+  // keeps it; keyboard focus adds the ring; an invalid field keeps its
+  // `error` edge and the ring.
+  test("text fields: a press shows the ink edge, the keyboard the ring, an invalid field its error", async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    const INK = "rgb(235, 236, 232)";
+    const ERROR = "rgb(255, 85, 69)";
+    await seedAndOpen(page, request, "field states");
+    const state = (locator: ReturnType<typeof field>) =>
+      locator.evaluate((el) => {
+        let frame = el.parentElement;
+        while (
+          frame &&
+          getComputedStyle(frame, "::before").content === "none"
+        ) {
+          frame = frame.parentElement;
+        }
+        return {
+          outline: getComputedStyle(el).outlineStyle,
+          edge: getComputedStyle(frame!, "::before").backgroundColor,
+        };
+      });
+
+    const title = field(page, "Title EN");
+    await title.click();
+    expect(await state(title)).toEqual({ outline: "none", edge: INK });
+    await page.keyboard.type("x");
+    expect(await state(title)).toEqual({ outline: "none", edge: INK });
+    // Away and back with the keyboard.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(title).toBeFocused();
+    expect(await state(title)).toEqual({ outline: "solid", edge: INK });
+    const summary = field(page, "Summary EN");
+    await summary.click();
+    expect(await state(summary)).toEqual({ outline: "none", edge: INK });
+
+    await title.fill("x".repeat(201));
+    await saveButton(page).click();
+    await expect(title).toHaveAttribute("aria-invalid", "true");
+    await expect(title).toBeFocused();
+    expect(await state(title)).toEqual({ outline: "solid", edge: ERROR });
+
+    // A tap, as on a phone.
+    const context = await browser.newContext({
+      storageState: EDITOR_STATE,
+      baseURL: testInfo.project.use.baseURL,
+      hasTouch: true,
+    });
+    const touch = await context.newPage();
+    await useOwnClient(touch, testInfo.workerIndex);
+    const { id } = await seedProject(request, {
+      body: { title: { en: uniqueTitle("field tap") } },
+      governance: {},
+    });
+    await openEditor(touch, id);
+    const tapped = field(touch, "Title EN");
+    await tapped.tap();
+    await expect(tapped).toBeFocused();
+    expect(await state(tapped)).toEqual({ outline: "none", edge: INK });
+    await context.close();
+  });
+
   test("the Ongoing checkbox toggles on its box and label only", async ({
     page,
     request,

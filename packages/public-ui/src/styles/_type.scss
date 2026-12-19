@@ -11,10 +11,11 @@
   letter-spacing: var(--type-#{$role}-letter-spacing);
 }
 
-// Reading text: body-long at the 68ch reading measure, measured in its own
-// font (the Project page paragraphs, the not-found line).
-@mixin reading-body {
-  max-width: var(--space-measure);
+// Reading text: body-long at a reading width; by default the 68ch
+// measure, measured in its own font (the not-found line). Project rich text
+// passes the wider `reading-max`.
+@mixin reading-body($max-width: var(--space-measure)) {
+  max-width: $max-width;
   color: var(--color-ink);
   @include role(body-long, var(--type-body-long-fluid));
   overflow-wrap: anywhere;

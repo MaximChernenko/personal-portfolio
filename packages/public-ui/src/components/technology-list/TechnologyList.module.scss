@@ -1,11 +1,12 @@
 @use "../../styles/geometry";
 @use "../../styles/type";
 
+// The chips wrap across the whole content column (refinement 2026-12-19):
+// short items, not reading text, so no reading width applies.
 .list {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  max-width: var(--space-measure);
   margin: 0;
   padding: 0;
   list-style: none;

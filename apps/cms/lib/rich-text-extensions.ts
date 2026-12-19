@@ -167,40 +167,63 @@ export function strayLineBreaks(doc: PmNode): { from: number; to: number }[] {
 const LINE_BLOCKS = new Set(["div", "p", "li", "tr", "pre"]);
 const PREFORMATTED = /white-space\s*:\s*(?:pre|pre-wrap|break-spaces)\b/i;
 
-/** The text of preformatted HTML: one line per block, `<br>` a break. */
-function preformattedText(root: Element): string {
+/**
+ * The text of a run of preformatted nodes: one line per block, `<br>` a
+ * break.
+ */
+function preformattedText(run: readonly Node[]): string {
   let out = "";
   const walk = (node: Node) => {
-    node.childNodes.forEach((child) => {
-      if (child.nodeType === child.TEXT_NODE) {
-        out += child.textContent ?? "";
-      } else if (child.nodeType === child.ELEMENT_NODE) {
-        const tag = (child as Element).tagName.toLowerCase();
-        if (tag === "br") {
-          out += "\n";
-        } else if (LINE_BLOCKS.has(tag)) {
-          if (out !== "" && !out.endsWith("\n")) out += "\n";
-          walk(child);
-          if (!out.endsWith("\n")) out += "\n";
-        } else {
-          walk(child);
-        }
+    if (node.nodeType === node.TEXT_NODE) {
+      out += node.textContent ?? "";
+    } else if (node.nodeType === node.ELEMENT_NODE) {
+      const tag = (node as Element).tagName.toLowerCase();
+      if (tag === "br") {
+        out += "\n";
+      } else if (LINE_BLOCKS.has(tag)) {
+        if (out !== "" && !out.endsWith("\n")) out += "\n";
+        node.childNodes.forEach(walk);
+        if (!out.endsWith("\n")) out += "\n";
+      } else {
+        node.childNodes.forEach(walk);
       }
-    });
+    }
   };
-  walk(root);
+  run.forEach(walk);
   return out.replace(/\n$/, "");
+}
+
+/** Markup between two siblings that does not separate them: blank text, comments. */
+const isGap = (node: Node) =>
+  node.nodeType === node.COMMENT_NODE ||
+  (node.nodeType === node.TEXT_NODE && /^\s*$/.test(node.textContent ?? ""));
+
+/** Whether `next` follows `previous` as a sibling with only gaps between. */
+function adjacent(previous: Element, next: Element): boolean {
+  for (let node = previous.nextSibling; node; node = node.nextSibling) {
+    if (node === next) return true;
+    if (!isGap(node)) return false;
+  }
+  return false;
 }
 
 /**
  * Pasted HTML whose elements declare `white-space: pre` (code copied from
  * an IDE, which draws each line as a block and an empty line as `<br>`),
- * with each outermost such element turned into one `<pre>`: ProseMirror
- * then parses it as one code block keeping the indentation, the line
- * breaks and the blank lines, instead of paragraphs with collapsed spaces
- * once the inline styles are stripped. Parsed in an inert document (no
- * script runs, no style applies, nothing loads); without `DOMParser` (in
- * Node) the HTML is returned as it is.
+ * with each run of adjacent outermost such elements turned into one
+ * `<pre>`: ProseMirror then parses it as one code block keeping the
+ * indentation, the line breaks and the blank lines, instead of paragraphs
+ * with collapsed spaces once the inline styles are stripped.
+ *
+ * A run, not each element: a browser that copies a rendered selection
+ * writes the computed style onto every line it serializes, so the IDE's
+ * one `white-space: pre` wrapper arrives as a `white-space: pre` `<div>`
+ * per line and a `<br>` per blank line, siblings with no wrapper
+ * (Chromium and WebKit, refinement 2026-12-19). Each became its own code
+ * block. A real `<pre>`, or any other content between two runs, still
+ * separates them, so intentionally separate code blocks stay separate.
+ * Parsed in an inert document (no script runs, no style applies, nothing
+ * loads); without `DOMParser` (in Node) the HTML is returned as it is.
  */
 export function preformattedToCodeBlock(html: string): string {
   if (typeof DOMParser === "undefined" || !PREFORMATTED.test(html)) {
@@ -210,7 +233,8 @@ export function preformattedToCodeBlock(html: string): string {
   const preformatted = (element: Element) =>
     element.tagName.toLowerCase() === "pre" ||
     PREFORMATTED.test(element.getAttribute("style") ?? "");
-  // The outermost preformatted elements that are not already a <pre>.
+  // The outermost preformatted elements that are not already a <pre>, in
+  // document order.
   const blocks = [...doc.body.querySelectorAll("[style]")].filter((element) => {
     if (!preformatted(element) || element.tagName.toLowerCase() === "pre") {
       return false;
@@ -220,10 +244,21 @@ export function preformattedToCodeBlock(html: string): string {
     }
     return true;
   });
+  const runs: Element[][] = [];
   for (const element of blocks) {
+    const run = runs.at(-1);
+    if (run !== undefined && adjacent(run.at(-1)!, element)) run.push(element);
+    else runs.push([element]);
+  }
+  for (const run of runs) {
+    // A stray preformatted line break alone is not code.
+    if (run.every((element) => element.tagName.toLowerCase() === "br")) {
+      continue;
+    }
     const pre = doc.createElement("pre");
-    pre.textContent = preformattedText(element);
-    element.replaceWith(pre);
+    pre.textContent = preformattedText(run);
+    run[0]!.before(pre);
+    for (const element of run) element.remove();
   }
   return doc.body.innerHTML;
 }

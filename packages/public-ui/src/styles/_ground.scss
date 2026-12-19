@@ -1,0 +1,54 @@
+// The page ground (DESIGN.md "Atmosphere"; refinement 2026-12-19): V2's
+// 80px structural grid, static, the one treatment the public site, Preview
+// and the CMS share. It goes on the page ground only: headers, footers,
+// plates, bands, inputs, editors, action bars and dialogs keep their solid
+// fills and cover it. Its colours mix from role tokens at the element that
+// uses it, so a theme that redefines `line` and `data` (Light, story 17.1)
+// restyles it with no new tokens; only the weights may need tuning.
+// Dropped under forced colours and a request for more contrast. No motion,
+// no script, no asset. Exported as `@portfolio/public-ui/ground.scss`
+// (the CMS's `cms.ground`).
+
+// The share of `line` in each 1px grid line. `structural` matches V2's Dark
+// grid (#13171c on `surface`): the public pages and the CMS sign-in.
+// `quiet`: the CMS working screens.
+$structural: 35%;
+$quiet: 20%;
+// The CMS sign-in glow's peak share of `data`, at its centre (behind the
+// card); about half of it shows at the card's edges, near V2's 4.5% wash.
+// Never on public pages.
+$glow-peak: 8%;
+
+// $glow: true adds the glow under the grid, centred at `--ground-glow-at`
+// (a background position; the host sets it to sit behind its card).
+@mixin ground($weight, $glow: false) {
+  $line: color-mix(in srgb, var(--color-line) #{$weight}, transparent);
+  $tile: var(--space-tick-major) var(--space-tick-major);
+  $grid:
+    linear-gradient($line 1px, transparent 1px),
+    linear-gradient(90deg, $line 1px, transparent 1px);
+
+  @if $glow {
+    $tint: color-mix(in srgb, var(--color-data) #{$glow-peak}, transparent);
+    background-image:
+      $grid,
+      radial-gradient(
+        ellipse 36rem 26rem at var(--ground-glow-at, 50% 45%),
+        $tint,
+        transparent 75%
+      );
+    background-position:
+      -1px -1px,
+      -1px -1px,
+      0 0;
+    background-size: $tile, $tile, auto;
+  } @else {
+    background-image: $grid;
+    background-position: -1px -1px;
+    background-size: $tile;
+  }
+
+  @media (forced-colors: active), (prefers-contrast: more) {
+    background-image: none;
+  }
+}

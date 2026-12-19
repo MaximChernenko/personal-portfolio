@@ -23,13 +23,14 @@ $key-column: 6rem;
   }
 }
 
-// display-hero, fitted with the per-locale fluid sizes (the page's `lang`
-// picks the Ukrainian ones): two stacked lines below bp-medium, one line
-// from it. Never nowrap: under zoom, text spacing or
-// fallback fonts it breaks onto more lines; `anywhere` is the last resort
-// against horizontal scroll.
+// display-hero at one fitted size in every Locale (refinement 2026-12-19):
+// two stacked lines below bp-medium, one line from it. The sizes fit the
+// English name, the widest at 1em; the Ukrainian name is narrower on both
+// lines, so it fits at the same size instead of growing to its own fit.
+// Never nowrap: under zoom, text spacing or fallback fonts it breaks onto
+// more lines; `anywhere` is the last resort against horizontal scroll.
 .name {
-  @include type.role(display-hero, var(--type-display-hero-fluid-stacked-en));
+  @include type.role(display-hero, var(--type-display-hero-fluid-stacked));
   text-transform: uppercase;
   overflow-wrap: anywhere;
 
@@ -37,16 +38,8 @@ $key-column: 6rem;
     display: block;
   }
 
-  &:lang(uk) {
-    font-size: var(--type-display-hero-fluid-stacked-uk);
-  }
-
   @media (min-width: breakpoints.$bp-medium) {
-    font-size: var(--type-display-hero-fluid-one-line-en);
-
-    &:lang(uk) {
-      font-size: var(--type-display-hero-fluid-one-line-uk);
-    }
+    font-size: var(--type-display-hero-fluid-one-line);
 
     span {
       display: inline;

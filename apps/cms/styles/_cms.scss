@@ -6,6 +6,7 @@
 // needs are restated here.
 
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/ground.scss" as shared-ground;
 
 // A typography role's five tokens; $size defaults to the role's size token.
 @mixin role($role, $size: var(--type-#{$role}-font-size)) {
@@ -50,55 +51,16 @@
 }
 
 // ------------------------------------------------------------ the ground
-// The CMS ground (Owner-approved refinement, 2026-12-17): V2's 80px
-// structural grid, static, on the page ground only. The nav, plates, inputs,
-// editors, action bars and dialogs keep their solid fills and cover it.
-// Sign-in adds a soft radial glow behind its card; working screens take the
-// quieter grid and no glow. Both colours mix from role tokens at the element
-// that uses them, so a theme that redefines `line` and `data` (Light, story
-// 17.1) restyles them with no new tokens; only the weights may need tuning.
-// Dropped under forced colours and a request for more contrast.
-//
-// $weight: the share of `line` in each 1px grid line. `auth` matches V2's
-// Dark grid (#13171c on `surface`).
-$ground-auth: 35%;
-$ground-quiet: 20%;
-// The glow's peak share of `data`, at its centre (behind the card); about
-// half of it shows at the card's edges, near V2's 4.5% wash.
-$ground-glow: 8%;
+// The CMS ground (Owner-approved refinement, 2026-12-17): the shared page
+// ground (@portfolio/public-ui/ground.scss, which the public site and
+// Preview use too; refinement 2026-12-19). Sign-in takes the structural
+// grid with the soft radial glow behind its card; working screens take the
+// quieter grid and no glow.
+$ground-auth: shared-ground.$structural;
+$ground-quiet: shared-ground.$quiet;
 
-// $glow: true adds the glow under the grid, centred at `--cms-glow-at`
-// (a background position; the host sets it to sit behind its card).
 @mixin ground($weight, $glow: false) {
-  $line: color-mix(in srgb, var(--color-line) #{$weight}, transparent);
-  $tile: var(--space-tick-major) var(--space-tick-major);
-  $grid:
-    linear-gradient($line 1px, transparent 1px),
-    linear-gradient(90deg, $line 1px, transparent 1px);
-
-  @if $glow {
-    $tint: color-mix(in srgb, var(--color-data) #{$ground-glow}, transparent);
-    background-image:
-      $grid,
-      radial-gradient(
-        ellipse 36rem 26rem at var(--cms-glow-at, 50% 45%),
-        $tint,
-        transparent 75%
-      );
-    background-position:
-      -1px -1px,
-      -1px -1px,
-      0 0;
-    background-size: $tile, $tile, auto;
-  } @else {
-    background-image: $grid;
-    background-position: -1px -1px;
-    background-size: $tile;
-  }
-
-  @media (forced-colors: active), (prefers-contrast: more) {
-    background-image: none;
-  }
+  @include shared-ground.ground($weight, $glow);
 }
 
 // ---------------------------------------------------- interaction states
@@ -267,10 +229,26 @@ $ground-glow: 8%;
 // The frame around an input: surface-sunken, `line-strong` edge (`error`
 // when invalid), `md` chamfer, 44px minimum. The input inside is
 // transparent; its focus ring is never clipped.
+//
+// Focus (refinement 2026-12-19; DESIGN.md "Focus ring"): while anything in
+// the frame has focus, its chamfered edge turns `ink`, as an open Select
+// or date picker trigger does. An invalid field keeps its `error` edge, so
+// focus never hides the validation state. A pointer or touch press shows
+// only this edge; keyboard focus adds the Focus ring (lib/focus.ts marks
+// a text field focused by a press `data-focus-pointer`, globals.css). An
+// invalid field shows the ring on any focus: its edge is taken.
 @mixin input-frame($edge: var(--color-line-strong)) {
   @include chamfer-frame(var(--chamfer-md), $edge, var(--color-surface-sunken));
   display: flex;
   min-height: var(--space-target);
+
+  // `aria-invalid` sits on the input inside, or on a control trigger itself.
+  &:focus-within:not(
+      [aria-invalid="true"],
+      :has([aria-invalid="true"])
+    )::before {
+    background: var(--color-ink);
+  }
 }
 
 @mixin input {
