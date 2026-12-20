@@ -3,7 +3,7 @@ title: 'Story 13.1: Profile Singleton on the content lifecycle'
 type: 'feature'
 ticket: '1'
 created: '2026-12-19'
-status: 'built'
+status: 'done'
 baseline_revision: '967ea9acb4ab17636b7adc8b7394e82d3c187d88'
 route: 'full'
 route_source: 'auto'
@@ -160,3 +160,8 @@ Final tree, `TEST_DATABASE_ADMIN_URL` on the PostgreSQL 18 container: the full C
 - Seeding content in a migration means every test database starts with it: tests that assumed an empty database (item counts, `content_version` 0) had to be scoped, which is a real behavioural change, not a regression.
 - An export version bump is a deliberate break: an old site build refuses the new export, and the reverse, before upload, so the served site is never replaced by a half-understood build.
 - Validating a URL means validating what it will do: parsing it and checking scheme, host, credentials and canonical form is safer than a pattern; the same holds for an e-mail address inside `mailto:` (finding 1).
+
+## Closure (2026-12-20)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green and the Owner's merge approval. Merged as **695a254** (PR #60, pinned to head eea1a02). The PR checks passed (run 50542230276). The `main` run 50558137501 passed every job: `0010_profile.sql` was applied once ("1 migration(s) applied"), the API deployed, and `deploy-site` built from export v2 and served content version 5 (the seed) at 695a254, with the site root public and noindex. Anonymous checks of `/`, `/en/`, `/uk/` and both Locales of the synthetic Project page found the seeded identity exactly. The Owner's staging pass on the real origin (Save, Preview in EN and UK, Discard, Publish, Rebuild site, restore) passed; `deploy-site` runs 50559371899 and 50559716870 served content versions 6 and 7, and one run in between was cancelled before deploying (superseded in the concurrency group). The live Profile now carries an Owner-approved change made during that pass: the English professional title "Senior Full Stack Engineer" (Ukrainian unchanged, "Senior Frontend Engineer"); every other value equals the seed. Recorded in `docs/staging-checklist.md`, row "Profile on the real origin". Cross-engine was not requested (no engine-sensitive change).
+
