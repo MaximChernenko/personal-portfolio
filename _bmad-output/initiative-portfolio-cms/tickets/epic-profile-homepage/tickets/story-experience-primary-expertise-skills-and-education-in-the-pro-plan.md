@@ -3,7 +3,7 @@ title: 'Story 13.3: Experience, primary expertise, Skills and Education in the P
 type: 'feature'
 ticket: '3'
 created: '2026-12-20'
-status: 'built'
+status: 'done'
 baseline_revision: '695a2541a14159606336e157508e19d837e7462c'
 route: 'full'
 route_source: 'auto'
@@ -195,3 +195,7 @@ Final tree, after the review patches, `TEST_DATABASE_ADMIN_URL` on the PostgreSQ
 - Keeping the NDA flags in governance, keyed by an id the entry carries, means the builder that makes public output never sees them; the price is a rule the database cannot express (one flag per entry), so the save tier and the NDA function both check it, and the NDA function fails closed when it does not hold.
 - An allowlist keeps an Anonymized name out of keys, but not out of free text the Owner types. The Publish check (D5) catches it at the source, and the build scan stays as a second net that only knows the names it is given.
 - Ids that exist only in the form (Skills, Education) must never decide whether two forms are equal, or a reload after a reorder would look like unsaved work; comparing those lists by content in order avoids it.
+
+## Closure (2026-12-20)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green and the Owner's merge approval. Merged as **bb2bd21** (PR #61, pinned to head fe1f2f4). The PR checks passed (run 50569029329). The `main` run 50569587398 failed on attempt 1 at Deploy site / Deploy, step "Read the new deployment": right after a successful upload, the Pages project's canonical deployment did not yet carry the release commit (a single read, no retry). With the Owner's approval only the failed jobs were re-run, without rebuilding the artifact or changing the workflow. Attempt 2 passed every job: `deploy-site` deployed content version 8 at bb2bd21 over the same version and commit (attempt 1's upload had gone live), served it on the first poll, with the site root public and noindex, deleted 2 superseded deployments, and smoke passed. Anonymous checks found the public pages unchanged, with no Owner-only or new-section key. The Owner's staging pass on the real origin with synthetic entries (Save, reload, reorder and remove, Preview, the NDA 409, Discard; nothing Published) passed. Recorded in `docs/staging-checklist.md`, row "Profile Experience editing". If the deployment-discovery race recurs, a bounded retry for that read is a separate infrastructure refinement. The UI improvements the Owner noted during the pass are a separate CMS UX refinement, not part of this story. Cross-engine was not requested (no engine-sensitive change).
