@@ -314,3 +314,37 @@ export function richTextHasText(doc: RichText): boolean {
   for (const text of texts(doc)) if (hasVisibleText(text)) return true;
   return false;
 }
+
+/**
+ * The plain text of every text block (paragraph, subheading, code block,
+ * also inside lists), in order: each block's text nodes joined across their
+ * marks, so `Ac` + bold `me` reads `Acme` (story 13.3, D5).
+ */
+export function richTextBlockTexts(doc: RichText): string[] {
+  const out: string[] = [];
+  for (const block of textBlocks(doc.content)) {
+    let text = "";
+    for (const node of children(block)) {
+      const value = (node as { text?: unknown } | null)?.text;
+      if (typeof value === "string") text += value;
+    }
+    out.push(text);
+  }
+  return out;
+}
+
+/** Every link `href` of a doc, in order (story 13.3, D5). */
+export function richTextLinkHrefs(doc: RichText): string[] {
+  const out: string[] = [];
+  for (const block of textBlocks(doc.content)) {
+    for (const node of children(block)) {
+      const marks = (node as { marks?: unknown } | null)?.marks;
+      if (!Array.isArray(marks)) continue;
+      for (const mark of marks as { type?: unknown; attrs?: unknown }[]) {
+        const href = (mark.attrs as { href?: unknown } | undefined)?.href;
+        if (mark.type === "link" && typeof href === "string") out.push(href);
+      }
+    }
+  }
+  return out;
+}

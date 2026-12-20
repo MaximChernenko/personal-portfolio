@@ -60,9 +60,26 @@ describe("effectiveSensitivity", () => {
   );
 });
 
-describe("effectiveSensitivity of the Profile (story 13.1)", () => {
-  it("is not sensitive with exactly {} governance", () => {
-    expect(effectiveSensitivity({}, "profile")).toBe(false);
+const ID_A = "0b5e8a52-7c1d-4f3e-9a1b-2c3d4e5f6a7b";
+const ID_B = "1c6f9b63-8d2e-4a4f-8b2c-3d4e5f6a7b8c";
+const BODY = { experience: [{ id: ID_A }, { id: ID_B }] };
+const clear = { ndaSensitive: false };
+
+describe("effectiveSensitivity of the Profile (stories 13.1, 13.3)", () => {
+  it("is not sensitive with {} governance and no entries", () => {
+    expect(effectiveSensitivity({}, "profile", {})).toBe(false);
+    expect(effectiveSensitivity({}, "profile", { experience: [] })).toBe(false);
+    expect(effectiveSensitivity({ experience: {} }, "profile", {})).toBe(false);
+  });
+
+  it("is not sensitive with exactly one cleared flag per entry", () => {
+    expect(
+      effectiveSensitivity(
+        { experience: { [ID_B]: clear, [ID_A]: clear } },
+        "profile",
+        BODY,
+      ),
+    ).toBe(false);
   });
 
   it.each([
@@ -74,6 +91,57 @@ describe("effectiveSensitivity of the Profile (story 13.1)", () => {
     ["a number", 0],
     ["undefined", undefined],
   ])("fails closed: %s is sensitive", (_name, governance) => {
-    expect(effectiveSensitivity(governance, "profile")).toBe(true);
+    expect(effectiveSensitivity(governance, "profile", {})).toBe(true);
+  });
+
+  it.each<[string, unknown, unknown]>([
+    [
+      "a flagged entry",
+      { experience: { [ID_A]: { ndaSensitive: true }, [ID_B]: clear } },
+      BODY,
+    ],
+    ["an entry without a flag", { experience: { [ID_A]: clear } }, BODY],
+    ["entries with {} governance", {}, BODY],
+    [
+      "a flag without an entry",
+      { experience: { [ID_A]: clear, [ID_B]: clear, other: clear } },
+      BODY,
+    ],
+    ["a flag and no entries", { experience: { [ID_A]: clear } }, {}],
+    [
+      "a flag of another entry",
+      { experience: { [ID_A]: clear, other: clear } },
+      BODY,
+    ],
+    [
+      "duplicate ids",
+      { experience: { [ID_A]: clear } },
+      { experience: [{ id: ID_A }, { id: ID_A }] },
+    ],
+    [
+      "a flag with another key",
+      { experience: { [ID_A]: { ndaSensitive: false, x: 1 } } },
+      { experience: [{ id: ID_A }] },
+    ],
+    [
+      "a non-boolean flag",
+      { experience: { [ID_A]: { ndaSensitive: "false" } } },
+      { experience: [{ id: ID_A }] },
+    ],
+    [
+      "an empty flag",
+      { experience: { [ID_A]: {} } },
+      { experience: [{ id: ID_A }] },
+    ],
+    [
+      "flags as an array",
+      { experience: [clear] },
+      { experience: [{ id: ID_A }] },
+    ],
+    ["an entry without an id", { experience: {} }, { experience: [{}] }],
+    ["an unreadable body", {}, null],
+    ["Experience that is not a list", {}, { experience: {} }],
+  ])("fails closed: %s is sensitive", (_name, governance, body) => {
+    expect(effectiveSensitivity(governance, "profile", body)).toBe(true);
   });
 });

@@ -25,7 +25,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { PROJECT_FIELDS, projectRenderModelSchema } from "@portfolio/contracts";
+import {
+  PROFILE_OWNER_ONLY_KEYS,
+  PROJECT_FIELDS,
+  projectRenderModelSchema,
+} from "@portfolio/contracts";
 import { htmlFiles } from "./csp.mjs";
 import { createStaticHost } from "./static-host.mjs";
 
@@ -86,7 +90,9 @@ export function checkLinks(dir) {
 
 /**
  * Owner-only field names that must never be serialized into public output
- * (AD-24): every Project field outside the public render model, plus the
+ * (AD-24): every Project field outside the public render model, the
+ * Profile's Owner-only keys (story 13.3: an Experience entry's employer
+ * name, Employer Disclosure, descriptor source and NDA flag), plus the
  * Owner-only and internal names of the data model in both spellings.
  */
 export function ownerOnlyMarkers() {
@@ -112,7 +118,7 @@ export function ownerOnlyMarkers() {
     "ownerNotes",
     "owner_notes",
   ];
-  return [...new Set([...fields, ...internal])];
+  return [...new Set([...fields, ...PROFILE_OWNER_ONLY_KEYS, ...internal])];
 }
 
 /** A serialized key `name`: "name": in JSON or HTML, \"name\": in RSC data. */

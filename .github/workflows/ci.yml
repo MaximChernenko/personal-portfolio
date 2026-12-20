@@ -256,6 +256,10 @@ jobs:
       # (links, public-safety scan, axe, status and CSP on every page). The
       # release stays on the runner.
       - name: Release dry run
+        # The fixture Profile's synthetic Anonymized source name (story
+        # 13.3): the scan must not find it in the built release.
+        env:
+          SITE_SCAN_DENYLIST: Quillfeather Analytics
         run: |
           node tooling/site-release/release.mjs --out apps/site/out \
             --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \

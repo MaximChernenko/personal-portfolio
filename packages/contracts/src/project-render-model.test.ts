@@ -93,6 +93,9 @@ function validProfile(): ProfileRenderModel {
     name: lang === "en" ? "Synthetic Owner" : "Синтетичний Власник",
     professionalTitle: "Synthetic Engineer",
     introduction: ["First paragraph.", "Second paragraph."],
+    experience: [],
+    skills: [],
+    education: [],
   });
   return {
     kind: "profile",
@@ -110,7 +113,7 @@ function validProfile(): ProfileRenderModel {
 
 function validExport(): Export {
   return {
-    exportSchemaVersion: 2,
+    exportSchemaVersion: 3,
     contentVersion: 42,
     commit: "bc3ce28f7269cf67559f74f4b48cb92cc6b8affb",
     profile: validProfile(),
@@ -540,8 +543,8 @@ describe("I/O matrix: export", () => {
     ).toBe(true);
   });
 
-  it("has export schema version 2 (story 13.1: the Profile)", () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(2);
+  it("has export schema version 3 (story 13.3: the Profile's sections)", () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(3);
   });
 
   it.each<[string, Edit, string]>([
@@ -551,13 +554,18 @@ describe("I/O matrix: export", () => {
       "exportSchemaVersion",
     ],
     [
-      "export schema version 3",
-      [["exportSchemaVersion"], 3],
+      "export schema version 2",
+      [["exportSchemaVersion"], 2],
+      "exportSchemaVersion",
+    ],
+    [
+      "export schema version 4",
+      [["exportSchemaVersion"], 4],
       "exportSchemaVersion",
     ],
     [
       "a string export schema version",
-      [["exportSchemaVersion"], "2"],
+      [["exportSchemaVersion"], "3"],
       "exportSchemaVersion",
     ],
     [

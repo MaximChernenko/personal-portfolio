@@ -284,10 +284,12 @@ export interface ContentTypeSpec<Body, Governance, R> {
     | { readonly ready: true }
     | { readonly ready: false; readonly issues: readonly ReadinessIssue[] };
   /**
-   * Effective NDA sensitivity (AD-9, `domain/nda.ts`) of stored governance,
-   * the Working Copy's or the live revision's, read as stored.
+   * Effective NDA sensitivity (AD-9, `domain/nda.ts`) of stored governance
+   * with its body, the Working Copy's or the live revision's, read as
+   * stored. The Profile matches its Experience flags to the body's entry
+   * ids (story 13.3); a Project reads governance only.
    */
-  readonly sensitive: (governance: unknown) => boolean;
+  readonly sensitive: (governance: unknown, body: unknown) => boolean;
   /** The shared availability function of the type (AD-6). */
   readonly availableLocales: (body: Body) => readonly Locale[];
   /** The slug the new revision snapshots, inside the Publish transaction. */
@@ -643,6 +645,7 @@ export async function publishItem<Body, Governance, R>(
             "content_item.working_governance",
             "content_item.working_schema_version",
             "published_revision.governance as live_governance",
+            "published_revision.body as live_body",
           ])
           .where("content_item.id", "=", id)
           .executeTakeFirstOrThrow();
@@ -668,10 +671,13 @@ export async function publishItem<Body, Governance, R>(
           });
         }
 
-        const sensitive = spec.sensitive(workingCopy.governance);
+        const sensitive = spec.sensitive(
+          workingCopy.governance,
+          workingCopy.body,
+        );
         const liveSensitive =
           current.live_governance !== null &&
-          spec.sensitive(current.live_governance);
+          spec.sensitive(current.live_governance, current.live_body);
         if (sensitive || liveSensitive) {
           throw new RejectedWrite({ kind: "nda_blocked" });
         }

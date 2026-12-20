@@ -107,6 +107,42 @@ describe("build:export with a valid empty live set (story 9.15, F6)", () => {
   });
 });
 
+describe("build:export with the v3 fixture (story 13.3)", () => {
+  it("builds, and renders none of the Profile's new sections (13.2 renders them)", () => {
+    const { status, output } = buildWith("v3", () => undefined);
+    expect(status, output).toBe(0);
+    expect(readFileSync(path.join(OUT_DIR, "en/index.html"), "utf8")).toContain(
+      "Maksym Chernenko",
+    );
+    // Every new-section string of the fixture, the Named and the Anonymized
+    // entry's employer text, and the synthetic Anonymized source name that
+    // the CI dry run's denylist carries: none is in any output file.
+    for (const needle of [
+      "Fixture expertise",
+      "Fixture Lead Role",
+      "Fixture Engineer Role",
+      "Fixture experience",
+      "fixture-experience",
+      "Fixture anonymized",
+      "Fixture Synthetic Works",
+      "A fixture analytics company",
+      "Fixture Skill",
+      "Fixture University",
+      "Fixture Degree",
+      "Фікстурн",
+      "Quillfeather",
+      "primaryExpertise",
+      "employerName",
+    ]) {
+      const found = spawnSync("grep", ["-rli", "--", needle, OUT_DIR], {
+        encoding: "utf8",
+      });
+      expect(found.stdout, needle).toBe("");
+    }
+    rmSync(OUT_DIR, { recursive: true, force: true });
+  });
+});
+
 describe("finalize-export", () => {
   it("fails on a missing <locale>/404/index.html and leaves no out/", () => {
     // A finished export without the Ukrainian not-found route.

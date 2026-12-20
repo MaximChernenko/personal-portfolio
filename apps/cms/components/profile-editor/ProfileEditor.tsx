@@ -83,17 +83,19 @@ import {
   EMPTY_PROFILE,
   groupProfileIssues,
   mergeProfileAfterSave,
-  PROFILE_FIELD_NAMES,
   profileChangedText,
   profileErrorCount,
+  profileFieldName,
   profileFormsEqual,
   profileLocaleOf,
+  textOf,
   toProfileForm,
   type ContactField,
   type ProfileFieldErrors,
   type ProfileFieldId,
   type ProfileFieldIssue,
   type ProfileForm,
+  type ProfileFormValue,
   type ProfileLocalizedField,
 } from "@/lib/profile-form";
 import {
@@ -113,6 +115,10 @@ import type { ConfirmedOf, SaveOutcomeOf, UnknownOf } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
 import { usePublication } from "@/lib/use-publication";
+import { EducationFields } from "./EducationFields";
+import type { SectionProps } from "./EntryActions";
+import { ExperienceFields } from "./ExperienceFields";
+import { SkillsFields } from "./SkillsFields";
 
 type Confirmed = ConfirmedOf<ProfileSave, ProfileForm>;
 type SaveOutcome = SaveOutcomeOf<ProfileSave, ProfileForm, ProfileFieldId>;
@@ -182,17 +188,16 @@ const NOT_TRANSLATED = "Not translated";
 /** Draft copy. */
 const INTRODUCTION_HINT =
   "Plain text. Separate paragraphs with a blank line; each becomes one paragraph on the Homepage.";
+const PRIMARY_EXPERTISE_HINT =
+  "One line, at most 160 characters, such as “Accessible frontend architecture”. Optional to publish; needed for Launch.";
 const CONTACT_HINTS: Readonly<Record<ContactField, string>> = {
   email: "Shown as a mailto: link on the Homepage and in the footer.",
   githubUrl: "Your profile page, such as https://github.com/name.",
   linkedinUrl: "Your profile page, such as https://www.linkedin.com/in/name/.",
 };
 
-const DEFAULT_LOCALES: Readonly<Record<ProfileLocalizedField, Locale>> = {
-  name: "en",
-  professionalTitle: "en",
-  introduction: "en",
-};
+/** Each localized field's shown Locale, by field; English when absent. */
+const DEFAULT_LOCALES: Readonly<Record<string, Locale>> = {};
 
 /** The baseline before the Profile has loaded (never shown). */
 const NOT_LOADED: Confirmed = {
@@ -312,8 +317,13 @@ export function ProfileEditor() {
   const stateTextRef = useRef<HTMLParagraphElement>(null);
   const statusTextRef = useRef<HTMLParagraphElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
+  // A ref, a field id (its control, via `focusField`) or a DOM id after a
+  // structural edit (an added entry's first input, a moved entry's menu).
   const pendingFocus = useRef<
-    RefObject<HTMLElement | null> | ProfileFieldId | null
+    | RefObject<HTMLElement | null>
+    | ProfileFieldId
+    | { readonly element: string }
+    | null
   >(null);
 
   const dirty =
@@ -384,21 +394,37 @@ export function ProfileEditor() {
     pendingFocus.current = null;
     if (target === null) return;
     if (typeof target === "string") focusField(target, ID_PREFIX);
-    else focusFor(target.current);
+    else if ("element" in target) {
+      focusFor(document.getElementById(target.element));
+    } else focusFor(target.current);
   });
 
-  const update = useCallback((key: string, value: string) => {
+  const update = useCallback((key: string, value: ProfileFormValue) => {
     setForm((current) => ({ ...current, [key]: value }));
   }, []);
+
+  /** An add, remove or move: the new form, then focus on `element`. */
+  const edit = useCallback(
+    (change: (form: ProfileForm) => ProfileForm, element: string | null) => {
+      setForm(change);
+      if (element !== null) {
+        pendingFocus.current = { element };
+        setFocusRequest((count) => count + 1);
+      }
+    },
+    [],
+  );
 
   /** Shows a field (its locale, if localized) and focuses it after render. */
   const reveal = useCallback((field: string) => {
     const id = field as ProfileFieldId;
     const locale = profileLocaleOf(id);
     if (locale !== null) {
-      const name = id.slice(0, -3) as ProfileLocalizedField;
+      const name = id.slice(0, -3);
       setLocales((current) =>
-        current[name] === locale ? current : { ...current, [name]: locale },
+        (current[name] ?? "en") === locale
+          ? current
+          : { ...current, [name]: locale },
       );
     }
     pendingFocus.current = id;
@@ -432,7 +458,7 @@ export function ProfileEditor() {
         if (fromAlert) pendingFocus.current = saveRef;
         return;
       case "invalid": {
-        const grouped = groupProfileIssues(outcome.issues);
+        const grouped = groupProfileIssues(outcome.issues, formRef.current);
         setUnknown(outcome.unknown);
         setErrors(grouped);
         setErrorsFor("save");
@@ -721,7 +747,7 @@ export function ProfileEditor() {
 
   function showPublishErrors(issues: readonly ProfileFieldIssue[]) {
     setAlert(null);
-    setErrors(groupProfileIssues(issues));
+    setErrors(groupProfileIssues(issues, formRef.current));
     setErrorsFor("publish");
     setErrorsKey((key) => key + 1);
     focusNext(summaryRef);
@@ -1115,17 +1141,21 @@ export function ProfileEditor() {
   const localized = (
     field: ProfileLocalizedField,
     name: string,
-    options: { readonly hint?: string; readonly multiline?: boolean } = {},
+    options: {
+      readonly hint?: string;
+      readonly multiline?: boolean;
+      readonly required?: boolean;
+    } = {},
   ) => (
     <LocalizedField
       field={field}
       idPrefix={ID_PREFIX}
       multiline={options.multiline}
       name={name}
-      required
+      required={options.required ?? true}
       tier={TIER1}
       hint={options.hint}
-      locale={locales[field]}
+      locale={locales[field] ?? "en"}
       onLocale={(locale) =>
         setLocales((current) => ({ ...current, [field]: locale }))
       }
@@ -1136,6 +1166,18 @@ export function ProfileEditor() {
       onReveal={reveal}
     />
   );
+
+  const sections: SectionProps = {
+    form,
+    errors: fieldErrors,
+    locales,
+    onLocale: (field, locale) =>
+      setLocales((current) => ({ ...current, [field]: locale })),
+    onValue: update,
+    onRichText: update,
+    onEdit: edit,
+    onReveal: reveal,
+  };
 
   const contact = (field: ContactField, label: string, type: string) => (
     <EditorField
@@ -1157,7 +1199,7 @@ export function ProfileEditor() {
             spellCheck={false}
             aria-describedby={wiring.describedBy}
             aria-invalid={wiring.invalid ? true : undefined}
-            value={form[field]}
+            value={textOf(form, field)}
             className={styles.input}
             onChange={(event) => update(field, event.target.value)}
           />
@@ -1275,7 +1317,12 @@ export function ProfileEditor() {
               ref={summaryRef}
               errors={errors}
               count={count}
-              names={PROFILE_FIELD_NAMES}
+              names={Object.fromEntries(
+                [...errors.byField.keys()].map((field) => [
+                  field,
+                  profileFieldName(field, form),
+                ]),
+              )}
               idPrefix={ID_PREFIX}
               title={
                 errorsFor === "publish" ? publishSummaryTitle(count) : undefined
@@ -1304,6 +1351,10 @@ export function ProfileEditor() {
       >
         {localized("name", "Name")}
         {localized("professionalTitle", "Professional title")}
+        {localized("primaryExpertise", "Primary expertise", {
+          hint: PRIMARY_EXPERTISE_HINT,
+          required: false,
+        })}
         {localized("introduction", "Introduction", {
           hint: INTRODUCTION_HINT,
           multiline: true,
@@ -1311,6 +1362,9 @@ export function ProfileEditor() {
         {contact("email", "Email", "email")}
         {contact("githubUrl", "GitHub", "url")}
         {contact("linkedinUrl", "LinkedIn", "url")}
+        <ExperienceFields {...sections} />
+        <SkillsFields {...sections} />
+        <EducationFields {...sections} />
       </form>
 
       {!wide && actions}

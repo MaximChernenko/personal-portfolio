@@ -1,5 +1,5 @@
 {
-  "exportSchemaVersion": 2,
+  "exportSchemaVersion": 3,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
   "profile": {
@@ -28,6 +28,87 @@
         "introduction": [
           "I specialize in building accessible, high-performance web applications with React and TypeScript, with a strong focus on frontend architecture, complex user interfaces, and long-term maintainability.",
           "My approach combines engineering discipline, thoughtful user experience, and measurable improvements in performance and code quality. I take an end-to-end approach to software development, connecting frontend architecture, backend systems, and AI-driven engineering practices."
+        ],
+        "primaryExpertise": "Fixture expertise: accessible interfaces",
+        "experience": [
+          {
+            "roleTitle": "Fixture Lead Role",
+            "employer": "Fixture Synthetic Works",
+            "period": { "start": { "year": 2024, "month": 3 } },
+            "summary": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    { "type": "text", "text": "Fixture experience summary" }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Fixture experience link",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://example.org/fixture-experience"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "roleTitle": "Fixture Engineer Role",
+            "employer": "A fixture analytics company",
+            "period": {
+              "start": { "year": 2019, "month": 1 },
+              "end": { "year": 2024, "month": 2 }
+            },
+            "summary": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    { "type": "text", "text": "Fixture anonymized summary" }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "skills": [
+          {
+            "name": "Fixture Skill Group",
+            "skills": ["Fixture Skill Alpha", "Fixture Skill Beta"]
+          }
+        ],
+        "education": [
+          {
+            "institution": "Fixture University",
+            "qualification": "Fixture Degree",
+            "period": {
+              "start": { "year": 2010, "month": 9 },
+              "end": { "year": 2014, "month": 6 }
+            }
+          }
         ]
       },
       "uk": {
@@ -38,6 +119,90 @@
         "introduction": [
           "Спеціалізуюся на розробці доступних і високопродуктивних вебзастосунків із використанням React та TypeScript, приділяючи особливу увагу frontend-архітектурі, складним користувацьким інтерфейсам і довгостроковій підтримуваності коду.",
           "Мій підхід поєднує інженерну дисципліну, продуманий користувацький досвід і вимірювані покращення продуктивності та якості коду. Застосовую комплексний підхід до розробки програмного забезпечення, поєднуючи frontend-архітектуру, backend-системи та AI-driven інженерні практики."
+        ],
+        "primaryExpertise": "Фікстурна експертиза: доступні інтерфейси",
+        "experience": [
+          {
+            "roleTitle": "Фікстурна провідна роль",
+            "employer": "Fixture Synthetic Works",
+            "period": { "start": { "year": 2024, "month": 3 } },
+            "summary": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    { "type": "text", "text": "Фікстурний підсумок досвіду" }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Фікстурне посилання",
+                              "marks": [
+                                {
+                                  "type": "link",
+                                  "attrs": {
+                                    "href": "https://example.org/fixture-experience"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "roleTitle": "Фікстурна інженерна роль",
+            "employer": "Фікстурна аналітична компанія",
+            "period": {
+              "start": { "year": 2019, "month": 1 },
+              "end": { "year": 2024, "month": 2 }
+            },
+            "summary": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Фікстурний анонімізований підсумок"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "skills": [
+          {
+            "name": "Фікстурна група навичок",
+            "skills": ["Fixture Skill Alpha", "Фікстурна навичка Бета"]
+          }
+        ],
+        "education": [
+          {
+            "institution": "Фікстурний університет",
+            "qualification": "Фікстурний ступінь",
+            "period": {
+              "start": { "year": 2010, "month": 9 },
+              "end": { "year": 2014, "month": 6 }
+            }
+          }
         ]
       }
     }

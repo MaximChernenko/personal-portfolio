@@ -69,6 +69,10 @@ jobs:
         run: pnpm exec playwright install --with-deps "$E2E_ENGINE"
 
       - name: Release dry run
+        # The fixture Profile's synthetic Anonymized source name (story
+        # 13.3): the scan must not find it in the built release.
+        env:
+          SITE_SCAN_DENYLIST: Quillfeather Analytics
         run: |
           node tooling/site-release/release.mjs --out apps/site/out \
             --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \

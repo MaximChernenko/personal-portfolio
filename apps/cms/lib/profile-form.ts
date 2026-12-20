@@ -1,21 +1,41 @@
-// The Profile editor's form model (story 13.1): what the inputs hold, how
-// the stored Profile becomes that form and back, the browser-side Save
-// validation with the contracts save schema, and how a validation issue
-// names its field. Every value is plain text: the name and professional
-// title one line per Locale, the introduction one text area per Locale with
-// paragraphs separated by a blank line (plain paragraphs, never parsed as
-// markup), and the three contacts.
+// The Profile editor's form model (story 13.1; story 13.3's sections): what
+// the inputs hold, how the stored Profile becomes that form and back, the
+// browser-side Save validation with the contracts save schema, and how a
+// validation issue names its field. The identity is plain text: the name,
+// professional title and primary expertise one line per Locale, the
+// introduction one text area per Locale with paragraphs separated by a blank
+// line (plain paragraphs, never parsed as markup), and the three contacts.
+//
+// Experience, Skills and Education (story 13.3) are flat keys per entry and
+// an ordered id list per collection: `experience` lists the entries' ids and
+// `experience.<id>.roleTitle-en` holds one input. An Experience entry's id
+// is its stored UUID, created once here and kept through every edit and
+// reorder; its NDA flag is `experience.<id>.ndaSensitive`, and the payload
+// rebuilds governance from the entries, so a removed entry's flag goes with
+// it and a reorder never moves a flag. Skills groups, skills and Education
+// entries have no stored id: they get positional ids on load (`g0`, `s1`,
+// `e2`) and fresh ones when added, never sent, and two forms compare them by
+// content in order.
 //
 // Lossless, like the Project form (Owner Decision D13 of story 8.3): a unit
-// the Owner has not changed (one Locale of a localized field, one contact) is
+// the Owner has not changed (one Locale of a localized field, one contact,
+// one unit of an Experience entry, an unchanged Skills or Education list) is
 // sent exactly as it was loaded.
 import {
+  ANONYMIZED_NAME_MESSAGE,
+  anonymizedNameKey,
   LOCALES,
+  PROFILE_LIMITS,
   profilePublishSchema,
   profileSaveSchema,
+  type EducationEntry,
+  type EmployerDisclosure,
+  type ExperienceEntry,
   type FieldError,
   type Locale,
   type ProfileSave,
+  type RichText,
+  type SkillGroup,
 } from "@portfolio/contracts";
 import {
   errorCountOf,
@@ -25,11 +45,20 @@ import {
   type FormKind,
   type IssuePath,
 } from "./form-kind";
-import { GENERIC_FIELD_MESSAGE, messageFromText } from "./project-form";
+import {
+  contentEqual,
+  EMPTY_DOC,
+  GENERIC_FIELD_MESSAGE,
+  messageFromText,
+  richTextIsBlank,
+  richTextPlain,
+  type YearMonth,
+} from "./project-form";
 
 export const PROFILE_LOCALIZED_FIELDS = [
   "name",
   "professionalTitle",
+  "primaryExpertise",
   "introduction",
 ] as const;
 
@@ -41,11 +70,18 @@ export type ContactField = (typeof CONTACT_FIELDS)[number];
 
 export type ProfileLocalizedKey = `${ProfileLocalizedField}-${Locale}`;
 
-/** Every input's value; the keys are also the inputs' field ids. */
-export type ProfileForm = Readonly<Record<ProfileLocalizedKey, string>> &
-  Readonly<Record<ContactField, string>>;
+/** One input's value: text, a rich-text doc, a month, a flag or an id list. */
+export type ProfileFormValue =
+  string | boolean | RichText | YearMonth | null | readonly string[];
 
-export type ProfileFieldId = keyof ProfileForm;
+/**
+ * Every input's value; the keys are also the inputs' field ids. The identity
+ * keys are fixed (`name-en`, `email`); the sections' keys are per entry
+ * (`experience.<id>.summary-uk`), with an ordered id list per collection.
+ */
+export type ProfileForm = Readonly<Record<string, ProfileFormValue>>;
+
+export type ProfileFieldId = string;
 
 export const EMPTY_PROFILE: ProfileSave = { body: {}, governance: {} };
 
@@ -77,25 +113,301 @@ export function textParagraphs(text: string): string[] {
     .filter((paragraph) => paragraph !== "");
 }
 
+// ------------------------------------------------------------- the sections
+
+/** The collections, each an ordered id list under its own key. */
+export const COLLECTIONS = ["experience", "skills", "education"] as const;
+
+export type Collection = (typeof COLLECTIONS)[number];
+
+/** The localized text units of an Experience entry. */
+export const EXPERIENCE_TEXT_FIELDS = [
+  "roleTitle",
+  "employerDescriptor",
+] as const;
+
+export const PERIOD_UNITS = [
+  "periodStart",
+  "periodOngoing",
+  "periodEnd",
+] as const;
+
+/** `experience.<id>.<unit>`, `skills.<id>.<unit>`, `education.<id>.<unit>`. */
+export const entryKey = (collection: Collection, id: string, unit: string) =>
+  `${collection}.${id}.${unit}`;
+
+/** A skill's key prefix inside its group: `skills.<group>.skill.<skill>`. */
+export const skillKey = (group: string, skill: string, locale: Locale) =>
+  `skills.${group}.skill.${skill}-${locale}`;
+
+/** The ordered skill ids of a group: `skills.<group>.skills`. */
+export const skillOrderKey = (group: string) => `skills.${group}.skills`;
+
+/** An id list of the form (`experience`, `skills.<g>.skills`), or none. */
+export function idsOf(form: ProfileForm, listKey: string): readonly string[] {
+  const value = form[listKey];
+  return Array.isArray(value) ? (value as readonly string[]) : [];
+}
+
+/** A text input's value (`""` when absent). */
+export const textOf = (form: ProfileForm, id: string) => {
+  const value = form[id];
+  return typeof value === "string" ? value : "";
+};
+
+/** A rich-text input's value (an empty doc when absent). */
+export const docOf = (form: ProfileForm, id: string): RichText => {
+  const value = form[id];
+  return typeof value === "object" && value !== null && "type" in value
+    ? (value as RichText)
+    : EMPTY_DOC;
+};
+
+/** A month input's value. */
+export const monthOf = (form: ProfileForm, id: string): YearMonth | null => {
+  const value = form[id];
+  return typeof value === "object" && value !== null && "year" in value
+    ? (value as YearMonth)
+    : null;
+};
+
+/** A checkbox's value. */
+export const flagOf = (form: ProfileForm, id: string) => form[id] === true;
+
+let fresh = 0;
+/** A new form-local id for a Skills group, skill or Education entry. */
+export function localId(): string {
+  fresh += 1;
+  return `n${fresh}`;
+}
+
+/** A new Experience entry's id: a UUID, kept from now on. */
+export const newEntryId = () => crypto.randomUUID();
+
+/** A period's three inputs under `prefix` (`experience.<id>`). */
+function periodValues(
+  prefix: string,
+  period: ExperienceEntry["period"],
+): Record<string, ProfileFormValue> {
+  return {
+    [`${prefix}.periodStart`]: period ? period.start : null,
+    [`${prefix}.periodOngoing`]:
+      period !== undefined && period.end === undefined,
+    [`${prefix}.periodEnd`]: period?.end ?? null,
+  };
+}
+
+function experienceValues(
+  entry: ExperienceEntry,
+  flag: boolean,
+): Record<string, ProfileFormValue> {
+  const at = (unit: string) => entryKey("experience", entry.id, unit);
+  const values: Record<string, ProfileFormValue> = {
+    [at("employerDisclosure")]: entry.employerDisclosure ?? "",
+    [at("employerName")]: entry.employerName ?? "",
+    [at("ndaSensitive")]: flag,
+    ...periodValues(`experience.${entry.id}`, entry.period),
+  };
+  for (const locale of LOCALES) {
+    values[at(`roleTitle-${locale}`)] = entry.roleTitle?.[locale] ?? "";
+    values[at(`employerDescriptor-${locale}`)] =
+      entry.employerDescriptor?.[locale] ?? "";
+    values[at(`summary-${locale}`)] = entry.summary?.[locale] ?? EMPTY_DOC;
+  }
+  return values;
+}
+
+/** The inputs of a new, empty Experience entry. */
+export function emptyExperience(id: string): Record<string, ProfileFormValue> {
+  return experienceValues({ id }, false);
+}
+
+function groupValues(
+  group: SkillGroup,
+  id: string,
+  skillIds: readonly string[],
+): Record<string, ProfileFormValue> {
+  const values: Record<string, ProfileFormValue> = {
+    [skillOrderKey(id)]: skillIds,
+  };
+  for (const locale of LOCALES) {
+    values[entryKey("skills", id, `name-${locale}`)] =
+      group.name?.[locale] ?? "";
+  }
+  group.skills.forEach((skill, index) => {
+    for (const locale of LOCALES) {
+      values[skillKey(id, skillIds[index]!, locale)] = skill[locale] ?? "";
+    }
+  });
+  return values;
+}
+
+/** The inputs of a new, empty Skills group. */
+export const emptyGroup = (id: string) => groupValues({ skills: [] }, id, []);
+
+/** The inputs of a new, empty skill. */
+export const emptySkill = (group: string, skill: string) =>
+  Object.fromEntries(
+    LOCALES.map((locale) => [skillKey(group, skill, locale), ""]),
+  );
+
+function educationValues(
+  entry: EducationEntry,
+  id: string,
+): Record<string, ProfileFormValue> {
+  const at = (unit: string) => entryKey("education", id, unit);
+  const values = periodValues(`education.${id}`, entry.period);
+  for (const locale of LOCALES) {
+    values[at(`institution-${locale}`)] = entry.institution?.[locale] ?? "";
+    values[at(`qualification-${locale}`)] = entry.qualification?.[locale] ?? "";
+  }
+  return values;
+}
+
+/** The inputs of a new, empty Education entry. */
+export const emptyEducation = (id: string) => educationValues({}, id);
+
+/** Every key of one entry (its inputs and, for a group, its skills). */
+export function entryKeys(
+  form: ProfileForm,
+  collection: Collection,
+  id: string,
+): string[] {
+  const prefix = `${collection}.${id}.`;
+  return Object.keys(form).filter((each) => each.startsWith(prefix));
+}
+
 /** The form showing the stored Profile. */
 export function toProfileForm(content: ProfileSave): ProfileForm {
-  const { body } = content;
-  const values = {} as Record<ProfileLocalizedKey | ContactField, string>;
+  const { body, governance } = content;
+  const values: Record<string, ProfileFormValue> = {};
   for (const locale of LOCALES) {
     values[key("name", locale)] = body.name?.[locale] ?? "";
     values[key("professionalTitle", locale)] =
       body.professionalTitle?.[locale] ?? "";
+    values[key("primaryExpertise", locale)] =
+      body.primaryExpertise?.[locale] ?? "";
     const paragraphs = body.introduction?.[locale];
     values[key("introduction", locale)] =
       paragraphs === undefined ? "" : paragraphsText(paragraphs);
   }
   for (const field of CONTACT_FIELDS) values[field] = body[field] ?? "";
+  const flags = governance.experience ?? {};
+  const experience = body.experience ?? [];
+  values.experience = experience.map((entry) => entry.id);
+  for (const entry of experience) {
+    Object.assign(
+      values,
+      experienceValues(entry, flags[entry.id]?.ndaSensitive === true),
+    );
+  }
+  const groups = body.skills ?? [];
+  values.skills = groups.map((_, index) => `g${index}`);
+  groups.forEach((group, index) => {
+    Object.assign(
+      values,
+      groupValues(
+        group,
+        `g${index}`,
+        group.skills.map((_, at) => `s${at}`),
+      ),
+    );
+  });
+  const education = body.education ?? [];
+  values.education = education.map((_, index) => `e${index}`);
+  education.forEach((entry, index) => {
+    Object.assign(values, educationValues(entry, `e${index}`));
+  });
   return values;
 }
 
-export function profileFormsEqual(a: ProfileForm, b: ProfileForm): boolean {
-  return (Object.keys(a) as ProfileFieldId[]).every((id) => a[id] === b[id]);
+// -------------------------------------------------------------- comparison
+
+/** The identity inputs, compared and copied key by key. */
+const IDENTITY_KEYS: readonly string[] = [
+  ...PROFILE_LOCALIZED_FIELDS.flatMap((field) =>
+    LOCALES.map((locale) => key(field, locale)),
+  ),
+  ...CONTACT_FIELDS,
+];
+
+/** An Experience entry's Employer Disclosure input is Named. */
+const isNamed = (form: ProfileForm, id: string) =>
+  textOf(form, entryKey("experience", id, "employerDisclosure")) === "named";
+
+/**
+ * A Named entry's descriptor input (`experience.<id>.employerDescriptor-en`):
+ * inactive while Named, so it is never sent, never compared and never blocks
+ * Save; the form keeps it for the session, in case the Owner switches back
+ * to Anonymized.
+ */
+function namedDescriptorKey(form: ProfileForm, key: string): boolean {
+  const match = /^experience\.([^.]+)\.employerDescriptor-(?:en|uk)$/u.exec(
+    key,
+  );
+  return match !== null && isNamed(form, match[1]!);
 }
+
+/** A period's three inputs as compared: an end kept while Ongoing is not. */
+function periodCompared(form: ProfileForm, prefix: string) {
+  const ongoing = flagOf(form, `${prefix}.periodOngoing`);
+  return {
+    start: monthOf(form, `${prefix}.periodStart`),
+    ongoing,
+    end: ongoing ? null : monthOf(form, `${prefix}.periodEnd`),
+  };
+}
+
+/**
+ * One collection as compared: its entries' inputs in order, without the
+ * form-local ids of Skills and Education (an Experience entry's id is
+ * content).
+ */
+export function collectionContent(
+  form: ProfileForm,
+  collection: Collection,
+): unknown {
+  return idsOf(form, collection).map((id) => {
+    const prefix = `${collection}.${id}`;
+    const at = (unit: string) => `${prefix}.${unit}`;
+    if (collection === "skills") {
+      return {
+        name: LOCALES.map((locale) => textOf(form, at(`name-${locale}`))),
+        skills: idsOf(form, skillOrderKey(id)).map((skill) =>
+          LOCALES.map((locale) => textOf(form, skillKey(id, skill, locale))),
+        ),
+      };
+    }
+    const units = Object.fromEntries(
+      entryKeys(form, collection, id)
+        .filter((each) => !/\.period(Start|Ongoing|End)$/u.test(each))
+        .filter(
+          (each) =>
+            !(collection === "experience" && namedDescriptorKey(form, each)),
+        )
+        .map((each) => [each.slice(prefix.length + 1), form[each]]),
+    );
+    return {
+      ...(collection === "experience" ? { id } : {}),
+      units,
+      period: periodCompared(form, prefix),
+    };
+  });
+}
+
+export function profileFormsEqual(a: ProfileForm, b: ProfileForm): boolean {
+  return (
+    IDENTITY_KEYS.every((id) => a[id] === b[id]) &&
+    COLLECTIONS.every((collection) =>
+      contentEqual(
+        collectionContent(a, collection),
+        collectionContent(b, collection),
+      ),
+    )
+  );
+}
+
+// ----------------------------------------------------------------- payload
 
 /** Drops `undefined` members, so absent values are absent keys. */
 function defined<T extends object>(value: T): T {
@@ -104,23 +416,144 @@ function defined<T extends object>(value: T): T {
   ) as T;
 }
 
-/** The value one edited localized input stands for; blank is no value. */
+/** The value one edited text input stands for; blank is no value. */
+const textValue = (text: string) => (isBlank(text) ? undefined : text.trim());
+
+/** The value one edited rich-text input stands for; blank is no value. */
+const docValue = (doc: RichText) => (richTextIsBlank(doc) ? undefined : doc);
+
+/** The value one edited identity input stands for; blank is no value. */
 function localizedValue(field: ProfileLocalizedField, text: string) {
   if (field === "introduction") {
     const paragraphs = textParagraphs(text);
     return paragraphs.length === 0 ? undefined : paragraphs;
   }
-  return isBlank(text) ? undefined : text.trim();
+  return textValue(text);
 }
+
+/** A localized map; one that was stored stays a map, a new one needs values. */
+function localizedMap(
+  stored: boolean,
+  value: (locale: Locale) => unknown,
+): Partial<Record<Locale, never>> | undefined {
+  const map = defined(
+    Object.fromEntries(LOCALES.map((locale) => [locale, value(locale)])),
+  );
+  return stored || Object.keys(map).length > 0 ? (map as never) : undefined;
+}
+
+/** The period three inputs describe; `undefined` when nothing is entered. */
+function periodOf(form: ProfileForm, prefix: string): unknown {
+  const start = monthOf(form, `${prefix}.periodStart`);
+  const end = monthOf(form, `${prefix}.periodEnd`);
+  const ongoing = flagOf(form, `${prefix}.periodOngoing`);
+  if (start === null && end === null && !ongoing) return undefined;
+  return defined({
+    start: start ?? undefined,
+    end: ongoing ? undefined : (end ?? undefined),
+  });
+}
+
+interface Loaded {
+  readonly content: ProfileSave;
+  readonly form: ProfileForm;
+}
+
+/** One Experience entry: changed units from the form, the others as stored. */
+function experienceEntryOf(
+  form: ProfileForm,
+  loaded: Loaded,
+  id: string,
+): ExperienceEntry {
+  const stored = loaded.content.body.experience?.find((each) => each.id === id);
+  const at = (unit: string) => entryKey("experience", id, unit);
+  const same = (...units: string[]) =>
+    stored !== undefined &&
+    units.every((unit) => contentEqual(form[at(unit)], loaded.form[at(unit)]));
+  const textMap = (field: "roleTitle" | "employerDescriptor") =>
+    localizedMap(stored?.[field] !== undefined, (locale) =>
+      same(`${field}-${locale}`)
+        ? stored?.[field]?.[locale]
+        : textValue(textOf(form, at(`${field}-${locale}`))),
+    );
+  const disclosure = textOf(form, at("employerDisclosure"));
+  return defined({
+    id,
+    roleTitle: textMap("roleTitle"),
+    period: same(...PERIOD_UNITS)
+      ? stored?.period
+      : (periodOf(form, `experience.${id}`) as ExperienceEntry["period"]),
+    summary: localizedMap(stored?.summary !== undefined, (locale) =>
+      same(`summary-${locale}`)
+        ? stored?.summary?.[locale]
+        : docValue(docOf(form, at(`summary-${locale}`))),
+    ),
+    employerDisclosure: same("employerDisclosure")
+      ? stored?.employerDisclosure
+      : disclosure === ""
+        ? undefined
+        : (disclosure as EmployerDisclosure),
+    employerName: same("employerName")
+      ? stored?.employerName
+      : textValue(textOf(form, at("employerName"))),
+    // Inactive while Named: never sent, so it cannot block Save.
+    employerDescriptor: isNamed(form, id)
+      ? undefined
+      : textMap("employerDescriptor"),
+  }) as ExperienceEntry;
+}
+
+function skillsOf(form: ProfileForm): SkillGroup[] {
+  return idsOf(form, "skills").map(
+    (group) =>
+      defined({
+        name: localizedMap(false, (locale) =>
+          textValue(textOf(form, entryKey("skills", group, `name-${locale}`))),
+        ),
+        skills: idsOf(form, skillOrderKey(group)).map(
+          (skill) =>
+            defined(
+              Object.fromEntries(
+                LOCALES.map((locale) => [
+                  locale,
+                  textValue(textOf(form, skillKey(group, skill, locale))),
+                ]),
+              ),
+            ) as SkillGroup["skills"][number],
+        ),
+      }) as SkillGroup,
+  );
+}
+
+function educationOf(form: ProfileForm): EducationEntry[] {
+  return idsOf(form, "education").map((id) => {
+    const at = (unit: string) => entryKey("education", id, unit);
+    return defined({
+      institution: localizedMap(false, (locale) =>
+        textValue(textOf(form, at(`institution-${locale}`))),
+      ),
+      qualification: localizedMap(false, (locale) =>
+        textValue(textOf(form, at(`qualification-${locale}`))),
+      ),
+      period: periodOf(form, `education.${id}`),
+    }) as EducationEntry;
+  });
+}
+
+/** A list key: an empty list is sent only when one was stored. */
+const listValue = <T>(items: T[], stored: unknown) =>
+  items.length === 0 && stored === undefined ? undefined : items;
 
 /**
  * The Save request body: each unit the Owner changed is converted from its
  * input, each unit unchanged since `loaded` was confirmed is sent exactly as
- * stored. Governance is always `{}`. Not validated here (`validateProfile`).
+ * stored. Governance is rebuilt from the entries: one `{ ndaSensitive }` per
+ * Experience entry, keyed by its id (none: `{}`). Not validated here
+ * (`validateProfile`).
  */
 export function toProfilePayload(
   form: ProfileForm,
-  loaded: { readonly content: ProfileSave; readonly form: ProfileForm },
+  loaded: Loaded,
 ): ProfileSave {
   const { body } = loaded.content;
   const next: Record<string, unknown> = {};
@@ -131,7 +564,7 @@ export function toProfilePayload(
       map[locale] =
         form[id] === loaded.form[id]
           ? body[field]?.[locale]
-          : localizedValue(field, form[id]);
+          : localizedValue(field, textOf(form, id));
     }
     const value = defined(map);
     // A map that was stored stays a map; a new one exists only with values.
@@ -144,35 +577,149 @@ export function toProfilePayload(
     next[field] =
       form[field] === loaded.form[field]
         ? body[field]
-        : isBlank(form[field])
+        : isBlank(textOf(form, field))
           ? undefined
-          : form[field].trim();
+          : textOf(form, field).trim();
   }
-  return { body: defined(next) as ProfileSave["body"], governance: {} };
+  const ids = idsOf(form, "experience");
+  next.experience = listValue(
+    ids.map((id) => experienceEntryOf(form, loaded, id)),
+    body.experience,
+  );
+  next.skills = contentEqual(
+    collectionContent(form, "skills"),
+    collectionContent(loaded.form, "skills"),
+  )
+    ? body.skills
+    : listValue(skillsOf(form), body.skills);
+  next.education = contentEqual(
+    collectionContent(form, "education"),
+    collectionContent(loaded.form, "education"),
+  )
+    ? body.education
+    : listValue(educationOf(form), body.education);
+  const flags = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      {
+        ndaSensitive: flagOf(form, entryKey("experience", id, "ndaSensitive")),
+      },
+    ]),
+  );
+  return {
+    body: defined(next) as ProfileSave["body"],
+    governance: ids.length === 0 ? {} : { experience: flags },
+  };
 }
 
-/** The field a body path (from the request body's root) belongs to. */
+// ----------------------------------------------------------- field mapping
+
+const asLocale = (segment: unknown): Locale =>
+  (LOCALES as readonly unknown[]).includes(segment)
+    ? (segment as Locale)
+    : "en";
+
+const isIndex = (segment: unknown): segment is number =>
+  typeof segment === "number" && Number.isSafeInteger(segment) && segment >= 0;
+
+/** The period input a path below `period` names. */
+const periodUnit = (rest: readonly unknown[]) =>
+  rest[0] === "end" ? "periodEnd" : "periodStart";
+
+/**
+ * The field a body path (from the request body's root) belongs to. A path
+ * into a collection names its entry by position (`experience.2.summary-uk`):
+ * `resolveProfileField` turns that into the entry's key in a form. The
+ * governance path of an Experience flag names the entry by its id.
+ */
 export function profileFieldOfPath(path: IssuePath): ProfileFieldId | null {
-  const [group, name, locale] = path;
+  const [group, name, ...rest] = path;
+  if (group === "governance") {
+    if (name === "experience" && typeof rest[0] === "string") {
+      return entryKey("experience", rest[0], "ndaSensitive");
+    }
+    return null;
+  }
   if (group !== "body") return null;
   if ((PROFILE_LOCALIZED_FIELDS as readonly unknown[]).includes(name)) {
-    const target = (LOCALES as readonly unknown[]).includes(locale)
-      ? (locale as Locale)
-      : "en";
-    return key(name as ProfileLocalizedField, target);
+    return key(name as ProfileLocalizedField, asLocale(rest[0]));
   }
   if ((CONTACT_FIELDS as readonly unknown[]).includes(name)) {
     return name as ContactField;
   }
-  return null;
+  if (!(COLLECTIONS as readonly unknown[]).includes(name)) return null;
+  const collection = name as Collection;
+  const [index, unit, ...below] = rest;
+  if (!isIndex(index)) return collection;
+  const at = (each: string) => entryKey(collection, String(index), each);
+  if (collection === "experience") {
+    if (
+      unit === "roleTitle" ||
+      unit === "summary" ||
+      unit === "employerDescriptor"
+    ) {
+      return at(`${unit}-${asLocale(below[0])}`);
+    }
+    if (unit === "employerDisclosure" || unit === "employerName")
+      return at(unit);
+    if (unit === "period") return at(periodUnit(below));
+    return at("roleTitle-en");
+  }
+  if (collection === "skills") {
+    if (unit === "skills") {
+      const [skill, locale] = below;
+      if (!isIndex(skill)) return at("skills");
+      return `skills.${index}.skill.${skill}-${asLocale(locale)}`;
+    }
+    return at(`name-${asLocale(below[0])}`);
+  }
+  if (unit === "qualification")
+    return at(`qualification-${asLocale(below[0])}`);
+  if (unit === "period") return at(periodUnit(below));
+  return at(`institution-${asLocale(below[0])}`);
 }
 
-/** Draft copy: an input's name in the error summary. */
-export const PROFILE_FIELD_NAMES: Readonly<Record<ProfileFieldId, string>> = {
+/**
+ * A field id with positions (`profileFieldOfPath`) as the key of the entry
+ * at that position in `form`, or `null` when the form has no such input
+ * (the issue is then shown for the whole form).
+ */
+export function resolveProfileField(
+  field: ProfileFieldId,
+  form: ProfileForm,
+): ProfileFieldId | null {
+  const position = /^(experience|skills|education)\.(\d+)\.(.+)$/u.exec(field);
+  let resolved = field;
+  if (position !== null) {
+    const collection = position[1] as Collection;
+    const id = idsOf(form, collection)[Number(position[2])];
+    if (id === undefined) return null;
+    resolved = `${collection}.${id}.${position[3]}`;
+    const skill = /^skills\.([^.]+)\.skill\.(\d+)(-(?:en|uk))$/u.exec(resolved);
+    if (skill !== null) {
+      const skillId = idsOf(form, skillOrderKey(skill[1]!))[Number(skill[2])];
+      if (skillId === undefined) return null;
+      resolved = `skills.${skill[1]}.skill.${skillId}${skill[3]}`;
+    }
+  }
+  return resolved in form ? resolved : null;
+}
+
+// ------------------------------------------------------------------ names
+
+const LOCALE_NAMES: Readonly<Record<Locale, string>> = {
+  en: "English",
+  uk: "Ukrainian",
+};
+
+/** Draft copy: the identity inputs' names in the error summary. */
+const IDENTITY_NAMES: Readonly<Record<string, string>> = {
   "name-en": "Name, English",
   "name-uk": "Name, Ukrainian",
   "professionalTitle-en": "Professional title, English",
   "professionalTitle-uk": "Professional title, Ukrainian",
+  "primaryExpertise-en": "Primary expertise, English",
+  "primaryExpertise-uk": "Primary expertise, Ukrainian",
   "introduction-en": "Introduction, English",
   "introduction-uk": "Introduction, Ukrainian",
   email: "Email",
@@ -180,13 +727,164 @@ export const PROFILE_FIELD_NAMES: Readonly<Record<ProfileFieldId, string>> = {
   linkedinUrl: "LinkedIn",
 };
 
-/** The fields in the editor's order. */
-export const PROFILE_FIELD_ORDER = Object.keys(
-  PROFILE_FIELD_NAMES,
-) as ProfileFieldId[];
+/** Kept for the identity fields' order and names (story 13.1). */
+export const PROFILE_FIELD_NAMES: Readonly<Record<string, string>> =
+  IDENTITY_NAMES;
+
+/** Draft copy: the units' names, without the Locale. */
+const UNIT_NAMES: Readonly<Record<string, string>> = {
+  roleTitle: "Role title",
+  summary: "Summary",
+  employerDisclosure: "Employer disclosure",
+  employerName: "Employer name",
+  employerDescriptor: "Neutral descriptor",
+  ndaSensitive: "NDA-sensitive content",
+  periodStart: "Start date",
+  periodEnd: "End date",
+  name: "Group name",
+  skills: "Skills",
+  institution: "Institution",
+  qualification: "Qualification",
+};
+
+/** Draft copy: the sections' and entries' names. */
+const SECTION_NAMES: Readonly<Record<Collection, string>> = {
+  experience: "Experience",
+  skills: "Skills group",
+  education: "Education",
+};
+
+/** Draft copy: an entry's name, by its English title when it has one. */
+export function profileEntryName(
+  form: ProfileForm,
+  collection: Collection,
+  id: string,
+  options: { readonly withoutAnonymizedNames?: boolean } = {},
+): string {
+  const position = idsOf(form, collection).indexOf(id) + 1;
+  const title = textOf(
+    form,
+    entryKey(
+      collection,
+      id,
+      collection === "experience"
+        ? "roleTitle-en"
+        : collection === "skills"
+          ? "name-en"
+          : "institution-en",
+    ),
+  ).trim();
+  const label = `${SECTION_NAMES[collection]} ${position}`;
+  if (title === "") return label;
+  if (options.withoutAnonymizedNames === true) {
+    const key = anonymizedNameKey(title);
+    if (anonymizedNamesOf(form).some((name) => key.includes(name))) {
+      return label;
+    }
+  }
+  return `${label} (${title})`;
+}
+
+/**
+ * The form's Anonymized employer names, as D5 compares them
+ * (`anonymizedNameKey`): an entry title holding one is never shown in the
+ * error summary.
+ */
+function anonymizedNamesOf(form: ProfileForm): string[] {
+  return idsOf(form, "experience")
+    .filter(
+      (id) =>
+        textOf(form, entryKey("experience", id, "employerDisclosure")) ===
+        "anonymized",
+    )
+    .map((id) =>
+      anonymizedNameKey(
+        textOf(form, entryKey("experience", id, "employerName")),
+      ).trim(),
+    )
+    .filter((name) => name !== "");
+}
+
+/**
+ * Draft copy: an input's name in the error summary, its entry named by
+ * position and English title, or by position alone when that title holds an
+ * Anonymized employer name (D5: the summary never shows one).
+ */
+export function profileFieldName(
+  field: ProfileFieldId,
+  form: ProfileForm,
+): string {
+  const identity = IDENTITY_NAMES[field];
+  if (identity !== undefined) return identity;
+  if (field === "experience") return "Experience";
+  if (field === "skills") return "Skills";
+  if (field === "education") return "Education";
+  const match = /^(experience|skills|education)\.([^.]+)\.(.+)$/u.exec(field);
+  if (match === null) return field;
+  const collection = match[1] as Collection;
+  const entry = profileEntryName(form, collection, match[2]!, {
+    withoutAnonymizedNames: true,
+  });
+  const unit = match[3]!;
+  const skill = /^skill\.([^.]+)-(en|uk)$/u.exec(unit);
+  if (skill !== null) {
+    const position =
+      idsOf(form, skillOrderKey(match[2]!)).indexOf(skill[1]!) + 1;
+    return `${entry}: Skill ${position}, ${LOCALE_NAMES[skill[2] as Locale]}`;
+  }
+  const localized = /^([A-Za-z]+)-(en|uk)$/u.exec(unit);
+  if (localized !== null) {
+    return `${entry}: ${UNIT_NAMES[localized[1]!] ?? localized[1]}, ${LOCALE_NAMES[localized[2] as Locale]}`;
+  }
+  return `${entry}: ${UNIT_NAMES[unit] ?? unit}`;
+}
+
+/** Every field of `form` in the editor's order. */
+export function profileFieldOrder(form: ProfileForm): ProfileFieldId[] {
+  const order = [...IDENTITY_KEYS];
+  for (const collection of COLLECTIONS) {
+    order.push(collection);
+    for (const id of idsOf(form, collection)) {
+      const at = (unit: string) => entryKey(collection, id, unit);
+      const localized = (unit: string) =>
+        LOCALES.map((locale) => at(`${unit}-${locale}`));
+      if (collection === "experience") {
+        // As ExperienceFields renders them.
+        order.push(
+          ...localized("roleTitle"),
+          ...PERIOD_UNITS.map(at),
+          at("employerDisclosure"),
+          at("employerName"),
+          ...localized("employerDescriptor"),
+          ...localized("summary"),
+          at("ndaSensitive"),
+        );
+      } else if (collection === "education") {
+        order.push(
+          ...localized("institution"),
+          ...localized("qualification"),
+          ...PERIOD_UNITS.map(at),
+        );
+      } else {
+        order.push(...localized("name"));
+        for (const skill of idsOf(form, skillOrderKey(id))) {
+          order.push(...LOCALES.map((locale) => skillKey(id, skill, locale)));
+        }
+        order.push(skillOrderKey(id));
+      }
+    }
+  }
+  return order;
+}
+
+// -------------------------------------------------------------- validation
 
 export type ProfileFieldIssue = FieldIssueOf<ProfileFieldId>;
 export type ProfileFieldErrors = FieldErrorsOf<ProfileFieldId>;
+
+/** Draft copy: the D5 refusal, on the field; it never names the employer. */
+export const ANONYMIZED_NAME_FIELD_MESSAGE =
+  "Contains the employer name of an Anonymized entry. Remove it to publish.";
 
 /** Draft copy: why a value cannot be saved, by field and message. */
 function profileMessage(
@@ -212,16 +910,34 @@ function profileMessage(
         : `Use at most ${issue.maximum} paragraphs.`;
     }
   }
+  if (field !== null && /\.period(Start|End)$/u.test(field)) {
+    return "Choose a month and year from the list.";
+  }
+  if (issue.code === "too_big" && typeof issue.maximum === "number") {
+    if (field === "experience")
+      return `Add at most ${issue.maximum} Experience entries.`;
+    if (field === "skills")
+      return `Add at most ${issue.maximum} Skills groups.`;
+    if (field === "education")
+      return `Add at most ${issue.maximum} Education entries.`;
+    if (field?.endsWith(".skills") === true) {
+      return `List at most ${issue.maximum} skills in a group.`;
+    }
+  }
   if (/visible text/.test(issue.message)) return "Enter visible text.";
+  if (/leading or trailing whitespace/.test(issue.message)) {
+    return "Remove the spaces at the start or end.";
+  }
   return messageFromText(issue.message) ?? GENERIC_FIELD_MESSAGE;
 }
 
 /**
  * The issues that block a Save, browser-side: the contracts save schema on
- * the request body. Missing required fields never block a Save.
+ * the request body, each on its entry's input. Missing required fields never
+ * block a Save.
  */
 export function validateProfile(
-  _form: ProfileForm,
+  form: ProfileForm,
   payload: ProfileSave,
 ): ProfileFieldIssue[] {
   const parsed = profileSaveSchema.safeParse(payload);
@@ -230,10 +946,11 @@ export function validateProfile(
     const path = issue.path.filter(
       (segment): segment is string | number => typeof segment !== "symbol",
     );
-    const field = profileFieldOfPath(path);
+    const mapped = profileFieldOfPath(path);
+    const field = mapped === null ? null : resolveProfileField(mapped, form);
     return {
       field,
-      message: profileMessage(field, {
+      message: profileMessage(field ?? mapped, {
         code: issue.code,
         message: issue.message,
         maximum: "maximum" in issue ? issue.maximum : undefined,
@@ -242,7 +959,7 @@ export function validateProfile(
   });
 }
 
-/** A 422's field errors as issues. */
+/** A 422's field errors as issues (their positions resolved when grouped). */
 export function profileServerIssues(
   errors: readonly FieldError[],
 ): ProfileFieldIssue[] {
@@ -251,7 +968,13 @@ export function profileServerIssues(
   }
   return errors.map((error) => {
     const field = profileFieldOfPath(error.path);
-    return { field, message: profileMessage(field, error) };
+    return {
+      field,
+      message:
+        error.message === ANONYMIZED_NAME_MESSAGE
+          ? ANONYMIZED_NAME_FIELD_MESSAGE
+          : profileMessage(field, error),
+    };
   });
 }
 
@@ -260,11 +983,45 @@ export function profilePublishMessage(text: string): string {
   if (/Required in English for Publish/.test(text)) {
     return "Required in English to publish.";
   }
+  if (text === ANONYMIZED_NAME_MESSAGE) return ANONYMIZED_NAME_FIELD_MESSAGE;
+  if (/A period is required for Publish/.test(text)) {
+    return "Choose the start month and year to publish.";
+  }
+  if (/must not end before it starts/.test(text)) {
+    return "The end date is before the start date.";
+  }
+  if (/Employer Disclosure is required/.test(text)) {
+    return "Choose Named or Anonymized to publish.";
+  }
+  if (/Named entry needs the employer name/.test(text)) {
+    return "Enter the employer's name to publish, or choose Anonymized.";
+  }
+  if (/at least one skill/.test(text))
+    return "Add at least one skill to publish.";
   return messageFromText(text) ?? GENERIC_FIELD_MESSAGE;
 }
 
-export const groupProfileIssues = (issues: readonly ProfileFieldIssue[]) =>
-  groupIssuesIn(PROFILE_FIELD_ORDER, issues);
+/**
+ * Groups issues by field in the editor's order. With `form`, a field named
+ * by position becomes its entry's input there (none: shown for the form).
+ */
+export function groupProfileIssues(
+  issues: readonly ProfileFieldIssue[],
+  form?: ProfileForm,
+) {
+  if (form === undefined) {
+    const order = [
+      ...IDENTITY_KEYS,
+      ...issues.flatMap(({ field }) => (field === null ? [] : [field])),
+    ];
+    return groupIssuesIn([...new Set(order)], issues);
+  }
+  const resolved = issues.map(({ field, message }) => ({
+    field: field === null ? null : resolveProfileField(field, form),
+    message,
+  }));
+  return groupIssuesIn(profileFieldOrder(form), resolved);
+}
 
 export const profileErrorCount = (errors: ProfileFieldErrors) =>
   errorCountOf(errors);
@@ -275,45 +1032,174 @@ export function profileLocaleOf(field: ProfileFieldId): Locale | null {
   return match === null ? null : (match[1] as Locale);
 }
 
+// ------------------------------------------------------- after a Save
+
+/** One collection's keys and id list (every key under it). */
+function collectionKeys(form: ProfileForm, collection: Collection): string[] {
+  return Object.keys(form).filter(
+    (each) => each === collection || each.startsWith(`${collection}.`),
+  );
+}
+
 /**
  * The form after a confirmed Save of `sent`: an input still holding what was
  * sent shows the stored value; an input changed while the Save was in
- * flight keeps the newer edit, which stays unsaved.
+ * flight keeps the newer edit, which stays unsaved. A collection is taken
+ * whole: the stored one when nothing in it changed in flight, else the
+ * current one.
  */
 export function mergeProfileAfterSave(
   current: ProfileForm,
   sent: ProfileForm,
   stored: ProfileForm,
 ): ProfileForm {
-  const merged = { ...current } as Record<ProfileFieldId, string>;
-  for (const id of Object.keys(current) as ProfileFieldId[]) {
-    if (current[id] === sent[id]) merged[id] = stored[id];
+  const merged = { ...current } as Record<string, ProfileFormValue>;
+  for (const id of IDENTITY_KEYS) {
+    if (current[id] === sent[id]) merged[id] = stored[id]!;
+  }
+  for (const collection of COLLECTIONS) {
+    if (
+      !contentEqual(
+        collectionContent(current, collection),
+        collectionContent(sent, collection),
+      )
+    ) {
+      continue;
+    }
+    for (const each of collectionKeys(current, collection)) delete merged[each];
+    for (const each of collectionKeys(stored, collection)) {
+      merged[each] = stored[each]!;
+    }
+    // A Named entry's descriptor was not sent: keep what the Owner typed.
+    if (collection === "experience") {
+      for (const each of Object.keys(current)) {
+        if (each in merged && namedDescriptorKey(merged, each)) {
+          merged[each] = current[each]!;
+        }
+      }
+    }
   }
   return merged;
 }
 
+// ---------------------------------------------------------- copy my changes
+
 /** Draft copy: an empty value in [Copy my changes]. */
 const COPY_EMPTY = "(empty)";
 
+const LOCALE_TOKENS: Readonly<Record<Locale, string>> = { en: "EN", uk: "УКР" };
+
+const MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  timeZone: "UTC",
+});
+const monthText = (value: YearMonth | null) =>
+  value === null
+    ? "No date"
+    : `${MONTH.format(new Date(Date.UTC(2000, value.month - 1, 1)))} ${value.year}`;
+
+/** One entry: on the label's line, or below it when it has several lines. */
+const line = (label: string, value: string) =>
+  value.includes("\n") ? `${label}:\n${value}` : `${label}: ${value}`;
+
+/** A collection as plain text, every entry and input labelled. */
+function collectionText(form: ProfileForm, collection: Collection): string {
+  const ids = idsOf(form, collection);
+  if (ids.length === 0) return line(SECTION_NAMES[collection], COPY_EMPTY);
+  return ids
+    .map((id) => {
+      const at = (unit: string) => entryKey(collection, id, unit);
+      const lines = [profileEntryName(form, collection, id)];
+      const text = (label: string, value: string) =>
+        lines.push(line(label, isBlank(value) ? COPY_EMPTY : value));
+      const localizedText = (unit: string, label: string) => {
+        for (const locale of LOCALES) {
+          text(
+            `${label} ${LOCALE_TOKENS[locale]}`,
+            textOf(form, at(`${unit}-${locale}`)),
+          );
+        }
+      };
+      const period = () => {
+        const ongoing = flagOf(form, at("periodOngoing"));
+        const start = monthOf(form, at("periodStart"));
+        const end = monthOf(form, at("periodEnd"));
+        text(
+          "Period",
+          start === null && end === null && !ongoing
+            ? ""
+            : `${monthText(start)} – ${ongoing ? "Ongoing" : monthText(end)}`,
+        );
+      };
+      if (collection === "experience") {
+        localizedText("roleTitle", "Role title");
+        period();
+        text("Employer disclosure", textOf(form, at("employerDisclosure")));
+        text("Employer name", textOf(form, at("employerName")));
+        localizedText("employerDescriptor", "Neutral descriptor");
+        for (const locale of LOCALES) {
+          const doc = docOf(form, at(`summary-${locale}`));
+          text(
+            `Summary ${LOCALE_TOKENS[locale]}`,
+            richTextIsBlank(doc) ? "" : richTextPlain(doc),
+          );
+        }
+        text(
+          "NDA-sensitive content",
+          flagOf(form, at("ndaSensitive")) ? "Yes" : "No",
+        );
+      } else if (collection === "skills") {
+        localizedText("name", "Group name");
+        idsOf(form, skillOrderKey(id)).forEach((skill, index) => {
+          text(
+            `Skill ${index + 1}`,
+            LOCALES.map((locale) => textOf(form, skillKey(id, skill, locale)))
+              .map((each) => (isBlank(each) ? COPY_EMPTY : each))
+              .join(" / "),
+          );
+        });
+      } else {
+        localizedText("institution", "Institution");
+        localizedText("qualification", "Qualification");
+        period();
+      }
+      return lines.join("\n");
+    })
+    .join("\n\n");
+}
+
 /**
- * [Copy my changes] (UX-H9): every input of `form` that differs from `base`,
- * as plain text labelled by its name, in form order, separated by blank
- * lines. Empty when nothing differs.
+ * [Copy my changes] (UX-H9): every identity input of `form` that differs
+ * from `base`, and every changed section in full, as plain text labelled by
+ * its name, in form order, separated by blank lines. Empty when nothing
+ * differs.
  */
 export function profileChangedText(
   form: ProfileForm,
   base: ProfileForm,
 ): string {
-  return PROFILE_FIELD_ORDER.filter((id) => form[id] !== base[id])
-    .map((id) => {
-      const value = isBlank(form[id]) ? COPY_EMPTY : form[id];
-      const label = PROFILE_FIELD_NAMES[id];
-      return value.includes("\n")
-        ? `${label}:\n${value}`
-        : `${label}: ${value}`;
-    })
-    .join("\n\n");
+  const entries = IDENTITY_KEYS.filter((id) => form[id] !== base[id]).map(
+    (id) => {
+      const value = isBlank(textOf(form, id)) ? COPY_EMPTY : textOf(form, id);
+      return line(IDENTITY_NAMES[id]!, value);
+    },
+  );
+  for (const collection of COLLECTIONS) {
+    if (
+      !contentEqual(
+        collectionContent(form, collection),
+        collectionContent(base, collection),
+      )
+    ) {
+      entries.push(collectionText(form, collection));
+    }
+  }
+  return entries.join("\n\n");
 }
+
+/** Draft copy: the 409 of a Profile with an NDA-sensitive entry. */
+export const PROFILE_NDA_BLOCKED =
+  "Not published. A profile with NDA-sensitive Experience cannot be published in this version of the CMS.";
 
 /** The Profile's form, for the shared editor flows. */
 export const PROFILE_FORM_KIND: FormKind<
@@ -329,4 +1215,92 @@ export const PROFILE_FORM_KIND: FormKind<
   fieldOfPath: profileFieldOfPath,
   publishSchema: profilePublishSchema,
   publishMessage: profilePublishMessage,
+  ndaBlockedMessage: PROFILE_NDA_BLOCKED,
 };
+
+/** The limits the editor's [Add] buttons respect. */
+export const SECTION_LIMITS = {
+  experience: PROFILE_LIMITS.experienceMaxEntries,
+  skills: PROFILE_LIMITS.skillGroupsMaxItems,
+  education: PROFILE_LIMITS.educationMaxEntries,
+  skillsPerGroup: PROFILE_LIMITS.skillsPerGroupMaxItems,
+} as const;
+
+// -------------------------------------------------------- structural edits
+
+/** The form with one more, empty entry at the end of `collection`. */
+export function addEntry(
+  form: ProfileForm,
+  collection: Collection,
+  id: string = collection === "experience" ? newEntryId() : localId(),
+): ProfileForm {
+  const values =
+    collection === "experience"
+      ? emptyExperience(id)
+      : collection === "skills"
+        ? emptyGroup(id)
+        : emptyEducation(id);
+  return {
+    ...form,
+    ...values,
+    [collection]: [...idsOf(form, collection), id],
+  };
+}
+
+/**
+ * The form without the entry `id` of `collection`, every input of it gone:
+ * an Experience entry's NDA flag goes with it.
+ */
+export function removeEntry(
+  form: ProfileForm,
+  collection: Collection,
+  id: string,
+): ProfileForm {
+  const next = { ...form } as Record<string, ProfileFormValue>;
+  for (const each of entryKeys(form, collection, id)) delete next[each];
+  next[collection] = idsOf(form, collection).filter((each) => each !== id);
+  return next;
+}
+
+/** The form with the id at `from` of the list `listKey` moved to `to`. */
+export function moveEntry(
+  form: ProfileForm,
+  listKey: string,
+  from: number,
+  to: number,
+): ProfileForm {
+  const ids = [...idsOf(form, listKey)];
+  if (from === to || to < 0 || to >= ids.length || ids[from] === undefined) {
+    return form;
+  }
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved!);
+  return { ...form, [listKey]: ids };
+}
+
+/** The form with one more, empty skill at the end of `group`. */
+export function addSkill(
+  form: ProfileForm,
+  group: string,
+  skill: string = localId(),
+): ProfileForm {
+  return {
+    ...form,
+    ...emptySkill(group, skill),
+    [skillOrderKey(group)]: [...idsOf(form, skillOrderKey(group)), skill],
+  };
+}
+
+/** The form without the skill `skill` of `group`. */
+export function removeSkill(
+  form: ProfileForm,
+  group: string,
+  skill: string,
+): ProfileForm {
+  const next = { ...form } as Record<string, ProfileFormValue>;
+  for (const locale of LOCALES) delete next[skillKey(group, skill, locale)];
+  next[skillOrderKey(group)] = idsOf(form, skillOrderKey(group)).filter(
+    (each) => each !== skill,
+  );
+  return next;
+}

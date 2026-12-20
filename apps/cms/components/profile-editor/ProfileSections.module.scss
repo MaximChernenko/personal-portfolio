@@ -1,0 +1,217 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The Profile editor's sections (story 13.3): Experience, Skills and
+// Education. Each section is a heading, a hint, its entries and an [Add]
+// button; each entry is a `sm`-chamfered card on the surface with a
+// `line` edge, its title row carrying the reorder menu and [Remove]. Fields
+// inside reuse the editor's Field styles (ProjectEditor.module.scss).
+// Tokens only; no motion (M0).
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sectionHeading {
+  margin: 0;
+  @include cms.field-label;
+  @include cms.role(heading-item);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  @include cms.chamfer-frame(
+    var(--chamfer-sm),
+    var(--color-line),
+    var(--color-surface)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-4);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding: var(--space-5) var(--space-6);
+  }
+}
+
+// The menu renders in place (no portal): the open entry rises above the rest.
+.entry:has(.menu) {
+  z-index: 30;
+}
+
+.entryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.entryTitle {
+  margin: 0;
+  @include cms.field-label;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: var(--border-width-focus) solid var(--color-focus);
+    outline-offset: var(--border-width-focus-offset-compact);
+  }
+}
+
+.entryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.action {
+  @include cms.button-secondary;
+}
+
+.menu {
+  @include cms.popover-surface;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+}
+
+.menuItem {
+  @include cms.option-row;
+}
+
+.add {
+  @include cms.button-secondary;
+  align-self: flex-start;
+}
+
+.empty {
+  @include cms.field-hint;
+}
+
+.limit {
+  @include cms.field-hint;
+}
+
+// Named / Anonymized: two radios drawn with the Checkbox tokens (DESIGN.md
+// Employer Disclosure field: box, edge, focus; nothing round), checked as an
+// `ink` square inside the box rather than a check, each row a 44px target
+// with its focus ring.
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+}
+
+.radioRow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-target);
+  padding-inline-end: var(--space-2);
+  cursor: pointer;
+  isolation: isolate;
+}
+
+.radioInput {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.radioBox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: var(--border-width-rule) solid var(--color-line-strong);
+  background: var(--color-surface-sunken);
+}
+
+.radioBox::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+@include cms.hover {
+  .radioRow:hover .radioBox {
+    border-color: var(--color-ink-muted);
+  }
+}
+
+.radioInput:checked + .radioBox {
+  border-color: var(--color-ink);
+
+  &::after {
+    background: var(--color-ink);
+  }
+}
+
+.radioRow:has(.radioInput:focus-visible) {
+  outline: var(--border-width-focus) solid var(--color-focus);
+  outline-offset: var(--border-width-focus-offset-compact);
+}
+
+.radioLabel {
+  @include cms.field-label;
+}
+
+.consequence {
+  @include cms.field-hint;
+}
+
+// One skill: its English and Ukrainian names side by side, then its reorder
+// menu and [Remove], once the list itself is 560px wide (a container query:
+// the nav column counts); narrower, the names and actions stack.
+$skill-row: 560px;
+
+.skills {
+  container: profile-skills / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+
+  @container profile-skills (min-width: #{$skill-row}) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+}
+
+.skillActions {
+  display: flex;
+  gap: var(--space-2);
+}

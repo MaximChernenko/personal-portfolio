@@ -9,20 +9,73 @@ import {
   PROFILE_LIMITS,
   type ContactProfile,
 } from "./profile.js";
+import { projectPeriodIsOrdered, projectPeriodSchema } from "./project.js";
+import { richTextHasText, richTextSchema } from "./rich-text.js";
 import { hasVisibleText, safeTextSchema } from "./text.js";
 
 /*
- * Profile render-model v1 (story 13.1; AD-6, AD-19, AD-24), part of export
- * v2. Every key is on an explicit public allowlist, written field by field,
+ * Profile render-model v2 (story 13.1; story 13.3 adds primary expertise,
+ * Experience, Skills and Education; AD-6, AD-19, AD-24), part of export
+ * v3. Every key is on an explicit public allowlist, written field by field,
  * and every object is strict, so an Owner-only value has no key to travel
  * in. English Fallback is whole-item and pre-resolved per Locale by the
  * single builder; components read `lang` and `fallback` and never compute
  * them. The contacts carry their destination and visible text, built once
- * by the builder from the validated body; the schema re-checks both.
+ * by the builder from the validated body; the schema re-checks both. An
+ * Experience entry carries one resolved `employer` text (the name when
+ * Named, the descriptor when Anonymized): its id, its Employer Disclosure,
+ * an Anonymized employer's name and its NDA flag have no key here.
  */
 
 const publishedText = (max: number) =>
   safeTextSchema(1, max).refine(hasVisibleText, "Published text is visible.");
+
+const publishedRichText = richTextSchema.refine(
+  richTextHasText,
+  "A published rich-text field has visible text.",
+);
+
+/** A period whose end, if any, is not before its start. */
+const orderedPeriod = projectPeriodSchema.refine(
+  projectPeriodIsOrdered,
+  "The period must not end before it starts.",
+);
+
+/** One Experience entry, as the public site shows it. */
+export const profileExperienceSchema = z.strictObject({
+  roleTitle: publishedText(PROFILE_LIMITS.roleTitleMaxLength),
+  /** The employer name when Named, the neutral descriptor when Anonymized. */
+  employer: publishedText(
+    Math.max(
+      PROFILE_LIMITS.employerNameMaxLength,
+      PROFILE_LIMITS.employerDescriptorMaxLength,
+    ),
+  ),
+  period: orderedPeriod,
+  summary: publishedRichText,
+});
+
+export type ProfileExperience = z.infer<typeof profileExperienceSchema>;
+
+/** One Skills group: its name and its skills, in the Owner's order. */
+export const profileSkillGroupSchema = z.strictObject({
+  name: publishedText(PROFILE_LIMITS.skillGroupNameMaxLength),
+  skills: z
+    .array(publishedText(PROFILE_LIMITS.skillNameMaxLength))
+    .min(1)
+    .max(PROFILE_LIMITS.skillsPerGroupMaxItems),
+});
+
+export type ProfileSkillGroup = z.infer<typeof profileSkillGroupSchema>;
+
+/** One Education entry. */
+export const profileEducationSchema = z.strictObject({
+  institution: publishedText(PROFILE_LIMITS.institutionMaxLength),
+  qualification: publishedText(PROFILE_LIMITS.qualificationMaxLength),
+  period: orderedPeriod.optional(),
+});
+
+export type ProfileEducation = z.infer<typeof profileEducationSchema>;
 
 /** One Locale's identity, already resolved to its content. */
 export const profileRenderLocaleSchema = z.strictObject({
@@ -37,6 +90,20 @@ export const profileRenderLocaleSchema = z.strictObject({
     .array(introductionParagraphSchema)
     .min(1)
     .max(PROFILE_LIMITS.introductionMaxParagraphs),
+  /** One line (D2); absent when the Owner has not written one. */
+  primaryExpertise: publishedText(
+    PROFILE_LIMITS.primaryExpertiseMaxLength,
+  ).optional(),
+  /** Reverse-chronological: ongoing first, then by end, then by start. */
+  experience: z
+    .array(profileExperienceSchema)
+    .max(PROFILE_LIMITS.experienceMaxEntries),
+  skills: z
+    .array(profileSkillGroupSchema)
+    .max(PROFILE_LIMITS.skillGroupsMaxItems),
+  education: z
+    .array(profileEducationSchema)
+    .max(PROFILE_LIMITS.educationMaxEntries),
 });
 
 export type ProfileRenderLocale = z.infer<typeof profileRenderLocaleSchema>;
@@ -94,9 +161,13 @@ const IDENTITY_KEYS = [
   "name",
   "professionalTitle",
   "introduction",
+  "primaryExpertise",
+  "experience",
+  "skills",
+  "education",
 ] as const satisfies ReadonlyArray<keyof ProfileRenderLocale>;
 
-/** Profile render-model v1: the live (or previewed) Profile. */
+/** Profile render-model v2: the live (or previewed) Profile. */
 export const profileRenderModelSchema = z
   .strictObject({
     kind: z.literal("profile"),

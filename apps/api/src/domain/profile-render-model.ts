@@ -1,6 +1,6 @@
-// The Profile render-model builder (story 13.1; AD-6, AD-19, AD-24): the
-// single transformation from the Profile's stored content to render-model
-// v1, shared by Profile Preview, the Project Preview's live identity and
+// The Profile render-model builder (story 13.1; story 13.3's sections; AD-6,
+// AD-19, AD-24): the single transformation from the Profile's stored content
+// to render-model v2, shared by Profile Preview, the Project Preview's live identity and
 // the public export, so they cannot drift. Pure and framework-free, like the
 // Project builder: it imports only `@portfolio/contracts` and this
 // directory.
@@ -22,9 +22,11 @@ import {
   profilePublishSchema,
   profileRenderModelSchema,
   profileSaveSchema,
+  type ExperienceEntry,
   type Locale,
   type ProfilePublish,
   type ProfileRenderModel,
+  type ProjectPeriod,
 } from "@portfolio/contracts";
 import { sanitizeIssue, type RenderModelIssue } from "./render-model-issues.js";
 
@@ -76,6 +78,30 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "email",
   "githubUrl",
   "linkedinUrl",
+  // Story 13.3: the new body fields, their nested keys and the model's.
+  "primaryExpertise",
+  "experience",
+  "id",
+  "roleTitle",
+  "period",
+  "start",
+  "end",
+  "year",
+  "month",
+  "summary",
+  "employerDisclosure",
+  "employerName",
+  "employerDescriptor",
+  "employer",
+  "skills",
+  "education",
+  "institution",
+  "qualification",
+  "ndaSensitive",
+  "type",
+  "content",
+  "marks",
+  "attrs",
   ...LOCALES,
   "kind",
   "contact",
@@ -134,6 +160,34 @@ function validateSource(
   return { ok: true, content: published.data };
 }
 
+/** A month as one comparable number. */
+const monthIndex = ({ year, month }: { year: number; month: number }) =>
+  year * 12 + (month - 1);
+
+/**
+ * Reverse-chronological order (Owner decision, 2026-12-20): ongoing entries
+ * first, then by `end`, then by `start`, both descending; a tie keeps the
+ * authored order (`Array.prototype.sort` is stable).
+ */
+function newestFirst(a: ProjectPeriod, b: ProjectPeriod): number {
+  if (a.end === undefined || b.end === undefined) {
+    if (a.end !== b.end) return a.end === undefined ? -1 : 1;
+  } else if (monthIndex(a.end) !== monthIndex(b.end)) {
+    return monthIndex(b.end) - monthIndex(a.end);
+  }
+  return monthIndex(b.start) - monthIndex(a.start);
+}
+
+/**
+ * The public employer text: the name when Named, the descriptor (in the
+ * page's source Locale) when Anonymized. Never both, never the other.
+ */
+function employerOf(entry: ExperienceEntry, from: Locale): string | undefined {
+  return entry.employerDisclosure === "named"
+    ? entry.employerName
+    : entry.employerDescriptor?.[from];
+}
+
 /**
  * Maps the validated content explicitly, field by field, with whole-item
  * English Fallback for every Locale outside `available`, and builds each
@@ -144,6 +198,10 @@ function buildModel(
   { body }: ProfilePublish,
   available: readonly Locale[],
 ): ProfileRenderModelResult {
+  // The publish tier guarantees every entry a period.
+  const experience = [...(body.experience ?? [])].sort((a, b) =>
+    newestFirst(a.period!, b.period!),
+  );
   const page = (locale: Locale) => {
     // Whole-item: one source Locale for every field of the page.
     const from: Locale = available.includes(locale) ? locale : "en";
@@ -153,6 +211,24 @@ function buildModel(
       name: body.name?.[from],
       professionalTitle: body.professionalTitle?.[from],
       introduction: body.introduction?.[from],
+      primaryExpertise: body.primaryExpertise?.[from],
+      // Field by field: the id, the disclosure, an Anonymized name and the
+      // descriptor of a Named entry have no key to travel in.
+      experience: experience.map((entry) => ({
+        roleTitle: entry.roleTitle?.[from],
+        employer: employerOf(entry, from),
+        period: entry.period,
+        summary: entry.summary?.[from],
+      })),
+      skills: (body.skills ?? []).map((group) => ({
+        name: group.name?.[from],
+        skills: group.skills.map((skill) => skill[from]),
+      })),
+      education: (body.education ?? []).map((entry) => ({
+        institution: entry.institution?.[from],
+        qualification: entry.qualification?.[from],
+        period: entry.period,
+      })),
     };
   };
   const contact: Record<string, unknown> = {};
