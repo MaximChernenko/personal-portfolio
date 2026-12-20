@@ -97,7 +97,18 @@ import {
   type ProfileForm,
   type ProfileFormValue,
   type ProfileLocalizedField,
+  PROFILE_FORM_KIND,
+  entryOfField,
+  type Collection,
 } from "@/lib/profile-form";
+import {
+  currentIssues,
+  editedSinceFor,
+  liveCheckFor,
+  validationAttempt,
+  type ValidationAttempt,
+  type ValidationTier,
+} from "@/lib/live-errors";
 import {
   hasVisibility,
   liveText,
@@ -129,6 +140,10 @@ type PublishOutcome = PublishOutcomeOf<
   ProfileForm,
   ProfileFieldId
 >;
+
+/** The browser-side re-check of the Profile form (lib/live-errors.ts). */
+const profileLiveCheck = liveCheckFor(PROFILE_FORM_KIND);
+const profileEditedSince = editedSinceFor(PROFILE_FORM_KIND);
 
 /** The editor's id prefix: its controls are `profile-‹field›`. */
 const ID_PREFIX = "profile";
@@ -287,9 +302,10 @@ export function ProfileEditor() {
   const [busy, setBusy] = useState<Busy | null>(null);
   const inFlight = useRef(false);
   const [unknown, setUnknown] = useState<Unknown | null>(null);
-  const [errors, setErrors] = useState<ProfileFieldErrors | null>(null);
-  const [errorsKey, setErrorsKey] = useState(0);
-  const [errorsFor, setErrorsFor] = useState<"save" | "publish">("save");
+  // The last failed validation attempt; its errors are re-checked as the
+  // Owner edits (lib/live-errors.ts).
+  const [attempt, setAttempt] =
+    useState<ValidationAttempt<ProfileFieldId> | null>(null);
   const [alert, setAlert] = useState<Alert | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -300,6 +316,11 @@ export function ProfileEditor() {
   const [savedTime, setSavedTime] = useState<string | null>(null);
   const previewAfterSave = useRef<string | null>(null);
   const [locales, setLocales] = useState(DEFAULT_LOCALES);
+  // The one expanded card of each section, by its entry id (none: all
+  // collapsed); cards load collapsed.
+  const [expanded, setExpanded] = useState<
+    Readonly<Partial<Record<Collection, string>>>
+  >({});
   const [, setFocusRequest] = useState(0);
   const [refusal, setRefusal] = useState<{
     readonly key: number;
@@ -415,21 +436,63 @@ export function ProfileEditor() {
     [],
   );
 
-  /** Shows a field (its locale, if localized) and focuses it after render. */
-  const reveal = useCallback((field: string) => {
-    const id = field as ProfileFieldId;
-    const locale = profileLocaleOf(id);
-    if (locale !== null) {
-      const name = id.slice(0, -3);
-      setLocales((current) =>
-        (current[name] ?? "en") === locale
-          ? current
-          : { ...current, [name]: locale },
-      );
-    }
-    pendingFocus.current = id;
-    setFocusRequest((count) => count + 1);
+  /** Expands one card of a section, collapsing the one open before. */
+  const expand = useCallback((collection: Collection, id: string) => {
+    setExpanded((current) =>
+      current[collection] === id ? current : { ...current, [collection]: id },
+    );
   }, []);
+
+  /** A card's toggle: expands it, or collapses it when it is open. */
+  const toggle = useCallback((collection: Collection, id: string) => {
+    setExpanded((current) => ({
+      ...current,
+      [collection]: current[collection] === id ? undefined : id,
+    }));
+  }, []);
+
+  /**
+   * Shows a field (its card, expanded; its locale, if localized) and focuses
+   * it after render.
+   */
+  const reveal = useCallback(
+    (field: string) => {
+      const id = field as ProfileFieldId;
+      const owner = entryOfField(id);
+      if (owner !== null) expand(owner.collection, owner.id);
+      const locale = profileLocaleOf(id);
+      if (locale !== null) {
+        const name = id.slice(0, -3);
+        setLocales((current) =>
+          (current[name] ?? "en") === locale
+            ? current
+            : { ...current, [name]: locale },
+        );
+      }
+      pendingFocus.current = id;
+      setFocusRequest((count) => count + 1);
+    },
+    [expand],
+  );
+
+  /**
+   * A failed attempt at `tier`: its issues grouped on the current form, and
+   * the browser's check of that form, which later re-checks them.
+   */
+  function failed(
+    tier: ValidationTier,
+    issues: readonly ProfileFieldIssue[],
+    base: Confirmed = confirmed,
+  ): ProfileFieldErrors {
+    const current = formRef.current;
+    const found = groupProfileIssues(issues, current);
+    const check = groupProfileIssues(
+      profileLiveCheck(tier, current, base),
+      current,
+    );
+    setAttempt(validationAttempt(nextKey(), tier, found, check, current));
+    return found;
+  }
 
   function focusNext(target: RefObject<HTMLElement | null>) {
     pendingFocus.current = target;
@@ -448,7 +511,7 @@ export function ProfileEditor() {
           mergeProfileAfterSave(current, outcome.sent, outcome.confirmed.form),
         );
         setUnknown(null);
-        setErrors(null);
+        setAttempt(null);
         setAlert(null);
         setConflict(null);
         setExpired(0);
@@ -458,11 +521,8 @@ export function ProfileEditor() {
         if (fromAlert) pendingFocus.current = saveRef;
         return;
       case "invalid": {
-        const grouped = groupProfileIssues(outcome.issues, formRef.current);
+        const grouped = failed("save", outcome.issues);
         setUnknown(outcome.unknown);
-        setErrors(grouped);
-        setErrorsFor("save");
-        setErrorsKey((key) => key + 1);
         if (alert?.kind !== "discard_unknown") setAlert(null);
         const [first] = grouped.byField.keys();
         if (profileErrorCount(grouped) === 1 && first !== undefined) {
@@ -484,13 +544,13 @@ export function ProfileEditor() {
         return;
       case "failed":
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         setAlert({ kind: "failure", key: nextKey() });
         if (fromAlert) pendingFocus.current = alertRef;
         return;
       case "too_large":
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         setAlert({ kind: "too_large", key: nextKey(), bytes: outcome.bytes });
         pendingFocus.current = alertRef;
         return;
@@ -520,7 +580,7 @@ export function ProfileEditor() {
       result = outcome;
       if (outcome.kind === "stale") {
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         await conflicted(outcome);
       } else {
         apply(outcome, fromAlert);
@@ -609,7 +669,7 @@ export function ProfileEditor() {
     }
     setConfirmed(next);
     setForm(next.form);
-    setErrors(null);
+    setAttempt(null);
     setUnknown(null);
     setSavedTime(null);
     if (why === "reload") {
@@ -745,11 +805,12 @@ export function ProfileEditor() {
     });
   }
 
-  function showPublishErrors(issues: readonly ProfileFieldIssue[]) {
+  function showPublishErrors(
+    issues: readonly ProfileFieldIssue[],
+    base: Confirmed = confirmed,
+  ) {
     setAlert(null);
-    setErrors(groupProfileIssues(issues, formRef.current));
-    setErrorsFor("publish");
-    setErrorsKey((key) => key + 1);
+    failed("publish", issues, base);
     focusNext(summaryRef);
   }
 
@@ -757,7 +818,7 @@ export function ProfileEditor() {
   function review(saved: Confirmed) {
     const issues = checkPublishable(saved.content);
     if (issues.length > 0) {
-      showPublishErrors(issues);
+      showPublishErrors(issues, saved);
       return;
     }
     setRefusal(null);
@@ -790,7 +851,7 @@ export function ProfileEditor() {
     setRefusal(null);
     setConfirmed(next);
     setForm(next.form);
-    setErrors(null);
+    setAttempt(null);
     setUnknown(null);
     setAlert(null);
     setConflict(null);
@@ -891,6 +952,21 @@ export function ProfileEditor() {
     storedName !== undefined && storedName.trim() !== ""
       ? storedName
       : PROFILE_COPY.heading;
+  // The attempt's errors as they stand now: re-checked on every change.
+  const errors =
+    attempt === null
+      ? null
+      : groupProfileIssues(
+          currentIssues(
+            attempt,
+            groupProfileIssues(
+              profileLiveCheck(attempt.tier, form, confirmed),
+              form,
+            ),
+            profileEditedSince(attempt, form),
+          ),
+          form,
+        );
   const fieldErrors = errors?.byField ?? new Map<ProfileFieldId, string>();
   const count = errors === null ? 0 : profileErrorCount(errors);
   const status =
@@ -1177,6 +1253,9 @@ export function ProfileEditor() {
     onRichText: update,
     onEdit: edit,
     onReveal: reveal,
+    expanded,
+    onToggle: toggle,
+    onExpand: expand,
   };
 
   const contact = (field: ContactField, label: string, type: string) => (
@@ -1310,10 +1389,11 @@ export function ProfileEditor() {
           />
         )}
         {errors !== null &&
-          (count > 1 ||
-            (errorsFor === "publish" && errors.byField.size === 1)) && (
+          attempt !== null &&
+          count > 0 &&
+          (attempt.summary || count > 1) && (
             <ErrorSummary
-              key={`errors-${errorsKey}`}
+              key={`errors-${attempt.key}`}
               ref={summaryRef}
               errors={errors}
               count={count}
@@ -1325,21 +1405,26 @@ export function ProfileEditor() {
               )}
               idPrefix={ID_PREFIX}
               title={
-                errorsFor === "publish" ? publishSummaryTitle(count) : undefined
+                attempt.tier === "publish"
+                  ? publishSummaryTitle(count)
+                  : undefined
               }
               onSelect={reveal}
             />
           )}
-        {errors !== null && count === 1 && errors.general.length === 1 && (
-          <div
-            ref={summaryRef}
-            tabIndex={-1}
-            role="alert"
-            className={styles.banner}
-          >
-            <p className={styles.alertText}>{errors.general[0]}</p>
-          </div>
-        )}
+        {errors !== null &&
+          attempt?.summary === false &&
+          count === 1 &&
+          errors.general.length === 1 && (
+            <div
+              ref={summaryRef}
+              tabIndex={-1}
+              role="alert"
+              className={styles.banner}
+            >
+              <p className={styles.alertText}>{errors.general[0]}</p>
+            </div>
+          )}
       </div>
 
       {wide && actions}

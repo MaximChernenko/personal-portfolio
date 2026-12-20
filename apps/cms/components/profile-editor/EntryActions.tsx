@@ -2,11 +2,16 @@
 
 // An entry's actions (story 13.3): its reorder menu (Move to start /
 // earlier / later / to end, the Technologies chips' pattern, the keyboard,
-// screen-reader and single-pointer path) and [Remove]. The menu button names
-// the entry and its position; focus stays on it after a move.
+// screen-reader and single-pointer path beside dragging by the handle) and
+// [Remove]. The menu button names the entry and its position; focus stays
+// on it after a move.
 import { Menu, MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
 import type { Locale, RichText } from "@portfolio/contracts";
-import type { ProfileForm, ProfileFormValue } from "@/lib/profile-form";
+import type {
+  Collection,
+  ProfileForm,
+  ProfileFormValue,
+} from "@/lib/profile-form";
 import styles from "./ProfileSections.module.scss";
 
 /** Draft copy. */
@@ -35,6 +40,12 @@ export interface SectionProps {
   onEdit(edit: (form: ProfileForm) => ProfileForm, focus: string | null): void;
   /** Shows a field's Locale and focuses its control. */
   onReveal(field: string): void;
+  /** Each section's expanded card, by entry id (none: all collapsed). */
+  readonly expanded: Readonly<Partial<Record<Collection, string>>>;
+  /** A card's toggle: expands it (collapsing the other) or collapses it. */
+  onToggle(collection: Collection, id: string): void;
+  /** Expands a card (an added entry), collapsing the one open before. */
+  onExpand(collection: Collection, id: string): void;
 }
 
 export interface EntryActionsProps {

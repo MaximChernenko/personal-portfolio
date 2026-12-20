@@ -10,8 +10,11 @@ import {
   addEntry,
   addSkill,
   entryKey,
+  entryOfField,
   mergeProfileAfterSave,
   moveEntry,
+  profileEntrySummary,
+  profileEntryTitle,
   profileFieldName,
   profilePublishMessage,
   removeEntry,
@@ -495,3 +498,59 @@ describe("the sections (story 13.3)", () => {
 function EMPTY_FORM() {
   return toProfileForm(STORED);
 }
+
+describe("collapsed cards (refinement 2026-12-20)", () => {
+  it("titles and summarizes each entry, naming what is missing", () => {
+    let form = toProfileForm({ body: {}, governance: {} });
+    form = addEntry(form, "experience", "x");
+    form = addEntry(form, "skills", "g");
+    form = addEntry(form, "education", "e");
+    expect(profileEntryTitle(form, "experience", "x")).toBe("Untitled role");
+    expect(profileEntrySummary(form, "experience", "x")).toBe(
+      "No employer · No dates",
+    );
+    expect(profileEntryTitle(form, "skills", "g")).toBe("Untitled group");
+    expect(profileEntrySummary(form, "skills", "g")).toBe("No skills");
+    expect(profileEntryTitle(form, "education", "e")).toBe(
+      "Untitled institution",
+    );
+    expect(profileEntrySummary(form, "education", "e")).toBe(
+      "No qualification · No dates",
+    );
+
+    const at = (unit: string) => entryKey("experience", "x", unit);
+    form = {
+      ...form,
+      [at("roleTitle-uk")]: "Синтетична роль",
+      [at("employerDisclosure")]: "named",
+      [at("employerName")]: "Synthetic Employer",
+      [at("periodStart")]: { year: 2021, month: 3 },
+      [at("periodOngoing")]: true,
+    };
+    // English is preferred; Ukrainian stands in while English is empty.
+    expect(profileEntryTitle(form, "experience", "x")).toBe("Синтетична роль");
+    expect(profileEntrySummary(form, "experience", "x")).toBe(
+      "Synthetic Employer · Mar 2021 – Ongoing",
+    );
+    // Anonymized: the neutral descriptor, as the public site names it.
+    form = {
+      ...form,
+      [at("roleTitle-en")]: "Synthetic Role",
+      [at("employerDisclosure")]: "anonymized",
+      [at("employerDescriptor-en")]: "A synthetic company",
+      [at("periodOngoing")]: false,
+      [at("periodEnd")]: { year: 2023, month: 11 },
+    };
+    expect(profileEntryTitle(form, "experience", "x")).toBe("Synthetic Role");
+    expect(profileEntrySummary(form, "experience", "x")).toBe(
+      "A synthetic company · Mar 2021 – Nov 2023",
+    );
+    form = addSkill(addSkill(form, "g", "s1"), "g", "s2");
+    expect(profileEntrySummary(form, "skills", "g")).toBe("2 skills");
+    expect(entryOfField(skillKey("g", "s1", "uk"))).toEqual({
+      collection: "skills",
+      id: "g",
+    });
+    expect(entryOfField("name-en")).toBeNull();
+  });
+});

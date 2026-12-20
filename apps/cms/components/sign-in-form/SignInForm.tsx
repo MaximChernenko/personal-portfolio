@@ -44,6 +44,10 @@ import styles from "./SignInForm.module.scss";
 export const SIGN_IN_FAILED =
   "Sign-in failed. Check your details and try again.";
 
+/** Draft copy: an empty field at the password step. */
+const EMAIL_REQUIRED = "Enter your email";
+const PASSWORD_REQUIRED = "Enter your password";
+
 type Step = "password" | "code";
 type Field = "email" | "password" | "code";
 
@@ -79,10 +83,9 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   const [kind, setKind] = useState<CodeKind>("totp");
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
-  const [fieldError, setFieldError] = useState<{
-    field: Field;
-    text: string;
-  } | null>(null);
+  // The field the last attempt refused; its error is checked again as the
+  // Owner types (the CMS's dynamic validation, lib/live-errors.ts).
+  const [failedField, setFailedField] = useState<Field | null>(null);
   const busy = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -104,23 +107,31 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   const fail = (text: string) =>
     setMessage((previous) => ({ text, key: (previous?.key ?? 0) + 1 }));
 
-  const fieldFail = (
-    field: Field,
-    text: string,
-    ref: RefObject<HTMLElement | null>,
-  ) => {
-    setFieldError({ field, text });
+  const fieldFail = (field: Field, ref: RefObject<HTMLElement | null>) => {
+    setFailedField(field);
     pendingFocus.current = ref;
   };
 
+  /** A field's error with its current value, or none. */
+  function check(field: Field): string | undefined {
+    switch (field) {
+      case "email":
+        return email.trim() === "" ? EMAIL_REQUIRED : undefined;
+      case "password":
+        return password === "" ? PASSWORD_REQUIRED : undefined;
+      case "code":
+        return isWellFormedCode(kind, normalizeCode(kind, code))
+          ? undefined
+          : CODE_INPUT[kind].error;
+    }
+  }
+
   async function submitPassword() {
-    if (email.trim() === "") {
-      return fieldFail("email", "Enter your email", emailRef);
+    if (check("email") !== undefined) return fieldFail("email", emailRef);
+    if (check("password") !== undefined) {
+      return fieldFail("password", passwordRef);
     }
-    if (password === "") {
-      return fieldFail("password", "Enter your password", passwordRef);
-    }
-    setFieldError(null);
+    setFailedField(null);
     const result = await apiRequest({
       method: "POST",
       path: "/api/auth/sign-in/email",
@@ -145,9 +156,9 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   async function submitCode() {
     const normalized = normalizeCode(kind, code);
     if (!isWellFormedCode(kind, normalized)) {
-      return fieldFail("code", CODE_INPUT[kind].error, codeRef);
+      return fieldFail("code", codeRef);
     }
-    setFieldError(null);
+    setFailedField(null);
     setCode(normalized);
     const result = await apiRequest({
       method: "POST",
@@ -187,7 +198,7 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   function toggleKind() {
     setKind(kind === "totp" ? "backup" : "totp");
     setCode("");
-    setFieldError(null);
+    setFailedField(null);
     pendingFocus.current = codeRef;
   }
 
@@ -196,13 +207,13 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
     setKind("totp");
     setCode("");
     setPassword("");
-    setFieldError(null);
+    setFailedField(null);
     setMessage(null);
     pendingFocus.current = passwordRef;
   }
 
   const errorOf = (field: Field) =>
-    fieldError?.field === field ? fieldError.text : undefined;
+    failedField === field ? check(field) : undefined;
   const codeInput = CODE_INPUT[kind];
 
   return (

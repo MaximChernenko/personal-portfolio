@@ -1,0 +1,186 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The entity card (DESIGN.md "Entity card"): a `md`-chamfered plate on
+// `surface-raised`, a step lighter than the page, so each entry reads as
+// one object. Edge: `line-strong` hairline collapsed; `ink-muted` at the
+// rule width (2px) expanded; `error` at the rule width while the entry has
+// errors, expanded or not. The header (handle, toggle and title, summary,
+// error count, actions) sits on one row from a 34rem card and wraps below
+// it, its controls right-aligned on their own row under the title; the body is divided from it by a
+// `line` hairline. Tokens only; no motion (M0).
+
+.card {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised)
+  );
+  // The list gap, for the drop line (ReorderList).
+  --reorder-gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.expanded {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-ink-muted),
+    var(--color-surface-raised),
+    var(--border-width-rule)
+  );
+}
+
+.invalid {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    var(--color-surface-raised),
+    var(--border-width-rule)
+  );
+}
+
+// The card being dragged stays in place, dimmed; the preview moves.
+.dragging {
+  opacity: 0.45;
+}
+
+// An open Reorder menu (rendered in place) rises above the following cards.
+.card:has([role="menu"]) {
+  z-index: 30;
+}
+
+.head {
+  // The header's own width decides its layout (the nav column counts). It
+  // stacks above the body, so an open menu is never painted under a field.
+  container: entity-head / inline-size;
+  position: relative;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline-end: var(--space-4);
+  }
+}
+
+// Narrow: the handle beside the title, the controls on their own row under
+// it, right-aligned, `2_5` below the summary (refinement 2026-12-21). Wide
+// (34rem): one row. Every control sits on the title's 44px row.
+.headRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "handle title"
+    ". controls";
+  gap: var(--space-2_5) var(--space-1);
+  align-items: start;
+}
+
+@container entity-head (min-width: 34rem) {
+  .headRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "handle title controls";
+    column-gap: var(--space-3);
+  }
+}
+
+.handle {
+  grid-area: handle;
+  display: flex;
+}
+
+.titleBlock {
+  grid-area: title;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--space-target);
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  text-align: start;
+  @include cms.field-label;
+  @include cms.role(heading-item);
+
+  &:focus-visible {
+    outline: var(--border-width-focus) solid var(--color-focus);
+    outline-offset: var(--border-width-focus-offset-compact);
+  }
+}
+
+@include cms.hover {
+  .toggle:hover .title {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// Under the title, aligned with its text (past the chevron).
+.summary {
+  margin: 0;
+  padding-inline-start: calc(18px + var(--space-2));
+  overflow-wrap: anywhere;
+  @include cms.field-hint;
+}
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--space-target);
+}
+
+// "N fields to fix": words and an `error` box, never colour alone.
+.errors {
+  @include cms.chamfer-outline(var(--chamfer-sm), var(--color-error));
+  margin: 0;
+  padding: var(--space-0_5) var(--space-2);
+  border: var(--border-width-hairline) solid var(--color-error);
+  color: var(--color-error);
+  @include cms.role(body-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-4);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+}

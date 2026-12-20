@@ -3,10 +3,10 @@
 
 // The Profile editor's sections (story 13.3): Experience, Skills and
 // Education. Each section is a heading, a hint, its entries and an [Add]
-// button; each entry is a `sm`-chamfered card on the surface with a
-// `line` edge, its title row carrying the reorder menu and [Remove]. Fields
-// inside reuse the editor's Field styles (ProjectEditor.module.scss).
-// Tokens only; no motion (M0).
+// button; each entry is a collapsible card (components/entity-card,
+// refinement 2026-12-20) whose header carries the handle, the reorder menu
+// and [Remove]. Fields inside reuse the editor's Field styles
+// (ProjectEditor.module.scss). Tokens only; no motion (M0).
 
 .section {
   display: flex;
@@ -33,55 +33,15 @@
   list-style: none;
 }
 
-.entry {
-  @include cms.chamfer-frame(
-    var(--chamfer-sm),
-    var(--color-line),
-    var(--color-surface)
-  );
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  min-width: 0;
-  padding: var(--space-4);
-
-  @media (min-width: breakpoints.$bp-medium) {
-    padding: var(--space-5) var(--space-6);
-  }
-}
-
-// The menu renders in place (no portal): the open entry rises above the rest.
-.entry:has(.menu) {
-  z-index: 30;
-}
-
-.entryHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-
-.entryTitle {
-  margin: 0;
-  @include cms.field-label;
-  overflow-wrap: anywhere;
-
-  &:focus-visible {
-    outline: var(--border-width-focus) solid var(--color-focus);
-    outline-offset: var(--border-width-focus-offset-compact);
-  }
-}
-
 .entryActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
+// Every entry action sits on a card (`surface-raised`).
 .action {
-  @include cms.button-secondary;
+  @include cms.button-secondary(var(--color-surface-raised));
 }
 
 .menu {
@@ -97,6 +57,12 @@
 
 .add {
   @include cms.button-secondary;
+  align-self: flex-start;
+}
+
+// [Add skill], inside a group's card.
+.addInCard {
+  @include cms.button-secondary(var(--color-surface-raised));
   align-self: flex-start;
 }
 
@@ -185,9 +151,15 @@
   @include cms.field-hint;
 }
 
-// One skill: its English and Ukrainian names side by side, then its reorder
-// menu and [Remove], once the list itself is 560px wide (a container query:
-// the nav column counts); narrower, the names and actions stack.
+// One skill (refinement 2026-12-20): its handle, its English and Ukrainian
+// names, then its reorder menu and [Remove]. Side by side once the list is
+// 560px wide (a container query: the nav column counts): the row is three
+// grid rows (label, input, feedback) that both names share through subgrid,
+// so the labels line up, the inputs line up with each other and with the
+// handle and actions, and feedback under one name never lifts it; an empty
+// feedback row takes no space (no row gap: the label and feedback carry
+// their own spacing). Narrower, the names stack and the handle and actions
+// share the last row.
 $skill-row: 560px;
 
 .skills {
@@ -201,17 +173,106 @@ $skill-row: 560px;
 }
 
 .skill {
+  --reorder-gap: var(--space-3);
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "en en"
+    "uk uk"
+    "handle actions";
+  gap: var(--space-3) var(--space-2);
+  align-items: center;
+}
 
-  @container profile-skills (min-width: #{$skill-row}) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
+// Stacked, a hairline divides one skill from the next.
+.skill + .skill {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}
+
+.skillDragging {
+  opacity: 0.45;
+}
+
+.skillField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1_5);
+  min-width: 0;
+}
+
+.skillEn {
+  grid-area: en;
+}
+
+.skillUk {
+  grid-area: uk;
+}
+
+.skillHandle {
+  grid-area: handle;
 }
 
 .skillActions {
+  grid-area: actions;
   display: flex;
   gap: var(--space-2);
+}
+
+.skillFeedback {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+@container profile-skills (min-width: #{$skill-row}) {
+  .skill {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    grid-template-areas: none;
+    row-gap: 0;
+    column-gap: var(--space-3);
+  }
+
+  // `normal`: the subgrid takes the row's gaps (none between rows).
+  .skillField {
+    display: grid;
+    grid-template-rows: subgrid;
+    // One column the input cannot widen (Firefox sizes an implicit one to
+    // the input's intrinsic width).
+    grid-template-columns: minmax(0, 1fr);
+    gap: normal;
+    align-items: end;
+  }
+
+  .skillField > label {
+    margin-block-end: var(--space-1_5);
+  }
+
+  .skillEn {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+
+  .skillUk {
+    grid-area: 1 / 3 / 4 / 4;
+  }
+
+  .skillHandle {
+    grid-area: 2 / 1 / 3 / 2;
+  }
+
+  .skillActions {
+    grid-area: 2 / 4 / 3 / 5;
+  }
+
+  .skillFeedback {
+    align-self: start;
+    margin-block-start: var(--space-1_5);
+  }
+
+  .skill + .skill {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
 }

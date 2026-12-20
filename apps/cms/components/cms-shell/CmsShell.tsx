@@ -105,8 +105,15 @@ export function CmsShell({ children }: CmsShellProps) {
   useEffect(() => {
     const target = focusToggle.current;
     focusToggle.current = null;
-    if (target === "open") focusFor(openRef.current);
-    if (target === "close") focusFor(closeRef.current);
+    // Without scrolling (refinement 2026-12-21): when the column opens, its
+    // [Hide navigation] is still sliding in from off-screen, and focusing it
+    // would scroll the page to reveal it, moving the content by a large
+    // offset on every open. Both toggles are in view at rest (the column is
+    // sticky, [Show navigation] fixed), so nothing needs scrolling.
+    if (target === "open") focusFor(openRef.current, { preventScroll: true });
+    if (target === "close") {
+      focusFor(closeRef.current, { preventScroll: true });
+    }
   }, [hidden]);
 
   function setNavHidden(next: boolean) {

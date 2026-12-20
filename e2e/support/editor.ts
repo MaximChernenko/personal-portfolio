@@ -139,3 +139,84 @@ export async function chooseEvidenceLabel(
   await page.getByRole("combobox", { name: "Evidence label" }).click();
   await page.getByRole("option", { name: label, exact: true }).click();
 }
+
+/**
+ * The shared action bar's layout rules (refinement 2026-12-21), at the
+ * current viewport: every button keeps the 44px target and a one-line
+ * label; buttons keep their order (Preview, Publish, Save) reading left to
+ * right, top to bottom; each row of buttons ends at the bar's right edge;
+ * the status is beside the buttons or on a row above them; nothing
+ * overflows horizontally.
+ */
+export async function expectActionBarLayout(page: Page): Promise<void> {
+  // After a viewport change the bar may still be moving between its top
+  // and bottom places: check once it has settled.
+  await expect(() => checkActionBarLayout(page)).toPass({ timeout: 5_000 });
+}
+
+async function checkActionBarLayout(page: Page): Promise<void> {
+  const bar = page.getByRole("region", { name: "Editor actions" });
+  const layout = await bar.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const right =
+      element.getBoundingClientRect().right - parseFloat(style.paddingRight);
+    const buttons = [
+      ...element.querySelectorAll(":scope > div > a, :scope > div > button"),
+    ].map((button) => {
+      const box = button.getBoundingClientRect();
+      return {
+        label: (button.textContent ?? "").trim(),
+        top: box.top,
+        left: box.left,
+        right: box.right,
+        height: box.height,
+        clipped: button.scrollWidth > button.clientWidth + 1,
+      };
+    });
+    const status = element.querySelector("[role=status]")!;
+    const statusBox = status.getBoundingClientRect();
+    return {
+      right,
+      buttons,
+      status: {
+        text: (status.textContent ?? "").trim(),
+        bottom: statusBox.bottom,
+        right: statusBox.right,
+      },
+      overflow:
+        document.documentElement.scrollWidth > window.innerWidth ||
+        element.scrollWidth > element.clientWidth + 1,
+    };
+  });
+  expect(layout.overflow, "horizontal overflow").toBe(false);
+  expect(layout.buttons.map((button) => button.label)).toEqual([
+    "Preview",
+    expect.stringMatching(/^Publish/),
+    expect.stringMatching(/^Sav/),
+  ]);
+  const reading = [...layout.buttons].sort(
+    (a, b) => Math.round(a.top - b.top) || a.left - b.left,
+  );
+  expect(reading.map((button) => button.label)).toEqual(
+    layout.buttons.map((button) => button.label),
+  );
+  for (const button of layout.buttons) {
+    expect(button.height, `${button.label}: one line, 44px`).toBeLessThan(46);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.clipped, `${button.label}: label not clipped`).toBe(false);
+  }
+  // Each row's last button at the bar's right edge.
+  const rows = new Map<number, number>();
+  for (const button of layout.buttons) {
+    const row = Math.round(button.top);
+    rows.set(row, Math.max(rows.get(row) ?? 0, button.right));
+  }
+  for (const end of rows.values()) {
+    expect(Math.abs(end - layout.right)).toBeLessThan(1);
+  }
+  const first = layout.buttons[0]!;
+  if (layout.status.text !== "" && layout.status.bottom > first.top) {
+    // Same row: the status before the buttons.
+    expect(layout.status.right).toBeLessThanOrEqual(first.left);
+  }
+}

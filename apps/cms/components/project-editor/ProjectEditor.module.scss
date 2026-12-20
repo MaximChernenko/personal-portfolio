@@ -314,7 +314,8 @@ $metadata-two-columns: 880px;
 // The compact action bar: status, [Show message], Save at the end; on the
 // page surface with a `line-strong` hairline on its open side. Desktop: a
 // strip under the header, sticky at the top. Below 720px: at the bottom,
-// sticky above the safe area, on surface-chrome. One row at 320.
+// sticky above the safe area, on surface-chrome. Narrow, the status takes
+// its own row above the buttons (refinement 2026-12-21).
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -370,8 +371,11 @@ $metadata-two-columns: 880px;
   color: var(--color-ink);
 }
 
+// At the end of its row, also when it wraps onto one of its own.
 .showMessage {
   @include cms.button-base;
+  margin-inline-start: auto;
+  white-space: nowrap;
   padding-inline: var(--space-2);
   color: var(--color-data);
   @include cms.role(body);
@@ -381,29 +385,25 @@ $metadata-two-columns: 880px;
 }
 
 // Preview, Publish and Save (story 9.12: three) on one row, at the end.
-// Below 720px the row takes the bar's full width when the status does not
-// fit beside it, and the buttons share it: a label may wrap inside its
-// button, the buttons never leave the row.
+// Refinement 2026-12-21: buttons keep their height, padding and one-line
+// labels at every width. When the status and the buttons do not fit on one
+// row, the buttons move to their own row under the status (the bar wraps);
+// when the buttons alone do not fit, whole buttons wrap, in order and
+// right-aligned, never squeezing a label.
 .actionButtons {
   display: flex;
   flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   margin-inline-start: auto;
-}
 
-// By the viewport, not the bar's placement, so no frame overflows while
-// the bar moves to the bottom after a resize.
-@media not all and (min-width: breakpoints.$bp-medium) {
-  .actionButtons {
-    flex: 1 1 18rem;
-
-    // Above `.save`'s and `.previewAction`'s own sizes.
-    > a,
-    > button {
-      flex: 1 1 0;
-      min-width: 0;
-      padding-inline: var(--space-2);
-    }
+  > a,
+  > button {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 }
 

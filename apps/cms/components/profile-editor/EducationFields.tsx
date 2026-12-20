@@ -3,9 +3,14 @@
 // The Profile's Education entries (story 13.3; FR-7, D3): an institution
 // and a qualification, both localized and required in English to publish,
 // and an optional period. The Owner's order is kept; zero entries are valid.
+// Each entry is a collapsible card, reordered by menu or handle (refinement
+// 2026-12-20).
+import { EntityCard } from "@/components/entity-card/EntityCard";
 import { inputId } from "@/components/project-editor/EditorField";
 import { LocalizedField } from "@/components/project-editor/LocalizedField";
 import editor from "@/components/project-editor/ProjectEditor.module.scss";
+import { ReorderList } from "@/components/reorder-list/ReorderList";
+import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
   entryKey,
@@ -13,6 +18,8 @@ import {
   localId,
   moveEntry,
   profileEntryName,
+  profileEntrySummary,
+  profileEntryTitle,
   removeEntry,
   SECTION_LIMITS,
 } from "@/lib/profile-form";
@@ -46,6 +53,9 @@ export function EducationFields(props: SectionProps) {
     onRichText,
     onEdit,
     onReveal,
+    expanded,
+    onToggle,
+    onExpand,
   } = props;
   const ids = idsOf(form, "education");
   const full = ids.length >= SECTION_LIMITS.education;
@@ -87,55 +97,67 @@ export function EducationFields(props: SectionProps) {
       {ids.length === 0 ? (
         <p className={styles.empty}>{EDUCATION_COPY.empty}</p>
       ) : (
-        <ol className={styles.entries}>
-          {ids.map((id, index) => {
-            const name = profileEntryName(form, "education", id);
-            return (
-              <li key={id} className={styles.entry}>
-                <div className={styles.entryHead}>
-                  <h3
-                    id={titleId(id)}
-                    tabIndex={-1}
-                    className={styles.entryTitle}
-                  >
-                    {name}
-                  </h3>
-                  <EntryActions
-                    id={menuId(id)}
-                    name={name}
-                    index={index}
-                    count={ids.length}
-                    onMove={(to) =>
-                      onEdit(
-                        (current) => moveEntry(current, "education", index, to),
-                        menuId(id),
-                      )
-                    }
-                    onRemove={() => {
-                      const next = ids[index + 1] ?? ids[index - 1];
-                      onEdit(
-                        (current) => removeEntry(current, "education", id),
-                        next === undefined ? addId : titleId(next),
-                      );
-                    }}
+        <ReorderList
+          ids={ids}
+          nameOf={(id) => profileEntryTitle(form, "education", id)}
+          onMove={(from, to) =>
+            onEdit((current) => moveEntry(current, "education", from, to), null)
+          }
+        >
+          <ol className={styles.entries}>
+            {ids.map((id, index) => {
+              const name = profileEntryName(form, "education", id);
+              return (
+                <EntityCard
+                  key={id}
+                  id={titleId(id)}
+                  entryId={id}
+                  title={profileEntryTitle(form, "education", id)}
+                  summary={profileEntrySummary(form, "education", id)}
+                  expanded={expanded.education === id}
+                  onToggle={() => onToggle("education", id)}
+                  errorCount={errorsWithin(errors, `education.${id}.`)}
+                  reorderable={ids.length > 1}
+                  actions={
+                    <EntryActions
+                      id={menuId(id)}
+                      name={name}
+                      index={index}
+                      count={ids.length}
+                      onMove={(to) =>
+                        onEdit(
+                          (current) =>
+                            moveEntry(current, "education", index, to),
+                          menuId(id),
+                        )
+                      }
+                      onRemove={() => {
+                        const next = ids[index + 1] ?? ids[index - 1];
+                        onEdit(
+                          (current) => removeEntry(current, "education", id),
+                          next === undefined ? addId : titleId(next),
+                        );
+                      }}
+                    />
+                  }
+                >
+                  {localized(id, "institution", EDUCATION_COPY.institution)}
+                  {localized(id, "qualification", EDUCATION_COPY.qualification)}
+                  <PeriodInputs
+                    prefix={`education.${id}`}
+                    idPrefix={ID_PREFIX}
+                    required={false}
+                    hint={EDUCATION_COPY.period}
+                    tier={NOT_TRANSLATED}
+                    form={form}
+                    errors={errors}
+                    onValue={onValue}
                   />
-                </div>
-                {localized(id, "institution", EDUCATION_COPY.institution)}
-                {localized(id, "qualification", EDUCATION_COPY.qualification)}
-                <PeriodInputs
-                  prefix={`education.${id}`}
-                  idPrefix={ID_PREFIX}
-                  required={false}
-                  hint={EDUCATION_COPY.period}
-                  tier={NOT_TRANSLATED}
-                  form={form}
-                  errors={errors}
-                  onValue={onValue}
-                />
-              </li>
-            );
-          })}
-        </ol>
+                </EntityCard>
+              );
+            })}
+          </ol>
+        </ReorderList>
       )}
       <button
         id={addId}
@@ -146,6 +168,7 @@ export function EducationFields(props: SectionProps) {
         onClick={() => {
           if (full) return;
           const id = localId();
+          onExpand("education", id);
           onEdit(
             (current) => addEntry(current, "education", id),
             inputId(entryKey("education", id, "institution-en"), ID_PREFIX),

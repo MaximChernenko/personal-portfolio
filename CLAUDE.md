@@ -84,6 +84,8 @@ New and changed UI in `apps/site`, `packages/public-ui` and `apps/cms` follows D
 - A page-level load failure is centred where its loading indicator was, the alert above [Try again] (`PageLoadError`; the auth gate's unreachable state); inline, Save, conflict and session messages keep their places.
 - A nav item is current across its whole section (`navCurrent`): `aria-current="page"` on its own page, `"true"` on nested routes, drawn the same.
 - Links to other websites use `ExternalLink` (new tab, `noopener noreferrer`, hidden "(opens in a new tab)"); internal links, anchors and `mailto:` do not.
+- Every CMS form validates dynamically (EXPERIENCE.md "Validation (CMS standard)", `lib/live-errors.ts`): no errors before the form's trigger; after a failed attempt its fields, every field edited since and their dependent rules re-check on each change (untouched new entries stay quiet), clearing at once when valid; server-only errors stay until the next attempt.
+- Repeatable CMS entities are `EntityCard`s in a `ReorderList` (collapsed on load, one open per section, handle-only drag, the Reorder menu kept, keyed by stable ids).
 
 ## Git and commits
 

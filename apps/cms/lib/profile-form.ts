@@ -785,6 +785,101 @@ export function profileEntryName(
   return `${label} (${title})`;
 }
 
+/** The entry a field belongs to (`experience.<id>.…`), or `null`. */
+export function entryOfField(
+  field: string,
+): { readonly collection: Collection; readonly id: string } | null {
+  const match = /^(experience|skills|education)\.([^.]+)\./u.exec(field);
+  return match === null
+    ? null
+    : { collection: match[1] as Collection, id: match[2]! };
+}
+
+/** Draft copy: a card's title while its entry has none. */
+export const UNTITLED_ENTRY: Readonly<Record<Collection, string>> = {
+  experience: "Untitled role",
+  skills: "Untitled group",
+  education: "Untitled institution",
+};
+
+/** The text of a localized unit: English, else Ukrainian, else `""`. */
+function eitherLocale(form: ProfileForm, prefix: string): string {
+  for (const locale of LOCALES) {
+    const text = textOf(form, `${prefix}-${locale}`).trim();
+    if (text !== "") return text;
+  }
+  return "";
+}
+
+/**
+ * Draft copy: a collapsed card's title, the entry's role title, group name
+ * or institution (English, else Ukrainian), or a label saying it has none.
+ */
+export function profileEntryTitle(
+  form: ProfileForm,
+  collection: Collection,
+  id: string,
+): string {
+  const unit =
+    collection === "experience"
+      ? "roleTitle"
+      : collection === "skills"
+        ? "name"
+        : "institution";
+  return (
+    eitherLocale(form, entryKey(collection, id, unit)) ||
+    UNTITLED_ENTRY[collection]
+  );
+}
+
+const SHORT_MONTH = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  timeZone: "UTC",
+});
+const shortMonth = (value: YearMonth) =>
+  `${SHORT_MONTH.format(new Date(Date.UTC(2000, value.month - 1, 1)))} ${value.year}`;
+
+/** Draft copy: a period as a card shows it ("Mar 2021 – Ongoing"), or `""`. */
+export function periodSummary(form: ProfileForm, prefix: string): string {
+  const { start, ongoing, end } = periodCompared(form, prefix);
+  if (start === null && end === null && !ongoing) return "";
+  const from = start === null ? "No start date" : shortMonth(start);
+  const to = ongoing ? "Ongoing" : end === null ? null : shortMonth(end);
+  return to === null ? from : `${from} – ${to}`;
+}
+
+/**
+ * Draft copy: a collapsed card's summary line. Experience: the employer as
+ * the public site names it (the name while Named, the neutral descriptor
+ * while Anonymized) and the period; a Skills group: its number of skills;
+ * Education: the qualification and the period. Missing parts are named.
+ */
+export function profileEntrySummary(
+  form: ProfileForm,
+  collection: Collection,
+  id: string,
+): string {
+  const at = (unit: string) => entryKey(collection, id, unit);
+  const period = periodSummary(form, `${collection}.${id}`) || "No dates";
+  if (collection === "skills") {
+    const count = idsOf(form, skillOrderKey(id)).length;
+    return count === 0
+      ? "No skills"
+      : `${count} skill${count === 1 ? "" : "s"}`;
+  }
+  if (collection === "education") {
+    return [
+      eitherLocale(form, at("qualification")) || "No qualification",
+      period,
+    ].join(" · ");
+  }
+  const employer =
+    textOf(form, at("employerDisclosure")) === "anonymized"
+      ? eitherLocale(form, at("employerDescriptor")) || "No neutral descriptor"
+      : textOf(form, at("employerName")).trim() || "No employer";
+  return [employer, period].join(" · ");
+}
+
 /**
  * The form's Anonymized employer names, as D5 compares them
  * (`anonymizedNameKey`): an entry title holding one is never shown in the
@@ -1197,6 +1292,29 @@ export function profileChangedText(
   return entries.join("\n\n");
 }
 
+/**
+ * The inputs whose rules depend on `field` (refinement 2026-12-21): a
+ * period's three units on each other (start, end, Ongoing), and an
+ * Experience entry's Employer Disclosure on what it makes required (the
+ * employer name while Named, the neutral descriptor while Anonymized).
+ */
+export function profileDependentFields(field: string): readonly string[] {
+  const period =
+    /^((?:experience|education)\.[^.]+)\.period(?:Start|Ongoing|End)$/u.exec(
+      field,
+    );
+  if (period !== null)
+    return PERIOD_UNITS.map((unit) => `${period[1]}.${unit}`);
+  const disclosure = /^(experience\.[^.]+)\.employerDisclosure$/u.exec(field);
+  if (disclosure !== null) {
+    return [
+      "employerName",
+      ...LOCALES.map((locale) => `employerDescriptor-${locale}`),
+    ].map((unit) => `${disclosure[1]}.${unit}`);
+  }
+  return [];
+}
+
 /** Draft copy: the 409 of a Profile with an NDA-sensitive entry. */
 export const PROFILE_NDA_BLOCKED =
   "Not published. A profile with NDA-sensitive Experience cannot be published in this version of the CMS.";
@@ -1216,6 +1334,7 @@ export const PROFILE_FORM_KIND: FormKind<
   publishSchema: profilePublishSchema,
   publishMessage: profilePublishMessage,
   ndaBlockedMessage: PROFILE_NDA_BLOCKED,
+  dependentFields: profileDependentFields,
 };
 
 /** The limits the editor's [Add] buttons respect. */

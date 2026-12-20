@@ -6,7 +6,11 @@ export interface LanguageAvailabilityIndicatorProps {
   plate: string;
   /** The notice in the page's Locale (localized by the app). */
   text: string;
-  /** Placement from the composition (margins only). */
+  /**
+   * Placement from the composition: margins only. The indicator sits inside
+   * the page's content column (a wrapper's job); a class that sets its
+   * width, padding or edge would make a page-specific variant.
+   */
   className?: string;
 }
 
