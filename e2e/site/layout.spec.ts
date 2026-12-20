@@ -2,7 +2,9 @@
 // only: the footer's links evenly spaced (Admin included), the mobile
 // header's second row with the first row's breathing room, and a short page
 // whose footer rests at the bottom of the viewport without scrolling.
-import { expect, test } from "@playwright/test";
+// Refinement 2026-12-20: the Contact plate's keys follow the plate's own
+// width, and the English Fallback notice keeps one presentation.
+import { expect, test, type Page } from "@playwright/test";
 
 test("the footer's links, Admin included, sit at one even gap", async ({
   page,
@@ -58,5 +60,57 @@ test("a short page fills the viewport; its footer rests at the bottom", async ({
     expect(Math.abs(footer.y + footer.height - viewport.height)).toBeLessThan(
       1,
     );
+  }
+});
+
+/** Each Contact row's key and value boxes, and whether the page overflows. */
+async function contactRows(page: Page) {
+  return page.locator("main dl").evaluate((plate) => ({
+    plate: plate.getBoundingClientRect().width,
+    rows: [...plate.querySelectorAll("dt")].map((key) => {
+      const k = key.getBoundingClientRect();
+      const v = key.nextElementSibling!.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(key).lineHeight);
+      return {
+        keyLeft: k.left,
+        keyLines: Math.round(k.height / line),
+        keyBottom: k.bottom,
+        valueLeft: v.left,
+        valueTop: v.top,
+        valueRight: v.right,
+      };
+    }),
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+  }));
+}
+
+test("the Contact plate: one key column from the plate's own width, on one line while it fits, stacked when narrow", async ({
+  page,
+}) => {
+  // Full content width (tablet): keys beside values, the longest Ukrainian
+  // key ("Електронна пошта") on one line, every value on one left edge.
+  for (const width of [820, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/uk/");
+    const { rows, overflow, plate } = await contactRows(page);
+    expect(rows.length).toBe(3);
+    expect(overflow).toBe(false);
+    for (const row of rows) {
+      expect(row.keyLines, `${width}: a key on one line`).toBe(1);
+      expect(row.valueLeft).toBeGreaterThan(row.keyLeft);
+      expect(Math.abs(row.valueLeft - rows[0]!.valueLeft)).toBeLessThan(1);
+      expect(row.valueRight).toBeLessThanOrEqual(rows[0]!.keyLeft + plate);
+    }
+  }
+  // The narrow desktop column, and mobile: each key above its value.
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/uk/");
+    const { rows, overflow } = await contactRows(page);
+    expect(overflow).toBe(false);
+    for (const row of rows) {
+      expect(Math.abs(row.valueLeft - row.keyLeft)).toBeLessThan(1);
+      expect(row.valueTop).toBeGreaterThanOrEqual(row.keyBottom - 1);
+    }
   }
 });

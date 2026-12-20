@@ -22,6 +22,7 @@ import {
   chipNames,
   chooseMonth,
   datePicker,
+  expectActionBarLayout,
   expectBlocks,
   field,
   showLocale,
@@ -881,6 +882,36 @@ test.describe("the compact action bar", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     expect(await reflowProblems(page)).toEqual([]);
     await watch.expectClean();
+  });
+
+  test("narrow and desktop: standard buttons with one-line labels, whole buttons wrapping right-aligned, the status above them", async ({
+    page,
+    request,
+  }) => {
+    await seedAndOpen(page, request, "responsive bar");
+    for (const width of [320, 360, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectActionBarLayout(page);
+    }
+    await field(page, "Title EN").fill("Synthetic responsive change");
+    await expect(status(page)).toHaveText("Unsaved changes");
+    for (const width of [320, 360, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectActionBarLayout(page);
+    }
+    // Narrow, the status takes its own row and the buttons wrap whole.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(async () => {
+      const [statusBox, previewBox, saveBox] = await Promise.all([
+        status(page).boundingBox(),
+        actions(page).getByText("Preview", { exact: true }).boundingBox(),
+        saveButton(page).boundingBox(),
+      ]);
+      expect(statusBox!.y + statusBox!.height).toBeLessThanOrEqual(
+        previewBox!.y,
+      );
+      expect(saveBox!.y).toBeGreaterThan(previewBox!.y);
+    }).toPass({ timeout: 5_000 });
   });
 
   test("touch: not sticky while a text field has focus (the on-screen keyboard)", async ({

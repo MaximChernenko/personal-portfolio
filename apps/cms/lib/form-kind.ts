@@ -67,6 +67,12 @@ export interface FormKind<C extends Content, F, Id extends string> {
    * way (the Profile, story 13.3); the Project's by default.
    */
   readonly ndaBlockedMessage?: string;
+  /**
+   * The fields whose rules depend on `field` (refinement 2026-12-21): an
+   * edit to `field` re-checks them too after a failed attempt
+   * (lib/live-errors.ts). None by default.
+   */
+  dependentFields?(field: string): readonly string[];
 }
 
 /** One message per field (the first), in form order, then form-level ones. */

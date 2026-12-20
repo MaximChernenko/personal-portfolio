@@ -7,7 +7,9 @@
 $contact-column: 392px;
 // Contact rows put the key beside the value from this plate width.
 $wide-plate: 30rem;
-$key-column: 6rem;
+// Beside the values, the key column is as wide as the longest key, up to
+// this share of the plate; past it a key wraps (refinement 2026-12-20).
+$key-share: 40%;
 
 .main {
   @include layout.page-main;
@@ -48,10 +50,15 @@ $key-column: 6rem;
 }
 
 // The English Fallback notice (story 13.1): directly under the title band,
-// in the content column, as on a Project page; only on a fallback page.
-.notice {
+// in the content column, as on a Project page; only on a fallback page. The
+// column is its own wrapper (refinement 2026-12-20): set on the indicator
+// itself, the column's width, cap and gutters replaced the indicator's
+// measure and padding, and the plate ran across the whole page.
+.noticeColumn {
   @include layout.content-column;
+}
 
+.notice {
   margin-block-start: var(--space-6);
 }
 
@@ -121,12 +128,19 @@ $key-column: 6rem;
   );
 
   container: contact-plate / inline-size;
+  // One key column for every row (each row a subgrid of it once the plate
+  // is wide), so the values line up whatever the Locale's keys.
+  display: grid;
+  grid-template-columns: fit-content(#{$key-share}) minmax(0, 1fr);
+  column-gap: var(--space-4);
   padding: var(--space-1) var(--space-5);
 }
 
-// Key above value, beside it only when the plate is wide: the 392px column
-// cannot hold a key cell beside the longest address without breaking it.
+// Key above value, beside it only when the plate itself is wide: the 392px
+// column cannot hold a key cell beside the longest address without
+// breaking it.
 .row {
+  grid-column: 1 / -1;
   display: grid;
   align-content: center;
   min-height: var(--space-14);
@@ -139,9 +153,8 @@ $key-column: 6rem;
 
 @container contact-plate (min-width: #{$wide-plate}) {
   .row {
-    grid-template-columns: $key-column minmax(0, 1fr);
+    grid-template-columns: subgrid;
     align-items: center;
-    column-gap: var(--space-4);
     padding-block: var(--space-1);
   }
 }

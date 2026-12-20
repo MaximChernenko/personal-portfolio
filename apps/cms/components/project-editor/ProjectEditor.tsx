@@ -86,6 +86,7 @@ import {
   isRichTextField,
   localeOf,
   mergeAfterSave,
+  PROJECT_FORM_KIND,
   type FieldErrors,
   type FieldId,
   type FieldIssue,
@@ -94,6 +95,14 @@ import {
   type RichTextKey,
   type TitleKey,
 } from "@/lib/project-form";
+import {
+  currentIssues,
+  editedSinceFor,
+  liveCheckFor,
+  validationAttempt,
+  type ValidationAttempt,
+  type ValidationTier,
+} from "@/lib/live-errors";
 import { previewPath } from "@/lib/preview";
 import {
   checkPublish,
@@ -140,6 +149,10 @@ import { LocalizedField } from "./LocalizedField";
 import { PublishReview } from "./PublishReview";
 import { SessionBanner } from "./SessionBanner";
 import styles from "./ProjectEditor.module.scss";
+
+/** The browser-side re-check of the Project form (lib/live-errors.ts). */
+const projectLiveCheck = liveCheckFor(PROJECT_FORM_KIND);
+const projectEditedSince = editedSinceFor(PROJECT_FORM_KIND);
 
 /** Copy: EXPERIENCE.md's where it has the string, else Draft copy. */
 export const EDITOR_COPY = {
@@ -337,10 +350,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [busy, setBusy] = useState<Busy | null>(null);
   const inFlight = useRef(false);
   const [unknown, setUnknown] = useState<Unknown | null>(null);
-  const [errors, setErrors] = useState<FieldErrors | null>(null);
-  const [errorsKey, setErrorsKey] = useState(0);
+  // The last failed validation attempt; its errors are re-checked as the
+  // Owner edits (lib/live-errors.ts).
+  const [attempt, setAttempt] = useState<ValidationAttempt<FieldId> | null>(
+    null,
+  );
   // Which gate the shown errors come from: a Save, or the publish tier.
-  const [errorsFor, setErrorsFor] = useState<"save" | "publish">("save");
   const [alert, setAlert] = useState<Alert | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
@@ -503,6 +518,23 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   }, []);
 
   /** Focuses `target` after the next render, even if nothing else changed. */
+  /**
+   * A failed attempt at `tier`: its issues grouped, and the browser's check
+   * of the current form, which later re-checks them.
+   */
+  function failed(
+    tier: ValidationTier,
+    issues: readonly FieldIssue[],
+    base: Confirmed = confirmed,
+  ): FieldErrors {
+    const found = groupIssues(issues);
+    const check = groupIssues(projectLiveCheck(tier, formRef.current, base));
+    setAttempt(
+      validationAttempt(nextKey(), tier, found, check, formRef.current),
+    );
+    return found;
+  }
+
   function focusNext(target: RefObject<HTMLElement | null>) {
     pendingFocus.current = target;
     setFocusRequest((count) => count + 1);
@@ -519,7 +551,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           mergeAfterSave(current, outcome.sent, outcome.confirmed.form),
         );
         setUnknown(null);
-        setErrors(null);
+        setAttempt(null);
         setAlert(null);
         setConflict(null);
         setExpired(0);
@@ -534,11 +566,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         return;
       }
       case "invalid": {
-        const grouped = groupIssues(outcome.issues);
+        const grouped = failed("save", outcome.issues);
         setUnknown(outcome.unknown);
-        setErrors(grouped);
-        setErrorsFor("save");
-        setErrorsKey((key) => key + 1);
         // An unresolved create and an unchecked Discard stay until
         // resolved (the conflict too: it is not an alert).
         if (alert?.kind !== "unresolved" && alert?.kind !== "discard_unknown") {
@@ -564,7 +593,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         return;
       case "failed":
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         setAlert({ kind: "failure", key: nextKey() });
         if (fromAlert) pendingFocus.current = alertRef;
         return;
@@ -572,13 +601,13 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         // Nothing was sent or written: content, dirty state and the
         // If-Match stay; an unresolved create stays unresolved.
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         setAlert({ kind: "too_large", key: nextKey(), bytes: outcome.bytes });
         pendingFocus.current = alertRef;
         return;
       case "unresolved":
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         setAlert({ kind: "unresolved", key: nextKey() });
         if (fromAlert || alert?.kind !== "unresolved") {
           pendingFocus.current = alertRef;
@@ -611,7 +640,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       result = outcome;
       if (outcome.kind === "stale") {
         setUnknown(outcome.unknown);
-        setErrors(null);
+        setAttempt(null);
         await conflicted(outcome);
       } else {
         apply(outcome, fromAlert);
@@ -722,7 +751,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     }
     setConfirmed(next);
     setForm(next.form);
-    setErrors(null);
+    setAttempt(null);
     setUnknown(null);
     setSavedTime(null);
     if (why === "reload") {
@@ -866,11 +895,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   }
 
   /** The publish tier refused (browser or 422): the summary takes focus. */
-  function showPublishErrors(issues: readonly FieldIssue[]) {
+  function showPublishErrors(
+    issues: readonly FieldIssue[],
+    base: Confirmed = confirmed,
+  ) {
     setAlert(null);
-    setErrors(groupIssues(issues));
-    setErrorsFor("publish");
-    setErrorsKey((key) => key + 1);
+    failed("publish", issues, base);
     focusNext(summaryRef);
   }
 
@@ -878,7 +908,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   function review(saved: Confirmed) {
     const issues = checkPublishable(saved.content);
     if (issues.length > 0) {
-      showPublishErrors(issues);
+      showPublishErrors(issues, saved);
       return;
     }
     setRefusal(null);
@@ -917,7 +947,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     setRefusal(null);
     setConfirmed(next);
     setForm(next.form);
-    setErrors(null);
+    setAttempt(null);
     setUnknown(null);
     setAlert(null);
     setConflict(null);
@@ -1036,6 +1066,17 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         : confirmed.id === null
           ? EDITOR_COPY.newTitle
           : storedTitleOrUntitled;
+  // The attempt's errors as they stand now: re-checked on every change.
+  const errors: FieldErrors | null =
+    attempt === null
+      ? null
+      : groupIssues(
+          currentIssues(
+            attempt,
+            groupIssues(projectLiveCheck(attempt.tier, form, confirmed)),
+            projectEditedSince(attempt, form),
+          ),
+        );
   const fieldErrors = errors?.byField ?? new Map<FieldId, string>();
   const count = errors === null ? 0 : errorCount(errors);
   const status =
@@ -1467,29 +1508,35 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           />
         )}
         {errors !== null &&
-          (count > 1 ||
-            (errorsFor === "publish" && errors.byField.size === 1)) && (
+          attempt !== null &&
+          count > 0 &&
+          (attempt.summary || count > 1) && (
             <ErrorSummary
-              key={`errors-${errorsKey}`}
+              key={`errors-${attempt.key}`}
               ref={summaryRef}
               errors={errors}
               count={count}
               title={
-                errorsFor === "publish" ? publishSummaryTitle(count) : undefined
+                attempt.tier === "publish"
+                  ? publishSummaryTitle(count)
+                  : undefined
               }
               onSelect={reveal}
             />
           )}
-        {errors !== null && count === 1 && errors.general.length === 1 && (
-          <div
-            ref={summaryRef}
-            tabIndex={-1}
-            role="alert"
-            className={styles.banner}
-          >
-            <p className={styles.alertText}>{errors.general[0]}</p>
-          </div>
-        )}
+        {errors !== null &&
+          attempt?.summary === false &&
+          count === 1 &&
+          errors.general.length === 1 && (
+            <div
+              ref={summaryRef}
+              tabIndex={-1}
+              role="alert"
+              className={styles.banner}
+            >
+              <p className={styles.alertText}>{errors.general[0]}</p>
+            </div>
+          )}
       </div>
 
       {wide && actions}

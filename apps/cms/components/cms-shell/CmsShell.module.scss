@@ -50,6 +50,16 @@ $nav-width: 14rem;
     border-block-end: 0;
     border-inline-end: var(--border-width-hairline) solid
       var(--color-line-strong);
+    // Sticky in its column (refinement 2026-12-21): the product label, the
+    // hide toggle, the items and Sign out stay in view however long the
+    // page; one viewport tall, scrolling on its own only if it outgrows it.
+    position: sticky;
+    inset-block-start: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 

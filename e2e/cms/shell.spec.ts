@@ -3,7 +3,9 @@
 // hiding it (kept across reloads, out of the tab order, focus handled, the
 // page never remounted); the list's delayed loading indicator; state chips
 // on one line with sized columns; short pages that fill the viewport
-// without scrolling. Interception only holds a real request.
+// without scrolling. Interception only holds a real request. Refinement
+// 2026-12-21: the nav column stays in view while a long page scrolls, and
+// hiding or showing it never moves the content (five cycles, both editors).
 import { expect, test, type Page } from "@playwright/test";
 import { OWNER_STATE, useOwnClient } from "@e2e/support/cms";
 
@@ -158,3 +160,177 @@ test("short pages fill the viewport without scrolling", async ({
   ).toBe(true);
   await signedOut.close();
 });
+
+test("from 1280px the nav column stays in view while a long page scrolls, shown or hidden, and scrolls itself when the window is short", async ({
+  page,
+}) => {
+  const signOut = () => nav(page).getByRole("button", { name: "Sign out" });
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto("/profile/");
+    await expect(page.getByLabel("Name EN", { exact: true })).toBeVisible();
+    const before = (await page.getByRole("main").boundingBox())!;
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(300);
+    const column = (await nav(page).boundingBox())!;
+    expect(column.y, `${width}`).toBe(0);
+    expect(column.height).toBe(600);
+    await expect(nav(page).getByText("Portfolio CMS")).toBeInViewport();
+    await expect(signOut()).toBeInViewport();
+    await expect(
+      page.getByRole("button", { name: "Hide navigation" }),
+    ).toBeInViewport();
+    // The content keeps its place: no shift, no horizontal scrollbar.
+    expect((await page.getByRole("main").boundingBox())!.x).toBe(before.x);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      ),
+    ).toBe(false);
+  }
+  // Hidden, then shown again while scrolled: still at the top.
+  await page.getByRole("button", { name: "Hide navigation" }).click();
+  await expect(
+    page.getByRole("button", { name: "Show navigation" }),
+  ).toBeInViewport();
+  await page.getByRole("button", { name: "Show navigation" }).click();
+  await expect(signOut()).toBeInViewport();
+  expect((await nav(page).boundingBox())!.y).toBe(0);
+  // A window shorter than the nav: the nav scrolls on its own, and focus
+  // brings Sign out into view.
+  await page.setViewportSize({ width: 1440, height: 200 });
+  expect(
+    await nav(page).evaluate(
+      (element) => element.scrollHeight > element.clientHeight,
+    ),
+  ).toBe(true);
+  await signOut().focus();
+  await expect(signOut()).toBeInViewport();
+  // Below 1280px the top bar is unchanged: it scrolls away with the page.
+  await page.setViewportSize({ width: 1024, height: 600 });
+  expect(
+    await nav(page).evaluate((element) => getComputedStyle(element).position),
+  ).toBe("static");
+});
+
+/**
+ * The content at a viewport line: its element and offset, kept on the page
+ * so the same element is measured after every toggle.
+ */
+async function markContent(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const store = window as unknown as { __mark?: Element };
+    if (store.__mark === undefined) {
+      const main = document.querySelector("main")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        main.left + main.width / 2,
+        window.innerHeight / 2,
+      )!;
+      store.__mark = hit.closest("label, h2, h3, p, li, input") ?? hit;
+    }
+    return store.__mark.getBoundingClientRect().top;
+  });
+}
+
+/** Waits until the column's slide (CSS transitions) has finished. */
+async function settled(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+}
+
+/** Presses a toggle as a person does: a real click, or the keyboard. */
+async function pressToggle(page: Page, name: string, by: "pointer" | "key") {
+  const button = page.getByRole("button", { name });
+  if (by === "key") {
+    await button.evaluate((element) => element.focus({ preventScroll: true }));
+    await page.keyboard.press("Enter");
+    return;
+  }
+  // A real pointer press (a locator click would scroll the button into
+  // view first, which no person's click does).
+  const box = await button.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  });
+  await page.mouse.click(box.x, box.y);
+}
+
+for (const editor of ["Profile", "Project"] as const) {
+  test(`${editor} editor: five hide and show cycles keep the content where it was, at the top, middle and bottom`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    if (editor === "Profile") {
+      await page.goto("/profile/");
+    } else {
+      await page.goto("/projects/");
+      await page.getByRole("table").getByRole("link").first().click();
+    }
+    await expect(
+      page
+        .getByLabel("Name EN", { exact: true })
+        .or(page.getByLabel("Title EN", { exact: true })),
+    ).toBeVisible();
+    for (const at of [0, 0.5, 1]) {
+      await page.evaluate((fraction) => {
+        delete (window as unknown as { __mark?: Element }).__mark;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        window.scrollTo(0, Math.round(max * fraction));
+      }, at);
+      const start = await markContent(page);
+      // At the top the page stays at the top (a natural boundary, where a
+      // reflow above the content may move it). Elsewhere the same content
+      // stays at the same height in the viewport, unless the page became
+      // too short to keep it there and rests at the bottom (or had just
+      // been, so the browser keeps that place). Never any drift: every
+      // hide ends where the first did, every show where the first did.
+      const ends = { hide: [] as number[], show: [] as number[] };
+      let clamped = false;
+      const expectInPlace = async (kind: "hide" | "show", label: string) => {
+        await settled(page);
+        const { y, max } = await page.evaluate(() => ({
+          y: window.scrollY,
+          max: document.documentElement.scrollHeight - window.innerHeight,
+        }));
+        if (at === 0) {
+          expect(y, label).toBe(0);
+          return;
+        }
+        const mark = await markContent(page);
+        const atBottom = Math.abs(y - max) < 1;
+        const moved = Math.abs(mark - start);
+        expect(
+          moved < 2 || atBottom || clamped,
+          `${label}: moved ${moved}`,
+        ).toBe(true);
+        clamped = moved >= 2 && atBottom;
+        ends[kind].push(mark);
+        expect(Math.abs(mark - ends[kind][0]!), `${label}: drift`).toBeLessThan(
+          2,
+        );
+      };
+      for (let cycle = 0; cycle < 5; cycle += 1) {
+        const by = cycle % 2 === 0 ? "pointer" : "key";
+        await pressToggle(page, "Hide navigation", by);
+        await expect(
+          page.getByRole("button", { name: "Show navigation" }),
+        ).toBeFocused();
+        await expectInPlace(
+          "hide",
+          `${editor} at ${at}, hide ${cycle + 1} (${by})`,
+        );
+        await pressToggle(page, "Show navigation", by);
+        await expect(
+          page.getByRole("button", { name: "Hide navigation" }),
+        ).toBeFocused();
+        await expectInPlace(
+          "show",
+          `${editor} at ${at}, show ${cycle + 1} (${by})`,
+        );
+      }
+    }
+  });
+}

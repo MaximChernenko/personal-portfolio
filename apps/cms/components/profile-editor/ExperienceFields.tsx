@@ -7,12 +7,16 @@
 // summary in the rich-text editor (D1) and its NDA-Sensitive Content
 // checkbox, which is separate from Employer Disclosure. Entries keep the
 // Owner's order here; the public site sorts them (13.2). Add, remove and
-// reorder are form edits, saved with Save.
+// reorder (the menu, or dragging the card's handle) are form edits, saved
+// with Save. Each entry is a collapsible card (refinement 2026-12-20).
 import { clsx } from "clsx";
 import { Checkbox } from "@/components/checkbox/Checkbox";
+import { EntityCard } from "@/components/entity-card/EntityCard";
 import { EditorField, inputId } from "@/components/project-editor/EditorField";
 import { LocalizedField } from "@/components/project-editor/LocalizedField";
 import editor from "@/components/project-editor/ProjectEditor.module.scss";
+import { ReorderList } from "@/components/reorder-list/ReorderList";
+import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
   entryKey,
@@ -20,6 +24,8 @@ import {
   moveEntry,
   newEntryId,
   profileEntryName,
+  profileEntrySummary,
+  profileEntryTitle,
   removeEntry,
   SECTION_LIMITS,
   textOf,
@@ -71,6 +77,9 @@ export function ExperienceFields(props: SectionProps) {
     onRichText,
     onEdit,
     onReveal,
+    expanded,
+    onToggle,
+    onExpand,
   } = props;
   const ids = idsOf(form, "experience");
   const full = ids.length >= SECTION_LIMITS.experience;
@@ -123,201 +132,220 @@ export function ExperienceFields(props: SectionProps) {
       {ids.length === 0 ? (
         <p className={styles.empty}>{EXPERIENCE_COPY.empty}</p>
       ) : (
-        <ol className={styles.entries}>
-          {ids.map((id, index) => {
-            const at = (unit: string) => entryKey("experience", id, unit);
-            const name = profileEntryName(form, "experience", id);
-            const disclosure = textOf(form, at("employerDisclosure"));
-            const anonymized = disclosure === "anonymized";
-            const disclosureId = inputId(at("employerDisclosure"), ID_PREFIX);
-            const disclosureError = errors.get(at("employerDisclosure"));
-            const consequenceId = `${disclosureId}-consequence`;
-            const ndaMetaId = `${inputId(at("ndaSensitive"), ID_PREFIX)}-meta`;
-            const ndaError = errors.get(at("ndaSensitive"));
-            return (
-              <li key={id} className={styles.entry}>
-                <div className={styles.entryHead}>
-                  <h3
-                    id={titleId(id)}
-                    tabIndex={-1}
-                    className={styles.entryTitle}
-                  >
-                    {name}
-                  </h3>
-                  <EntryActions
-                    id={menuId(id)}
-                    name={name}
-                    index={index}
-                    count={ids.length}
-                    onMove={(to) =>
-                      onEdit(
-                        (current) =>
-                          moveEntry(current, "experience", index, to),
-                        menuId(id),
-                      )
-                    }
-                    onRemove={() => {
-                      const next = ids[index + 1] ?? ids[index - 1];
-                      onEdit(
-                        (current) => removeEntry(current, "experience", id),
-                        next === undefined ? addId : titleId(next),
-                      );
-                    }}
-                  />
-                </div>
-                {localized(id, "roleTitle", "Role title")}
-                <PeriodInputs
-                  prefix={`experience.${id}`}
-                  idPrefix={ID_PREFIX}
-                  required
-                  hint={EXPERIENCE_COPY.period}
-                  tier={NOT_TRANSLATED}
-                  form={form}
-                  errors={errors}
-                  onValue={onValue}
-                />
-                <fieldset
-                  className={editor.period}
-                  aria-describedby={[
-                    `${disclosureId}-meta`,
-                    consequenceId,
-                    disclosureError !== undefined && `${disclosureId}-error`,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+        <ReorderList
+          ids={ids}
+          nameOf={(id) => profileEntryTitle(form, "experience", id)}
+          onMove={(from, to) =>
+            onEdit(
+              (current) => moveEntry(current, "experience", from, to),
+              null,
+            )
+          }
+        >
+          <ol className={styles.entries}>
+            {ids.map((id, index) => {
+              const at = (unit: string) => entryKey("experience", id, unit);
+              const name = profileEntryName(form, "experience", id);
+              const disclosure = textOf(form, at("employerDisclosure"));
+              const anonymized = disclosure === "anonymized";
+              const disclosureId = inputId(at("employerDisclosure"), ID_PREFIX);
+              const disclosureError = errors.get(at("employerDisclosure"));
+              const consequenceId = `${disclosureId}-consequence`;
+              const ndaMetaId = `${inputId(at("ndaSensitive"), ID_PREFIX)}-meta`;
+              const ndaError = errors.get(at("ndaSensitive"));
+              return (
+                <EntityCard
+                  key={id}
+                  id={titleId(id)}
+                  entryId={id}
+                  title={profileEntryTitle(form, "experience", id)}
+                  summary={profileEntrySummary(form, "experience", id)}
+                  expanded={expanded.experience === id}
+                  onToggle={() => onToggle("experience", id)}
+                  errorCount={errorsWithin(errors, `experience.${id}.`)}
+                  reorderable={ids.length > 1}
+                  actions={
+                    <EntryActions
+                      id={menuId(id)}
+                      name={name}
+                      index={index}
+                      count={ids.length}
+                      onMove={(to) =>
+                        onEdit(
+                          (current) =>
+                            moveEntry(current, "experience", index, to),
+                          menuId(id),
+                        )
+                      }
+                      onRemove={() => {
+                        const next = ids[index + 1] ?? ids[index - 1];
+                        onEdit(
+                          (current) => removeEntry(current, "experience", id),
+                          next === undefined ? addId : titleId(next),
+                        );
+                      }}
+                    />
+                  }
                 >
-                  <legend className={editor.pairLegend}>
-                    {EXPERIENCE_COPY.disclosure}
-                  </legend>
-                  <p id={`${disclosureId}-meta`} className={editor.meta}>
-                    <span>Required</span>
-                    <span className={editor.tier}>{NOT_TRANSLATED}</span>
-                  </p>
-                  <div className={styles.radios}>
-                    {(["named", "anonymized"] as const).map((value) => (
-                      <label
-                        key={value}
-                        htmlFor={
-                          value === "named"
-                            ? disclosureId
-                            : `${disclosureId}-${value}`
-                        }
-                        className={styles.radioRow}
-                      >
-                        <input
-                          id={
+                  {localized(id, "roleTitle", "Role title")}
+                  <PeriodInputs
+                    prefix={`experience.${id}`}
+                    idPrefix={ID_PREFIX}
+                    required
+                    hint={EXPERIENCE_COPY.period}
+                    tier={NOT_TRANSLATED}
+                    form={form}
+                    errors={errors}
+                    onValue={onValue}
+                  />
+                  <fieldset
+                    className={editor.period}
+                    aria-describedby={[
+                      `${disclosureId}-meta`,
+                      consequenceId,
+                      disclosureError !== undefined && `${disclosureId}-error`,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <legend className={editor.pairLegend}>
+                      {EXPERIENCE_COPY.disclosure}
+                    </legend>
+                    <p id={`${disclosureId}-meta`} className={editor.meta}>
+                      <span>Required</span>
+                      <span className={editor.tier}>{NOT_TRANSLATED}</span>
+                    </p>
+                    <div className={styles.radios}>
+                      {(["named", "anonymized"] as const).map((value) => (
+                        <label
+                          key={value}
+                          htmlFor={
                             value === "named"
                               ? disclosureId
                               : `${disclosureId}-${value}`
                           }
-                          type="radio"
-                          name={disclosureId}
-                          value={value}
-                          checked={disclosure === value}
-                          onChange={() =>
-                            onValue(at("employerDisclosure"), value)
-                          }
-                          className={styles.radioInput}
-                        />
-                        <span className={styles.radioBox} aria-hidden="true" />
-                        <span className={styles.radioLabel}>
-                          {EXPERIENCE_COPY[value]}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                  <p id={consequenceId} className={styles.consequence}>
-                    {EXPERIENCE_COPY.consequence}
-                  </p>
-                  {disclosureError !== undefined && (
-                    <p
-                      id={`${disclosureId}-error`}
-                      className={editor.fieldError}
-                    >
-                      {disclosureError}
-                    </p>
-                  )}
-                </fieldset>
-                <EditorField
-                  field={at("employerName")}
-                  idPrefix={ID_PREFIX}
-                  label={EXPERIENCE_COPY.employerName}
-                  nativeLabel
-                  meta={{
-                    requirement:
-                      disclosure === "named" ? "Required" : "Optional",
-                    tier: NOT_TRANSLATED,
-                  }}
-                  hint={
-                    anonymized
-                      ? EXPERIENCE_COPY.employerNameAnonymized
-                      : EXPERIENCE_COPY.employerNameNamed
-                  }
-                  error={errors.get(at("employerName"))}
-                  className={editor.single}
-                >
-                  {(wiring) => (
-                    <div
-                      className={clsx(
-                        editor.control,
-                        wiring.invalid && editor.invalid,
-                      )}
-                    >
-                      <input
-                        id={wiring.id}
-                        type="text"
-                        autoComplete="off"
-                        aria-describedby={wiring.describedBy}
-                        aria-invalid={wiring.invalid ? true : undefined}
-                        aria-required={
-                          disclosure === "named" ? true : undefined
-                        }
-                        value={textOf(form, at("employerName"))}
-                        className={editor.input}
-                        onChange={(event) =>
-                          onValue(at("employerName"), event.target.value)
-                        }
-                      />
+                          className={styles.radioRow}
+                        >
+                          <input
+                            id={
+                              value === "named"
+                                ? disclosureId
+                                : `${disclosureId}-${value}`
+                            }
+                            type="radio"
+                            name={disclosureId}
+                            value={value}
+                            checked={disclosure === value}
+                            onChange={() =>
+                              onValue(at("employerDisclosure"), value)
+                            }
+                            className={styles.radioInput}
+                          />
+                          <span
+                            className={styles.radioBox}
+                            aria-hidden="true"
+                          />
+                          <span className={styles.radioLabel}>
+                            {EXPERIENCE_COPY[value]}
+                          </span>
+                        </label>
+                      ))}
                     </div>
-                  )}
-                </EditorField>
-                {anonymized &&
-                  localized(
-                    id,
-                    "employerDescriptor",
-                    EXPERIENCE_COPY.descriptor,
-                    {
-                      hint: EXPERIENCE_COPY.descriptorHint,
-                    },
-                  )}
-                {localized(id, "summary", EXPERIENCE_COPY.summary, {
-                  hint: EXPERIENCE_COPY.summaryHint,
-                  rich: true,
-                })}
-                <div className={editor.field}>
-                  <Checkbox
-                    id={inputId(at("ndaSensitive"), ID_PREFIX)}
-                    checked={flagOf(form, at("ndaSensitive"))}
-                    describedBy={ndaMetaId}
-                    onChange={(checked) => onValue(at("ndaSensitive"), checked)}
+                    <p id={consequenceId} className={styles.consequence}>
+                      {EXPERIENCE_COPY.consequence}
+                    </p>
+                    {disclosureError !== undefined && (
+                      <p
+                        id={`${disclosureId}-error`}
+                        className={editor.fieldError}
+                      >
+                        {disclosureError}
+                      </p>
+                    )}
+                  </fieldset>
+                  <EditorField
+                    field={at("employerName")}
+                    idPrefix={ID_PREFIX}
+                    label={EXPERIENCE_COPY.employerName}
+                    nativeLabel
+                    meta={{
+                      requirement:
+                        disclosure === "named" ? "Required" : "Optional",
+                      tier: NOT_TRANSLATED,
+                    }}
+                    hint={
+                      anonymized
+                        ? EXPERIENCE_COPY.employerNameAnonymized
+                        : EXPERIENCE_COPY.employerNameNamed
+                    }
+                    error={errors.get(at("employerName"))}
+                    className={editor.single}
                   >
-                    {EXPERIENCE_COPY.nda}
-                  </Checkbox>
-                  <p id={ndaMetaId} className={editor.meta}>
-                    <span>Optional</span>
-                    <span className={editor.tier}>{NOT_TRANSLATED}</span>
-                    <span className={editor.hint}>
-                      {EXPERIENCE_COPY.ndaHint}
-                    </span>
-                  </p>
-                  {ndaError !== undefined && (
-                    <p className={editor.fieldError}>{ndaError}</p>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                    {(wiring) => (
+                      <div
+                        className={clsx(
+                          editor.control,
+                          wiring.invalid && editor.invalid,
+                        )}
+                      >
+                        <input
+                          id={wiring.id}
+                          type="text"
+                          autoComplete="off"
+                          aria-describedby={wiring.describedBy}
+                          aria-invalid={wiring.invalid ? true : undefined}
+                          aria-required={
+                            disclosure === "named" ? true : undefined
+                          }
+                          value={textOf(form, at("employerName"))}
+                          className={editor.input}
+                          onChange={(event) =>
+                            onValue(at("employerName"), event.target.value)
+                          }
+                        />
+                      </div>
+                    )}
+                  </EditorField>
+                  {anonymized &&
+                    localized(
+                      id,
+                      "employerDescriptor",
+                      EXPERIENCE_COPY.descriptor,
+                      {
+                        hint: EXPERIENCE_COPY.descriptorHint,
+                      },
+                    )}
+                  {localized(id, "summary", EXPERIENCE_COPY.summary, {
+                    hint: EXPERIENCE_COPY.summaryHint,
+                    rich: true,
+                  })}
+                  <div className={editor.field}>
+                    <Checkbox
+                      id={inputId(at("ndaSensitive"), ID_PREFIX)}
+                      checked={flagOf(form, at("ndaSensitive"))}
+                      describedBy={ndaMetaId}
+                      onChange={(checked) =>
+                        onValue(at("ndaSensitive"), checked)
+                      }
+                    >
+                      {EXPERIENCE_COPY.nda}
+                    </Checkbox>
+                    <p id={ndaMetaId} className={editor.meta}>
+                      <span>Optional</span>
+                      <span className={editor.tier}>{NOT_TRANSLATED}</span>
+                      <span className={editor.hint}>
+                        {EXPERIENCE_COPY.ndaHint}
+                      </span>
+                    </p>
+                    {ndaError !== undefined && (
+                      <p className={editor.fieldError}>{ndaError}</p>
+                    )}
+                  </div>
+                </EntityCard>
+              );
+            })}
+          </ol>
+        </ReorderList>
       )}
       <button
         id={addId}
@@ -328,6 +356,7 @@ export function ExperienceFields(props: SectionProps) {
         onClick={() => {
           if (full) return;
           const id = newEntryId();
+          onExpand("experience", id);
           onEdit(
             (current) => addEntry(current, "experience", id),
             inputId(entryKey("experience", id, "roleTitle-en"), ID_PREFIX),

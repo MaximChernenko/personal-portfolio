@@ -1,0 +1,89 @@
+@use "../../styles/cms";
+
+// Drag-and-drop reordering (DESIGN.md "Reorderable lists"): the six-dot
+// handle in `ink-muted` (a 44px-tall, 32px-wide target), the drop line in
+// `data` (3px, the indicator width), and the compact preview: a `surface-
+// raised` plate with a `data` edge, the grip and the item's name in
+// `body` 600, one line. Tokens only; no motion (M0).
+
+.handle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  min-height: var(--space-target);
+  color: var(--color-ink-muted);
+  cursor: grab;
+  // The handle alone takes touch moves for dragging; everything else
+  // scrolls and selects as usual.
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  &[data-disabled="true"] {
+    color: var(--color-line-strong);
+    cursor: not-allowed;
+  }
+}
+
+@include cms.hover {
+  .handle:not([data-disabled="true"]):hover {
+    color: var(--color-ink);
+  }
+}
+
+.handle:not([data-disabled="true"]):active {
+  color: var(--color-ink);
+  cursor: grabbing;
+}
+
+// Half the list gap above or below the item (--space-4 between cards,
+// --space-3 between skills: the item says which through --reorder-gap).
+.indicator {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  height: var(--border-width-indicator);
+  background: var(--color-data);
+  pointer-events: none;
+}
+
+.before {
+  top: calc(
+    var(--reorder-gap, var(--space-4)) / -2 - var(--border-width-indicator) / 2
+  );
+}
+
+.after {
+  bottom: calc(
+    var(--reorder-gap, var(--space-4)) / -2 - var(--border-width-indicator) / 2
+  );
+}
+
+.preview {
+  @include cms.chamfer-frame(
+    var(--chamfer-sm),
+    var(--color-data),
+    var(--color-surface-raised),
+    var(--border-width-rule)
+  );
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - var(--space-8)));
+  min-height: var(--space-target);
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-1_5);
+  color: var(--color-ink);
+  cursor: grabbing;
+  @include cms.role(body);
+  font-weight: 600;
+}
+
+.previewName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

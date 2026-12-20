@@ -717,6 +717,22 @@ export function publishMessage(text: string): string {
 }
 
 /** The Project's form, for the shared editor flows (story 13.1). */
+/**
+ * The inputs whose rules depend on `field` (refinement 2026-12-21): the
+ * period's three units on each other, and the NDA flag on the Evidence
+ * label (Commercial makes it NDA-sensitive).
+ */
+export function projectDependentFields(field: string): readonly string[] {
+  if (
+    field === "periodStart" ||
+    field === "periodOngoing" ||
+    field === "periodEnd"
+  ) {
+    return ["periodStart", "periodOngoing", "periodEnd"];
+  }
+  return field === "evidenceLabel" ? ["ndaSensitive"] : [];
+}
+
 export const PROJECT_FORM_KIND: FormKind<ProjectSave, ProjectForm, FieldId> = {
   toForm,
   toPayload,
@@ -726,4 +742,5 @@ export const PROJECT_FORM_KIND: FormKind<ProjectSave, ProjectForm, FieldId> = {
   fieldOfPath,
   publishSchema: projectPublishSchema,
   publishMessage,
+  dependentFields: projectDependentFields,
 };

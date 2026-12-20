@@ -323,6 +323,26 @@ test("two invalid fields: the summary takes focus and links each input, showing 
     await page.setViewportSize({ width, height: 800 });
     expect(await reflowProblems(page), `${width}px`).toEqual([]);
   }
+
+  // Dynamic validation (refinement 2026-12-20): each fix clears its error,
+  // its summary line and the count at once, before any Save; once nothing
+  // is left the summary goes.
+  await field(page, "Title УКР").fill("Назва");
+  await expect(field(page, "Title УКР")).not.toHaveAttribute("aria-invalid");
+  const left = page.getByRole("group", {
+    name: "Not saved. Fix 1 field. Your content is kept.",
+  });
+  await expect(left.getByRole("link")).toHaveText([
+    "End date: Enter the end month and year, or choose Ongoing.",
+  ]);
+  await expect(
+    page.getByRole("group", { name: "Title language" }).getByRole("button", {
+      name: "УКР, has an error",
+    }),
+  ).toHaveCount(0);
+  await page.getByLabel("Ongoing").check();
+  await expect(left).toHaveCount(0);
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
 });
 
 test("a Save that never reached the API fails, keeps everything, and Try again saves", async ({

@@ -91,11 +91,15 @@ export function HomePage({
         </div>
         <TitleBand lang={lang}>{professionalTitle}</TitleBand>
         {languageNotice !== undefined && (
-          <LanguageAvailabilityIndicator
-            plate={languageNotice.plate}
-            text={languageNotice.text}
-            className={styles.notice}
-          />
+          // In the content column, as on a Project page: the indicator keeps
+          // its own measure, padding and plate (refinement 2026-12-20).
+          <div className={styles.noticeColumn}>
+            <LanguageAvailabilityIndicator
+              plate={languageNotice.plate}
+              text={languageNotice.text}
+              className={styles.notice}
+            />
+          </div>
         )}
         {(paragraphs.length > 0 || hasContact) && (
           <div className={styles.sub}>

@@ -127,6 +127,13 @@ test("a badly formatted code gets a field error and nothing is sent", async ({
   await expect(page.getByText("Enter the 6-digit code")).toBeVisible();
   await expect(totp).toHaveAttribute("aria-invalid", "true");
   await expect(totp).toBeFocused();
+  // Dynamic validation: well formed, the error goes as the Owner types,
+  // nothing is sent; still badly formed, it stays.
+  await totp.fill("1234");
+  await expect(page.getByText("Enter the 6-digit code")).toBeVisible();
+  await totp.fill("123456");
+  await expect(page.getByText("Enter the 6-digit code")).toHaveCount(0);
+  await expect(totp).not.toHaveAttribute("aria-invalid");
 
   await page.getByRole("button", { name: "Use a backup code" }).click();
   const backup = page.getByLabel("Backup code");

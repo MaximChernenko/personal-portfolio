@@ -15,6 +15,16 @@
 // Employer Disclosure making the descriptor required; a rich-text summary;
 // the NDA Publish refusal and Discard; a published English-Fallback Profile
 // beside a Ukrainian Project Preview; axe on the expanded editor.
+// Refinement 2026-12-20: collapsible cards (collapsed on load, summaries,
+// one open per section, values and Locale kept, a new entry opens); drag
+// and drop by mouse and touch from the handle only, nested skills within
+// their group, values, flags and the open card moving with the entry;
+// dynamic validation with card error counts, summary links into collapsed
+// cards and hidden Locales, reorder and remove; the skill row's alignment
+// in every feedback state; the fallback notice's presentation in Preview.
+// Refinement 2026-12-21: the action bar at 320, 360, 390 and desktop;
+// narrow card headers; an edit's dependent error (Named → Employer name)
+// appearing at once while untouched new cards stay quiet.
 import {
   expect,
   test,
@@ -31,7 +41,12 @@ import {
   useOwnClient,
   watchPage,
 } from "@e2e/support/cms";
-import { chooseMonth, field, showLocale } from "@e2e/support/editor";
+import {
+  chooseMonth,
+  expectActionBarLayout,
+  field,
+  showLocale,
+} from "@e2e/support/editor";
 import {
   compositionTree,
   previewBar,
@@ -290,6 +305,33 @@ test("without a Ukrainian introduction, the Ukrainian Homepage is a whole-item E
   await expect(view.getByRole("note")).toHaveText(
     /^EN\s*Український переклад ще не готовий — сторінку показано англійською\.$/,
   );
+  // As on a Project page (refinement 2026-12-20): its own padding, at the
+  // reading measure, inside the content column, never across the page.
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await view.getByRole("note").evaluate((el) => {
+      const probe = document.createElement("div");
+      probe.style.width = "var(--space-measure)";
+      el.append(probe);
+      const measure = probe.getBoundingClientRect().width;
+      probe.remove();
+      const box = el.getBoundingClientRect();
+      const column = el.parentElement!;
+      const outer = column.getBoundingClientRect();
+      const style = getComputedStyle(column);
+      const own = getComputedStyle(el);
+      return {
+        padding: `${own.paddingTop} ${own.paddingLeft}`,
+        overMeasure: box.width - measure,
+        left: box.left - (outer.left + parseFloat(style.paddingLeft)),
+        right: outer.right - parseFloat(style.paddingRight) - box.right,
+      };
+    });
+    expect(layout.padding, `${width}`).toBe("12px 16px");
+    expect(layout.overMeasure).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(layout.left)).toBeLessThan(0.5);
+    expect(layout.right).toBeGreaterThanOrEqual(-0.5);
+  }
   const name = view.getByRole("heading", { level: 1 });
   await expect(name).toHaveText(SEEDED.locales.en.name);
   await expect(name).toHaveAttribute("lang", "en");
@@ -339,11 +381,41 @@ for (const locale of LOCALES) {
 
 // ------------------------------------------------------------ story 13.3
 
-/** One entry of a section, by its title ("Experience 2", "Skills group 1"). */
-const entry = (page: Page, title: RegExp) =>
-  page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { level: 3, name: title }) });
+/**
+ * One entry's card, by its title ("Synthetic Role One", "Untitled role";
+ * refinement 2026-12-20: the card's heading is the entry's title).
+ */
+const entry = (page: Page, title: string | RegExp) =>
+  page.locator("ol > li").filter({
+    has: page.getByRole("heading", {
+      level: 3,
+      name: title,
+      exact: typeof title === "string",
+    }),
+  });
+
+/** A section's cards, in order (not the skills inside a group). */
+const cards = (page: Page, name: string) =>
+  section(page, name).locator(":scope > ol > li");
+
+/** A card's disclosure toggle. */
+const toggle = (card: Locator) =>
+  card.getByRole("heading", { level: 3 }).getByRole("button");
+
+/** Each card's `aria-expanded`, in order. */
+const openStates = (list: Locator) =>
+  toggle(list).evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute("aria-expanded")),
+  );
+
+/** Expands a card (collapsing the open one of its section). */
+async function expand(card: Locator) {
+  const button = toggle(card);
+  if ((await button.getAttribute("aria-expanded")) !== "true") {
+    await button.click();
+  }
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+}
 
 const section = (page: Page, name: string) =>
   page.getByRole("region", { name });
@@ -410,15 +482,20 @@ test("Experience, Skills and Education: add, edit, reorder and remove; Save and 
     await expect(page.locator(":focus")).toHaveAccessibleName("Role title EN");
     await page.keyboard.insertText(title);
   }
-  // One and Two are flagged; One is removed below, its flag with it.
-  for (const flagged of [/^Experience 1 /, /^Experience 2 /]) {
+  // One and Two are flagged; One is removed below, its flag with it. Each
+  // added card opened and closed the one before.
+  await expect
+    .poll(() => openStates(cards(page, "Experience")))
+    .toEqual(["false", "false", "true"]);
+  for (const flagged of ["Synthetic Role One", "Synthetic Role Two"]) {
+    await expand(entry(page, flagged));
     await entry(page, flagged).getByLabel("NDA-sensitive content").check();
   }
 
   const skills = section(page, "Skills");
   await skills.getByRole("button", { name: "Add Skills group" }).click();
   await page.keyboard.insertText("Synthetic Languages");
-  const group = entry(page, /^Skills group 1 /);
+  const group = entry(page, "Synthetic Languages");
   for (const name of ["TypeScript", "SQL"]) {
     await group.getByRole("button", { name: "Add skill" }).click();
     await page.keyboard.insertText(name);
@@ -455,14 +532,14 @@ test("Experience, Skills and Education: add, edit, reorder and remove; Save and 
   });
 
   // Reorder (Three first) and remove (One), then Save again.
-  await move(entry(page, /^Experience 3 /), page, "Move to start");
+  await move(entry(page, "Synthetic Role Three"), page, "Move to start");
   await expect(page.locator(":focus")).toHaveAccessibleName(
     /^Experience 1 \(Synthetic Role Three\), 1 of 3\. Reorder$/,
   );
-  await entry(page, /\(Synthetic Role One\)$/)
+  await entry(page, "Synthetic Role One")
     .getByRole("button", { name: /^Remove Experience/ })
     .click();
-  await move(entry(page, /^Skills group 2 /), page, "Move to start");
+  await move(entry(page, "Synthetic Practices"), page, "Move to start");
   await save(page);
 
   // Three and Two keep their first-Save ids, Two keeps its flag, and the
@@ -494,27 +571,28 @@ test("Experience, Skills and Education: add, edit, reorder and remove; Save and 
   // Reload: every value in its order, the flag on the same entry.
   await page.reload();
   await expect(field(page, "Name EN")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { level: 3, name: /^Experience \d/ }),
-  ).toHaveText([
-    "Experience 1 (Synthetic Role Three)",
-    "Experience 2 (Synthetic Role Two)",
+  // Every card loads collapsed.
+  await expect(toggle(cards(page, "Experience"))).toHaveText([
+    "Synthetic Role Three",
+    "Synthetic Role Two",
   ]);
+  await expect
+    .poll(() => openStates(cards(page, "Experience")))
+    .toEqual(["false", "false"]);
+  await expand(entry(page, "Synthetic Role Two"));
   await expect(
-    entry(page, /\(Synthetic Role Two\)$/).getByLabel("NDA-sensitive content"),
+    entry(page, "Synthetic Role Two").getByLabel("NDA-sensitive content"),
   ).toBeChecked();
+  await expand(entry(page, "Synthetic Role Three"));
   await expect(
-    entry(page, /\(Synthetic Role Three\)$/).getByLabel(
-      "NDA-sensitive content",
-    ),
+    entry(page, "Synthetic Role Three").getByLabel("NDA-sensitive content"),
   ).not.toBeChecked();
-  await expect(
-    page.getByRole("heading", { level: 3, name: /^Skills group/ }),
-  ).toHaveText([
-    "Skills group 1 (Synthetic Practices)",
-    "Skills group 2 (Synthetic Languages)",
+  await expect(toggle(cards(page, "Skills"))).toHaveText([
+    "Synthetic Practices",
+    "Synthetic Languages",
   ]);
-  const languages = entry(page, /\(Synthetic Languages\)$/);
+  const languages = entry(page, "Synthetic Languages");
+  await expand(languages);
   await expect(languages.getByLabel("Skill 1, English")).toHaveValue("SQL");
   await expect(languages.getByLabel("Skill 2, English")).toHaveValue(
     "TypeScript",
@@ -535,7 +613,7 @@ test("Employer Disclosure: Anonymized makes the neutral descriptor required, wit
   await section(page, "Experience")
     .getByRole("button", { name: "Add Experience entry" })
     .click();
-  const one = entry(page, /^Experience 1/);
+  const one = entry(page, "Untitled role");
   const disclosure = one.getByRole("group", { name: "Employer disclosure" });
   await expect(disclosure).toContainText(
     "Anonymized: the public site shows the neutral descriptor instead of the employer's name, including page metadata and link previews.",
@@ -580,7 +658,7 @@ test("a rich-text summary with a list and a link is stored as AD-18 rich text", 
     .getByRole("button", { name: "Add Experience entry" })
     .click();
   await page.keyboard.insertText("Synthetic Rich Role");
-  const summary = entry(page, /^Experience 1/).getByLabel("Summary EN", {
+  const summary = entry(page, "Synthetic Rich Role").getByLabel("Summary EN", {
     exact: true,
   });
   await summary.click();
@@ -616,8 +694,8 @@ test("an NDA-sensitive entry: Publish is refused with the Profile wording and no
   await section(page, "Experience")
     .getByRole("button", { name: "Add Experience entry" })
     .click();
-  const one = entry(page, /^Experience 1/);
   await page.keyboard.insertText("Synthetic NDA Role");
+  const one = entry(page, "Synthetic NDA Role");
   await chooseMonth(page, "Start date", 2021, 4, one);
   await one
     .getByRole("group", { name: "Employer disclosure" })
@@ -711,4 +789,651 @@ test("a published English-Fallback Profile leaves a Ukrainian Project Preview in
       hasText: SEEDED.locales.en.name,
     }),
   ).toBeVisible();
+});
+
+// ---------------------------------------------- refinement 2026-12-20
+
+const IDS = [
+  "11111111-1111-4111-8111-111111111111",
+  "22222222-2222-4222-8222-222222222222",
+  "33333333-3333-4333-8333-333333333333",
+] as const;
+
+/** Synthetic sections, saved as Pending Changes (nothing published). */
+async function seedSections(
+  request: APIRequestContext,
+  extra: {
+    readonly experience?: readonly object[];
+    readonly skills?: readonly object[];
+    readonly education?: readonly object[];
+  } = {},
+): Promise<void> {
+  const ym = (year: number, month: number) => ({ year, month });
+  const experience = [
+    {
+      id: IDS[0],
+      roleTitle: { en: "Synthetic Staff Engineer", uk: "Синтетичний інженер" },
+      period: { start: ym(2023, 3) },
+      employerDisclosure: "named",
+      employerName: "Synthetic Works",
+      summary: { en: doc("Synthetic one.") },
+    },
+    {
+      id: IDS[1],
+      roleTitle: { en: "Synthetic Frontend Lead" },
+      period: { start: ym(2020, 1), end: ym(2023, 2) },
+      employerDisclosure: "anonymized",
+      employerName: "Hidden Synthetic Bank",
+      employerDescriptor: { en: "A synthetic fintech company" },
+      summary: { en: doc("Synthetic two.") },
+    },
+    {
+      id: IDS[2],
+      roleTitle: { en: "Synthetic Engineer" },
+      period: { start: ym(2017, 6), end: ym(2019, 12) },
+      employerDisclosure: "named",
+      employerName: "Synthetic Labs",
+      summary: { en: doc("Synthetic three.") },
+    },
+    ...(extra.experience ?? []),
+  ];
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: {
+      body: {
+        ...SEEDED_BODY,
+        experience,
+        skills: [
+          {
+            name: { en: "Synthetic Languages" },
+            skills: [{ en: "TypeScript", uk: "TypeScript" }, { en: "SQL" }],
+          },
+          { name: { en: "Synthetic Practices" }, skills: [{ en: "Testing" }] },
+          ...(extra.skills ?? []),
+        ],
+        education: [
+          {
+            institution: { en: "Synthetic University" },
+            qualification: { en: "MSc Synthetic Science" },
+            period: { start: ym(2014, 9), end: ym(2016, 6) },
+          },
+          {
+            institution: { en: "Synthetic College" },
+            qualification: { en: "BSc Synthetic Engineering" },
+          },
+          ...(extra.education ?? []),
+        ],
+      },
+      // The third entry is NDA-sensitive: Save accepts it, Publish would not.
+      governance: {
+        experience: Object.fromEntries(
+          experience.map((each) => [
+            (each as { id: string }).id,
+            { ndaSensitive: (each as { id: string }).id === IDS[2] },
+          ]),
+        ),
+      },
+    },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+/**
+ * Drags with the mouse from `handle` to `target`: its lower part, or (`top`)
+ * just inside its top edge.
+ */
+async function dragTo(
+  page: Page,
+  handle: Locator,
+  target: Locator,
+  at: "lower" | "top" = "lower",
+) {
+  await handle.scrollIntoViewIfNeeded();
+  const from = (await handle.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 10; step += 1) {
+    const end = at === "top" ? to.y + 24 : to.y + to.height * 0.75;
+    await page.mouse.move(x, y + ((end - y) * step) / 10);
+  }
+  await page.mouse.up();
+  // dnd kit swallows the click a drop would cause, for 50ms.
+  await page.waitForTimeout(100);
+}
+
+const HANDLE = '[title="Drag to reorder"]';
+
+test("cards: collapsed on load with summaries; one open per section, independently; collapsing keeps values and the Locale shown; a new entry opens", async ({
+  page,
+  request,
+}) => {
+  await seedSections(request);
+  await openEditor(page);
+  const experience = cards(page, "Experience");
+  const education = cards(page, "Education");
+  await expect
+    .poll(() => openStates(experience))
+    .toEqual(["false", "false", "false"]);
+  await expect(experience.locator('p[id$="-summary"]')).toHaveText([
+    "Synthetic Works · Mar 2023 – Ongoing",
+    "A synthetic fintech company · Jan 2020 – Feb 2023",
+    "Synthetic Labs · Jun 2017 – Dec 2019",
+  ]);
+  await expect(cards(page, "Skills").locator('p[id$="-summary"]')).toHaveText([
+    "2 skills",
+    "1 skill",
+  ]);
+  await expect(education.locator('p[id$="-summary"]')).toHaveText([
+    "MSc Synthetic Science · Sept 2014 – Jun 2016",
+    "BSc Synthetic Engineering · No dates",
+  ]);
+  // Collapsed fields are not shown.
+  await expect(experience.first().getByLabel("Role title EN")).toBeHidden();
+  await expectNoBlockingViolations(page);
+
+  // One open card per section; sections are independent.
+  await expand(experience.nth(1));
+  await expand(education.nth(0));
+  await expect
+    .poll(() => openStates(experience))
+    .toEqual(["false", "true", "false"]);
+  await expand(experience.nth(0));
+  await expect
+    .poll(() => openStates(experience))
+    .toEqual(["true", "false", "false"]);
+  await expect(toggle(education.nth(0))).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  // The open card's toggle closes it: every card can be closed.
+  await toggle(experience.nth(0)).click();
+  await expect
+    .poll(() => openStates(experience))
+    .toEqual(["false", "false", "false"]);
+
+  // Unsaved values, rich text and the Locale shown survive collapsing.
+  const first = experience.nth(0);
+  await expand(first);
+  await first.getByLabel("Role title EN").fill("Synthetic Staff Engineer II");
+  await first
+    .getByRole("group", { name: "Summary language" })
+    .getByRole("button", { name: /^УКР/ })
+    .click();
+  await first.getByLabel("Summary УКР", { exact: true }).click();
+  await page.keyboard.type("Синтетичний підсумок.");
+  await toggle(first).click();
+  await expect(toggle(first)).toHaveText("Synthetic Staff Engineer II");
+  await expand(first);
+  await expect(first.getByLabel("Role title EN")).toHaveValue(
+    "Synthetic Staff Engineer II",
+  );
+  await expect(first.getByLabel("Summary УКР", { exact: true })).toHaveText(
+    "Синтетичний підсумок.",
+  );
+  await expect(
+    first
+      .getByRole("group", { name: "Summary language" })
+      .getByRole("button", { name: /^УКР/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  // A new entry opens, closing the open one, with its role title focused.
+  await section(page, "Experience")
+    .getByRole("button", { name: "Add Experience entry" })
+    .click();
+  await expect(page.locator(":focus")).toHaveAccessibleName("Role title EN");
+  await expect
+    .poll(() => openStates(experience))
+    .toEqual(["false", "false", "false", "true"]);
+  await expect(toggle(experience.nth(3))).toHaveText("Untitled role");
+});
+
+test("drag and drop: only from the handle, by mouse and by touch; a skill moves within its group; values, the NDA flag and the open card move with the entry", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  await seedSections(request);
+  await openEditor(page);
+  const experience = cards(page, "Experience");
+  const titles = () => toggle(experience).allTextContents();
+  await expand(experience.nth(0));
+  await experience.nth(0).getByLabel("Role title EN").fill("Synthetic Moved");
+
+  // Pressing anywhere but the handle drags nothing.
+  const title = toggle(experience.nth(1));
+  const box = (await title.boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 200, { steps: 8 });
+  await page.mouse.up();
+  expect(await titles()).toEqual([
+    "Synthetic Moved",
+    "Synthetic Frontend Lead",
+    "Synthetic Engineer",
+  ]);
+
+  // The second card above the open, edited first one, which moves down
+  // and stays open with its edit.
+  await dragTo(
+    page,
+    experience.nth(1).locator(HANDLE),
+    experience.nth(0),
+    "top",
+  );
+  expect(await titles()).toEqual([
+    "Synthetic Frontend Lead",
+    "Synthetic Moved",
+    "Synthetic Engineer",
+  ]);
+  await expect(toggle(experience.nth(1))).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(experience.nth(1).getByLabel("Role title EN")).toHaveValue(
+    "Synthetic Moved",
+  );
+  // The flagged entry to the start: its flag goes with it.
+  await toggle(experience.nth(1)).click();
+  await dragTo(
+    page,
+    experience.nth(2).locator(HANDLE),
+    experience.nth(0),
+    "top",
+  );
+  expect(await titles()).toEqual([
+    "Synthetic Engineer",
+    "Synthetic Frontend Lead",
+    "Synthetic Moved",
+  ]);
+
+  // A skill within its group; the groups keep their order.
+  const skills = cards(page, "Skills");
+  await expand(skills.nth(0));
+  const rows = skills.nth(0).getByRole("listitem");
+  await dragTo(page, rows.nth(1).locator(HANDLE), rows.nth(0));
+  await expect(skills.nth(0).getByLabel("Skill 1, English")).toHaveValue("SQL");
+  await expect(skills.nth(0).getByLabel("Skill 2, English")).toHaveValue(
+    "TypeScript",
+  );
+  await expect(toggle(skills)).toHaveText([
+    "Synthetic Languages",
+    "Synthetic Practices",
+  ]);
+
+  // Touch: a drag from the handle (Chromium's touch events).
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    x: number,
+    y: number,
+  ) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    });
+  const education = cards(page, "Education");
+  await education.nth(1).locator(HANDLE).scrollIntoViewIfNeeded();
+  const from = (await education.nth(1).locator(HANDLE).boundingBox())!;
+  const to = (await education.nth(0).boundingBox())!;
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await touch("touchStart", x, y);
+  for (let step = 1; step <= 10; step += 1) {
+    await touch("touchMove", x, y + ((to.y + to.height / 4 - y) * step) / 10);
+  }
+  await touch("touchEnd", x, to.y);
+  await page.waitForTimeout(100);
+  await expect(toggle(education)).toHaveText([
+    "Synthetic College",
+    "Synthetic University",
+  ]);
+
+  await save(page);
+  const after = await stored(request);
+  expect(after.body.experience!.map((each) => each.id)).toEqual([
+    IDS[2],
+    IDS[1],
+    IDS[0],
+  ]);
+  expect(after.governance.experience).toEqual({
+    [IDS[2]]: { ndaSensitive: true },
+    [IDS[1]]: { ndaSensitive: false },
+    [IDS[0]]: { ndaSensitive: false },
+  });
+  expect(after.body.skills![0]!.skills.map((each) => each.en)).toEqual([
+    "SQL",
+    "TypeScript",
+  ]);
+  expect(after.body.education!.map((each) => each.institution?.en)).toEqual([
+    "Synthetic College",
+    "Synthetic University",
+  ]); // No CSP violation or console error from the drag preview.
+  await watch.expectClean();
+});
+
+test("validation: errors follow the edits after a Publish attempt; collapsed cards show their counts; a summary link opens the card; reorder and remove keep the counts right", async ({
+  page,
+  request,
+}) => {
+  const UNTITLED = "44444444-4444-4444-8444-444444444444";
+  await seedSections(request, {
+    experience: [{ id: UNTITLED, period: { start: { year: 2015, month: 1 } } }],
+    education: [{ institution: { en: "Synthetic Night School" } }],
+  });
+  await openEditor(page);
+  await actions(page)
+    .getByRole("button", { name: /^Publish( changes)?$/ })
+    .click();
+  const summary = page.getByRole("group", { name: /before publishing/ });
+  await expect(summary).toBeFocused();
+  await expect(summary.getByRole("heading")).toHaveText(
+    "Fix 4 fields before publishing",
+  );
+  // The fourth card: a card added below is untitled too.
+  const untitled = cards(page, "Experience").nth(3);
+  const school = entry(page, "Synthetic Night School");
+  // Collapsed, each card says how many of its fields need fixing.
+  await expect(toggle(untitled)).toHaveAttribute("aria-expanded", "false");
+  await expect(untitled.getByText("3 fields to fix")).toBeVisible();
+  await expect(school.getByText("1 field to fix")).toBeVisible();
+  await expect(toggle(untitled)).toHaveAccessibleDescription(/3 fields to fix/);
+  await expect(
+    entry(page, "Synthetic Engineer").getByText(/to fix/),
+  ).toHaveCount(0);
+  // A card added after the attempt shows nothing yet.
+  await section(page, "Experience")
+    .getByRole("button", { name: "Add Experience entry" })
+    .click();
+  const added = cards(page, "Experience").nth(4);
+  await expect(added.getByText(/to fix/)).toHaveCount(0);
+  await expect(added.getByLabel("Role title EN")).not.toHaveAttribute(
+    "aria-invalid",
+  );
+
+  // A summary link opens its card (closing the open one) and focuses it.
+  await summary
+    .getByRole("link", { name: /^Experience 4: Role title, English/ })
+    .click();
+  await expect(toggle(untitled)).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle(added)).toHaveAttribute("aria-expanded", "false");
+  const roleTitle = untitled.getByLabel("Role title EN");
+  await expect(roleTitle).toBeFocused();
+  await expect(roleTitle).toHaveAttribute("aria-invalid", "true");
+
+  // Fixed: gone from the field, the summary and the card's count at once.
+  await page.keyboard.insertText("Synthetic Fixed Role");
+  const fixed = entry(page, "Synthetic Fixed Role");
+  await expect(roleTitle).not.toHaveAttribute("aria-invalid");
+  await expect(fixed.getByText("Required in English to publish.")).toHaveCount(
+    1,
+  );
+  await expect(summary.getByRole("heading")).toHaveText(
+    "Fix 3 fields before publishing",
+  );
+  await expect(fixed.getByText("2 fields to fix")).toBeVisible();
+
+  // Reordered, the errors stay on their entry; removed, they go with it.
+  await move(fixed, page, "Move to start");
+  await expect(
+    cards(page, "Experience").nth(0).getByText("2 fields to fix"),
+  ).toBeVisible();
+  await school.getByRole("button", { name: /^Remove Education/ }).click();
+  await expect(summary.getByRole("heading")).toHaveText(
+    "Fix 2 fields before publishing",
+  );
+
+  // An edit's new error appears at once (refinement 2026-12-21): Named
+  // fixes the disclosure and makes the employer name required.
+  await fixed
+    .getByRole("group", { name: "Employer disclosure" })
+    .getByLabel("Named")
+    .check();
+  const employer = fixed.getByLabel("Employer name");
+  await expect(employer).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    fixed.getByText(
+      "Enter the employer's name to publish, or choose Anonymized.",
+    ),
+  ).toBeVisible();
+  await expect(
+    summary.getByRole("link", { name: /Employer name: Enter the employer/ }),
+  ).toBeVisible();
+  await expect(summary.getByRole("heading")).toHaveText(
+    "Fix 2 fields before publishing",
+  );
+  await expect(fixed.getByText("2 fields to fix")).toBeVisible();
+  // The untouched new card is still not checked.
+  await expect(added.getByText(/to fix/)).toHaveCount(0);
+  await employer.fill("Synthetic Employer");
+  await expect(employer).not.toHaveAttribute("aria-invalid");
+  await expect(fixed.getByText("1 field to fix")).toBeVisible();
+
+  // The rest fixed: the summary and every error state disappear.
+  await fixed.getByLabel("Summary EN", { exact: true }).click();
+  await page.keyboard.type("Synthetic summary.");
+  await expect(summary).toHaveCount(0);
+  await expect(page.getByText(/fields? to fix/)).toHaveCount(0);
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
+});
+
+test("validation: a Save error in a collapsed card's hidden Locale opens the card and that Locale; it clears as soon as the value is valid", async ({
+  page,
+  request,
+}) => {
+  await seedSections(request);
+  await openEditor(page);
+  const card = entry(page, "Synthetic Frontend Lead");
+  await expand(card);
+  await card
+    .getByRole("group", { name: "Role title language" })
+    .getByRole("button", { name: /^УКР/ })
+    .click();
+  await card.getByLabel("Role title УКР").fill("Р".repeat(121));
+  // Collapsed, showing English: Save finds the one error and goes to it.
+  await card
+    .getByRole("group", { name: "Role title language" })
+    .getByRole("button", { name: /^EN/ })
+    .click();
+  await toggle(card).click();
+  await actions(page).getByRole("button", { name: "Save" }).click();
+  const input = card.getByLabel("Role title УКР");
+  await expect(toggle(card)).toHaveAttribute("aria-expanded", "true");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(card.getByText("1 field to fix")).toBeVisible();
+  // Still too long: still shown; then valid: cleared, before any Save.
+  await input.fill("Р".repeat(125));
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await input.fill("Синтетичний лід");
+  await expect(input).not.toHaveAttribute("aria-invalid");
+  await expect(card.getByText(/to fix/)).toHaveCount(0);
+  await expect(actions(page).getByText("Unsaved changes")).toBeVisible();
+});
+
+test("a skill row keeps its labels, inputs and actions aligned whatever feedback sits under a name", async ({
+  page,
+  request,
+}) => {
+  await seedSections(request, {
+    skills: [
+      {
+        name: { en: "Synthetic Alignment" },
+        skills: [
+          { en: "Neither", uk: "Жодного" },
+          { en: "Missing" },
+          { en: "Both", uk: "Обидва" },
+          { en: "Both" },
+        ],
+      },
+    ],
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page);
+  const group = entry(page, "Synthetic Alignment");
+  await expand(group);
+  // Row 3: an error under English; row 4: an error and "Ukrainian missing".
+  await group.getByLabel("Skill 3, English").fill("E".repeat(61));
+  await group.getByLabel("Skill 4, English").fill("F".repeat(61));
+  await actions(page).getByRole("button", { name: "Save" }).click();
+  await expect(group.getByText("2 fields to fix")).toBeVisible();
+
+  const rows = await group.getByRole("listitem").evaluateAll((items) =>
+    items.map((item) => {
+      const top = (el: Element) => el.getBoundingClientRect().top;
+      const middle = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const labels = [...item.querySelectorAll("label")];
+      const inputs = [...item.querySelectorAll("input")];
+      const handle = item.querySelector('[title="Drag to reorder"]')!;
+      const buttons = [...item.querySelectorAll("button")];
+      const lastInput = inputs[1]!.closest("div")!.getBoundingClientRect();
+      return {
+        labels: labels.map(top),
+        inputs: inputs.map(top),
+        inputMiddle: middle(inputs[0]!),
+        controls: [handle, ...buttons].map(middle),
+        feedback: item.querySelectorAll("p").length,
+        spaceBelowInputs:
+          item.getBoundingClientRect().bottom -
+          Math.max(lastInput.bottom, inputs[0]!.getBoundingClientRect().bottom),
+      };
+    }),
+  );
+  expect(rows.map((row) => row.feedback)).toEqual([0, 1, 1, 2]);
+  for (const row of rows) {
+    expect(Math.abs(row.labels[0]! - row.labels[1]!)).toBeLessThan(1);
+    expect(Math.abs(row.inputs[0]! - row.inputs[1]!)).toBeLessThan(1);
+    for (const control of row.controls) {
+      expect(Math.abs(control - row.inputMiddle)).toBeLessThan(1.5);
+    }
+  }
+  // No space is kept for feedback that is not there.
+  expect(rows[0]!.spaceBelowInputs).toBeLessThan(1);
+
+  // Mobile: the names stack, the handle and actions below them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const english = (await group.getByLabel("Skill 1, English").boundingBox())!;
+  const ukrainian = (await group
+    .getByLabel("Skill 1, Ukrainian")
+    .boundingBox())!;
+  expect(ukrainian.y).toBeGreaterThan(english.y + english.height);
+  expect(Math.abs(ukrainian.x - english.x)).toBeLessThan(1);
+});
+
+// ---------------------------------------------- refinement 2026-12-21
+
+test("the action bar at 320, 360, 390 and desktop: one-line labels, whole buttons wrapping right-aligned, the status and Show message above", async ({
+  page,
+  request,
+}) => {
+  await seedSections(request);
+  await openEditor(page);
+  const widths = [320, 360, 390, 1280];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectActionBarLayout(page);
+  }
+  await field(page, "Name EN").fill("Synthetic Owner Name");
+  await field(page, "Email").fill("not an address");
+  await actions(page).getByRole("button", { name: "Save" }).click();
+  await expect(
+    actions(page).getByRole("button", { name: "Show message" }),
+  ).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectActionBarLayout(page);
+    // The form above stays reachable: the bar is within its budget.
+    await expect
+      .poll(async () => (await actions(page).boundingBox())?.height ?? 999)
+      .toBeLessThanOrEqual(800 * 0.25);
+  }
+});
+
+test("card headers on narrow screens: actions on their own row, right-aligned, 10px under a long title and wrapped summary with the error count; desktop on one row", async ({
+  page,
+  request,
+}) => {
+  const LONG = "55555555-5555-4555-8555-555555555555";
+  await seedSections(request, {
+    experience: [
+      {
+        id: LONG,
+        roleTitle: {
+          en: "Synthetic Principal Staff Engineer for Accessible Platform Architecture",
+        },
+        employerDisclosure: "anonymized",
+        employerDescriptor: {
+          en: "A synthetic multinational financial technology company",
+        },
+      },
+    ],
+  });
+  await openEditor(page);
+  await actions(page)
+    .getByRole("button", { name: /^Publish( changes)?$/ })
+    .click();
+  await expect(
+    page.getByRole("group", { name: /before publishing/ }),
+  ).toBeVisible();
+  const long = cards(page, "Experience").nth(3);
+  await expect(long.getByText(/fields? to fix/)).toBeVisible();
+
+  const measure = (card: Locator) =>
+    card.evaluate((li) => {
+      const toggle = li.querySelector("h3 button")!.getBoundingClientRect();
+      const summary = li
+        .querySelector('p[id$="-summary"]')!
+        .getBoundingClientRect();
+      const remove = [...li.querySelectorAll("button")]
+        .find((button) => button.textContent === "Remove")!
+        .getBoundingClientRect();
+      const reorder = [...li.querySelectorAll("button")]
+        .find((button) => button.textContent === "Reorder")!
+        .getBoundingClientRect();
+      const padding = parseFloat(
+        getComputedStyle(li.querySelector('[class*="head"]')!).paddingRight,
+      );
+      return {
+        summaryLines: Math.round(summary.height / 20),
+        // To the controls row (the error count may wrap above the buttons).
+        gap:
+          li.querySelector('[class*="controls"]')!.getBoundingClientRect().top -
+          summary.bottom,
+        rightGap:
+          li.querySelector('[class*="head"]')!.getBoundingClientRect().right -
+          padding -
+          remove.right,
+        sameRow: Math.abs(reorder.top - toggle.top) < 1,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const card of [long, cards(page, "Experience").nth(0)]) {
+      for (const open of [false, true]) {
+        if (open) await expand(card);
+        else if ((await toggle(card).getAttribute("aria-expanded")) === "true")
+          await toggle(card).click();
+        const layout = await measure(card);
+        expect(layout.overflow, `${width}`).toBe(false);
+        expect(layout.sameRow).toBe(false);
+        expect(
+          Math.abs(layout.rightGap),
+          `${width}: right-aligned`,
+        ).toBeLessThan(1);
+        expect(layout.gap).toBeGreaterThanOrEqual(9.5);
+        expect(layout.gap).toBeLessThan(11);
+      }
+    }
+    expect((await measure(long)).summaryLines).toBeGreaterThan(1);
+  }
+  // Desktop keeps one row: the actions beside the title.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await measure(cards(page, "Experience").nth(0))).sameRow).toBe(true);
+  expect((await measure(long)).sameRow).toBe(true);
 });
