@@ -18,6 +18,7 @@ import { displayFont, monoFont, textFont } from "./brand-fonts";
 import { ChunkReload } from "./chunk-reload";
 import { cmsUrl } from "./cms-link";
 import { LocaleChoice } from "./locale-choice";
+import { siteExport } from "./site-export";
 
 export interface SiteDocumentProps {
   locale: Locale;
@@ -47,7 +48,9 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
         {children}
         {/* Build time only: the environment's CMS, or no Admin link
             (./cms-link). The same footer closes CMS Preview (story 8.8). */}
-        <SiteFooter {...siteFooterProps(locale, cmsUrl())} />
+        <SiteFooter
+          {...siteFooterProps(siteExport().profile, locale, cmsUrl())}
+        />
         <LocaleChoice />
         <ChunkReload />
       </body>

@@ -46,7 +46,10 @@ function project(data: Record<string, unknown>): Record<string, unknown> {
 describe("readSiteExport", () => {
   it("returns the committed fixture, validated", () => {
     const data = readSiteExport(FIXTURE);
-    expect(data.exportSchemaVersion).toBe(1);
+    expect(data.exportSchemaVersion).toBe(2);
+    // The live Profile (story 13.1): today's identity, in both Locales.
+    expect(data.profile.availableLocales).toEqual(["en", "uk"]);
+    expect(data.profile.locales.en.name).toBe("Maksym Chernenko");
     expect(data.projects.map((p) => p.slug)).toEqual([
       "fixture-tracer-project",
       "fixture-complete-project",
@@ -82,10 +85,18 @@ describe("readSiteExport", () => {
   });
 
   it("rejects another export schema version and names the key", () => {
+    // A v1 export (an API from before story 13.1) is refused before upload.
     const message = errorFor((data) => {
-      data.exportSchemaVersion = 2;
+      data.exportSchemaVersion = 1;
     });
     expect(message).toMatch(/^ {2}exportSchemaVersion: /m);
+  });
+
+  it("rejects an export without the Profile and names the key (story 13.1)", () => {
+    const message = errorFor((data) => {
+      delete data.profile;
+    });
+    expect(message).toMatch(/^ {2}profile: /m);
   });
 
   it.each([

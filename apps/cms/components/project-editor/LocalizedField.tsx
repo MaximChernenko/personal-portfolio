@@ -9,6 +9,10 @@
 // the shown locale (Publish requires English only), "Ukrainian missing"
 // stays visible whichever locale is shown, and an error in the hidden
 // locale is named under the control with a button that shows it.
+//
+// Story 13.1: also the Profile editor's, with its own id prefix and plain
+// text (a line, or a text area for the introduction's paragraphs); the
+// Project's rich-text fields are as before.
 import type { Locale, RichText } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import {
@@ -16,16 +20,7 @@ import {
   LocaleSwitch,
 } from "@/components/locale-switch/LocaleSwitch";
 import { RichTextEditor } from "@/components/rich-text-editor/RichTextEditor";
-import {
-  isRichTextField,
-  localizedIsBlank,
-  localizedKey,
-  type FieldId,
-  type LocalizedField as LocalizedFieldName,
-  type ProjectForm,
-  type RichTextKey,
-  type TitleKey,
-} from "@/lib/project-form";
+import { isRichTextField, richTextIsBlank } from "@/lib/project-form";
 import { inputId, UKRAINIAN_MISSING } from "./EditorField";
 import styles from "./ProjectEditor.module.scss";
 
@@ -40,7 +35,15 @@ export const hiddenLocaleError = (locale: Locale, message: string) =>
 export const showLocale = (locale: Locale) => `Show ${LOCALE_NAME[locale]}`;
 
 export interface LocalizedFieldProps {
-  readonly field: LocalizedFieldName;
+  /** The field's name; its inputs are `‹field›-en` and `‹field›-uk`. */
+  readonly field: string;
+  /** The editor's id prefix (`inputId`); `project` by default. */
+  readonly idPrefix?: string;
+  /**
+   * The control of a plain-text field: a line (default) or a text area. A
+   * Project rich-text field always has the rich-text editor.
+   */
+  readonly multiline?: boolean;
   readonly name: string;
   /** Publish requires the English value. */
   readonly required: boolean;
@@ -48,16 +51,28 @@ export interface LocalizedFieldProps {
   readonly hint?: string;
   readonly locale: Locale;
   onLocale(locale: Locale): void;
-  readonly form: ProjectForm;
-  readonly errors: ReadonlyMap<FieldId, string>;
-  onText(key: TitleKey, value: string): void;
-  onRichText(key: RichTextKey, value: RichText): void;
+  /** The editor's form: each input's value by its key. */
+  readonly form: Readonly<Record<string, unknown>>;
+  readonly errors: ReadonlyMap<string, string>;
+  onText(key: string, value: string): void;
+  onRichText(key: string, value: RichText): void;
   /** Shows the other locale and focuses its control. */
-  onReveal(field: FieldId): void;
+  onReveal(field: string): void;
+}
+
+const localizedKey = (field: string, locale: Locale) => `${field}-${locale}`;
+
+/** An input holds nothing but whitespace. */
+function isBlankValue(value: unknown): boolean {
+  return typeof value === "string"
+    ? /^\s*$/u.test(value)
+    : richTextIsBlank(value as RichText);
 }
 
 export function LocalizedField({
   field,
+  idPrefix = "project",
+  multiline = false,
   name,
   required,
   tier,
@@ -70,15 +85,14 @@ export function LocalizedField({
   onRichText,
   onReveal,
 }: LocalizedFieldProps) {
-  const base = `project-${field}`;
+  const base = `${idPrefix}-${field}`;
   const labelId = `${base}-label`;
   const metaId = `${base}-meta`;
   const hintId = `${base}-hint`;
   const missingId = `${base}-missing`;
   const rich = isRichTextField(field);
   const missing =
-    tier.includes("Tier-1") &&
-    localizedIsBlank(form, localizedKey(field, "uk"));
+    tier.includes("Tier-1") && isBlankValue(form[localizedKey(field, "uk")]);
   const errorLocales = new Set(
     (["en", "uk"] as const).filter((each) =>
       errors.has(localizedKey(field, each)),
@@ -98,7 +112,7 @@ export function LocalizedField({
           className={styles.pairLegend}
           onClick={() =>
             document
-              .getElementById(inputId(localizedKey(field, locale)))
+              .getElementById(inputId(localizedKey(field, locale), idPrefix))
               ?.focus()
           }
         >
@@ -127,7 +141,7 @@ export function LocalizedField({
       )}
       {(["en", "uk"] as const).map((each) => {
         const key = localizedKey(field, each);
-        const id = inputId(key);
+        const id = inputId(key, idPrefix);
         const controlLabelId = `${id}-label`;
         const errorId = `${id}-error`;
         const error = errors.get(key);
@@ -164,9 +178,28 @@ export function LocalizedField({
                 invalid={error !== undefined}
                 required={isRequired}
                 toolbarLabel={`${name} ${LOCALE_TOKEN[each]} formatting`}
-                value={form[key as RichTextKey]}
-                onChange={(value) => onRichText(key as RichTextKey, value)}
+                value={form[key] as RichText}
+                onChange={(value) => onRichText(key, value)}
               />
+            ) : multiline ? (
+              <div
+                className={clsx(
+                  styles.control,
+                  error !== undefined && styles.invalid,
+                )}
+              >
+                <textarea
+                  id={id}
+                  rows={8}
+                  lang={lang}
+                  aria-describedby={describedBy}
+                  aria-invalid={error !== undefined ? true : undefined}
+                  aria-required={isRequired ? true : undefined}
+                  value={form[key] as string}
+                  className={clsx(styles.input, styles.textarea)}
+                  onChange={(event) => onText(key, event.target.value)}
+                />
+              </div>
             ) : (
               <div
                 className={clsx(
@@ -182,11 +215,9 @@ export function LocalizedField({
                   aria-describedby={describedBy}
                   aria-invalid={error !== undefined ? true : undefined}
                   aria-required={isRequired ? true : undefined}
-                  value={form[key as TitleKey]}
+                  value={form[key] as string}
                   className={styles.input}
-                  onChange={(event) =>
-                    onText(key as TitleKey, event.target.value)
-                  }
+                  onChange={(event) => onText(key, event.target.value)}
                 />
               </div>
             )}

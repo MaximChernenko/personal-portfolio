@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { profileBodySchema, profileGovernanceSchema } from "./profile.js";
 import { projectBodySchema, projectGovernanceSchema } from "./project.js";
 
 /*
@@ -67,6 +68,22 @@ export const projectItemSchema = z.strictObject({
 });
 
 export type ProjectItem = z.infer<typeof projectItemSchema>;
+
+/**
+ * The Profile Singleton as the API returns it (story 13.1), with the same
+ * meaning as a Project item: its Working Copy when it has one, else its live
+ * revision with `savedAt: null`; the version travels in the `ETag`. The
+ * Singleton always exists, so there is no create and no list.
+ */
+export const profileItemSchema = z.strictObject({
+  id: contentItemIdSchema,
+  contentState: contentStateSchema,
+  body: profileBodySchema,
+  governance: profileGovernanceSchema,
+  savedAt: savedAtSchema.nullable(),
+});
+
+export type ProfileItem = z.infer<typeof profileItemSchema>;
 
 /**
  * One row of the CMS Project list (story 5.4): the item's id, its Content

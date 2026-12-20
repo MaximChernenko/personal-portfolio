@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { LOCALES } from "./locale.js";
+import type { ProfileRenderModel } from "./profile-render-model.js";
 import { PROJECT_FIELDS, type ProjectFieldName } from "./project.js";
 import {
   EXPORT_SCHEMA_VERSION,
@@ -84,11 +85,35 @@ function bilingual(): ProjectRenderModel {
   return model;
 }
 
+/** A valid live Profile (story 13.1): bilingual, every contact. */
+function validProfile(): ProfileRenderModel {
+  const page = (lang: "en" | "uk") => ({
+    lang,
+    fallback: false,
+    name: lang === "en" ? "Synthetic Owner" : "Синтетичний Власник",
+    professionalTitle: "Synthetic Engineer",
+    introduction: ["First paragraph.", "Second paragraph."],
+  });
+  return {
+    kind: "profile",
+    availableLocales: ["en", "uk"],
+    contact: {
+      email: { href: "mailto:owner@example.org", text: "owner@example.org" },
+      github: {
+        href: "https://github.com/synthetic",
+        text: "github.com/synthetic",
+      },
+    },
+    locales: { en: page("en"), uk: page("uk") },
+  };
+}
+
 function validExport(): Export {
   return {
-    exportSchemaVersion: 1,
+    exportSchemaVersion: 2,
     contentVersion: 42,
     commit: "bc3ce28f7269cf67559f74f4b48cb92cc6b8affb",
+    profile: validProfile(),
     projects: [englishOnly(), { ...bilingual(), slug: "other" }].map((model) =>
       withSlug(model, model.slug),
     ),
@@ -505,7 +530,7 @@ describe("published content", () => {
 });
 
 describe("I/O matrix: export", () => {
-  it("accepts a valid version-1 export", () => {
+  it("accepts a valid version-2 export", () => {
     expect(check(exportSchema, validExport()).success).toBe(true);
   });
 
@@ -515,19 +540,24 @@ describe("I/O matrix: export", () => {
     ).toBe(true);
   });
 
-  it("has export schema version 1", () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(1);
+  it("has export schema version 2 (story 13.1: the Profile)", () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(2);
   });
 
   it.each<[string, Edit, string]>([
     [
-      "export schema version 2",
-      [["exportSchemaVersion"], 2],
+      "export schema version 1",
+      [["exportSchemaVersion"], 1],
+      "exportSchemaVersion",
+    ],
+    [
+      "export schema version 3",
+      [["exportSchemaVersion"], 3],
       "exportSchemaVersion",
     ],
     [
       "a string export schema version",
-      [["exportSchemaVersion"], "1"],
+      [["exportSchemaVersion"], "2"],
       "exportSchemaVersion",
     ],
     [
@@ -554,6 +584,8 @@ describe("I/O matrix: export", () => {
       "commit",
     ],
     ["missing projects", [["projects"], DELETE], "projects"],
+    ["a missing profile", [["profile"], DELETE], "profile"],
+    ["an invalid profile", [["profile", "kind"], "project"], "profile.kind"],
     ["an extra top-level key", [["drafts"], []], ""],
     [
       "a duplicate slug",
@@ -668,11 +700,12 @@ describe("public allowlist contract", () => {
     }
   });
 
-  it("the export carries only the four allowlisted top-level keys", () => {
+  it("the export carries only the five allowlisted top-level keys", () => {
     expect(Object.keys(exportSchema.shape).sort()).toEqual([
       "commit",
       "contentVersion",
       "exportSchemaVersion",
+      "profile",
       "projects",
     ]);
   });

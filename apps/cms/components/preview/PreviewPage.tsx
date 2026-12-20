@@ -4,7 +4,9 @@
 // UX-H8). The last saved Working Copy, fetched from the Owner-only, no-store
 // API route and rendered client-side through the public composition the
 // static site renders (`ProjectView` and the footer from
-// `@portfolio/public-ui/site`), under the CMS's Preview bar. It never shows
+// `@portfolio/public-ui/site`), under the CMS's Preview bar. The header and
+// footer show the live Profile the API sends with it (story 13.1), never
+// the Profile's unpublished Working Copy. It never shows
 // unsaved editor content: the editor saves first ([Save and preview]).
 //
 // The previewed item's own links (the Language Switch) stay on this
@@ -78,7 +80,7 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
 
   if (load.kind === "loaded" && load.preview.result.status === "ready" && id) {
     const { preview } = load;
-    const { model } = preview.result as Extract<
+    const { model, profile } = preview.result as Extract<
       typeof preview.result,
       { status: "ready" }
     >;
@@ -92,13 +94,14 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
         <div lang={locale} className={styles.view} data-preview-view="">
           <ProjectView
             model={model}
+            profile={profile}
             locale={locale}
             routeHref={previewRouteHref(id, model.slug, preview.publicOrigin)}
             opensInNewTab={previewOpensInNewTab(model.slug)}
           />
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
-            {...siteFooterProps(locale, `${window.location.origin}/`)}
+            {...siteFooterProps(profile, locale, `${window.location.origin}/`)}
           />
         </div>
       </>
@@ -155,7 +158,8 @@ interface PreviewBarProps {
   readonly backLabel: string;
 }
 
-function PreviewBar({ status, back, backLabel }: PreviewBarProps) {
+/** The Preview bar (also Profile Preview's, story 13.1). */
+export function PreviewBar({ status, back, backLabel }: PreviewBarProps) {
   return (
     <section aria-label={PREVIEW_COPY.barLabel} className={styles.bar}>
       <p className={styles.status}>{status}</p>
@@ -175,7 +179,7 @@ interface PreviewMessageProps {
 }
 
 /** A Preview that shows no page: focus moves to its heading (UX-H8). */
-function PreviewMessage({
+export function PreviewMessage({
   heading,
   onRetry,
   back,

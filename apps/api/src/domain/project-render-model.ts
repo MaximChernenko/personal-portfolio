@@ -27,6 +27,7 @@ import {
   projectSaveSchema,
   slugSchema,
 } from "@portfolio/contracts";
+import { sanitizeIssue } from "./render-model-issues.js";
 
 /**
  * A Working Copy as stored. Every value is untrusted: `body` and
@@ -77,21 +78,6 @@ const CANONICAL_AVAILABILITIES: readonly (readonly Locale[])[] = [
   ["en", "uk"],
 ];
 
-/** Zod 4's issue codes (`zod/v4/core` `$ZodIssue`). */
-const ISSUE_CODES: ReadonlySet<string> = new Set([
-  "invalid_type",
-  "too_big",
-  "too_small",
-  "invalid_format",
-  "not_multiple_of",
-  "unrecognized_keys",
-  "invalid_union",
-  "invalid_key",
-  "invalid_element",
-  "invalid_value",
-  "custom",
-]);
-
 /**
  * The path segments an issue may carry: the source keys, the Project field
  * names, the Locales, the rich-text node keys, the period keys and the
@@ -127,32 +113,12 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "keyOutcomes",
 ]);
 
-function sanitizeSegment(segment: unknown): string | number {
-  if (typeof segment === "number") {
-    return Number.isSafeInteger(segment) && segment >= 0 ? segment : "?";
-  }
-  return typeof segment === "string" && PATH_SEGMENTS.has(segment)
-    ? segment
-    : "?";
-}
-
-/**
- * Reduces any issue to its sanitized path and code. Everything else Zod
- * attaches (`message`, `input`, `keys`, `values`, nested `errors`) is dropped
- * unread.
- */
+/** An issue sanitized against the Project's path segments. */
 function sanitize(
   issue: { readonly path?: unknown; readonly code?: unknown },
   prefix: readonly string[] = [],
 ): ProjectRenderModelIssue {
-  const path = Array.isArray(issue.path) ? (issue.path as unknown[]) : [];
-  return {
-    path: [...prefix, ...path].map(sanitizeSegment),
-    code:
-      typeof issue.code === "string" && ISSUE_CODES.has(issue.code)
-        ? issue.code
-        : "invalid",
-  };
+  return sanitizeIssue(issue, PATH_SEGMENTS, prefix);
 }
 
 function refuse(

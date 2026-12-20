@@ -3,21 +3,14 @@
 // apps/site in story 8.8 (Owner D1), so the public site and CMS Preview
 // render one copy: pages, layouts and the composition helpers in ./compose
 // read a Locale's dictionary and pass the strings to the components as
-// props; the components themselves never hold copy. Shared,
-// locale-independent identity (monogram, contact destinations) is in
-// ./identity.
-import type { Locale } from "@portfolio/contracts";
+// props; the components themselves never hold copy. The Owner's identity
+// (name, professional title, introduction, contacts) is CMS content since
+// story 13.1: it comes from the export's Profile, never from here; the
+// monogram mark is in ./identity.
+import type { Locale, ProfileRenderLocale } from "@portfolio/contracts";
 import type { ProjectPageLabels } from "#components/project-page";
 
 export interface Dictionary {
-  /** The Owner's display name in this Locale's script. */
-  name: string;
-  professionalTitle: string;
-  /**
-   * The Homepage introduction, one string per paragraph (story 8.8, Owner-
-   * approved copy); its first paragraph is also the site description.
-   */
-  introduction: readonly [string, ...string[]];
   skipLink: string;
   /** Accessible name of the header's main navigation. */
   primaryNav: string;
@@ -72,21 +65,16 @@ export interface Dictionary {
    */
   newTab: string;
   /**
-   * The whole-item English Fallback notice of a Project page (story 6.7, R5).
-   * Only a Locale whose pages can fall back to English has one; a fallback
-   * page in a Locale without it fails the build.
+   * The whole-item English Fallback notice of a Project page (story 6.7, R5)
+   * and of the Homepage (story 13.1). Only a Locale whose pages can fall
+   * back to English has one; a fallback page in a Locale without it fails
+   * the build.
    */
   englishFallbackNotice?: string;
 }
 
 export const DICTIONARIES = {
   en: {
-    name: "Maksym Chernenko",
-    professionalTitle: "Senior Frontend Engineer",
-    introduction: [
-      "I specialize in building accessible, high-performance web applications with React and TypeScript, with a strong focus on frontend architecture, complex user interfaces, and long-term maintainability.",
-      "My approach combines engineering discipline, thoughtful user experience, and measurable improvements in performance and code quality. I take an end-to-end approach to software development, connecting frontend architecture, backend systems, and AI-driven engineering practices.",
-    ],
     skipLink: "Skip to content",
     primaryNav: "Primary",
     contact: "Contact",
@@ -131,12 +119,6 @@ export const DICTIONARIES = {
     newTab: "(opens in a new tab)",
   },
   uk: {
-    name: "Максим Черненко",
-    professionalTitle: "Senior Frontend Engineer",
-    introduction: [
-      "Спеціалізуюся на розробці доступних і високопродуктивних вебзастосунків із використанням React та TypeScript, приділяючи особливу увагу frontend-архітектурі, складним користувацьким інтерфейсам і довгостроковій підтримуваності коду.",
-      "Мій підхід поєднує інженерну дисципліну, продуманий користувацький досвід і вимірювані покращення продуктивності та якості коду. Застосовую комплексний підхід до розробки програмного забезпечення, поєднуючи frontend-архітектуру, backend-системи та AI-driven інженерні практики.",
-    ],
     skipLink: "Перейти до основного вмісту",
     primaryNav: "Основна навігація",
     contact: "Контакти",
@@ -196,13 +178,20 @@ export function dictionary(locale: Locale): Dictionary {
   return DICTIONARIES[locale];
 }
 
-/** The site title: "‹name› — ‹professional title›". */
-export function siteTitle(locale: Locale): string {
-  const { name, professionalTitle } = dictionary(locale);
-  return `${name} — ${professionalTitle}`;
+/**
+ * The site title, from the Profile's page in the Locale: "‹name› —
+ * ‹professional title›".
+ */
+export function siteTitle(
+  identity: Pick<ProfileRenderLocale, "name" | "professionalTitle">,
+): string {
+  return `${identity.name} — ${identity.professionalTitle}`;
 }
 
 /** A page's document title: "‹page› — ‹name›". */
-export function documentTitle(locale: Locale, page: string): string {
-  return `${page} — ${dictionary(locale).name}`;
+export function documentTitle(
+  identity: Pick<ProfileRenderLocale, "name">,
+  page: string,
+): string {
+  return `${page} — ${identity.name}`;
 }

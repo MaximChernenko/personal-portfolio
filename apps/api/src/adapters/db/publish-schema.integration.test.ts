@@ -371,7 +371,7 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
 });
 
 describe("guards for every role (criterion 13)", () => {
-  it("content_version starts at 0 and never decreases; a rise of more than 1 and an epoch-only UPDATE pass", async () => {
+  it("content_version is 1 after every migration (the 0010 Profile seed) and never decreases; a rise of more than 1 and an epoch-only UPDATE pass", async () => {
     const fresh = await createTestDatabase();
     scratch.push(fresh);
     await migrate({
@@ -380,11 +380,12 @@ describe("guards for every role (criterion 13)", () => {
       lockTimeout: "5s",
       statementTimeout: "30s",
     });
+    // 0006 starts it at 0; 0010's Profile seed raises it once (story 13.1).
     const { rows } = await query(
       fresh.admin(),
       "SELECT content_version FROM site_state",
     );
-    expect(rows).toEqual([{ content_version: "0" }]);
+    expect(rows).toEqual([{ content_version: "1" }]);
 
     for (const [, config] of ROLES) {
       // Raised first, so the decrease does not also cross zero.

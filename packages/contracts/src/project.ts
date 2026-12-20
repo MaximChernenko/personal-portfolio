@@ -25,8 +25,11 @@ export const PROJECT_LIMITS = {
   periodMaxYear: 2100,
 } as const;
 
-/** A per-locale map of one localized field; every locale is optional. */
-function localized<T extends z.ZodType>(value: T) {
+/**
+ * A per-locale map of one localized field; every locale is optional. Shared
+ * with the Profile contract (story 13.1).
+ */
+export function localized<T extends z.ZodType>(value: T) {
   const shape = {
     en: value.optional(),
     uk: value.optional(),

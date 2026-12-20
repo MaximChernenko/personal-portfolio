@@ -1,4 +1,8 @@
-import type { Locale, ProjectRenderModel } from "@portfolio/contracts";
+import type {
+  Locale,
+  ProfileRenderModel,
+  ProjectRenderModel,
+} from "@portfolio/contracts";
 import type { RouteHref, RouteOpensInNewTab } from "#components/level-nav";
 import { ProjectPage } from "#components/project-page";
 import { SiteHeader } from "#components/site-header";
@@ -7,6 +11,8 @@ import { otherLocale, projectPageProps, siteHeaderProps } from "#site";
 export interface ProjectViewProps {
   /** A built Project render model (AD-24). */
   model: ProjectRenderModel;
+  /** The live Profile's render model: the header's identity (story 13.1). */
+  profile: ProfileRenderModel;
   /** The page's Locale: the route's, which may differ from the content's. */
   locale: Locale;
   /** The app's addressing function: the only source of internal hrefs. */
@@ -28,6 +34,7 @@ export interface ProjectViewProps {
  */
 export function ProjectView({
   model,
+  profile,
   locale,
   routeHref,
   opensInNewTab,
@@ -36,7 +43,13 @@ export function ProjectView({
   return (
     <>
       <SiteHeader
-        {...siteHeaderProps(locale, switchTo, routeHref, opensInNewTab)}
+        {...siteHeaderProps(
+          profile,
+          locale,
+          switchTo,
+          routeHref,
+          opensInNewTab,
+        )}
       />
       <ProjectPage
         {...projectPageProps(model, locale, routeHref, opensInNewTab)}

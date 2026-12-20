@@ -1,6 +1,7 @@
 // The export fold (story 9.6, criteria 5 and 7–10): every failure reason,
 // both NDA directions, the slug order, the empty live set, the safe-integer
-// and version bounds, and that a failure never carries content.
+// and version bounds, and that a failure never carries content; the live
+// Profile of export v2 (story 13.1).
 import {
   EXPORT_SCHEMA_VERSION,
   exportSchema,
@@ -12,6 +13,7 @@ import {
   buildProjectExport,
   EXPORT_FAILURE_REASONS,
   type ExportFailure,
+  type LiveProfileRow,
   type LiveProjectRow,
   type ProjectExportResult,
 } from "./project-export.js";
@@ -67,12 +69,34 @@ function row(
   };
 }
 
+/** The live Profile, well formed, as pg returns it (story 13.1). */
+function profileRow(overrides: Partial<LiveProfileRow> = {}): LiveProfileRow {
+  return {
+    itemId: "900",
+    liveContentVersion: "1",
+    revisionId: "901",
+    schemaVersion: 1,
+    body: {
+      name: { en: "Synthetic Owner" },
+      professionalTitle: { en: "Synthetic Engineer" },
+      introduction: { en: ["One paragraph."] },
+      email: "owner@example.org",
+    },
+    governance: {},
+    slug: "profile",
+    availableLocales: ["en"],
+    ndaEffectiveSensitive: false,
+    ...overrides,
+  };
+}
+
 function fold(
   rows: readonly LiveProjectRow[],
   contentVersion = "5",
   commit = COMMIT,
+  profile: LiveProfileRow | null = profileRow(),
 ): ProjectExportResult {
-  return buildProjectExport({ contentVersion, commit, rows });
+  return buildProjectExport({ contentVersion, commit, profile, rows });
 }
 
 function expectFailure(
@@ -140,10 +164,12 @@ describe("a well-formed live set", () => {
         exportSchemaVersion: EXPORT_SCHEMA_VERSION,
         contentVersion: 7,
         commit: COMMIT,
+        profile: expect.objectContaining({ kind: "profile" }),
         projects: [],
       },
     });
-    expect(fold([], "0").ok).toBe(true);
+    // The live Profile is at version 1 or later (story 13.1).
+    expect(fold([], "1").ok).toBe(true);
   });
 
   it("accepts the largest safe contentVersion", () => {
@@ -159,7 +185,12 @@ describe("failures (criterion 10)", () => {
   it("a missing site_state row is site_state_missing, never an empty site", () => {
     for (const rows of [[], [row("a")]]) {
       expectFailure(
-        buildProjectExport({ contentVersion: undefined, commit: COMMIT, rows }),
+        buildProjectExport({
+          contentVersion: undefined,
+          commit: COMMIT,
+          profile: profileRow(),
+          rows,
+        }),
         { reason: "site_state_missing" },
       );
     }
@@ -346,6 +377,7 @@ describe("failures (criterion 10)", () => {
   it("every reason is on the closed list", () => {
     expect(EXPORT_FAILURE_REASONS).toEqual([
       "site_state_missing",
+      "profile_missing",
       "live_revision_missing",
       "nda_snapshot_sensitive",
       "nda_effective_sensitive",
@@ -358,5 +390,128 @@ describe("failures (criterion 10)", () => {
       "duplicate_slug",
       "invalid_envelope",
     ]);
+  });
+});
+
+describe("the live Profile (story 13.1, export v2)", () => {
+  it("carries the builder's Profile model, with the contact text derived", () => {
+    const result = fold([row("a")]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.export.exportSchemaVersion).toBe(2);
+    expect(result.export.profile).toEqual({
+      kind: "profile",
+      availableLocales: ["en"],
+      contact: {
+        email: { href: "mailto:owner@example.org", text: "owner@example.org" },
+      },
+      locales: {
+        en: {
+          lang: "en",
+          fallback: false,
+          name: "Synthetic Owner",
+          professionalTitle: "Synthetic Engineer",
+          introduction: ["One paragraph."],
+        },
+        uk: {
+          lang: "en",
+          fallback: true,
+          name: "Synthetic Owner",
+          professionalTitle: "Synthetic Engineer",
+          introduction: ["One paragraph."],
+        },
+      },
+    });
+  });
+
+  it("builds with no live Project", () => {
+    expect(fold([]).ok).toBe(true);
+  });
+
+  it("a missing Profile fails closed as profile_missing", () => {
+    expectFailure(fold([row("a")], "5", COMMIT, null), {
+      reason: "profile_missing",
+    });
+  });
+
+  it.each<[string, Partial<LiveProfileRow>, ExportFailure["reason"]]>([
+    [
+      "a live pointer without its revision",
+      { revisionId: null },
+      "live_revision_missing",
+    ],
+    [
+      "an NDA snapshot that is not false",
+      { ndaEffectiveSensitive: true },
+      "nda_snapshot_sensitive",
+    ],
+    [
+      "a null NDA snapshot",
+      { ndaEffectiveSensitive: null },
+      "nda_snapshot_sensitive",
+    ],
+    [
+      "governance with any key",
+      { governance: { ndaSensitive: false } },
+      "nda_effective_sensitive",
+    ],
+    ["JSON null governance", { governance: null }, "nda_effective_sensitive"],
+    ["array governance", { governance: [] }, "nda_effective_sensitive"],
+    ["another slug", { slug: "maksym" }, "invalid_source"],
+    [
+      "an unknown schema version",
+      { schemaVersion: 2 },
+      "unsupported_schema_version",
+    ],
+    [
+      "an unknown body key",
+      { body: { ...(profileRow().body as object), experience: [] } },
+      "invalid_source",
+    ],
+    [
+      "a body missing its English name",
+      {
+        body: { professionalTitle: { en: "T" }, introduction: { en: ["P."] } },
+      },
+      "not_publishable",
+    ],
+    [
+      "a non-canonical availability",
+      { availableLocales: ["uk", "en"] },
+      "invalid_source",
+    ],
+    [
+      "an availability the body does not have",
+      { availableLocales: ["en", "uk"] },
+      "inconsistent_availability",
+    ],
+    [
+      "a live version above the content version",
+      { liveContentVersion: "6" },
+      "version_out_of_range",
+    ],
+    [
+      "a live version of 0",
+      { liveContentVersion: "0" },
+      "version_out_of_range",
+    ],
+  ])(
+    "%s fails the whole export with the Profile's ids only",
+    (_name, overrides, reason) => {
+      const result = fold([row("a")], "5", COMMIT, profileRow(overrides));
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.failure.reason).toBe(reason);
+      expect(result.failure.itemId).toBe("900");
+      // A failure never carries content.
+      expect(JSON.stringify(result)).not.toContain("Synthetic");
+    },
+  );
+
+  it("checks the Profile before the Projects", () => {
+    const sensitiveProject = row("a", { ndaEffectiveSensitive: true });
+    expect(
+      fold([sensitiveProject], "5", COMMIT, profileRow({ slug: "x" })),
+    ).toMatchObject({ failure: { reason: "invalid_source", itemId: "900" } });
   });
 });

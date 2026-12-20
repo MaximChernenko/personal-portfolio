@@ -10,8 +10,8 @@ export {
 } from "./dictionaries";
 export {
   CONTACT_ID,
-  type ContactChannels,
   contactContent,
+  fallbackNotice,
   homePageProps,
   identity,
 } from "./identity";

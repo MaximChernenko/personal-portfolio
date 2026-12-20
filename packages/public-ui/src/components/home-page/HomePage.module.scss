@@ -47,6 +47,14 @@ $key-column: 6rem;
   }
 }
 
+// The English Fallback notice (story 13.1): directly under the title band,
+// in the content column, as on a Project page; only on a fallback page.
+.notice {
+  @include layout.content-column;
+
+  margin-block-start: var(--space-6);
+}
+
 // Introduction and Contact plate: stacked, side by side from bp-wide.
 .sub {
   @include layout.content-column;

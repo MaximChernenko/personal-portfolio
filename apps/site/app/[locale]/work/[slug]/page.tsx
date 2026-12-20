@@ -8,7 +8,7 @@
 // Locale, through the render model's route. Only the export's slugs are
 // built; any other slug has no page. The header and the Project page come
 // from the shared composition (`ProjectView`, story 8.8), which CMS Preview
-// renders too.
+// renders too, with the export's live Profile (story 13.1).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type Locale, routePath } from "@portfolio/contracts";
@@ -55,7 +55,9 @@ export async function generateMetadata({
 }: PageProps<"/[locale]/work/[slug]">): Promise<Metadata> {
   const { locale, slug } = await pageParams(params);
   const page = exportedProject(slug).locales[locale];
-  return { title: documentTitle(locale, page.title) };
+  return {
+    title: documentTitle(siteExport().profile.locales[locale], page.title),
+  };
 }
 
 export default async function Page({
@@ -65,6 +67,7 @@ export default async function Page({
   return (
     <ProjectView
       model={exportedProject(slug)}
+      profile={siteExport().profile}
       locale={locale}
       routeHref={siteRouteHref}
     />

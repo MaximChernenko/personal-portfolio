@@ -1,6 +1,6 @@
 // Project Preview (story 8.8): slug selection and the refusal mapping. The
 // builder itself is covered by project-render-model.test.ts.
-import type { RichText } from "@portfolio/contracts";
+import type { ProfileRenderModel, RichText } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
   buildProjectPreview,
@@ -57,9 +57,41 @@ describe("previewSlug", () => {
   });
 });
 
+/** The live Profile's model (story 13.1): the header and footer identity. */
+const PROFILE: ProfileRenderModel = {
+  kind: "profile",
+  availableLocales: ["en"],
+  contact: {},
+  locales: {
+    en: {
+      lang: "en",
+      fallback: false,
+      name: "Synthetic Owner",
+      professionalTitle: "Synthetic Engineer",
+      introduction: ["One."],
+    },
+    uk: {
+      lang: "en",
+      fallback: true,
+      name: "Synthetic Owner",
+      professionalTitle: "Synthetic Engineer",
+      introduction: ["One."],
+    },
+  },
+};
+
 describe("buildProjectPreview", () => {
+  it("carries the live Profile with the model, and is unrenderable without it", () => {
+    const result = buildProjectPreview(source(), PROFILE);
+    expect(result.status === "ready" && result.profile).toEqual(PROFILE);
+    expect(buildProjectPreview(source(), null)).toEqual({
+      status: "unavailable",
+      reason: "unrenderable",
+    });
+  });
+
   it("builds the render model with the provisional slug", () => {
-    const result = buildProjectPreview(source());
+    const result = buildProjectPreview(source(), PROFILE);
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.model.slug).toBe("portfolio-cms-unicode");
@@ -72,7 +104,10 @@ describe("buildProjectPreview", () => {
   });
 
   it("builds with the registry slug, never the provisional one", () => {
-    const result = buildProjectPreview(source({ registrySlug: "kept-slug" }));
+    const result = buildProjectPreview(
+      source({ registrySlug: "kept-slug" }),
+      PROFILE,
+    );
     expect(result.status === "ready" && result.model.slug).toBe("kept-slug");
   });
 
@@ -81,6 +116,7 @@ describe("buildProjectPreview", () => {
       source({
         governance: { evidenceLabel: "commercial", ndaSensitive: true },
       }),
+      PROFILE,
     );
     expect(result.status).toBe("ready");
     expect(JSON.stringify(result)).not.toContain("ndaSensitive");
@@ -88,7 +124,7 @@ describe("buildProjectPreview", () => {
 
   it("maps a publish-tier refusal to not_publishable, with nothing else", () => {
     const body = { title: { en: MARKER } };
-    expect(buildProjectPreview(source({ body }))).toEqual({
+    expect(buildProjectPreview(source({ body }), PROFILE)).toEqual({
       status: "unavailable",
       reason: "not_publishable",
     });
@@ -101,7 +137,7 @@ describe("buildProjectPreview", () => {
     ["a malformed registry slug", { registrySlug: `Bad ${MARKER}` }],
     ["unknown governance", { governance: { [MARKER]: true } }],
   ])("maps %s to unrenderable, with nothing else", (_name, overrides) => {
-    const result = buildProjectPreview(source(overrides));
+    const result = buildProjectPreview(source(overrides), PROFILE);
     expect(result).toEqual({ status: "unavailable", reason: "unrenderable" });
     expect(JSON.stringify(result)).not.toContain(MARKER);
   });

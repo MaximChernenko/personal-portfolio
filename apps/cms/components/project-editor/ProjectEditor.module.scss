@@ -266,6 +266,12 @@ $metadata-two-columns: 880px;
   @include cms.input;
 }
 
+// A plain-text area (story 13.1: the Profile introduction's paragraphs).
+.textarea {
+  min-height: calc(var(--space-target) * 4);
+  resize: vertical;
+}
+
 .missing {
   @include cms.role(body-sm);
   color: var(--color-signal-text);

@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { savedAtSchema } from "./content-item.js";
+import { profileRenderModelSchema } from "./profile-render-model.js";
 import { projectRenderModelSchema } from "./project-render-model.js";
 
 /*
- * Project Preview as the API returns it (story 8.8; AD-13, AD-24).
+ * Project Preview (story 8.8) and Profile Preview (story 13.1) as the API
+ * returns them (AD-13, AD-24).
  */
 
 // A lowercase DNS name (punycode included), an optional port 1–65535 with no
@@ -51,15 +53,23 @@ export const PREVIEW_UNAVAILABLE_REASONS = [
 export type PreviewUnavailableReason =
   (typeof PREVIEW_UNAVAILABLE_REASONS)[number];
 
+const unavailableSchema = z.strictObject({
+  status: z.literal("unavailable"),
+  reason: z.enum(PREVIEW_UNAVAILABLE_REASONS),
+});
+
+/**
+ * A Project's Preview renders its saved Working Copy inside the live
+ * identity: `profile` is the live Profile's render model, never its Working
+ * Copy (story 13.1).
+ */
 export const projectPreviewResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("ready"),
     model: projectRenderModelSchema,
+    profile: profileRenderModelSchema,
   }),
-  z.strictObject({
-    status: z.literal("unavailable"),
-    reason: z.enum(PREVIEW_UNAVAILABLE_REASONS),
-  }),
+  unavailableSchema,
 ]);
 
 /**
@@ -75,3 +85,28 @@ export const projectPreviewSchema = z.strictObject({
 
 export type ProjectPreview = z.infer<typeof projectPreviewSchema>;
 export type ProjectPreviewResult = z.infer<typeof projectPreviewResultSchema>;
+
+/**
+ * The Profile's Preview renders its saved Working Copy everywhere: the
+ * Homepage, the header, the footer and the contacts (Owner, 2026-12-19).
+ */
+export const profilePreviewResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ready"),
+    model: profileRenderModelSchema,
+  }),
+  unavailableSchema,
+]);
+
+/**
+ * `GET /api/profile/preview`: the last saved Working Copy's render model, or
+ * why there is none, with when it was saved and the public site's origin.
+ */
+export const profilePreviewSchema = z.strictObject({
+  savedAt: savedAtSchema,
+  publicOrigin: webOriginSchema,
+  result: profilePreviewResultSchema,
+});
+
+export type ProfilePreview = z.infer<typeof profilePreviewSchema>;
+export type ProfilePreviewResult = z.infer<typeof profilePreviewResultSchema>;

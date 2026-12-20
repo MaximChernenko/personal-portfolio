@@ -57,8 +57,10 @@ function buildWith(
 
 describe("build:export with an invalid export", () => {
   it("fails on another export schema version and leaves no out/", () => {
+    // A v1 export: an API from before story 13.1, as in the window between
+    // the 0010 migration and the API deploy. Nothing is built.
     const { status, output, file } = buildWith("wrong-version", (data) => {
-      data.exportSchemaVersion = 2;
+      data.exportSchemaVersion = 1;
     });
     expect(status, output).not.toBe(0);
     expect(output).toContain(file);

@@ -33,6 +33,11 @@ export interface SiteHeaderLanguageSwitch {
 export interface SiteHeaderProps {
   /** The Owner's display name; text, never an image. */
   name: string;
+  /**
+   * The name's language when it differs from the page's (an English
+   * Fallback, story 13.1); absent otherwise.
+   */
+  nameLang?: string;
   /** Monogram on the signal plate; decorative, hidden from assistive tech. */
   monogram: string;
   /** Homepage path the identity links to. */
@@ -60,6 +65,7 @@ export interface SiteHeaderProps {
  */
 export function SiteHeader({
   name,
+  nameLang,
   monogram,
   homeHref,
   homeNewTab,
@@ -87,7 +93,7 @@ export function SiteHeader({
           {monogram}
         </span>
         <span className={styles.name}>
-          {name}
+          {nameLang === undefined ? name : <span lang={nameLang}>{name}</span>}
           {homeNewTab !== undefined && (
             <span className="visually-hidden"> {homeNewTab}</span>
           )}

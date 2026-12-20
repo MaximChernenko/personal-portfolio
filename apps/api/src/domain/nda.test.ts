@@ -59,3 +59,21 @@ describe("effectiveSensitivity", () => {
     },
   );
 });
+
+describe("effectiveSensitivity of the Profile (story 13.1)", () => {
+  it("is not sensitive with exactly {} governance", () => {
+    expect(effectiveSensitivity({}, "profile")).toBe(false);
+  });
+
+  it.each([
+    ["a key", { ndaSensitive: false }],
+    ["any key", { evidenceLabel: "personal" }],
+    ["JSON null", null],
+    ["an array", []],
+    ["a string", "{}"],
+    ["a number", 0],
+    ["undefined", undefined],
+  ])("fails closed: %s is sensitive", (_name, governance) => {
+    expect(effectiveSensitivity(governance, "profile")).toBe(true);
+  });
+});

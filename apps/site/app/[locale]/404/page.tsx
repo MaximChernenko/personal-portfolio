@@ -14,6 +14,7 @@ import {
 } from "@portfolio/public-ui/site";
 import { routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
+import { siteExport } from "@/app/site-export";
 import { SitePageHeader } from "@/app/site-header";
 
 export async function generateMetadata({
@@ -21,7 +22,10 @@ export async function generateMetadata({
 }: PageProps<"/[locale]/404">): Promise<Metadata> {
   const locale = routeLocale((await params).locale);
   return {
-    title: documentTitle(locale, dictionary(locale).notFound.heading),
+    title: documentTitle(
+      siteExport().profile.locales[locale],
+      dictionary(locale).notFound.heading,
+    ),
   };
 }
 
