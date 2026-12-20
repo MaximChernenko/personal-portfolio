@@ -393,12 +393,30 @@ describe("failures (criterion 10)", () => {
   });
 });
 
-describe("the live Profile (story 13.1, export v2)", () => {
+/** A synthetic Anonymized entry; its name is a sentinel (story 13.3). */
+const SENTINEL_ENTRY = {
+  id: "0b5e8a52-7c1d-4f3e-9a1b-2c3d4e5f6a7b",
+  roleTitle: { en: "Synthetic Engineer" },
+  period: { start: { year: 2020, month: 1 }, end: { year: 2022, month: 3 } },
+  summary: {
+    en: {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Built." }] },
+      ],
+    },
+  },
+  employerDisclosure: "anonymized",
+  employerName: "Quillfeather Analytics",
+  employerDescriptor: { en: "A synthetic analytics company" },
+};
+
+describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
   it("carries the builder's Profile model, with the contact text derived", () => {
     const result = fold([row("a")]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.export.exportSchemaVersion).toBe(2);
+    expect(result.export.exportSchemaVersion).toBe(3);
     expect(result.export.profile).toEqual({
       kind: "profile",
       availableLocales: ["en"],
@@ -412,6 +430,9 @@ describe("the live Profile (story 13.1, export v2)", () => {
           name: "Synthetic Owner",
           professionalTitle: "Synthetic Engineer",
           introduction: ["One paragraph."],
+          experience: [],
+          skills: [],
+          education: [],
         },
         uk: {
           lang: "en",
@@ -419,6 +440,9 @@ describe("the live Profile (story 13.1, export v2)", () => {
           name: "Synthetic Owner",
           professionalTitle: "Synthetic Engineer",
           introduction: ["One paragraph."],
+          experience: [],
+          skills: [],
+          education: [],
         },
       },
     });
@@ -456,6 +480,39 @@ describe("the live Profile (story 13.1, export v2)", () => {
       "nda_effective_sensitive",
     ],
     ["JSON null governance", { governance: null }, "nda_effective_sensitive"],
+    [
+      "a flagged Experience entry (story 13.3)",
+      {
+        body: {
+          ...(profileRow().body as object),
+          experience: [SENTINEL_ENTRY],
+        },
+        governance: {
+          experience: { [SENTINEL_ENTRY.id]: { ndaSensitive: true } },
+        },
+      },
+      "nda_effective_sensitive",
+    ],
+    [
+      "an Experience entry without its flag",
+      {
+        body: {
+          ...(profileRow().body as object),
+          experience: [SENTINEL_ENTRY],
+        },
+        governance: {},
+      },
+      "nda_effective_sensitive",
+    ],
+    [
+      "a flag without an entry",
+      {
+        governance: {
+          experience: { [SENTINEL_ENTRY.id]: { ndaSensitive: false } },
+        },
+      },
+      "nda_effective_sensitive",
+    ],
     ["array governance", { governance: [] }, "nda_effective_sensitive"],
     ["another slug", { slug: "maksym" }, "invalid_source"],
     [
@@ -465,7 +522,7 @@ describe("the live Profile (story 13.1, export v2)", () => {
     ],
     [
       "an unknown body key",
-      { body: { ...(profileRow().body as object), experience: [] } },
+      { body: { ...(profileRow().body as object), readout: [] } },
       "invalid_source",
     ],
     [
@@ -507,6 +564,43 @@ describe("the live Profile (story 13.1, export v2)", () => {
       expect(JSON.stringify(result)).not.toContain("Synthetic");
     },
   );
+
+  it("exports an Anonymized entry as its descriptor, never its name or id (13.3)", () => {
+    const result = fold(
+      [row("a")],
+      "5",
+      COMMIT,
+      profileRow({
+        body: {
+          ...(profileRow().body as object),
+          experience: [SENTINEL_ENTRY],
+        },
+        governance: {
+          experience: { [SENTINEL_ENTRY.id]: { ndaSensitive: false } },
+        },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.export.profile.locales.en.experience).toEqual([
+      {
+        roleTitle: "Synthetic Engineer",
+        employer: "A synthetic analytics company",
+        period: SENTINEL_ENTRY.period,
+        summary: SENTINEL_ENTRY.summary.en,
+      },
+    ]);
+    const text = JSON.stringify(result);
+    for (const value of [
+      "Quillfeather",
+      SENTINEL_ENTRY.id,
+      "employerName",
+      "employerDisclosure",
+      "ndaSensitive",
+    ]) {
+      expect(text).not.toContain(value);
+    }
+  });
 
   it("checks the Profile before the Projects", () => {
     const sensitiveProject = row("a", { ndaEffectiveSensitive: true });

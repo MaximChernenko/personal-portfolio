@@ -12,7 +12,9 @@
 //
 // Story 13.1: also the Profile editor's, with its own id prefix and plain
 // text (a line, or a text area for the introduction's paragraphs); the
-// Project's rich-text fields are as before.
+// Project's rich-text fields are as before. Story 13.3: whether a field is
+// rich text is the caller's `rich`, so an Experience summary has the same
+// editor.
 import type { Locale, RichText } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import {
@@ -20,7 +22,7 @@ import {
   LocaleSwitch,
 } from "@/components/locale-switch/LocaleSwitch";
 import { RichTextEditor } from "@/components/rich-text-editor/RichTextEditor";
-import { isRichTextField, richTextIsBlank } from "@/lib/project-form";
+import { richTextIsBlank } from "@/lib/project-form";
 import { inputId, UKRAINIAN_MISSING } from "./EditorField";
 import styles from "./ProjectEditor.module.scss";
 
@@ -40,10 +42,15 @@ export interface LocalizedFieldProps {
   /** The editor's id prefix (`inputId`); `project` by default. */
   readonly idPrefix?: string;
   /**
-   * The control of a plain-text field: a line (default) or a text area. A
-   * Project rich-text field always has the rich-text editor.
+   * The control of a plain-text field: a line (default) or a text area.
+   * Ignored when `rich`.
    */
   readonly multiline?: boolean;
+  /**
+   * A rich-text field: one rich-text editor per locale (the Project's
+   * summary, role and key outcomes; story 13.3: an Experience summary).
+   */
+  readonly rich?: boolean;
   readonly name: string;
   /** Publish requires the English value. */
   readonly required: boolean;
@@ -73,6 +80,7 @@ export function LocalizedField({
   field,
   idPrefix = "project",
   multiline = false,
+  rich = false,
   name,
   required,
   tier,
@@ -90,7 +98,6 @@ export function LocalizedField({
   const metaId = `${base}-meta`;
   const hintId = `${base}-hint`;
   const missingId = `${base}-missing`;
-  const rich = isRichTextField(field);
   const missing =
     tier.includes("Tier-1") && isBlankValue(form[localizedKey(field, "uk")]);
   const errorLocales = new Set(

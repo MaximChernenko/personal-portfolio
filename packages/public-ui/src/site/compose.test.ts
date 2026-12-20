@@ -1,8 +1,11 @@
 // The Project page's public metadata (story 8.8): Evidence Label, period and
 // technologies, localized from the dictionaries; nothing else of the model.
-import type { ProjectRenderModel } from "@portfolio/contracts";
+import type {
+  ProfileRenderModel,
+  ProjectRenderModel,
+} from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
-import { projectPageProps } from "./compose";
+import { projectPageProps, siteHeaderProps } from "./compose";
 
 const doc = (text: string) => ({
   type: "doc" as const,
@@ -107,5 +110,57 @@ describe("projectPageProps: public metadata", () => {
   it("holds no NDA, governance or Owner-only key", () => {
     const props = JSON.stringify(projectPageProps(model(), "en", href));
     expect(props).not.toMatch(/nda|governance|savedAt|sensitive/i);
+  });
+});
+
+describe("a Profile English Fallback beside a Ukrainian Project (story 13.3)", () => {
+  // One skill without Ukrainian text makes the whole Profile an English
+  // Fallback (AD-6); the Project keeps its own Locale.
+  const identity = {
+    name: "Synthetic Owner",
+    professionalTitle: "Synthetic Engineer",
+    introduction: ["One."],
+    experience: [],
+    skills: [{ name: "Languages", skills: ["SQL"] }],
+    education: [],
+  };
+  const profile: ProfileRenderModel = {
+    kind: "profile",
+    availableLocales: ["en"],
+    contact: {},
+    locales: {
+      en: { lang: "en", fallback: false, ...identity },
+      uk: { lang: "en", fallback: true, ...identity },
+    },
+  };
+  const ukrainian = model({
+    availableLocales: ["en", "uk"],
+    locales: {
+      en: model().locales.en,
+      uk: {
+        lang: "uk",
+        fallback: false,
+        route: { kind: "project", locale: "uk", slug: "portfolio-cms" },
+        title: "Портфоліо CMS",
+        summary: doc("Підсумок."),
+        role: doc("Роль."),
+        keyOutcomes: doc("Результати."),
+      },
+    },
+  });
+
+  it("keeps the Ukrainian Project content, with only the header name in English", () => {
+    const page = projectPageProps(ukrainian, "uk", href);
+    expect(page.lang).toBe("uk");
+    expect(page.title).toBe("Портфоліо CMS");
+    expect(page.languageNotice).toBeUndefined();
+    const header = siteHeaderProps(
+      profile,
+      "uk",
+      { kind: "project", locale: "en", slug: "portfolio-cms" },
+      href,
+    );
+    expect(header.name).toBe("Synthetic Owner");
+    expect(header.nameLang).toBe("en");
   });
 });

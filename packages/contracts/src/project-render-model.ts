@@ -14,7 +14,7 @@ import { hasVisibleText, safeTextSchema } from "./text.js";
 
 /*
  * Project render-model v1 and the public export (AD-6, AD-19, AD-24; export
- * v2 adds the Profile, story 13.1). Every key is on an explicit public
+ * v2 adds the Profile, story 13.1; v3 its new sections, story 13.3). Every key is on an explicit public
  * allowlist: the schema is written field by field, never derived from the
  * body by removing private keys, and every object is strict, so an
  * Owner-only value has no key to travel in. English Fallback is whole-item
@@ -146,9 +146,10 @@ export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
 /**
  * The export schema version the public site build validates (AD-24). v2
  * (story 13.1) adds the live Profile; a v1 site build refuses it, and a v2
- * build refuses a v1 export, before upload.
+ * build refuses a v1 export, before upload. v3 (story 13.3) adds the
+ * Profile's primary expertise, Experience, Skills and Education.
  */
-export const EXPORT_SCHEMA_VERSION = 2;
+export const EXPORT_SCHEMA_VERSION = 3;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);

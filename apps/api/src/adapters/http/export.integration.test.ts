@@ -18,6 +18,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import {
   exportSchema,
+  type ProfileRenderLocale,
   problemDocumentSchema,
   type Export,
   type ProblemCode,
@@ -440,7 +441,7 @@ async function liveRevisions(env: Env) {
  * The public site fixture's Profile (story 13.1): today's identity exactly
  * as the site rendered it before the Profile existed.
  */
-const SITE_FIXTURE_PROFILE = exportSchema.parse(
+const FIXTURE_PROFILE = exportSchema.parse(
   JSON.parse(
     readFileSync(
       new URL("../../../../site/fixtures/site-export.json", import.meta.url),
@@ -448,6 +449,30 @@ const SITE_FIXTURE_PROFILE = exportSchema.parse(
     ),
   ),
 ).profile;
+
+/**
+ * The 0010 seed's Profile model: the fixture's identity (what the site
+ * showed before 13.1), with none of the synthetic sections the v3 fixture
+ * adds (story 13.3).
+ */
+function seedPage(page: ProfileRenderLocale): ProfileRenderLocale {
+  const identity: ProfileRenderLocale = {
+    ...page,
+    experience: [],
+    skills: [],
+    education: [],
+  };
+  delete identity.primaryExpertise;
+  return identity;
+}
+
+const SITE_FIXTURE_PROFILE = {
+  ...FIXTURE_PROFILE,
+  locales: {
+    en: seedPage(FIXTURE_PROFILE.locales.en),
+    uk: seedPage(FIXTURE_PROFILE.locales.uk),
+  },
+};
 
 function builderModel(row: Awaited<ReturnType<typeof liveRevisions>>[number]) {
   const result = buildProjectRenderModelFromRevision({
@@ -745,7 +770,7 @@ describe("the live set (criteria 5, 6 and 8)", () => {
     await draftItem(env, ready(unique()));
     const body = expectExport(await exportRequest(env.app));
     expect(body).toEqual({
-      exportSchemaVersion: 2,
+      exportSchemaVersion: 3,
       contentVersion: await contentVersion(env),
       commit: TEST_API_COMMIT,
       profile: SITE_FIXTURE_PROFILE,
@@ -758,7 +783,7 @@ describe("the live set (criteria 5, 6 and 8)", () => {
   it("carries the 0010 seed's Profile: exactly the identity the site showed before (story 13.1)", async () => {
     const env = await fresh();
     const body = expectExport(await exportRequest(env.app));
-    expect(body.exportSchemaVersion).toBe(2);
+    expect(body.exportSchemaVersion).toBe(3);
     expect(body.contentVersion).toBe(1);
     expect(body.projects).toEqual([]);
     expect(body.profile).toEqual(SITE_FIXTURE_PROFILE);
@@ -836,6 +861,104 @@ describe("leakage (criteria 6 and 13)", () => {
       revisionId: planted.revisionId,
     });
   });
+});
+
+describe("the live Profile's Experience flags (story 13.3, AD-9)", () => {
+  const ENTRY_ID = randomUUID();
+  const entry = {
+    id: ENTRY_ID,
+    roleTitle: { en: "Synthetic Engineer", uk: "Синтетичний інженер" },
+    period: { start: { year: 2020, month: 1 } },
+    summary: { en: doc("Built."), uk: doc("Будував.") },
+    employerDisclosure: "anonymized",
+    employerName: SENTINELS.employer,
+    employerDescriptor: {
+      en: "A synthetic company",
+      uk: "Синтетична компанія",
+    },
+  };
+
+  /**
+   * A second live Profile revision, planted as admin (revisions are
+   * immutable): the seed's body with `entry`, and `governance`.
+   */
+  async function plantProfile(env: Env, governance: unknown) {
+    const [row] = await admin<{ item_id: string; id: string }>(
+      env,
+      `INSERT INTO published_revision
+         (item_id, revision_no, schema_version, body, governance,
+          available_locales, nda_effective_sensitive, slug)
+       SELECT r.item_id, 2, 1,
+              r.body || jsonb_build_object('experience', $1::jsonb),
+              $2::jsonb, r.available_locales, false, r.slug
+         FROM published_revision r
+         JOIN content_item i ON i.live_revision_id = r.id
+        WHERE i.type = 'profile'
+       RETURNING item_id, id`,
+      [JSON.stringify([entry]), JSON.stringify(governance)],
+    );
+    await admin(
+      env,
+      `UPDATE content_item
+          SET live_revision_id = $2, edit_version = edit_version + 1
+        WHERE id = $1`,
+      [row.item_id, row.id],
+    );
+    return { itemId: row.item_id, revisionId: row.id };
+  }
+
+  it("exports a live Anonymized entry with its cleared flag, as its descriptor only", async () => {
+    const env = await fresh();
+    await plantProfile(env, {
+      experience: { [ENTRY_ID]: { ndaSensitive: false } },
+    });
+    const response = await exportRequest(env.app);
+    const body = expectExport(response);
+    expect(body.profile.locales.en.experience).toEqual([
+      {
+        roleTitle: "Synthetic Engineer",
+        employer: "A synthetic company",
+        period: entry.period,
+        summary: entry.summary.en,
+      },
+    ]);
+    for (const value of [
+      SENTINELS.employer,
+      ENTRY_ID,
+      "employerName",
+      "ndaSensitive",
+    ]) {
+      expect(response.body).not.toContain(value);
+    }
+  });
+
+  it.each([
+    ["a flagged entry", { experience: { [ENTRY_ID]: { ndaSensitive: true } } }],
+    ["an entry without its flag", {}],
+    [
+      "a flag without an entry",
+      {
+        experience: {
+          [ENTRY_ID]: { ndaSensitive: false },
+          [randomUUID()]: { ndaSensitive: false },
+        },
+      },
+    ],
+  ])(
+    "%s in the live governance fails the whole export closed",
+    async (_name, governance) => {
+      const env = await fresh();
+      const ids = await plantProfile(env, governance);
+      const response = await exportRequest(env.app);
+      expect(response.statusCode).toBe(500);
+      expectProblem(response, "internal_error");
+      expect(response.body).not.toContain(SENTINELS.employer);
+      expectFailureLine(env.lines, {
+        reason: "nda_effective_sensitive",
+        ...ids,
+      });
+    },
+  );
 });
 
 describe("integrity failures (criteria 5, 7, 9 and 10)", () => {

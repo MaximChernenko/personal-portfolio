@@ -1,13 +1,26 @@
 import { z } from "zod";
 import { LOCALES, type Locale } from "./locale.js";
-import { localized } from "./project.js";
+import {
+  localized,
+  projectPeriodIsOrdered,
+  projectPeriodSchema,
+  type ProjectPeriod,
+} from "./project.js";
+import {
+  richTextBlockTexts,
+  richTextHasText,
+  richTextLinkHrefs,
+  richTextSchema,
+  type RichText,
+} from "./rich-text.js";
 import { hasVisibleText, safeTextSchema } from "./text.js";
 
 /*
  * The Profile Singleton's content contract (story 13.1; AD-4, AD-6, AD-9).
  * The Owner's public identity: name, professional title, the Homepage
- * introduction and the contacts. Experience, primary expertise, Skills and
- * Education arrive in story 13.3. Like the Project contract, the body and
+ * introduction and the contacts; story 13.3 adds primary expertise,
+ * Experience (with Employer Disclosure, and NDA flags in governance),
+ * grouped Skills and Education. Like the Project contract, the body and
  * governance are separate schemas (separate Working Copy columns), the save
  * and publish tiers wrap both, and schemas validate only: they never convert,
  * default or rewrite a value to make it pass.
@@ -30,6 +43,19 @@ export const PROFILE_LIMITS = {
   paragraphMaxLength: 1_000,
   emailMaxLength: 254,
   urlMaxLength: 300,
+  // Story 13.3 (Owner decisions D2 and the approved limits, 2026-12-20).
+  primaryExpertiseMaxLength: 160,
+  experienceMaxEntries: 20,
+  roleTitleMaxLength: 120,
+  employerNameMaxLength: 120,
+  employerDescriptorMaxLength: 160,
+  skillGroupsMaxItems: 12,
+  skillsPerGroupMaxItems: 30,
+  skillGroupNameMaxLength: 80,
+  skillNameMaxLength: 60,
+  educationMaxEntries: 10,
+  institutionMaxLength: 160,
+  qualificationMaxLength: 160,
 } as const;
 
 /** Safe text with visible content and no leading or trailing whitespace. */
@@ -175,6 +201,73 @@ export function contactProfileText(value: string): string {
 /** The `mailto:` destination of a validated e-mail address. */
 export const mailtoHref = (email: string) => `mailto:${email}`;
 
+// ---------------------------------------------- Experience, Skills, Education
+
+/**
+ * An Experience entry's id: a lowercase UUID, created once in the CMS and
+ * kept through every edit and reorder. It keys the entry's NDA flag in
+ * governance and is Owner-only: it never reaches a render model.
+ */
+export const experienceEntryIdSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u,
+    "An entry id is a lowercase UUID.",
+  );
+
+/** Employer Disclosure (FR-5): whether the public site names the employer. */
+export const EMPLOYER_DISCLOSURES = ["named", "anonymized"] as const;
+
+export type EmployerDisclosure = (typeof EMPLOYER_DISCLOSURES)[number];
+
+/** One Experience entry at the save tier: every field but `id` optional. */
+export const experienceEntrySchema = z.strictObject({
+  id: experienceEntryIdSchema,
+  roleTitle: localized(
+    trimmedText(PROFILE_LIMITS.roleTitleMaxLength, "A role title"),
+  ).optional(),
+  period: projectPeriodSchema.optional(),
+  /** AD-18 rich text (D1), the Project fields' contract unchanged. */
+  summary: localized(richTextSchema).optional(),
+  employerDisclosure: z.enum(EMPLOYER_DISCLOSURES).optional(),
+  /** One string, not localized; public only when Named. */
+  employerName: trimmedText(
+    PROFILE_LIMITS.employerNameMaxLength,
+    "An employer name",
+  ).optional(),
+  /** The neutral descriptor the public site shows when Anonymized. */
+  employerDescriptor: localized(
+    trimmedText(PROFILE_LIMITS.employerDescriptorMaxLength, "A descriptor"),
+  ).optional(),
+});
+
+export type ExperienceEntry = z.infer<typeof experienceEntrySchema>;
+
+/** One Owner-defined Skills group: a localized name and ordered skills. */
+export const skillGroupSchema = z.strictObject({
+  name: localized(
+    trimmedText(PROFILE_LIMITS.skillGroupNameMaxLength, "A group name"),
+  ).optional(),
+  skills: z
+    .array(localized(trimmedText(PROFILE_LIMITS.skillNameMaxLength, "A skill")))
+    .max(PROFILE_LIMITS.skillsPerGroupMaxItems),
+});
+
+export type SkillGroup = z.infer<typeof skillGroupSchema>;
+
+/** One Education entry (D3): institution, qualification, optional period. */
+export const educationEntrySchema = z.strictObject({
+  institution: localized(
+    trimmedText(PROFILE_LIMITS.institutionMaxLength, "An institution"),
+  ).optional(),
+  qualification: localized(
+    trimmedText(PROFILE_LIMITS.qualificationMaxLength, "A qualification"),
+  ).optional(),
+  period: projectPeriodSchema.optional(),
+});
+
+export type EducationEntry = z.infer<typeof educationEntrySchema>;
+
 // ------------------------------------------------------------ the tiers
 
 /** The Profile body at the save tier: every field is optional. */
@@ -185,18 +278,59 @@ export const profileBodySchema = z.strictObject({
   email: emailSchema.optional(),
   githubUrl: profileUrlSchema("githubUrl", "GitHub").optional(),
   linkedinUrl: profileUrlSchema("linkedinUrl", "LinkedIn").optional(),
+  /** One line (D2); optional at Publish, required for Launch readiness. */
+  primaryExpertise: localized(
+    trimmedText(
+      PROFILE_LIMITS.primaryExpertiseMaxLength,
+      "A primary expertise",
+    ),
+  ).optional(),
+  experience: z
+    .array(experienceEntrySchema)
+    .max(PROFILE_LIMITS.experienceMaxEntries)
+    .optional(),
+  skills: z
+    .array(skillGroupSchema)
+    .max(PROFILE_LIMITS.skillGroupsMaxItems)
+    .optional(),
+  education: z
+    .array(educationEntrySchema)
+    .max(PROFILE_LIMITS.educationMaxEntries)
+    .optional(),
 });
 
 export type ProfileBody = z.infer<typeof profileBodySchema>;
 
+/** An Experience entry's Owner-only NDA flag (AD-9), keyed by its id. */
+const experienceFlagSchema = z.strictObject({ ndaSensitive: z.boolean() });
+
 /**
- * Profile governance: always `{}` in 13.1 (the Experience entries' NDA flags
- * arrive in 13.3). Anything else is refused at the save tier, and the API's
- * effective-sensitivity check treats it as NDA-sensitive (AD-9 fail-closed).
+ * Profile governance (story 13.3): exactly one `{ ndaSensitive }` per
+ * Experience entry, keyed by the entry's id (the save tier checks the
+ * association), or `{}` without entries. Owner-only: the API's
+ * effective-sensitivity check treats anything it cannot match to the
+ * entries as NDA-sensitive (AD-9 fail-closed).
  */
-export const profileGovernanceSchema = z.strictObject({});
+export const profileGovernanceSchema = z.strictObject({
+  experience: z
+    .record(experienceEntryIdSchema, experienceFlagSchema)
+    .optional(),
+});
 
 export type ProfileGovernance = z.infer<typeof profileGovernanceSchema>;
+
+/**
+ * The body and governance keys that are Owner-only and never serialized into
+ * public output (AD-24): the build scan's markers. The entry ids are
+ * Owner-only too, but `id` is no usable marker; tests assert their values
+ * absent instead.
+ */
+export const PROFILE_OWNER_ONLY_KEYS = [
+  "employerName",
+  "employerDisclosure",
+  "employerDescriptor",
+  "ndaSensitive",
+] as const;
 
 /** The localized fields Publish requires in English, in form order. */
 export const PROFILE_REQUIRED_FIELDS = [
@@ -219,40 +353,323 @@ function fieldHasText(
     : value.length > 0 && value.every(hasVisibleText);
 }
 
+type LocalizedValue = string | RichText;
+
+/** A localized value has visible text in `locale`. */
+function hasText(
+  map: Partial<Record<Locale, LocalizedValue>> | undefined,
+  locale: Locale,
+): boolean {
+  const value = map?.[locale];
+  if (value === undefined) return false;
+  return typeof value === "string"
+    ? hasVisibleText(value)
+    : richTextHasText(value);
+}
+
 /**
- * The Locales a Profile body is available in (AD-6): a Locale is available
- * when the name, the professional title and the introduction all have text
- * in it. Ordered as `LOCALES`. A Locale outside it is a whole-item English
- * Fallback.
+ * Every Tier-1 value of the new sections that is public, with its path
+ * from the body: primary expertise, each entry's role title, summary and
+ * (when Anonymized) its descriptor, each group's and skill's name, each
+ * Education entry's institution and qualification.
+ */
+function tier1Values(body: ProfileBody): {
+  path: (string | number)[];
+  map: Partial<Record<Locale, LocalizedValue>>;
+}[] {
+  const out: {
+    path: (string | number)[];
+    map: Partial<Record<Locale, LocalizedValue>>;
+  }[] = [];
+  const add = (
+    path: (string | number)[],
+    map: Partial<Record<Locale, LocalizedValue>> | undefined,
+  ) => {
+    if (map !== undefined) out.push({ path, map });
+  };
+  add(["primaryExpertise"], body.primaryExpertise);
+  body.experience?.forEach((entry, index) => {
+    add(["experience", index, "roleTitle"], entry.roleTitle);
+    add(["experience", index, "summary"], entry.summary);
+    if (entry.employerDisclosure === "anonymized") {
+      add(
+        ["experience", index, "employerDescriptor"],
+        entry.employerDescriptor,
+      );
+    }
+  });
+  body.skills?.forEach((group, index) => {
+    add(["skills", index, "name"], group.name);
+    group.skills.forEach((skill, at) => {
+      add(["skills", index, "skills", at], skill);
+    });
+  });
+  body.education?.forEach((entry, index) => {
+    add(["education", index, "institution"], entry.institution);
+    add(["education", index, "qualification"], entry.qualification);
+  });
+  return out;
+}
+
+/**
+ * The Locales a Profile body is available in (AD-6): English when the name,
+ * the professional title and the introduction have text in it; Ukrainian
+ * when they do in Ukrainian and every other Tier-1 value present in English
+ * (primary expertise, Experience, Skills, Education) has Ukrainian text too.
+ * Ordered as `LOCALES`. A Locale outside it is a whole-item English
+ * Fallback. Zero entries, groups or Education entries are valid.
  */
 export function profileAvailableLocales(body: ProfileBody): Locale[] {
-  return LOCALES.filter((locale) =>
-    PROFILE_REQUIRED_FIELDS.every((field) => fieldHasText(body, field, locale)),
+  const values = tier1Values(body);
+  return LOCALES.filter(
+    (locale) =>
+      PROFILE_REQUIRED_FIELDS.every((field) =>
+        fieldHasText(body, field, locale),
+      ) &&
+      (locale === "en" ||
+        values.every(({ map }) => !hasText(map, "en") || hasText(map, locale))),
   );
 }
 
+/** Every Experience entry's id, in order. */
+const entryIds = (body: ProfileBody) =>
+  (body.experience ?? []).map((entry) => entry.id);
+
 /** The save tier: a safe, possibly incomplete Profile. */
-export const profileSaveSchema = z.strictObject({
-  body: profileBodySchema,
-  governance: profileGovernanceSchema,
-});
+export const profileSaveSchema = z
+  .strictObject({
+    body: profileBodySchema,
+    governance: profileGovernanceSchema,
+  })
+  .superRefine(({ body, governance }, ctx) => {
+    // The flag association: one flag per entry id, one entry per flag.
+    const ids = new Set<string>();
+    entryIds(body).forEach((id, index) => {
+      if (ids.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["body", "experience", index, "id"],
+          message: "Each Experience entry has its own id.",
+        });
+      }
+      ids.add(id);
+    });
+    const flags = governance.experience ?? {};
+    for (const id of ids) {
+      if (!Object.hasOwn(flags, id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["governance", "experience", id],
+          message: "Each Experience entry has its NDA flag.",
+        });
+      }
+    }
+    for (const id of Object.keys(flags)) {
+      if (!ids.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["governance", "experience", id],
+          message: "An NDA flag belongs to an Experience entry.",
+        });
+      }
+    }
+  });
 
 export type ProfileSave = z.infer<typeof profileSaveSchema>;
 
+/** D5: the fixed message of the Anonymized-name check; it names nothing. */
+export const ANONYMIZED_NAME_MESSAGE = "Contains an Anonymized employer name";
+
+/**
+ * Text as the Anonymized-name check compares it (D5): NFKC, lowercase,
+ * every whitespace run one space. Deterministic and conservative: no fuzzy
+ * matching and no aliases. A link `href` is compared as written and
+ * percent-decoded, so `%20` reads as the space it encodes.
+ */
+export function anonymizedNameKey(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ");
+}
+
+/** A link `href` as written and, when it decodes, percent-decoded. */
+function hrefForms(href: string): string[] {
+  try {
+    return [href, decodeURIComponent(href)];
+  } catch {
+    return [href];
+  }
+}
+
+/** Every public string of one localized value in `locale`, as compared. */
+function publicStrings(value: LocalizedValue): string[] {
+  return typeof value === "string"
+    ? [value]
+    : [
+        ...richTextBlockTexts(value),
+        ...richTextLinkHrefs(value).flatMap(hrefForms),
+      ];
+}
+
+/**
+ * D5: every public value of the whole Profile that contains an Anonymized
+ * entry's employer name, by its path from the root. Each field and Locale
+ * is reported once, with the fixed message only.
+ */
+function anonymizedNameIssues(body: ProfileBody): (string | number)[][] {
+  const names = (body.experience ?? [])
+    .filter((entry) => entry.employerDisclosure === "anonymized")
+    .map((entry) => anonymizedNameKey(entry.employerName ?? "").trim())
+    .filter((name) => name !== "");
+  if (names.length === 0) return [];
+  const leaks = (texts: readonly string[]) =>
+    texts.some((text) => {
+      const key = anonymizedNameKey(text);
+      return names.some((name) => key.includes(name));
+    });
+  const found: (string | number)[][] = [];
+  const localizedValues: {
+    path: (string | number)[];
+    map: Partial<Record<Locale, LocalizedValue | readonly string[]>>;
+  }[] = [
+    { path: ["name"], map: body.name ?? {} },
+    { path: ["professionalTitle"], map: body.professionalTitle ?? {} },
+    { path: ["introduction"], map: body.introduction ?? {} },
+    ...tier1Values(body),
+  ];
+  for (const { path, map } of localizedValues) {
+    for (const locale of LOCALES) {
+      const value = map[locale];
+      if (value === undefined) continue;
+      const texts = Array.isArray(value)
+        ? (value as readonly string[])
+        : publicStrings(value as LocalizedValue);
+      if (leaks(texts)) found.push(["body", ...path, locale]);
+    }
+  }
+  // Contact URLs as written and percent-decoded, as rich-text links; the
+  // e-mail address as written.
+  if (body.email !== undefined && leaks([body.email])) {
+    found.push(["body", "email"]);
+  }
+  for (const field of ["githubUrl", "linkedinUrl"] as const) {
+    const value = body[field];
+    if (value !== undefined && leaks(hrefForms(value))) {
+      found.push(["body", field]);
+    }
+  }
+  body.experience?.forEach((entry, index) => {
+    if (
+      entry.employerDisclosure === "named" &&
+      entry.employerName !== undefined &&
+      leaks([entry.employerName])
+    ) {
+      found.push(["body", "experience", index, "employerName"]);
+    }
+  });
+  return found;
+}
+
+/** A period is present and ordered, or the issue at `path`. */
+function checkPeriod(
+  period: ProjectPeriod | undefined,
+  path: (string | number)[],
+  required: boolean,
+  ctx: z.RefinementCtx,
+) {
+  if (period === undefined) {
+    if (required) {
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "A period is required for Publish.",
+      });
+    }
+    return;
+  }
+  if (!projectPeriodIsOrdered(period)) {
+    ctx.addIssue({
+      code: "custom",
+      path,
+      message: "The period must not end before it starts.",
+    });
+  }
+}
+
 /**
  * The publish tier: the save tier plus the name, professional title and
- * introduction in English. Ukrainian values and the contacts are optional.
+ * introduction in English; for each Experience entry its English role
+ * title and summary, its period (ordered), its Employer Disclosure and the
+ * public employer (the name when Named, the English descriptor when
+ * Anonymized); each Skills group's English name and at least one skill, each
+ * with English text; each Education entry's English institution and
+ * qualification and, when given, an ordered period; and no public value
+ * containing an Anonymized employer name (D5). Ukrainian values, primary
+ * expertise (D2: Launch readiness, not Publish) and the contacts are
+ * optional.
  */
 export const profilePublishSchema = profileSaveSchema.superRefine(
   ({ body }, ctx) => {
+    const required = (path: (string | number)[]) =>
+      ctx.addIssue({
+        code: "custom",
+        path: ["body", ...path],
+        message: "Required in English for Publish.",
+      });
     for (const field of PROFILE_REQUIRED_FIELDS) {
-      if (!fieldHasText(body, field, "en")) {
+      if (!fieldHasText(body, field, "en")) required([field, "en"]);
+    }
+    body.experience?.forEach((entry, index) => {
+      const at = ["experience", index];
+      if (!hasText(entry.roleTitle, "en")) required([...at, "roleTitle", "en"]);
+      checkPeriod(entry.period, ["body", ...at, "period"], true, ctx);
+      if (!hasText(entry.summary, "en")) required([...at, "summary", "en"]);
+      if (entry.employerDisclosure === undefined) {
         ctx.addIssue({
           code: "custom",
-          path: ["body", field, "en"],
-          message: "Required in English for Publish.",
+          path: ["body", ...at, "employerDisclosure"],
+          message: "An Employer Disclosure is required for Publish.",
+        });
+      } else if (
+        entry.employerDisclosure === "named" &&
+        entry.employerName === undefined
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["body", ...at, "employerName"],
+          message: "A Named entry needs the employer name for Publish.",
+        });
+      } else if (
+        entry.employerDisclosure === "anonymized" &&
+        !hasText(entry.employerDescriptor, "en")
+      ) {
+        required([...at, "employerDescriptor", "en"]);
+      }
+    });
+    body.skills?.forEach((group, index) => {
+      const at = ["skills", index];
+      if (!hasText(group.name, "en")) required([...at, "name", "en"]);
+      if (group.skills.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["body", ...at, "skills"],
+          message: "A group needs at least one skill for Publish.",
         });
       }
+      group.skills.forEach((skill, at2) => {
+        if (!hasText(skill, "en")) required([...at, "skills", at2, "en"]);
+      });
+    });
+    body.education?.forEach((entry, index) => {
+      const at = ["education", index];
+      if (!hasText(entry.institution, "en")) {
+        required([...at, "institution", "en"]);
+      }
+      if (!hasText(entry.qualification, "en")) {
+        required([...at, "qualification", "en"]);
+      }
+      checkPeriod(entry.period, ["body", ...at, "period"], false, ctx);
+    });
+    for (const path of anonymizedNameIssues(body)) {
+      ctx.addIssue({ code: "custom", path, message: ANONYMIZED_NAME_MESSAGE });
     }
   },
 );

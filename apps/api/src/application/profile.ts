@@ -93,7 +93,10 @@ async function readProfile(
   return row === undefined ? undefined : toRecord(row);
 }
 
-/** The Profile's lifecycle spec: no subtype, `{}` governance, a fixed slug. */
+/**
+ * The Profile's lifecycle spec: no subtype, Experience flags in governance
+ * (matched to the body's entry ids), a fixed slug.
+ */
 const PROFILE_SPEC: ContentTypeSpec<
   ProfileBody,
   ProfileGovernance,
@@ -104,7 +107,8 @@ const PROFILE_SPEC: ContentTypeSpec<
   subtype: null,
   unreadable,
   readiness: checkProfilePublishReadiness,
-  sensitive: (governance) => effectiveSensitivity(governance, "profile"),
+  sensitive: (governance, body) =>
+    effectiveSensitivity(governance, "profile", body),
   availableLocales: profileAvailableLocales,
   slug: () => Promise.resolve(PROFILE_SLUG),
   read: readProfile,

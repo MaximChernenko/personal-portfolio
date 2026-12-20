@@ -59,6 +59,40 @@ describe("scanFiles", () => {
     expect(markers).not.toContain("title");
   });
 
+  it("covers the Profile's Owner-only keys (story 13.3)", () => {
+    for (const key of [
+      "employerName",
+      "employerDisclosure",
+      "employerDescriptor",
+      "ndaSensitive",
+    ]) {
+      expect(markers).toContain(key);
+    }
+    // The public model's resolved employer text is no marker.
+    expect(markers).not.toContain("employer");
+  });
+
+  it("fails on a planted employer name key or a sentinel Anonymized name", () => {
+    const dir = release({
+      "en/index.html":
+        '<script>self.__next_f.push([1,"{\\"employerName\\":\\"x\\"}"])</script>',
+      "uk/index.html": "<p>Працював у QUILLFEATHER Analytics</p>",
+      "en/work/index.html":
+        '<p>"employer": "A synthetic analytics company"</p>',
+    });
+    const { findings } = scanFiles(dir, {
+      markers,
+      denylist: denylistFrom("Quillfeather Analytics\n"),
+    });
+    expect(findings).toEqual([
+      {
+        file: "en/index.html",
+        detail: `Owner-only marker #${markers.indexOf("employerName")}`,
+      },
+      { file: "uk/index.html", detail: "denylist entry #0" },
+    ]);
+  });
+
   it("finds serialized markers in HTML, JSON and escaped RSC data", () => {
     const dir = release({
       "a.html":

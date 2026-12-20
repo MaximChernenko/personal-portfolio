@@ -92,17 +92,23 @@ export const chipNames = (page: Page) =>
     .then((texts) => texts.map((text) => text.trim()));
 
 /** A date picker's trigger, named "‹label› ‹shown value›". */
-export const datePicker = (page: Page, label: "Start date" | "End date") =>
-  page.getByRole("button", { name: new RegExp(`^${label} `) });
+export const datePicker = (
+  scope: Page | Locator,
+  label: "Start date" | "End date",
+) => scope.getByRole("button", { name: new RegExp(`^${label} `) });
 
-/** Opens a date picker and chooses a month of a year, through the year grid. */
+/**
+ * Opens a date picker and chooses a month of a year, through the year grid;
+ * the picker inside `scope` when given (one Profile entry, story 13.3).
+ */
 export async function chooseMonth(
   page: Page,
   label: "Start date" | "End date",
   year: number,
   month: number,
+  scope: Page | Locator = page,
 ): Promise<void> {
-  await datePicker(page, label).click();
+  await datePicker(scope, label).click();
   const popover = page.getByRole("dialog", { name: label });
   await popover.getByRole("button", { name: /choose another year$/ }).click();
   const target = popover.getByRole("button", {

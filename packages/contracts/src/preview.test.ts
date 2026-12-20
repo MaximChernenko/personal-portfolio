@@ -50,6 +50,9 @@ const identity = {
   name: "Synthetic Owner",
   professionalTitle: "Synthetic Engineer",
   introduction: ["One paragraph."],
+  experience: [],
+  skills: [],
+  education: [],
 };
 const PROFILE: ProfileRenderModel = {
   kind: "profile",

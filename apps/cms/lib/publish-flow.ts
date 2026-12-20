@@ -383,7 +383,10 @@ export function publishFlowFor<C extends Content, F, Id extends string>(
         return { kind: "not_found" };
       case "rejected":
         if (result.code === "nda_publish_blocked") {
-          return { kind: "refused", message: PUBLISH_COPY.ndaBlocked };
+          return {
+            kind: "refused",
+            message: kind.ndaBlockedMessage ?? PUBLISH_COPY.ndaBlocked,
+          };
         }
         if (result.code === "conflict") {
           return {

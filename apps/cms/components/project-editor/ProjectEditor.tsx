@@ -83,6 +83,7 @@ import {
   errorCount,
   formsEqual,
   groupIssues,
+  isRichTextField,
   localeOf,
   mergeAfterSave,
   type FieldErrors,
@@ -1315,6 +1316,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   ) => (
     <LocalizedField
       field={field}
+      rich={isRichTextField(field)}
       name={name}
       required
       tier={TIER1}

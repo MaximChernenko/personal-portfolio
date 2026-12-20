@@ -141,7 +141,7 @@ function liveProfile(
   if (row.ndaEffectiveSensitive !== false) {
     return fail("nda_snapshot_sensitive", row);
   }
-  if (effectiveSensitivity(row.governance, "profile")) {
+  if (effectiveSensitivity(row.governance, "profile", row.body)) {
     return fail("nda_effective_sensitive", row);
   }
   if (row.slug !== PROFILE_SLUG) return fail("invalid_source", row);

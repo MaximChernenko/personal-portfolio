@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   exportSchema,
+  type ProfileRenderLocale,
   profileItemSchema,
   profilePreviewSchema,
   profilePublishSchema,
@@ -19,6 +20,7 @@ import {
   staleWriteProblemSchema,
   type ProfileBody,
   type ProfileSave,
+  type RichText,
 } from "@portfolio/contracts";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -50,7 +52,11 @@ import {
   type AdminHandle,
 } from "#api/testing/owner-fixture.js";
 import type { SiteStub } from "#api/testing/site-stub.js";
-import { buildTestApp, siteStubFor } from "#api/testing/test-app.js";
+import {
+  buildTestApp,
+  siteStubFor,
+  TEST_EXPORT_CREDENTIAL,
+} from "#api/testing/test-app.js";
 
 const PROFILE = "/__test/api/profile";
 const PROJECTS = "/__test/api/projects";
@@ -86,12 +92,34 @@ const SEED_BODY: ProfileBody = {
   linkedinUrl: FIXTURE.contact.linkedin!.href,
 };
 
+/** The seed's model: the fixture's identity, without the v3 sections. */
+function seedPage(page: ProfileRenderLocale): ProfileRenderLocale {
+  const identity: ProfileRenderLocale = {
+    ...page,
+    experience: [],
+    skills: [],
+    education: [],
+  };
+  delete identity.primaryExpertise;
+  return identity;
+}
+
+const SEED_MODEL = {
+  ...FIXTURE,
+  locales: {
+    en: seedPage(FIXTURE.locales.en),
+    uk: seedPage(FIXTURE.locales.uk),
+  },
+};
+
 let db: TestDatabase;
 let dir: string;
 let database: Database;
 let app: FastifyInstance;
 let stub: SiteStub;
 let admin: AdminHandle | undefined;
+/** Every API log line of the current test's app. */
+let logs: string[] = [];
 
 async function fresh(): Promise<void> {
   db = await createTestDatabase();
@@ -104,10 +132,11 @@ async function fresh(): Promise<void> {
   });
   database = createDatabase(db.url(API_ROLE));
   stub = siteStubFor(database);
+  logs = [];
   app = await buildTestApp({
     database,
     lookups: { count: 0 },
-    logStream: { write: () => undefined },
+    logStream: { write: (line: string) => void logs.push(line) },
     siteStub: stub,
   });
   admin = undefined;
@@ -514,7 +543,265 @@ describe("Preview", () => {
     const preview = projectPreviewSchema.parse(response.json());
     expect(preview.result.status).toBe("ready");
     if (preview.result.status !== "ready") return;
-    expect(preview.result.profile).toEqual(FIXTURE);
+    expect(preview.result.profile).toEqual(SEED_MODEL);
     expect(JSON.stringify(preview)).not.toContain("Edited Name");
+  });
+});
+
+// ------------------------------------------------------------ story 13.3
+
+/** Synthetic sentinels: an Anonymized employer name and the entry ids. */
+const SENTINEL_NAME = "Quillfeather Analytics";
+const ANON_ID = "0b5e8a52-7c1d-4f3e-9a1b-2c3d4e5f6a7b";
+const NAMED_ID = "1c6f9b63-8d2e-4a4f-8b2c-3d4e5f6a7b8c";
+
+const doc = (text: string) => ({
+  type: "doc" as const,
+  content: [
+    { type: "paragraph" as const, content: [{ type: "text" as const, text }] },
+  ],
+});
+
+/** A full, bilingual, publishable Profile with both disclosures. */
+function sectionsSave(
+  flags: Record<string, boolean> = {},
+  summary: RichText = doc("Built synthetic tools."),
+): ProfileSave {
+  return {
+    body: {
+      ...SEED_BODY,
+      primaryExpertise: { en: "Synthetic systems", uk: "Синтетичні системи" },
+      experience: [
+        {
+          id: ANON_ID,
+          roleTitle: { en: "Synthetic Engineer", uk: "Синтетичний інженер" },
+          period: {
+            start: { year: 2019, month: 1 },
+            end: { year: 2022, month: 2 },
+          },
+          summary: { en: summary, uk: doc("Будував.") },
+          employerDisclosure: "anonymized",
+          employerName: SENTINEL_NAME,
+          employerDescriptor: {
+            en: "A synthetic analytics company",
+            uk: "Синтетична аналітична компанія",
+          },
+        },
+        {
+          id: NAMED_ID,
+          roleTitle: { en: "Synthetic Lead", uk: "Синтетичний лідер" },
+          period: { start: { year: 2022, month: 3 } },
+          summary: { en: doc("Led."), uk: doc("Керував.") },
+          employerDisclosure: "named",
+          employerName: "Synthetic Works",
+        },
+      ],
+      skills: [
+        {
+          name: { en: "Languages", uk: "Мови" },
+          skills: [{ en: "TypeScript", uk: "TypeScript" }],
+        },
+      ],
+      education: [
+        {
+          institution: { en: "Synthetic University", uk: "Університет" },
+          qualification: { en: "BSc", uk: "Бакалавр" },
+        },
+      ],
+    },
+    governance: {
+      experience: {
+        [ANON_ID]: { ndaSensitive: flags[ANON_ID] ?? false },
+        [NAMED_ID]: { ndaSensitive: flags[NAMED_ID] ?? false },
+      },
+    },
+  };
+}
+
+/** No Owner-only value of the sections in `text`. */
+function expectNoPrivateValue(text: string) {
+  for (const value of [
+    SENTINEL_NAME,
+    ANON_ID,
+    NAMED_ID,
+    "employerName",
+    "employerDisclosure",
+    "employerDescriptor",
+    "ndaSensitive",
+  ]) {
+    expect(text).not.toContain(value);
+  }
+}
+
+describe("Experience, Skills and Education (story 13.3)", () => {
+  it("Anonymized Publish: the export and both Previews carry the descriptor, never the name, ids or flags", async () => {
+    expect((await save(sectionsSave(), await etag())).statusCode).toBe(200);
+    const published = await post("publish", await etag());
+    expect(published.statusCode).toBe(200);
+    const { revisions } = await snapshot();
+    expect(revisions[1]).toMatchObject({
+      available_locales: ["en", "uk"],
+      nda_effective_sensitive: false,
+    });
+
+    const exported = await app.inject({
+      url: "/api/export",
+      headers: { authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}` },
+    });
+    expect(exported.statusCode).toBe(200);
+    expectNoPrivateValue(exported.body);
+    const model = exportSchema.parse(exported.json()).profile;
+    expect(model.locales.en.experience.map((entry) => entry.employer)).toEqual([
+      "Synthetic Works",
+      "A synthetic analytics company",
+    ]);
+    expect(model.locales.uk.skills).toEqual([
+      { name: "Мови", skills: ["TypeScript"] },
+    ]);
+
+    // Profile Preview of the same content saved again.
+    expect((await save(sectionsSave(), await etag())).statusCode).toBe(200);
+    const session = await ownerSession();
+    const profilePreview = await app.inject({
+      url: "/api/profile/preview",
+      headers: { cookie: session },
+    });
+    expect(profilePreview.statusCode).toBe(200);
+    expect(
+      profilePreviewSchema.parse(profilePreview.json()).result.status,
+    ).toBe("ready");
+    expectNoPrivateValue(profilePreview.body);
+
+    // Project Preview renders the live Profile.
+    const created = await app.inject({
+      method: "POST",
+      url: PROJECTS,
+      headers: JSON_HEADERS,
+      payload: JSON.stringify({
+        body: {
+          title: { en: "Synthetic project" },
+          summary: { en: doc("S.") },
+          role: { en: doc("R.") },
+          keyOutcomes: { en: doc("K.") },
+        },
+        governance: { evidenceLabel: "personal" },
+      }),
+    });
+    const { id } = projectItemSchema.parse(created.json());
+    const projectPreview = await app.inject({
+      url: `/api/projects/${id}/preview`,
+      headers: { cookie: session },
+    });
+    expect(projectPreview.statusCode).toBe(200);
+    const parsed = projectPreviewSchema.parse(projectPreview.json());
+    expect(
+      parsed.result.status === "ready" &&
+        parsed.result.profile.locales.en.experience.length,
+    ).toBe(2);
+    expectNoPrivateValue(projectPreview.body);
+    for (const line of logs) expectNoPrivateValue(line);
+  });
+
+  it("the Anonymized-name check answers 422 naming only the field; Save keeps the content; no name in the body or the log", async () => {
+    const leaking = sectionsSave(
+      {},
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Worked at Quill" },
+              {
+                type: "text",
+                text: "feather Analytics",
+                marks: [{ type: "bold" }],
+              },
+            ],
+          },
+        ],
+      },
+    );
+    expect((await save(leaking, await etag())).statusCode).toBe(200);
+    const before = await snapshot();
+    const refused = await post("publish", await etag());
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().errors).toEqual([
+      {
+        path: ["body", "experience", 0, "summary", "en"],
+        message: "Contains an Anonymized employer name",
+      },
+    ]);
+    expect(refused.body.toLowerCase()).not.toContain("quillfeather");
+    for (const line of logs)
+      expect(line.toLowerCase()).not.toContain("quillfeather");
+    expect(await snapshot()).toEqual(before);
+    expect(stub.dispatches).toBe(0);
+    // Nothing is redacted: the Working Copy holds what was entered.
+    const item = profileItemSchema.parse((await read()).json());
+    expect(JSON.stringify(item.body.experience?.[0]?.summary)).toContain(
+      "feather Analytics",
+    );
+  });
+
+  it("an NDA-flagged entry: Publish answers 409 nda_publish_blocked and changes nothing", async () => {
+    expect(
+      (await save(sectionsSave({ [NAMED_ID]: true }), await etag())).statusCode,
+    ).toBe(200);
+    const before = await snapshot();
+    const refused = await post("publish", await etag());
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().code).toBe("nda_publish_blocked");
+    expect(refused.body).not.toContain(SENTINEL_NAME);
+    expect(await snapshot()).toEqual(before);
+    expect(before.items[0].working_body).not.toBeNull();
+    expect(stub.dispatches).toBe(0);
+  });
+
+  it.each<[string, (save: ProfileSave) => void, unknown[]]>([
+    [
+      "an entry without a flag",
+      (s) => {
+        s.governance = { experience: { [ANON_ID]: { ndaSensitive: false } } };
+      },
+      ["governance", "experience", NAMED_ID],
+    ],
+    [
+      "a flag without an entry",
+      (s) => {
+        s.body.experience = s.body.experience!.slice(0, 1);
+      },
+      ["governance", "experience", NAMED_ID],
+    ],
+    [
+      "duplicate ids",
+      (s) => {
+        s.body.experience![1]!.id = ANON_ID;
+        s.governance = { experience: { [ANON_ID]: { ndaSensitive: false } } };
+      },
+      ["body", "experience", 1, "id"],
+    ],
+  ])(
+    "the save tier refuses %s with 422 and changes nothing",
+    async (_name, edit, path) => {
+      const payload = sectionsSave();
+      edit(payload);
+      const before = await snapshot();
+      const refused = await save(payload, await etag());
+      expect(refused.statusCode).toBe(422);
+      expect(refused.json().errors).toContainEqual(
+        expect.objectContaining({ path }),
+      );
+      expect(await snapshot()).toEqual(before);
+    },
+  );
+
+  it("an English-only skill makes the Profile an English Fallback in Ukrainian", async () => {
+    const payload = sectionsSave();
+    payload.body.skills![0]!.skills.push({ en: "SQL" });
+    expect((await save(payload, await etag())).statusCode).toBe(200);
+    expect((await post("publish", await etag())).statusCode).toBe(200);
+    const { revisions } = await snapshot();
+    expect(revisions[1]!.available_locales).toEqual(["en"]);
   });
 });

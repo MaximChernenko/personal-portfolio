@@ -62,6 +62,11 @@ export interface FormKind<C extends Content, F, Id extends string> {
   };
   /** A publish-tier message (the contracts' text) as Draft copy. */
   publishMessage(text: string): string;
+  /**
+   * The 409 `nda_publish_blocked` refusal, when the type words it its own
+   * way (the Profile, story 13.3); the Project's by default.
+   */
+  readonly ndaBlockedMessage?: string;
 }
 
 /** One message per field (the first), in form order, then form-level ones. */

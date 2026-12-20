@@ -69,6 +69,9 @@ const PROFILE: ProfileRenderModel = {
       name: "Synthetic Owner",
       professionalTitle: "Synthetic Engineer",
       introduction: ["One."],
+      experience: [],
+      skills: [],
+      education: [],
     },
     uk: {
       lang: "en",
@@ -76,6 +79,9 @@ const PROFILE: ProfileRenderModel = {
       name: "Synthetic Owner",
       professionalTitle: "Synthetic Engineer",
       introduction: ["One."],
+      experience: [],
+      skills: [],
+      education: [],
     },
   },
 };
