@@ -23,3 +23,15 @@ after = [1, "13.1"]
 hitl = false
 risk = "high"
 refine = false
+
+[[entry]]
+id = 3
+type = "story"
+title = "Owner-selected featured Projects on the Homepage"
+description = "Deferred from 13.2 (Owner decision 2026-12-20, Q1 B). The Owner selects the Homepage's featured Projects in the CMS Profile, independently of the Work order (no automatic or chronological selection): a simple fixed set of references to live Projects (PRD FR-24; dedicated featured-content management stays Could). Profile Publish refuses a reference to a Project that is not live, the export resolves the references and fails closed on a dangling one, and Preview renders them. The Homepage gains the V2 featured platform (DESIGN.md Featured platform: Evidence Label and meta, title, summary, ADR ports, CTA 'Read case study' only when the Project has case-study sections, else 'View project'), which becomes the Homepage's single primary action; 13.2's 'View work' becomes secondary under the signal-plate budget. The FR-31 Unpublish block for a featured Project lands with whichever of this story and 12.1 comes second."
+verify = "Unit tests for the reference tiers and the export resolution; integration tests for Publish refused on a non-live reference and the export failing closed on a dangling one; Playwright for selecting and reordering featured Projects in the CMS, the featured platform on the Homepage in both locales and Preview parity; axe clean."
+covers = []
+after = ["13.2", 2]
+hitl = false
+risk = "medium"
+refine = false

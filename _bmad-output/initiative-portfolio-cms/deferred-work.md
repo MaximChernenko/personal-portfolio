@@ -198,10 +198,10 @@ Every Epic 6 deferred finding (F1–F16), with its disposition and owner (Story 
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
   summary: Disposition of the Epic 6 deferred findings.
   - **F1 `/favicon.ico` 404** (SP-F2 finding, Spike 6.8): **fixed** in 6.9. `apps/site/app/favicon.ico` is the MC signal plate (16, 32 and 48 px PNG-in-ICO); the export serves it with `image/x-icon`, every page links it, and a `@cross-engine` e2e test checks it under the emulated CSP. Owner visual approval at 16 and 32 px is a documented manual check in the 6.9 plan.
-  - **F2 Work index** (Story 6.4 Decision Q1, entry "Work index page" above): **new-story candidate for the PO**, not implemented in 6.9 (D6). R1's Work navigation stays open until it lands.
-  - **F3 Work cell** (Story 6.5 entry above: the level nav's L1 Work cell; Story 6.4: the header Work nav cell): goes into the F2 story.
-  - **F4 order** (entry "Work index page" above: Projects newest first): goes into the F2 story.
-  - **F5 header row 2** (Story 6.7 Owner review: mobile row 2 holds only the Language Switch while Work, Profile and Theme are absent; review note on a latent overlap between the switch and page cells in that row): goes into the F2 story, which adds the first page cell to row 2.
+  - **F2 Work index** (Story 6.4 Decision Q1, entry "Work index page" above): **new-story candidate for the PO**, not implemented in 6.9 (D6). R1's Work navigation stays open until it lands. **Resolved by story 13.2** (`/<locale>/work/`).
+  - **F3 Work cell** (Story 6.5 entry above: the level nav's L1 Work cell; Story 6.4: the header Work nav cell): goes into the F2 story. **Resolved by story 13.2.**
+  - **F4 order** (entry "Work index page" above: Projects newest first): goes into the F2 story. **Resolved by story 13.2** (the Work order, applied by the API export).
+  - **F5 header row 2** (Story 6.7 Owner review: mobile row 2 holds only the Language Switch while Work, Profile and Theme are absent; review note on a latent overlap between the switch and page cells in that row): goes into the F2 story, which adds the first page cell to row 2. **Resolved by story 13.2** (row 2 holds the cells, then the switch, each in its own grid area).
   - **F6 zero-Projects export** (Story 6.1 entry above): epic 9 (9.15, with 9.17's empty-live-set preflight), unchanged.
   - **F7 Story 6.1 criterion 1 wording** (entry above): resolved 2026-11-13 by the Owner.
   - **F8 the `home` interim in `siteRouteHref`** (Story 6.5 entry above): resolved by Story 6.6 (Story 6.6 entry above).
@@ -283,3 +283,7 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-profile-homepage/tickets/story-profile-singleton-on-the-content-lifecycle-plan.md`
   summary: Experience entries with Employer Disclosure and NDA flags, primary expertise, grouped Skills and optional Education in the Profile, now Story 13.3.
   evidence: Owner decision 2026-12-19 at the 13.1 planning checkpoint: the plan was about 3,050 tokens, so 13.1 keeps the Profile lifecycle, identity, Homepage fields and contacts end to end; 13.2 now follows 13.1 and 13.3.
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-profile-homepage/tickets/story-identity-first-homepage-work-index-and-profile-page-plan.md`
+  summary: The 13.2 entry in `epic-profile-homepage/tickets/tickets.toml` still describes the Homepage as "hero, readout bay, featured content"; featured content moved to 14.3 (Owner decision D1, 2026-12-20), so the ticket text should be brought in line by the Owner or the PO.
+  evidence: Found by the 13.2 quick review (triage row 10). The plan and the code follow D1; bmad-build never writes ticket files.
+  resolved: 2026-12-21, at the Owner's request; the 13.2 entry now states the approved scope (featured content 14.3; the compact header, Header menu and mobile header keyboard order 17.2).
