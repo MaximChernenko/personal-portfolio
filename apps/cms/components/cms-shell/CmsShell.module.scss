@@ -108,7 +108,8 @@ $nav-width: 14rem;
   color: var(--color-ink-muted);
 }
 
-// The hide / show toggle: a 44px icon button, ink-muted glyph.
+// The hide / show toggle, and the gutter's Theme switch: a 44px icon button,
+// ink-muted glyph.
 .toggle {
   display: inline-flex;
   flex: none;
@@ -125,12 +126,12 @@ $nav-width: 14rem;
   @include cms.hover {
     &:hover {
       color: var(--color-ink);
-      background: var(--color-surface-raised);
+      background: cms.$state-fill;
     }
   }
 
   &:active {
-    background: var(--color-surface-raised);
+    background: cms.$state-fill;
   }
 
   &:focus-visible {
@@ -138,9 +139,10 @@ $nav-width: 14rem;
   }
 }
 
-// [Show navigation]: fixed in the left gutter (48px at bp-max), so it stays
-// reachable at any scroll position and never covers the content.
-.reopen {
+// [Show navigation], and the Theme switch under it: fixed in the left gutter
+// (48px at bp-max), so they stay reachable at any scroll position and never
+// cover the content.
+.gutter {
   display: none;
 
   @media (min-width: breakpoints.$bp-max) {
@@ -148,31 +150,44 @@ $nav-width: 14rem;
     z-index: 20;
     inset-block-start: var(--space-2);
     inset-inline-start: var(--space-0_5);
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 }
 
+// The top bar: the pages at its start, the Theme switch and Sign out at its
+// end, on one row from 320px. Enlarged text moves whole controls onto a
+// second row, at its end: nothing shrinks and no label breaks.
 .items {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin: 0;
   padding: 0;
   list-style: none;
 
-  @media (min-width: breakpoints.$bp-max) {
-    flex-direction: column;
+  > li {
+    flex: none;
   }
-}
 
-.signOut {
-  margin-inline-start: auto;
+  > li:nth-child(2) {
+    margin-inline-end: auto;
+  }
 
   @media (min-width: breakpoints.$bp-max) {
-    margin-inline-start: 0;
+    flex-flow: column nowrap;
+    justify-content: flex-start;
+
+    > li:nth-child(2) {
+      margin-inline-end: 0;
+    }
   }
 }
 
 // One nav row: `body` 600, 44px; the current item carries a 3px `ink` bar,
-// a `surface-raised` fill and the weight (signal stays for the primary).
+// a fill and the weight (signal stays for the primary); a hovered or pressed
+// one has a weaker fill and no bar, a focused one the ring.
 // Current means its own page or any route in its section (any
 // `aria-current`, lib/nav.ts), in the column and in the top bar alike.
 .item {
@@ -190,6 +205,7 @@ $nav-width: 14rem;
   font-weight: 600;
   text-align: start;
   text-decoration: none;
+  white-space: nowrap;
 
   @media (min-width: breakpoints.$bp-max) {
     padding-inline: var(--space-5);
@@ -197,14 +213,60 @@ $nav-width: 14rem;
     border-inline-start: var(--border-width-indicator) solid transparent;
   }
 
+  @include cms.hover {
+    &:hover {
+      background-color: cms.$nav-hover-fill;
+    }
+  }
+
+  &:active {
+    background-color: cms.$nav-hover-fill;
+  }
+
   &[aria-current="page"],
   &[aria-current="true"] {
     border-color: var(--color-ink);
-    background-color: var(--color-surface-raised);
+    background-color: cms.$nav-current-fill;
   }
 
   &:focus-visible {
     outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+// The Theme switch: an icon button in the top bar; in the column a row like
+// the others, its plate and its name, aligned with their text. (Under
+// `.items`, so it wins over the shared switch's own layout.)
+.items .theme {
+  @include cms.hover {
+    &:hover {
+      background-color: cms.$nav-hover-fill;
+    }
+  }
+
+  &:active {
+    background-color: cms.$nav-hover-fill;
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+
+  @media (min-width: breakpoints.$bp-max) {
+    justify-content: flex-start;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-2) var(--space-5);
+    border-inline-start: var(--border-width-indicator) solid transparent;
+  }
+}
+
+.themeName {
+  @include cms.role(body);
+  font-weight: 600;
+
+  @media not all and (min-width: breakpoints.$bp-max) {
+    @include cms.visually-hidden;
   }
 }
 

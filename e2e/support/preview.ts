@@ -26,8 +26,12 @@ export const previewBar = (page: Page) =>
   page.getByRole("region", { name: "Preview" });
 export const previewView = (page: Page) => page.locator("[data-preview-view]");
 
-export const previewUrl = (id: string, locale: Locale = "en") =>
-  `/projects/preview/?id=${id}&locale=${locale}`;
+export const previewUrl = (
+  id: string,
+  locale: Locale = "en",
+  theme: "dark" | "light" = "dark",
+) =>
+  `/projects/preview/?id=${id}&locale=${locale}${theme === "light" ? "&theme=light" : ""}`;
 
 export const SAVED_STATUS = /^PREVIEW · Not live · Saved \d\d:\d\d$/;
 export const FAILED_STATUS = "PREVIEW · Not live · Could not render";
@@ -116,9 +120,10 @@ export async function compositionTree(
       const href = (value: string): string => {
         let out = value.startsWith(site) ? value.slice(site.length) : value;
         if (map.id !== undefined && map.slug !== undefined) {
-          const own = /^\/projects\/preview\/\?id=([^&]+)&locale=(en|uk)$/.exec(
-            out,
-          );
+          const own =
+            /^\/projects\/preview\/\?id=([^&]+)&locale=(en|uk)(?:&theme=light)?$/.exec(
+              out,
+            );
           if (own !== null && own[1] === map.id) {
             out = `/${own[2]}/work/${map.slug}/`;
           }

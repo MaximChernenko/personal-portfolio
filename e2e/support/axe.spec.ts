@@ -49,3 +49,23 @@ test("does not report moderate findings", async ({ page }) => {
   expect(await blockingViolations(page)).toEqual([]);
   await expectNoBlockingViolations(page);
 });
+
+test("checks the colours of the other theme too, then restores the first (story 17.1)", async ({
+  page,
+}) => {
+  const html = fixture(
+    `<main><h1>Fixture</h1><p>Readable in Dark only</p></main>`,
+  )
+    .replace("<html", '<html data-theme="dark"')
+    .replace(
+      "</head>",
+      `<style>body { background: #000; color: #fff; }
+       [data-theme="light"] p { background: #fff; color: #ddd; }</style></head>`,
+    );
+  await page.setContent(html);
+  expect(await blockingViolations(page)).toEqual([]);
+  await expect(expectNoBlockingViolations(page)).rejects.toThrow(
+    /\(other theme\) \[serious\] color-contrast/,
+  );
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});

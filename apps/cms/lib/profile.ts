@@ -13,8 +13,10 @@ import {
   type ProfileSave,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { Theme } from "@portfolio/public-ui/theme";
 import { apiRequest, type ApiResult } from "./api";
 import { conflictFlowFor } from "./conflict-flow";
+import { themeParam } from "./preview";
 import { PROFILE_FORM_KIND } from "./profile-form";
 import { publishFlowFor } from "./publish-flow";
 import { saveFlowFor, type ItemApi } from "./save-flow";
@@ -34,16 +36,16 @@ export function profilePreviewView(value: string | null): ProfilePreviewView {
 }
 
 /**
- * The Profile Preview's address: one static route, the Locale and the view
- * in the query (the Homepage view keeps its story 13.1 address).
+ * The Profile Preview's address: one static route, the Locale, the view and
+ * the theme in the query (the Homepage view keeps its story 13.1 address).
  */
 export function profilePreviewPath(
   locale: Locale = "en",
   view: ProfilePreviewView = "home",
+  theme?: Theme,
 ): string {
-  return view === "home"
-    ? `/profile/preview/?locale=${locale}`
-    : `/profile/preview/?locale=${locale}&view=${view}`;
+  const page = view === "home" ? "" : `&view=${view}`;
+  return `/profile/preview/?locale=${locale}${page}${themeParam(theme)}`;
 }
 
 /** The Profile's API calls, same-origin (lib/api.ts). */
@@ -96,14 +98,15 @@ function isProfileView(ref: RouteRef): ref is RouteRef & {
  * Homepage and the Profile page (story 13.2) of either Locale, stay in
  * Preview (the Language Switch, the header's identity link and Profile
  * cell, "Full profile →"); every other internal ref goes to the live public
- * page.
+ * page. Its own pages keep the previewed `theme` (story 17.1).
  */
 export function profilePreviewRouteHref(
   publicOrigin: string,
+  theme?: Theme,
 ): (ref: RouteRef) => string {
   return (ref) =>
     isProfileView(ref)
-      ? profilePreviewPath(ref.locale, ref.kind)
+      ? profilePreviewPath(ref.locale, ref.kind, theme)
       : `${publicOrigin}${routePath(ref)}`;
 }
 

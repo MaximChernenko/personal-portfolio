@@ -1,0 +1,82 @@
+@use "../../styles/geometry";
+
+// Component-intrinsic sizes (DESIGN.md theme-switch.iconSize; the tile is the
+// CMS navigation's).
+$icon-size: 18px;
+$tile-size: 28px;
+$ring-width: 1.5px;
+
+// The state's colours. `light-dark()` reads the `color-scheme` tokens.css sets
+// with each theme's roles, so the look is right before hydration and follows
+// the nearest theme (a previewed page inside the CMS). Dark is the pressed
+// state: an ink plate with a surface glyph (DESIGN.md Button, pressed).
+$edge: light-dark(var(--color-line-strong), var(--color-ink));
+$glyph: light-dark(var(--color-ink), var(--color-surface));
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-target);
+  min-height: var(--space-target);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+// Without the head script (no JavaScript) nothing could switch: CSS follows
+// the system setting and the control is not shown.
+:global(:root:not([data-theme])) .switch {
+  display: none;
+}
+
+.plate {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    $edge,
+    light-dark(var(--color-surface-chrome), var(--color-ink)),
+    $width: var(--border-width-hairline)
+  );
+}
+
+.tile {
+  @include geometry.chamfer-frame(
+    var(--chamfer-sm),
+    $edge,
+    light-dark(var(--color-surface-raised), var(--color-ink)),
+    $width: var(--border-width-hairline)
+  );
+
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: $tile-size;
+  height: $tile-size;
+}
+
+// V2's half-filled ring: the dark half on the right in Dark, on the left in
+// Light.
+.glyph {
+  flex: none;
+  width: $icon-size;
+  height: $icon-size;
+  color: $glyph;
+}
+
+.ring {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: $ring-width;
+}
+
+.lightHalf {
+  fill: light-dark(currentcolor, transparent);
+}
+
+.darkHalf {
+  fill: light-dark(transparent, currentcolor);
+}

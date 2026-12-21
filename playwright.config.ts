@@ -107,7 +107,8 @@ const ALL_PROJECTS = [
   // The editor (story 8.3), on its own server: signs in once with that
   // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts,
   // the controls of the UX upgrade (editor-controls.spec.ts), the
-  // conflicts and Discard (story 8.5, editor-conflict.spec.ts), and Preview
+  // conflicts and Discard (story 8.5, editor-conflict.spec.ts), the themes
+  // in the editor and Preview (story 17.1, editor-theme.spec.ts), and Preview
   // with its permanent parity test against the static site (story 8.8,
   // preview.spec.ts and preview-parity.spec.ts).
   {
@@ -123,6 +124,7 @@ const ALL_PROJECTS = [
       "editor.spec.ts",
       "editor-controls.spec.ts",
       "editor-conflict.spec.ts",
+      "editor-theme.spec.ts",
       "preview.spec.ts",
       "preview-parity.spec.ts",
     ],
@@ -247,6 +249,9 @@ export default defineConfig({
   // is written for upload (no HTML report, traces, screenshots or videos).
   reporter: CI ? [["github"], ["list"]] : [["list"]],
   use: {
+    // Playwright's default is a light system; the specs' colours are Dark's.
+    // A Light test asks for it, and the axe helper checks the other theme.
+    colorScheme: "dark",
     trace: "off",
     screenshot: "off",
     video: "off",

@@ -48,8 +48,9 @@ const PREFIXES = {
 const META_KEYS = ["reconciledWith", "divergences"];
 // Sections whose theme-prefixed keys (`dark-surface`) also become a role.
 const THEMED_SECTIONS = ["colors", "borderWidth"];
-const THEME = "dark"; // MVP: Dark only. Light is epic 17.
-const UNSUPPORTED_THEMES = ["light"];
+// Dark is the default: a document with neither a `data-theme` nor a light
+// system setting shows it. Both themes give every role a value.
+const THEMES = ["dark", "light"];
 // DESIGN.md sections compared value by value (fontStacks is code-only).
 const COMPARED_SECTIONS = Object.keys(PREFIXES).filter(
   (s) => s !== "fontStacks",
@@ -159,12 +160,13 @@ function validateMeta(tokens, errors) {
 /**
  * Validates tokens and resolves them into the generated layers.
  * @param {Map<string, unknown>} tokens
- * @returns {{ errors: string[], palette: [string, string][], roles: [string, string][], scss: [string, string][], tree: Map<string, unknown> }}
+ * @returns {{ errors: string[], palette: [string, string][], roles: Record<string, [string, string][]>, scss: [string, string][], tree: Map<string, unknown> }}
  */
 export function buildModel(tokens) {
   const errors = [];
   const palette = []; // [custom property, value] under :root
-  const roles = []; // [custom property, var() of the palette entry]
+  // Per theme: [custom property, var() of the palette entry]
+  const roles = Object.fromEntries(THEMES.map((theme) => [theme, []]));
   const scss = []; // [SCSS variable, value]: compile-time only
   const tree = new Map(); // token sections for tokens.ts
   const owners = new Map(); // generated name -> source path
@@ -220,10 +222,6 @@ export function buildModel(tokens) {
         errors.push(`${where}: "${value}" is not a hex colour`);
         continue;
       }
-      if (UNSUPPORTED_THEMES.some((t) => top.startsWith(`${t}-`))) {
-        errors.push(`${where}: only the ${THEME} theme is in scope`);
-        continue;
-      }
       if (section === "typography" && segments.at(-1) === "fontFamily") {
         const stack = stacks.get(value);
         if (!stack) {
@@ -241,10 +239,21 @@ export function buildModel(tokens) {
 
       claim(name.slice(2), where);
       palette.push([name, cssValue]);
-      if (THEMED_SECTIONS.includes(section) && top.startsWith(`${THEME}-`)) {
-        const role = `--${prefix}-${kebab(top.slice(THEME.length + 1))}`;
-        claim(role.slice(2), where);
-        roles.push([role, `var(${name})`]);
+      const theme =
+        THEMED_SECTIONS.includes(section) &&
+        THEMES.find((t) => top.startsWith(`${t}-`));
+      if (theme) {
+        const key = top.slice(theme.length + 1);
+        const role = `--${prefix}-${kebab(key)}`;
+        // One role, one value per theme: a role missing in a theme would
+        // silently keep the other theme's value.
+        for (const other of THEMES) {
+          if (other !== theme && !node.has(`${other}-${key}`)) {
+            errors.push(`${where}: no ${other}-${key} for the ${other} theme`);
+          }
+        }
+        if (theme === THEMES[0]) claim(role.slice(2), where);
+        roles[theme].push([role, `var(${name})`]);
       }
     }
   }
@@ -274,8 +283,8 @@ function tsLiteral(node, depth) {
 export function generate(tokens) {
   const { errors, palette, roles, scss, tree } = buildModel(tokens);
   if (errors.length > 0) throw new TokenError(errors);
-  const declarations = (entries) =>
-    entries.map(([name, value]) => `  ${name}: ${value};`).join("\n");
+  const declarations = (entries, indent = "  ") =>
+    entries.map(([name, value]) => `${indent}${name}: ${value};`).join("\n");
 
   const css = [
     `/* ${GENERATED} */`,
@@ -286,7 +295,20 @@ export function generate(tokens) {
     "",
     ':root, [data-theme="dark"] {',
     "  color-scheme: dark;",
-    declarations(roles),
+    declarations(roles.dark),
+    "}",
+    "",
+    '[data-theme="light"] {',
+    "  color-scheme: light;",
+    declarations(roles.light),
+    "}",
+    "",
+    "/* No `data-theme`: the head script did not run (no JavaScript). */",
+    "@media (prefers-color-scheme: light) {",
+    "  :root:not([data-theme]) {",
+    "    color-scheme: light;",
+    declarations(roles.light, "    "),
+    "  }",
     "}",
     "",
   ].join("\n");
@@ -318,7 +340,7 @@ export function generate(tokens) {
 export function tokenNames(tokens) {
   const { palette, roles, scss } = buildModel(tokens);
   return [
-    ...[...palette, ...roles].map(([name]) => name.slice(2)),
+    ...[...palette, ...roles.dark].map(([name]) => name.slice(2)),
     ...scss.map(([name]) => name),
   ];
 }
@@ -492,11 +514,11 @@ export function designDrift(tokens, designText) {
       }
     }
 
-    // DESIGN.md-only paths (Decision 7), independent of the hashes. Out of
-    // MVP scope: light-* keys and typography notes; effects is not compared.
+    // DESIGN.md-only paths (Decision 7), independent of the hashes.
+    // Typography notes are prose; effects is not compared (story 17.2).
     for (const [segments, design] of designLeaves(data[section], [section])) {
       const where = segments.join(".");
-      if (segments[1].startsWith("light-") || divergences.has(where)) continue;
+      if (divergences.has(where)) continue;
       if (section === "typography" && segments.at(-1) === "note") continue;
       const value = segments.reduce(
         (node, key) => (isMap(node) ? node.get(key) : undefined),

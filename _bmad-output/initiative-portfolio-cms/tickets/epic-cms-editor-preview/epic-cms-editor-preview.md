@@ -31,7 +31,7 @@ The Owner creates, edits and previews a Project confidently, without losing work
 
 ## Constraints
 
-- The CMS is Dark-only and English; no API security is weakened for the UI.
+- The CMS is Dark and Light (story 17.1, Owner decision D2 of 2026-12-21) and English; no API security is weakened for the UI.
 - Stories follow the delivery workflow in CLAUDE.md and definition-of-done.md: compact plan, one review, honest implemented vs verified status.
 
 ## Done when

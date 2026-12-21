@@ -175,6 +175,7 @@ export function siteHeaderProps(
       token,
       name,
     },
+    themeSwitch: dict.themeSwitch,
   };
 }
 

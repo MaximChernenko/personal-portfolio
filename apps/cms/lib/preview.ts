@@ -11,11 +11,30 @@ import {
   routePath,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { Theme } from "@portfolio/public-ui/theme";
 import { apiRequest } from "./api";
 
-/** The Preview's address: one static route, id and Locale in the query. */
-export function previewPath(id: string, locale: Locale = "en"): string {
-  return `/projects/preview/?id=${encodeURIComponent(id)}&locale=${locale}`;
+/** What a Preview shows the page in: its address holds both. */
+export interface PreviewView {
+  readonly locale: Locale;
+  readonly theme: Theme;
+}
+
+/** The `theme` parameter; Dark, the default, is left out. */
+export const themeParam = (theme: Theme | undefined): string =>
+  theme === "light" ? "&theme=light" : "";
+
+/** The Preview's address: one static route, id, Locale and theme in the query. */
+export function previewPath(
+  id: string,
+  { locale = "en", theme }: Partial<PreviewView> = {},
+): string {
+  return `/projects/preview/?id=${encodeURIComponent(id)}&locale=${locale}${themeParam(theme)}`;
+}
+
+/** The previewed theme (story 17.1): Dark unless Light is asked for. */
+export function previewTheme(value: string | null): Theme {
+  return value === "light" ? "light" : "dark";
 }
 
 /** The previewed Locale: `uk` when asked for, otherwise English. */
@@ -29,16 +48,18 @@ export function previewLocale(value: string | null): Locale {
  * other internal ref goes to the live public page, on the public origin the
  * API is configured with. The slug is the one the model was built with,
  * provisional for a never-published item: it never leads to a public page,
- * which may belong to another item with the same slug.
+ * which may belong to another item with the same slug. `theme` is the
+ * previewed theme, which its own routes keep (story 17.1).
  */
 export function previewRouteHref(
   id: string,
   slug: string,
   publicOrigin: string,
+  theme?: Theme,
 ): (ref: RouteRef) => string {
   return (ref) =>
     ref.kind === "project" && ref.slug === slug
-      ? previewPath(id, ref.locale)
+      ? previewPath(id, { locale: ref.locale, theme })
       : `${publicOrigin}${routePath(ref)}`;
 }
 
@@ -99,6 +120,11 @@ export const PREVIEW_COPY = {
   savedStatus: (time: string) => `PREVIEW · Not live · Saved ${time}`,
   failedStatus: "PREVIEW · Not live · Could not render",
   backToEditor: "Back to editor",
+  /** The bar's view options (story 17.1); the disclosure below bp-medium. */
+  viewOptions: "View options",
+  theme: "Theme",
+  themes: { dark: "Dark", light: "Light" },
+  language: "Language",
   loading: "Loading preview…",
   /** EXPERIENCE.md verbatim: the message is the heading that takes focus. */
   failed: (reason: string) =>
