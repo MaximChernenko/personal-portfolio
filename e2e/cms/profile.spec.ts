@@ -1558,10 +1558,23 @@ test("a skill row keeps its labels, inputs and actions aligned whatever feedback
 
   // Mobile: the names stack, the handle and actions below them.
   await page.setViewportSize({ width: 390, height: 844 });
-  const english = (await group.getByLabel("Skill 1, English").boundingBox())!;
-  const ukrainian = (await group
-    .getByLabel("Skill 1, Ukrainian")
-    .boundingBox())!;
+  // Both read in one evaluate: the page may scroll after the resize, and two
+  // separate reads would compare positions from before and after it.
+  const { english, ukrainian } = await group.evaluate((element) => {
+    const box = (name: string) => {
+      const input = [...element.querySelectorAll("input")].find((candidate) =>
+        [...(candidate.labels ?? [])].some(
+          (label) => label.textContent === name,
+        ),
+      );
+      const { x, y, height } = input!.getBoundingClientRect();
+      return { x, y, height };
+    };
+    return {
+      english: box("Skill 1, English"),
+      ukrainian: box("Skill 1, Ukrainian"),
+    };
+  });
   expect(ukrainian.y).toBeGreaterThan(english.y + english.height);
   expect(Math.abs(ukrainian.x - english.x)).toBeLessThan(1);
 });
