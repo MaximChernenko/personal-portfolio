@@ -46,8 +46,11 @@
   opacity: 0.45;
 }
 
-// An open Reorder menu (rendered in place) rises above the following cards.
-.card:has([role="menu"]) {
+// The frame isolates each card, so nothing inside can rise above the next one
+// by itself. While a popover is open in it (rendered in place, and only while
+// open: a menu, a select's list, a date picker or link dialog), the whole
+// card rises above the following cards.
+.card:has(:is([role="menu"], [role="listbox"], [role="dialog"])) {
   z-index: 30;
 }
 
