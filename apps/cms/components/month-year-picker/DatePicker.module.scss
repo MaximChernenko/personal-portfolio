@@ -1,0 +1,37 @@
+@use "../../styles/cms";
+
+// The date picker's day grid (story 14.2): seven columns of the month
+// picker's cells, 44px tall, at least 24px wide on the narrowest screen.
+// The trigger, header, cells and footer are the month picker's
+// (MonthYearPicker.module.scss). Tokens only; M0.
+
+// Doubled to win over the month picker's own width, whatever the order.
+.popover.popover {
+  width: min(23rem, calc(100vw - 2 * var(--space-gutter-mobile)));
+}
+
+.weeks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.weekday {
+  @include cms.label-mono;
+
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+// Today, in form as well as by `aria-current`.
+.today {
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width-rule);
+  text-underline-offset: 0.2em;
+}

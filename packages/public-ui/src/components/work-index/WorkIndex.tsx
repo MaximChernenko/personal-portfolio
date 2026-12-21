@@ -3,6 +3,7 @@ import {
   EvidenceLabel,
   type EvidenceLabelProps,
 } from "#components/evidence-label";
+import { LanguageTag } from "#components/language-availability-indicator";
 import {
   LevelNav,
   type LevelNavAncestor,
@@ -36,6 +37,11 @@ export interface WorkIndexRow {
    * Ukrainian UI (FR-14); absent otherwise.
    */
   linkTag?: string;
+  /**
+   * What the Project holds beyond its summary, e.g. "Case study · 3 ADRs"
+   * (story 14.2); absent when it holds neither.
+   */
+  availability?: string;
 }
 
 export interface WorkIndexProps {
@@ -66,8 +72,8 @@ const ROW_LEVEL = 2;
  * The Work index (story 13.2; EXPERIENCE.md Work index row, DESIGN.md
  * work-row): the level nav (Home › Work), the slim title band with the H1,
  * then one list of the published Projects in the export's order. Each row:
- * the Evidence Label chip and the period (only when supplied) in
- * code-mono, the title link in display-plate with a persistent "→" at its
+ * the Evidence Label chip, the period (only when supplied) in code-mono and
+ * the case-study and ADR availability (story 14.2), the title link in display-plate with a persistent "→" at its
  * right edge (refinement 2026-12-21), and the Owner's summary in
  * rich text; rows divided by `line`. No ranking numbers, no sorting
  * controls. With no Project, one plain line and no list.
@@ -109,6 +115,11 @@ export function WorkIndex({
                       {row.period !== undefined && (
                         <Period period={row.period} className={styles.period} />
                       )}
+                      {row.availability !== undefined && (
+                        <span className={styles.availability}>
+                          {row.availability}
+                        </span>
+                      )}
                     </p>
                     <h2 className={styles.title}>
                       <a
@@ -121,7 +132,7 @@ export function WorkIndex({
                           {row.linkTag !== undefined && (
                             <>
                               {" "}
-                              <span className={styles.tag}>{row.linkTag}</span>
+                              <LanguageTag text={row.linkTag} />
                             </>
                           )}
                         </span>

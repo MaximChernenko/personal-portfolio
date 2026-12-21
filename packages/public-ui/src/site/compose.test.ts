@@ -13,6 +13,7 @@ import {
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  adrPageProps,
   currentMonth,
   homePageProps,
   profilePageProps,
@@ -36,6 +37,7 @@ const page = {
   summary: doc("Summary."),
   role: doc("Role."),
   keyOutcomes: doc("Outcomes."),
+  adrs: [],
 };
 
 function model(
@@ -160,6 +162,7 @@ describe("a Profile English Fallback beside a Ukrainian Project (story 13.3)", (
         summary: doc("Підсумок."),
         role: doc("Роль."),
         keyOutcomes: doc("Результати."),
+        adrs: [],
       },
     },
   });
@@ -382,6 +385,7 @@ describe("workIndexProps", () => {
         summary: doc("Підсумок."),
         role: doc("Роль."),
         keyOutcomes: doc("Результати."),
+        adrs: [],
       },
     },
   });
@@ -407,6 +411,7 @@ describe("workIndexProps", () => {
       },
       period: undefined,
       linkTag: undefined,
+      availability: undefined,
     });
     expect(props.levelNav.ancestors).toEqual([
       { ref: { kind: "home", locale: "uk" }, label: "Головна", level: 0 },
@@ -663,5 +668,270 @@ describe("currentMonth", () => {
       year: 2027,
       month: 1,
     });
+  });
+});
+
+describe("case study and ADRs (story 14.2)", () => {
+  type Page = ProjectRenderModel["locales"]["en"];
+  const adr = (number: number, locale: "en" | "uk", lang: "en" | "uk") => ({
+    number,
+    lang,
+    route: { kind: "adr" as const, locale, slug: "portfolio-cms", number },
+    title: lang === "en" ? `Decision ${number}` : `Рішення ${number}`,
+    date: "2026-12-01",
+    context: doc("Context."),
+    decision: doc("Decision."),
+    alternatives: doc("Alternatives."),
+    consequences: doc("Consequences."),
+  });
+  const detail = {
+    lang: "en" as const,
+    constraints: doc("Two weeks."),
+    keyDecisions: [
+      { title: "Static", rationale: "Simple.", adr: 1 },
+      { title: "Explicit Save", rationale: "Predictable." },
+    ],
+    evidence: [
+      {
+        type: "repository" as const,
+        label: "Source",
+        url: "https://www.example.org:8443/repo?x=1",
+      },
+    ],
+  };
+
+  /** Ukrainian page with an English detail, ADRs 1 (en), 2 (uk) and 4 (en). */
+  function caseStudy(
+    overrides: Partial<ProjectRenderModel> = {},
+    uk: Partial<Page> = {},
+  ): ProjectRenderModel {
+    const base = model();
+    return model({
+      availableLocales: ["en", "uk"],
+      locales: {
+        en: {
+          ...base.locales.en,
+          caseStudy: { problem: doc("Problem."), detail },
+          adrs: [adr(1, "en", "en"), adr(2, "en", "en"), adr(4, "en", "en")],
+        },
+        uk: {
+          ...base.locales.uk,
+          lang: "uk",
+          fallback: false,
+          title: "Портфоліо CMS",
+          caseStudy: { problem: doc("Проблема."), detail },
+          adrs: [adr(1, "uk", "en"), adr(2, "uk", "uk"), adr(4, "uk", "en")],
+          ...uk,
+        },
+      },
+      ...overrides,
+    });
+  }
+
+  it("adds nothing to a plain Project", () => {
+    const props = projectPageProps(model(), "uk", path);
+    expect(props.caseStudy).toBeUndefined();
+    expect(props.records).toBeUndefined();
+  });
+
+  it("marks an English detail once, before it, and tags English ADRs", () => {
+    const props = projectPageProps(caseStudy(), "uk", path);
+    expect(props.languageNotice).toBeUndefined();
+    expect(props.caseStudy?.detail).toMatchObject({
+      lang: "en",
+      boundary: { plate: "EN", text: "Далі текст англійською" },
+      keyDecisions: [
+        {
+          title: "Static",
+          adr: {
+            id: "ADR-001",
+            href: "/uk/work/portfolio-cms/adr/1/",
+            title: "Decision 1",
+            lang: "en",
+            tag: "англійською",
+          },
+        },
+        { title: "Explicit Save", adr: undefined },
+      ],
+      evidence: [
+        {
+          type: "Репозиторій",
+          label: "Source",
+          href: "https://www.example.org:8443/repo?x=1",
+          destination: "www.example.org:8443",
+        },
+      ],
+    });
+    expect(
+      props.records?.adrs.map(({ id, lang, tag }) => [id, lang, tag]),
+    ).toEqual([
+      ["ADR-001", "en", "англійською"],
+      ["ADR-002", "uk", undefined],
+      ["ADR-004", "en", "англійською"],
+    ]);
+  });
+
+  it("shows no boundary in English, nor for a Ukrainian detail", () => {
+    const en = projectPageProps(caseStudy(), "en", path);
+    expect(en.caseStudy?.detail?.boundary).toBeUndefined();
+    expect(en.records?.adrs.every(({ tag }) => tag === undefined)).toBe(true);
+    const uk = projectPageProps(
+      caseStudy(
+        {},
+        {
+          caseStudy: {
+            problem: doc("Проблема."),
+            detail: { ...detail, lang: "uk" },
+          },
+        },
+      ),
+      "uk",
+      path,
+    );
+    expect(uk.caseStudy?.detail).toMatchObject({ lang: "uk" });
+    expect(uk.caseStudy?.detail?.boundary).toBeUndefined();
+  });
+
+  it("adds no second notice under a whole-item English Fallback", () => {
+    const base = caseStudy();
+    const fallback = model({
+      locales: {
+        en: base.locales.en,
+        uk: {
+          ...base.locales.en,
+          fallback: true,
+          route: base.locales.uk.route,
+          adrs: base.locales.uk.adrs,
+        },
+      },
+    });
+    const props = projectPageProps(fallback, "uk", path);
+    expect(props.languageNotice?.text).toContain("сторінку показано");
+    expect(props.caseStudy?.detail?.boundary).toBeUndefined();
+  });
+
+  it("states a Commercial case study: the customized text, else the default", () => {
+    const statement = (
+      overrides: Partial<ProjectRenderModel>,
+      uk: Partial<Page> = {},
+    ) =>
+      projectPageProps(caseStudy(overrides, uk), "uk", path).caseStudy
+        ?.statement;
+    expect(statement({})).toBeUndefined();
+    expect(statement({ evidenceLabel: "commercial" })).toEqual({
+      text: "Цей кейс описує комерційну інженерну роботу в анонімізованому вигляді. Опубліковано лише інформацію, дозволену до публічного розкриття.",
+    });
+    expect(
+      statement(
+        { evidenceLabel: "commercial" },
+        { caseStudy: { problem: doc("П."), statement: "Своє твердження." } },
+      ),
+    ).toEqual({ text: "Своє твердження.", lang: "uk" });
+  });
+
+  it("builds an ADR page: its Project above it, its neighbours by number", () => {
+    const props = adrPageProps(caseStudy(), "uk", 2, path);
+    expect(props).toMatchObject({
+      id: "ADR-002",
+      lang: "uk",
+      title: "Рішення 2",
+      date: { text: "1 грудня 2026", dateTime: "2026-12-01" },
+      languageNotice: undefined,
+      siblings: {
+        position: "2 з 3",
+        links: [
+          { link: { href: "/uk/work/portfolio-cms/", title: "Портфоліо CMS" } },
+          {
+            link: {
+              href: "/uk/work/portfolio-cms/adr/1/",
+              title: "Decision 1",
+            },
+          },
+          {
+            link: {
+              href: "/uk/work/portfolio-cms/adr/4/",
+              title: "Decision 4",
+            },
+          },
+        ],
+      },
+    });
+    expect(
+      props.levelNav.ancestors.map(({ label, level }) => [level, label]),
+    ).toEqual([
+      [0, "Головна"],
+      [1, "Роботи"],
+      [2, "Портфоліо CMS"],
+    ]);
+  });
+
+  it("gives an English ADR the notice in Ukrainian only, and its place, not its number", () => {
+    const uk = adrPageProps(caseStudy(), "uk", 4, path);
+    expect(uk.languageNotice).toEqual({
+      plate: "EN",
+      text: "Далі текст англійською",
+    });
+    expect(uk.lang).toBe("en");
+    const en = adrPageProps(caseStudy(), "en", 4, path);
+    expect(en.languageNotice).toBeUndefined();
+    expect(en.date.text).toBe("1 December 2026");
+    expect(en.siblings.position).toBe("3 of 3");
+    // The three slots are always there; a missing neighbour has no link.
+    const slots = (project: ProjectRenderModel, number: number) =>
+      adrPageProps(project, "en", number, path).siblings.links.map(
+        ({ key, link }) => [key, link?.title],
+      );
+    const back = ["Back to project", "Portfolio CMS"];
+    expect(slots(caseStudy(), 4)).toEqual([
+      back,
+      ["Previous record", "Decision 2"],
+      ["Next record", undefined],
+    ]);
+    expect(slots(caseStudy(), 1)).toEqual([
+      back,
+      ["Previous record", undefined],
+      ["Next record", "Decision 2"],
+    ]);
+    const base = model();
+    const single = model({
+      locales: {
+        en: { ...base.locales.en, adrs: [adr(1, "en", "en")] },
+        uk: { ...base.locales.uk, adrs: [adr(1, "uk", "en")] },
+      },
+    });
+    expect(slots(single, 1)).toEqual([
+      back,
+      ["Previous record", undefined],
+      ["Next record", undefined],
+    ]);
+  });
+
+  it("refuses an ADR number the Project does not have", () => {
+    expect(() => adrPageProps(caseStudy(), "en", 3, path)).toThrow("ADR-003");
+  });
+
+  it("names the case study and the ADRs on a Work row", () => {
+    const rows = (project: ProjectRenderModel, locale: "en" | "uk") =>
+      workIndexProps([project], locale, path).rows[0]?.availability;
+    expect(rows(caseStudy(), "en")).toBe("Case study · 3 ADRs");
+    expect(rows(caseStudy(), "uk")).toBe("Кейс · 3 ADR");
+    const base = model();
+    const one = model({
+      locales: {
+        en: { ...base.locales.en, adrs: [adr(1, "en", "en")] },
+        uk: { ...base.locales.uk, adrs: [adr(1, "uk", "en")] },
+      },
+    });
+    expect(rows(one, "en")).toBe("1 ADR");
+  });
+
+  it("keeps the header's Work cell current on an ADR", () => {
+    const cells = siteHeaderProps(
+      profileModel(),
+      "en",
+      { kind: "adr", locale: "uk", slug: "portfolio-cms", number: 1 },
+      path,
+    ).cells;
+    expect(cells.map(({ current }) => current)).toEqual(["true", undefined]);
   });
 });

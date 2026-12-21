@@ -155,6 +155,23 @@ for (const locale of LOCALES)
               await expectLinkTarget(link, href);
             }
 
+            // The shared section navigation (story 14.2): a complete table
+            // of contents of the sections below, no current one without
+            // scripts.
+            const contents = page.getByRole("navigation", {
+              name: ui.onThisPage,
+            });
+            await expect(contents.getByRole("listitem")).toHaveText(
+              [...ui.sections, ui.technologies].map(
+                (heading, index) => `0${index + 1} ${heading}`,
+              ),
+            );
+            await expect(contents.locator("[aria-current]")).toHaveCount(0);
+            for (const link of await contents.getByRole("link").all()) {
+              const target = (await link.getAttribute("href"))!;
+              await expect(main.locator(`section${target}`)).toHaveCount(1);
+            }
+
             // A selector list matches in document order.
             const order = await page
               .locator(
@@ -333,6 +350,16 @@ test.describe("rich text renders every D17 node (story 8.3)", () => {
         text: el.textContent,
         whiteSpace: getComputedStyle(el).whiteSpace,
       }));
+      // The text itself is in the block's code-mono role, not in the
+      // browser's own monospace (story 14.2).
+      const type = (el: Element) => {
+        const { fontFamily, fontSize, fontWeight, fontStretch, lineHeight } =
+          getComputedStyle(el);
+        return { fontFamily, fontSize, fontWeight, fontStretch, lineHeight };
+      };
+      const codeType = await pre.locator("code").evaluate(type);
+      expect(codeType).toEqual(await pre.evaluate(type));
+      expect(codeType.fontFamily).toMatch(/^monoFont,/);
       expect(facts).toEqual({
         text:
           stored?.type === "codeBlock" ? stored.content?.[0].text : undefined,
@@ -364,7 +391,7 @@ test.describe("rich text renders every D17 node (story 8.3)", () => {
 
 // The desktop reading width, the Technologies row and the page ground
 // (refinement 2026-12-19). At 1440 the content column is page-max less the
-// gutters: every text block, code blocks included, stops at `reading-max`;
+// gutters and the section rail: every text block, code blocks included, stops at `reading-max`;
 // the Technologies chips use the whole column. The structural grid is on
 // <main> only (the header, level nav and footer keep opaque fills) and is
 // dropped under forced colours. Chromium: the widths are tokens, not engine
@@ -379,7 +406,8 @@ test("desktop text runs to the reading width, Technologies to the column, on the
     .locator("section")
     .first()
     .evaluate((el) => el.getBoundingClientRect().width);
-  expect(column).toBe(1440 - 2 * 48);
+  // The section navigation's 212px rail and its 56px gap stand beside it.
+  expect(column).toBe(1440 - 2 * 48 - 212 - 56);
   const blocks = await main
     .locator("section > div > :is(p, ul, ol, pre, h3, h4)")
     .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
@@ -437,9 +465,10 @@ test.describe("hostile rich text stays inert (criterion 2, R12)", () => {
       for (const [text] of HOSTILE) {
         await expect(main.getByText(text, { exact: false })).toHaveCount(1);
       }
-      await expect(main.locator("script, img, a, iframe, object")).toHaveCount(
-        0,
-      );
+      await expect(main.locator("script, img, iframe, object")).toHaveCount(0);
+      // The section navigation's links are the site's own.
+      await expect(main.locator("section a")).toHaveCount(0);
+      await expect(main.locator("a:not(nav a)")).toHaveCount(0);
       const handlers = await page.locator("body *").evaluateAll((els) =>
         els.flatMap((el) =>
           el

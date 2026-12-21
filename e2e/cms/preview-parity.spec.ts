@@ -1,9 +1,10 @@
 // The permanent Preview parity test (story 8.8; AD-13 FR-28 proof, AD-24).
-// The three fixture Projects the static site is built from are seeded on the
+// The four fixture Projects the static site is built from are seeded on the
 // editor server, each in a state Preview serves (the tracer as a Draft with
-// its provisional slug, the bilingual one with Pending Changes and the
-// Commercial one Unpublished, both with their registry slugs). Every page,
-// in both Locales, is compared with the static page:
+// its provisional slug, the bilingual one and the case study with Pending
+// Changes and the Commercial one Unpublished, with their registry slugs, and
+// the case study with its registered ADR numbers, story 14.2). Every page,
+// in both Locales, and one ADR page are compared with the static page:
 //
 // - DOM: the header, main and footer as plain trees (tags, every attribute,
 //   text), equal once Preview's addresses are written back as the site's
@@ -60,7 +61,12 @@ test.beforeAll(async ({ request }) => {
     const content = fixtureContent(project);
     const id =
       project.slug === "fixture-tracer-project"
-        ? (await seedProject(request, content)).id
+        ? (
+            await seedProject(request, {
+              body: content.body,
+              governance: content.governance,
+            })
+          ).id
         : await seedInState(
             request,
             project.evidenceLabel === "commercial"
@@ -77,15 +83,26 @@ test.beforeEach(async ({ page }, testInfo) => {
   await useOwnClient(page, testInfo.workerIndex);
 });
 
-async function openPreview(page: Page, id: string, locale: string) {
-  await page.goto(previewUrl(id, locale as "en" | "uk"));
+async function openPreview(
+  page: Page,
+  id: string,
+  locale: string,
+  adr?: number,
+) {
+  await page.goto(previewUrl(id, locale as "en" | "uk", adr));
   await expect(previewBar(page).getByText(SAVED_STATUS)).toBeVisible();
   await expect(previewView(page).getByRole("main")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
-async function openStatic(page: Page, slug: string, locale: string) {
-  await page.goto(`${PUBLIC_SITE_URL}/${locale}/work/${slug}/`);
+async function openStatic(
+  page: Page,
+  slug: string,
+  locale: string,
+  adr?: number,
+) {
+  const record = adr === undefined ? "" : `adr/${adr}/`;
+  await page.goto(`${PUBLIC_SITE_URL}/${locale}/work/${slug}/${record}`);
   await expect(page.getByRole("main")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -120,6 +137,17 @@ const METADATA: Record<
     uk: { label: "Тип доказу: Особистий", period: "червень 2025 – дотепер" },
     tech: ["Synthetic Tech F"],
   },
+  "fixture-case-study": {
+    en: {
+      label: "Evidence label: Personal",
+      period: "January 2023 – February 2024",
+    },
+    uk: {
+      label: "Тип доказу: Особистий",
+      period: "січень 2023 – лютий 2024",
+    },
+    tech: ["TypeScript", "PostgreSQL"],
+  },
 };
 
 /** The populated metadata is rendered: label, period and technologies. */
@@ -153,6 +181,7 @@ test("the fixture's slugs are the ones Preview builds with", () => {
     "fixture-tracer-project",
     "fixture-bilingual-project",
     "fixture-complete-project",
+    "fixture-case-study",
   ]);
 });
 
@@ -185,6 +214,42 @@ for (const project of SITE_EXPORT.projects) {
     });
   }
 }
+
+// An English record on a Ukrainian page: the notice, the tag on a sibling,
+// the gap in the numbers and the way back, all under Preview's addresses.
+test("fixture-case-study ADR 2 (uk): the Preview's DOM equals the static page's", async ({
+  page,
+  context,
+}) => {
+  const slug = "fixture-case-study";
+  const watch = await watchPage(page);
+  const id = ids.get(slug) ?? "";
+  await openPreview(page, id, "uk", 2);
+  await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
+    "Keep content and revisions in one relational database",
+  );
+  const preview = await compositionTree(previewView(page), {
+    id,
+    slug,
+    cmsOrigin: CMS_EDITOR_URL,
+  });
+  // The way back and the siblings stay in Preview, in this tab.
+  const nav = previewView(page).getByRole("navigation", {
+    name: "Записи про рішення",
+  });
+  await expect(nav.getByRole("link")).toHaveCount(3);
+  for (const link of await nav.getByRole("link").all()) {
+    await expect(link).toHaveAttribute("href", /^\/projects\/preview\/\?/);
+    await expect(link).not.toHaveAttribute("target", /./);
+  }
+  await watch.expectClean();
+
+  const site = await context.newPage();
+  await openStatic(site, slug, "uk", 2);
+  const published = await compositionTree(site.locator("body"));
+  await site.close();
+  expect(preview).toEqual(published);
+});
 
 test("fixture-bilingual-project (en) at 1280×800: the Preview's pixels equal the static page's", async ({
   page,

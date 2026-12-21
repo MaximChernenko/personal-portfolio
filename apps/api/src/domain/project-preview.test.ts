@@ -30,6 +30,7 @@ function source(
     },
     governance: { evidenceLabel: "personal" },
     registrySlug: null,
+    registeredAdrNumbers: {},
     ...overrides,
   };
 }
@@ -146,5 +147,52 @@ describe("buildProjectPreview", () => {
     const result = buildProjectPreview(source(overrides), PROFILE);
     expect(result).toEqual({ status: "unavailable", reason: "unrenderable" });
     expect(JSON.stringify(result)).not.toContain(MARKER);
+  });
+});
+
+describe("ADR numbers in Preview (story 14.2)", () => {
+  const A = "aaaaaaaa-0000-4000-8000-00000000000a";
+  const B = "aaaaaaaa-0000-4000-8000-00000000000b";
+  const adr = (id: string, title: string) => ({
+    id,
+    title: { en: title },
+    date: "2026-12-21",
+    context: { en: doc("Context.") },
+    decision: { en: doc("Decision.") },
+    alternatives: { en: doc("Alternatives.") },
+    consequences: { en: doc("Consequences.") },
+  });
+  const numbers = (registeredAdrNumbers: Record<string, number>) => {
+    const base = source();
+    const result = buildProjectPreview(
+      source({
+        body: {
+          ...(base.body as object),
+          adrs: [adr(A, "First"), adr(B, "Second")],
+        },
+        registeredAdrNumbers,
+      }),
+      PROFILE,
+    );
+    if (result.status !== "ready") throw new Error(result.reason);
+    return result.model.locales.en.adrs.map(({ number, title }) => [
+      number,
+      title,
+    ]);
+  };
+
+  it("shows provisional numbers for a never-published Project", () => {
+    expect(numbers({})).toEqual([
+      [1, "First"],
+      [2, "Second"],
+    ]);
+  });
+
+  it("keeps a registered number and continues after the highest ever", () => {
+    const removed = "aaaaaaaa-0000-4000-8000-00000000000c";
+    expect(numbers({ [B]: 1, [removed]: 2 })).toEqual([
+      [1, "Second"],
+      [3, "First"],
+    ]);
   });
 });

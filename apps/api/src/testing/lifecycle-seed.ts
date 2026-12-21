@@ -37,6 +37,11 @@ export interface SeedOptions {
   /** The body of revision 1 and of any re-added Working Copy. */
   readonly body?: ProjectBody;
   readonly governance?: ProjectGovernance;
+  /**
+   * The ADR numbers earlier Publishes registered (story 14.2), by ADR id;
+   * none by default. A gap stands for an ADR removed since.
+   */
+  readonly adrNumbers?: Readonly<Record<string, number>>;
 }
 
 export interface SeededProject {
@@ -102,6 +107,12 @@ export async function seedProject(
       "INSERT INTO slug_registry (type, slug, item_id) VALUES ('project', $1, $2)",
       [slug, id],
     );
+    for (const [adrId, number] of Object.entries(options.adrNumbers ?? {})) {
+      await client.query(
+        "INSERT INTO project_adr_number (item_id, adr_id, number) VALUES ($1, $2, $3)",
+        [id, adrId, number],
+      );
+    }
     const body = options.body ?? DEFAULT_BODY;
     // A seeded body need not pass the publish tier; a revision still holds
     // at least one Locale (0006), so an incomplete one records English.

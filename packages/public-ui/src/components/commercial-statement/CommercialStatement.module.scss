@@ -1,0 +1,18 @@
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// DESIGN.md commercial-statement: surface-raised, frame edge, md chamfer,
+// body text in ink, at the reading measure like the language notice.
+.note {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-frame),
+    var(--color-surface-raised)
+  );
+  @include type.role(body);
+
+  max-width: var(--space-measure);
+  padding: var(--space-3_5) var(--space-4);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}

@@ -26,13 +26,15 @@ function leaves(value: unknown, path = ""): [string, unknown][] {
 describe("DICTIONARIES", () => {
   it("has one dictionary per Locale with the same keys", () => {
     expect(Object.keys(DICTIONARIES).sort()).toEqual([...LOCALES].sort());
-    // The English Fallback notice is the one key only some Locales need.
+    // The English-content notices are the only keys only some Locales need.
     const keys = (d: Dictionary) =>
       leaves(d)
         .map(([path]) => path)
         .filter(
           (path) =>
-            path !== "englishFallbackNotice" && path !== "englishLinkTag",
+            path !== "englishFallbackNotice" &&
+            path !== "englishBoundaryNotice" &&
+            path !== "englishLinkTag",
         );
     expect(keys(DICTIONARIES.uk)).toEqual(keys(DICTIONARIES.en));
   });
@@ -46,7 +48,9 @@ describe("DICTIONARIES", () => {
 
   it("has an English Fallback notice and link tag in every Locale but English", () => {
     for (const locale of LOCALES) {
-      const { englishFallbackNotice, englishLinkTag } = dictionary(locale);
+      const { englishFallbackNotice, englishBoundaryNotice, englishLinkTag } =
+        dictionary(locale);
+      expect(englishBoundaryNotice === undefined, locale).toBe(locale === "en");
       if (locale === "en") {
         expect(englishFallbackNotice).toBeUndefined();
         expect(englishLinkTag).toBeUndefined();
@@ -105,8 +109,30 @@ describe("DICTIONARIES", () => {
     });
   });
 
+  it("carries the approved strings of case studies and ADRs (EXPERIENCE.md, story 14.2)", () => {
+    const { en, uk } = DICTIONARIES;
+    expect(uk.englishBoundaryNotice).toBe("Далі текст англійською");
+    expect(en.caseStudy.commercialStatement).toBe(
+      "This case study presents an anonymized account of commercial engineering work. Only information cleared for public disclosure is included.",
+    );
+    expect(uk.caseStudy.commercialStatement).toBe(
+      "Цей кейс описує комерційну інженерну роботу в анонімізованому вигляді. Опубліковано лише інформацію, дозволену до публічного розкриття.",
+    );
+    expect(en.caseStudy.port.none).toBe("No ADR");
+    expect(en.caseStudy.board.external).toBe("External");
+    expect(en.caseStudy.board.externalSite).toBe("(external site)");
+    expect(uk.adr.dateMonths).toHaveLength(12);
+    expect(uk.adr.dateMonths[11]).toBe("грудня");
+  });
+
   it("uses the Owner-approved Ukrainian copy (6.6 Decision 3, 6.7 Decision 6)", () => {
-    expect(DICTIONARIES.uk).toEqual({
+    // Story 14.2's copy has its own test above.
+    const approved: Partial<Dictionary> = { ...DICTIONARIES.uk };
+    delete approved.caseStudy;
+    delete approved.adr;
+    delete approved.availability;
+    delete approved.englishBoundaryNotice;
+    expect(approved).toEqual({
       skipLink: "Перейти до основного вмісту",
       primaryNav: "Основна навігація",
       contact: "Контакти",
@@ -120,6 +146,8 @@ describe("DICTIONARIES", () => {
         role: "Роль",
         keyOutcomes: "Ключові результати",
         technologies: "Технології",
+        // Story 14.2.
+        onThisPage: "На цій сторінці",
       },
       // Story 8.8: EXPERIENCE.md Draft copy, and Draft copy for the period.
       evidenceLabel: {

@@ -1,5 +1,8 @@
 export {
+  type CaseStudyLabels,
   ProjectPage,
+  type ProjectPageCaseStudy,
+  type ProjectPageCaseStudyDetail,
   type ProjectPageLabels,
   type ProjectPageLanguageNotice,
   type ProjectPageLevelNav,

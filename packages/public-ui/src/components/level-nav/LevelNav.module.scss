@@ -85,7 +85,17 @@
   }
 }
 
-// The current level: ink 600, and the only label that may wrap. A 3px
+// An authored ancestor label (a Project title above its ADR): any length, so
+// it wraps, and never pushes the current label out.
+.authored {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: var(--space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// The current level: ink 600; its label may wrap. A 3px
 // level-marker bar on the desktop form; the compact form marks the level on
 // its scale instead.
 .current {
@@ -111,6 +121,15 @@
       width: var(--border-width-indicator);
       background-color: var(--color-level-marker);
     }
+  }
+}
+
+// Beside an authored parent the current label is a short id ("ADR-001"): on
+// the compact form the parent gives way and the id stays whole.
+@media (max-width: breakpoints.$bp-medium - 0.02px) {
+  .authored + .current {
+    flex: none;
+    white-space: nowrap;
   }
 }
 

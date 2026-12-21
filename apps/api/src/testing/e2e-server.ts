@@ -24,8 +24,9 @@
 //   claimed code), and `POST backup-code` the next unused backup code. Each
 //   code is handed out once; when none is left the probe answers 409.
 // - one seeding probe, `POST /__test/e2e/seed-project` (story 8.8): a
-//   Project in a published state with a given slug, through `seedProject`,
-//   so the Preview parity specs can mirror the site fixture's slugs;
+//   Project in a published state with a given slug, and its registered ADR
+//   numbers if any (story 14.2), through `seedProject`, so the Preview parity
+//   specs can mirror the site fixture's addresses;
 // - `--public-site-origin` (default `TEST_PUBLIC_SITE_ORIGIN`): Preview's
 //   public origin, the static site host in the browser tests;
 // - the stub GitHub and public site (story 9.12, site-stub.ts), with no
@@ -43,7 +44,11 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { projectSaveSchema, slugSchema } from "@portfolio/contracts";
+import {
+  projectItemSchema,
+  projectSaveSchema,
+  slugSchema,
+} from "@portfolio/contracts";
 import type { FastifyPluginAsync } from "fastify";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import {
@@ -213,18 +218,29 @@ const SEEDABLE: readonly SeededState[] = [
  */
 function seedRequest(value: unknown) {
   if (typeof value !== "object" || value === null) return undefined;
-  const { state, slug, body, governance, ...rest } = value as Record<
-    string,
-    unknown
-  >;
+  const { state, slug, body, governance, adrNumbers, ...rest } =
+    value as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   const seedable = SEEDABLE.find((candidate) => candidate === state);
   const parsedSlug = slugSchema.safeParse(slug);
   const content = projectSaveSchema.safeParse({ body, governance });
-  if (seedable === undefined || !parsedSlug.success || !content.success) {
+  const numbers = projectItemSchema.shape.adrNumbers
+    .default({})
+    .safeParse(adrNumbers);
+  if (
+    seedable === undefined ||
+    !parsedSlug.success ||
+    !content.success ||
+    !numbers.success
+  ) {
     return undefined;
   }
-  return { state: seedable, slug: parsedSlug.data, ...content.data };
+  return {
+    state: seedable,
+    slug: parsedSlug.data,
+    ...content.data,
+    adrNumbers: numbers.data,
+  };
 }
 
 /** The stub control's request, or `undefined` when it is not one. */

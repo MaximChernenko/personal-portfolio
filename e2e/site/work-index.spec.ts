@@ -71,6 +71,13 @@ for (const locale of LOCALES) {
         } else {
           await expect(link).toHaveAccessibleName(content.title);
         }
+        // Case study and ADR availability (story 14.2), only when it exists.
+        const availability = row.getByText(/ADR/);
+        if (content.caseStudy === undefined) {
+          await expect(availability).toHaveCount(0);
+        } else {
+          await expect(availability).toHaveText(ui.availability);
+        }
         // The persistent "→" inside the one link, hidden from the name.
         const arrow = link.locator('[aria-hidden="true"]');
         await expect(arrow).toHaveText("→");

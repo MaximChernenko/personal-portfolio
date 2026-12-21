@@ -15,18 +15,27 @@
 // validation message, an unknown key's name or a partial model. Bad data
 // never throws.
 import {
+  ADR_PARTS,
+  type AdrSection,
   LOCALES,
   PROJECT_BODY_SCHEMA_VERSION,
   PROJECT_FIELDS,
   type Locale,
+  type ProjectBody,
   type ProjectPublish,
   type ProjectRenderModel,
+  type RichText,
+  adrLocale,
+  caseStudyDetailLocale,
   projectAvailableLocales,
+  projectHasCaseStudy,
   projectPublishSchema,
   projectRenderModelSchema,
   projectSaveSchema,
+  richTextHasText,
   slugSchema,
 } from "@portfolio/contracts";
+import { readAdrNumbers, type AdrNumbers } from "./adr-numbers.js";
 import { sanitizeIssue } from "./render-model-issues.js";
 
 /**
@@ -39,6 +48,12 @@ export interface ProjectWorkingCopySource {
   readonly body: unknown;
   readonly governance: unknown;
   readonly slug: unknown;
+  /**
+   * The number of every ADR of the body, by ADR id (story 14.2): the
+   * registry's, and for a Preview the provisional ones. An ADR without a
+   * number is refused (`invalid_source`).
+   */
+  readonly adrNumbers: unknown;
 }
 
 /** A published revision as stored, with its persisted available Locales. */
@@ -80,8 +95,8 @@ const CANONICAL_AVAILABILITIES: readonly (readonly Locale[])[] = [
 
 /**
  * The path segments an issue may carry: the source keys, the Project field
- * names, the Locales, the rich-text node keys, the period keys and the
- * render-model keys. None is content: an unknown key's name never matches
+ * names and their entries' keys, the Locales, the rich-text node keys, the
+ * period keys and the render-model keys. None is content: an unknown key's name never matches
  * unless it is one of these fixed names.
  */
 const PATH_SEGMENTS: ReadonlySet<string> = new Set([
@@ -111,6 +126,22 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "summary",
   "role",
   "keyOutcomes",
+  "adrNumbers",
+  "id",
+  "rationale",
+  "adrId",
+  "label",
+  "url",
+  "date",
+  "context",
+  "decision",
+  "alternatives",
+  "consequences",
+  "caseStudy",
+  "statement",
+  "detail",
+  "adr",
+  "number",
 ]);
 
 /** An issue sanitized against the Project's path segments. */
@@ -138,6 +169,7 @@ function validateSource(source: ProjectWorkingCopySource):
       readonly ok: true;
       readonly content: ProjectPublish;
       readonly slug: string;
+      readonly adrNumbers: AdrNumbers;
     }
   | { readonly ok: false; readonly refusal: ProjectRenderModelResult } {
   if (source.schemaVersion !== PROJECT_BODY_SCHEMA_VERSION) {
@@ -181,7 +213,108 @@ function validateSource(source: ProjectWorkingCopySource):
       ),
     };
   }
-  return { ok: true, content: published.data, slug: slug.data };
+  // Every ADR of the body has its number (fail-closed: a live ADR the
+  // registry does not know has no address).
+  const numbers = readAdrNumbers(source.adrNumbers);
+  if (
+    numbers === undefined ||
+    (published.data.body.adrs ?? []).some(
+      ({ id }) => !Object.hasOwn(numbers, id),
+    )
+  ) {
+    return {
+      ok: false,
+      refusal: refuse("invalid_source", [
+        { path: ["adrNumbers"], code: "invalid_value" },
+      ]),
+    };
+  }
+  return {
+    ok: true,
+    content: published.data,
+    slug: slug.data,
+    adrNumbers: numbers,
+  };
+}
+
+/** A rich text with visible text, or nothing (LR-3: no empty section). */
+const visible = (doc: RichText | undefined) =>
+  doc !== undefined && richTextHasText(doc) ? doc : undefined;
+
+/** The object without its `undefined` values: an absent key stays absent. */
+const present = <T extends Record<string, unknown>>(value: T) =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  );
+
+/**
+ * One Locale's case study, or `undefined` without one: the problem in the
+ * page's language; a customized statement only on a Commercial Project; the
+ * detail in its own language (one group, D3), absent without content. A
+ * decision carries its ADR's number, never an id.
+ */
+function caseStudy(
+  { body, governance }: ProjectPublish,
+  from: Locale,
+  adrNumbers: AdrNumbers,
+) {
+  if (!projectHasCaseStudy(body)) return undefined;
+  const lang = caseStudyDetailLocale(body, from);
+  const detail = present({
+    lang,
+    constraints: visible(body.constraints?.[lang]),
+    architecture: visible(body.architecture?.[lang]),
+    keyDecisions: (body.keyDecisions ?? []).map((item) =>
+      present({
+        title: item.title?.[lang],
+        rationale: item.rationale?.[lang],
+        adr: item.adrId === undefined ? undefined : adrNumbers[item.adrId],
+      }),
+    ),
+    evidence: (body.evidence ?? []).map((row) => ({
+      type: row.type,
+      label: row.label?.[lang],
+      url: row.url,
+    })),
+  });
+  const hasDetail =
+    detail.constraints !== undefined ||
+    detail.architecture !== undefined ||
+    (detail.keyDecisions as unknown[]).length > 0 ||
+    (detail.evidence as unknown[]).length > 0;
+  return present({
+    problem: body.problem?.[from],
+    statement:
+      governance.evidenceLabel === "commercial"
+        ? body.commercialStatement?.[from]
+        : undefined,
+    detail: hasDetail ? detail : undefined,
+  });
+}
+
+/**
+ * One Locale's ADRs by number, each whole in the Locale or in English,
+ * whatever the rest of the Project's language (story 14.2).
+ */
+function adrs(
+  body: ProjectBody,
+  locale: Locale,
+  slug: string,
+  adrNumbers: AdrNumbers,
+) {
+  const page = (adr: AdrSection) => {
+    const lang = adrLocale(adr, locale);
+    const number = adrNumbers[adr.id];
+    return {
+      number,
+      lang,
+      route: { kind: "adr", locale, slug, number },
+      title: adr.title?.[lang],
+      date: adr.date,
+      ...Object.fromEntries(ADR_PARTS.map((part) => [part, adr[part]?.[lang]])),
+    };
+  };
+  return (body.adrs ?? []).map(page).sort((a, b) => a.number - b.number);
 }
 
 /**
@@ -193,13 +326,14 @@ function validateSource(source: ProjectWorkingCopySource):
 function buildModel(
   content: ProjectPublish,
   slug: string,
+  adrNumbers: AdrNumbers,
   available: readonly Locale[],
 ): ProjectRenderModelResult {
   const { body, governance } = content;
   const page = (locale: Locale) => {
     // Whole-item: one source Locale for every field of the page.
     const from: Locale = available.includes(locale) ? locale : "en";
-    return {
+    return present({
       lang: from,
       fallback: from !== locale,
       route: { kind: "project", locale, slug },
@@ -207,7 +341,9 @@ function buildModel(
       summary: body.summary?.[from],
       role: body.role?.[from],
       keyOutcomes: body.keyOutcomes?.[from],
-    };
+      caseStudy: caseStudy(content, from, adrNumbers),
+      adrs: adrs(body, locale, slug, adrNumbers),
+    });
   };
   const candidate: Record<string, unknown> = {
     kind: "project",
@@ -243,8 +379,13 @@ export function buildProjectRenderModelFromWorkingCopy(
 ): ProjectRenderModelResult {
   const validated = validateSource(source);
   if (!validated.ok) return validated.refusal;
-  const { content, slug } = validated;
-  return buildModel(content, slug, projectAvailableLocales(content.body));
+  const { content, slug, adrNumbers } = validated;
+  return buildModel(
+    content,
+    slug,
+    adrNumbers,
+    projectAvailableLocales(content.body),
+  );
 }
 
 /**
@@ -261,7 +402,7 @@ export function buildProjectRenderModelFromRevision(
 ): ProjectRenderModelResult {
   const validated = validateSource(source);
   if (!validated.ok) return validated.refusal;
-  const { content, slug } = validated;
+  const { content, slug, adrNumbers } = validated;
   const persisted: unknown = source.availableLocales;
   const canonical = CANONICAL_AVAILABILITIES.find(
     (locales) =>
@@ -283,5 +424,5 @@ export function buildProjectRenderModelFromRevision(
       { path: ["availableLocales"], code: "custom" },
     ]);
   }
-  return buildModel(content, slug, canonical);
+  return buildModel(content, slug, adrNumbers, canonical);
 }

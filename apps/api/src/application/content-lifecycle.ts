@@ -5,8 +5,9 @@
 // comparison (`lockForWrite`), raises `edit_version` by exactly 1, and
 // rolls back on every rejection. A `ContentTypeSpec` supplies what differs
 // by type: the schema version, the publish tier, effective NDA sensitivity,
-// the available Locales, the slug a revision snapshots and how the item is
-// read; nothing else is parameterized. Queries run as portfolio_api, within
+// the available Locales, the slug a revision snapshots, the section numbers a
+// Publish assigns (story 14.2) and how the item is read; nothing else is
+// parameterized. Queries run as portfolio_api, within
 // the column grants of migrations 0003, 0005 and 0006.
 import type { ContentState, Locale } from "@portfolio/contracts";
 import { contentStateSchema } from "@portfolio/contracts";
@@ -298,10 +299,16 @@ export interface ContentTypeSpec<Body, Governance, R> {
     id: string,
     body: Body,
   ) => Promise<string>;
+  /**
+   * Assigns the permanent numbers of the body's sections, inside the Publish
+   * transaction, under the item's row lock (AD-8, story 14.2); `null` for a
+   * type without numbered sections. It writes its own registry only: the
+   * revision stays the SQL copy of the Working Copy.
+   */
+  readonly numberSections:
+    ((trx: Transaction<DB>, id: string, body: Body) => Promise<void>) | null;
   /** The item as Read returns it, inside the write transaction. */
   readonly read: (db: Kysely<DB>, id: string) => Promise<R | undefined>;
-  /** Save's RETURNING row as a record. */
-  readonly toRecord: (row: ItemRow) => R;
 }
 
 /**
@@ -458,7 +465,7 @@ export async function saveItem<Body, Governance, R>(
       .transaction()
       .execute(async (trx): Promise<SaveOutcome<R>> => {
         await lockForWrite(trx, spec, id, expected);
-        const item = await trx
+        await trx
           .updateTable("content_item")
           .set({
             working_body: JSON.stringify(save.body),
@@ -472,17 +479,13 @@ export async function saveItem<Body, Governance, R>(
             edit_version: sql<string>`edit_version + 1`,
           })
           .where("id", "=", id)
-          .returning((eb) => [
-            ...ITEM_COLUMNS,
-            eb
-              .selectFrom("site_state")
-              .select("db_epoch")
-              .$asScalar()
-              .$notNull()
-              .as("db_epoch"),
-          ])
-          .executeTakeFirstOrThrow();
-        return { kind: "saved", record: spec.toRecord(item) };
+          .execute();
+        const record = await spec.read(trx, id);
+        // Unreachable: the row is locked by this transaction.
+        if (record === undefined) {
+          throw new Error(`saved ${spec.type} not found`);
+        }
+        return { kind: "saved", record };
       });
   } catch (error) {
     // lockForWrite rejects only with these two; anything else is rethrown.
@@ -600,7 +603,8 @@ export async function discardItem<Body, Governance, R>(
  * 5. a working-slot content reference throws `WorkingReferencesError`
  *    (500; Owner D6);
  * 6. the slug, from the spec (Project: its registry row or a reservation;
- *    Profile: the fixed `profile`);
+ *    Profile: the fixed `profile`), then the numbers of its new sections
+ *    (Project: its ADRs, story 14.2);
  * 7. the revision, copied in SQL from the persisted Working Copy, with the
  *    item's next revision number, the available Locales, the effective-NDA
  *    snapshot and the slug; `published_at` is the database's;
@@ -611,7 +615,7 @@ export async function discardItem<Body, Governance, R>(
  *    cleared, `edit_version` + 1;
  * 10. the item as Read returns it, in the same transaction.
  *
- * Lock order: item row, slug registry (Project), site_state. A lock timeout
+ * Lock order: item row, slug registry and ADR numbers (Project), site_state. A lock timeout
  * (55P03) or deadlock (40P01) is thrown, rolling everything back. Nothing is
  * retried. `discarded_at` is never written: the Working Copy Publish starts
  * from already holds a NULL marker. `id` must be a valid decimal `bigint`.
@@ -685,6 +689,7 @@ export async function publishItem<Body, Governance, R>(
         await refuseWorkingReferences(trx, id, "Publish", spec.type);
 
         const slug = await spec.slug(trx, id, workingCopy.body);
+        await spec.numberSections?.(trx, id, workingCopy.body);
 
         const revision = await trx
           .insertInto("published_revision")

@@ -1,6 +1,6 @@
-// Public components and compositions. Server Components, except one client
-// leaf, the header's Contact disclosure (story 13.2), which takes strings
-// and hrefs only. Every component takes its labels as props; the public site's
+// Public components and compositions. Server Components, except two client
+// leaves, the header's Contact disclosure (story 13.2) and the case study's
+// rail (story 14.2), which take strings and hrefs only. Every component takes its labels as props; the public site's
 // copy and identity, shared with CMS Preview, are in ./site
 // (`@portfolio/public-ui/site`, story 8.8).
 export {
@@ -25,6 +25,8 @@ export {
 export {
   LanguageAvailabilityIndicator,
   type LanguageAvailabilityIndicatorProps,
+  LanguageTag,
+  type LanguageTagProps,
 } from "#components/language-availability-indicator";
 export { TickScale, type TickScaleProps } from "#components/tick-scale";
 export { TitleBand, type TitleBandProps } from "#components/title-band";
@@ -85,7 +87,10 @@ export {
   type NotFoundPageProps,
 } from "#components/not-found-page";
 export {
+  type CaseStudyLabels,
   ProjectPage,
+  type ProjectPageCaseStudy,
+  type ProjectPageCaseStudyDetail,
   type ProjectPageLabels,
   type ProjectPageLanguageNotice,
   type ProjectPageLevelNav,
@@ -102,6 +107,50 @@ export {
   type TechnologyListProps,
 } from "#components/technology-list";
 export { ProjectView, type ProjectViewProps } from "#components/project-view";
+export {
+  SectionRail,
+  type SectionRailProps,
+  type SectionStation,
+} from "#components/section-rail";
+export {
+  CommercialStatement,
+  type CommercialStatementProps,
+} from "#components/commercial-statement";
+export {
+  RoleProblemPairs,
+  type RoleProblemPairsProps,
+} from "#components/role-problem-pairs";
+export { AdrPort, type AdrLink, type AdrPortProps } from "#components/adr-port";
+export {
+  DecisionList,
+  type DecisionListItem,
+  type DecisionListProps,
+} from "#components/decision-list";
+export {
+  EvidenceBoard,
+  type EvidenceBoardLabels,
+  type EvidenceBoardProps,
+  type EvidenceBoardRow,
+} from "#components/evidence-board";
+export {
+  ExternalMarker,
+  type ExternalMarkerProps,
+} from "#components/external-marker";
+export {
+  RelatedRecords,
+  type RelatedRecordsProps,
+} from "#components/related-records";
+export {
+  AdrSiblingNav,
+  type AdrSiblingLink,
+  type AdrSiblingNavProps,
+} from "#components/adr-sibling-nav";
+export {
+  AdrPage,
+  type AdrPageLabels,
+  type AdrPageProps,
+} from "#components/adr-page";
+export { AdrView, type AdrViewProps } from "#components/adr-view";
 export {
   ExternalLink,
   type ExternalLinkProps,

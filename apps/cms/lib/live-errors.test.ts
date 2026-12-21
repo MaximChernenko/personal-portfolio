@@ -279,12 +279,16 @@ describe("the Project form", () => {
     const base = { content: EMPTY_CONTENT, form: toForm(EMPTY_CONTENT) };
     const form = { ...base.form, "title-en": "x".repeat(201) };
     const issues = projectCheck("save", form, base);
-    const found = groupIssues(issues);
+    const found = groupIssues(issues, form);
     const attempt = validationAttempt(1, "save", found, found, form);
     expect(found.byField.has("title-en")).toBe(true);
     const fixed = { ...form, "title-en": "Synthetic Project" };
     const now = groupIssues(
-      currentIssues(attempt, groupIssues(projectCheck("save", fixed, base))),
+      currentIssues(
+        attempt,
+        groupIssues(projectCheck("save", fixed, base), fixed),
+      ),
+      fixed,
     );
     expect(now.byField.size + now.general.length).toBe(0);
   });

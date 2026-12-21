@@ -7,8 +7,16 @@
 // (name, professional title, introduction, contacts) is CMS content since
 // story 13.1: it comes from the export's Profile, never from here; the
 // monogram mark is in ./identity.
-import type { Locale, ProfileRenderLocale } from "@portfolio/contracts";
-import type { ProjectPageLabels } from "#components/project-page";
+import type {
+  EvidenceType,
+  Locale,
+  ProfileRenderLocale,
+} from "@portfolio/contracts";
+import type { AdrPageLabels } from "#components/adr-page";
+import type {
+  CaseStudyLabels,
+  ProjectPageLabels,
+} from "#components/project-page";
 
 export interface Dictionary {
   skipLink: string;
@@ -20,6 +28,32 @@ export interface Dictionary {
   channels: { email: string; github: string; linkedin: string };
   /** Project page section headings (story 6.1; Technologies, story 8.8). */
   project: Omit<ProjectPageLabels, "newTab">;
+  /**
+   * A case study on a Project page (story 14.2; EXPERIENCE.md Approved
+   * strings and Draft copy): its section labels, the Evidence board's types,
+   * and the default Commercial statement.
+   */
+  caseStudy: Omit<CaseStudyLabels, "board"> & {
+    board: Omit<CaseStudyLabels["board"], "newTab">;
+    evidenceTypes: Readonly<Record<EvidenceType, string>>;
+    commercialStatement: string;
+  };
+  /**
+   * Public ADRs (story 14.2): the page's labels, the heading of a Project's
+   * ADR list, the sibling nav's landmark, keys and position
+   * ("2 of 3"), and the months of a full date (Ukrainian: genitive).
+   */
+  adr: Omit<AdrPageLabels, "newTab"> & {
+    related: string;
+    siblings: string;
+    back: string;
+    previous: string;
+    next: string;
+    of: string;
+    dateMonths: Dictionary["period"]["months"];
+  };
+  /** A Work row's availability (story 14.2): "Case study · 3 ADRs". */
+  availability: { caseStudy: string; adr: string; adrs: string };
   /**
    * The Evidence Label chip (story 8.8, EXPERIENCE.md Draft copy): the
    * visually hidden prefix and each label's text.
@@ -112,12 +146,33 @@ export interface Dictionary {
    */
   englishFallbackNotice?: string;
   /**
+   * The Tier-2 boundary (story 14.2): before a case study's English detail,
+   * and at the top of an English ADR. Only a Locale with
+   * `englishFallbackNotice` has one.
+   */
+  englishBoundaryNotice?: string;
+  /**
    * The tag at a link to English-only content (story 13.2, a Work row of an
-   * English Fallback Project). Only a Locale with `englishFallbackNotice`
+   * English Fallback Project; story 14.2, an English ADR). Only a Locale with `englishFallbackNotice`
    * has one.
    */
   englishLinkTag?: string;
 }
+
+const EN_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
 
 export const DICTIONARIES = {
   en: {
@@ -130,7 +185,48 @@ export const DICTIONARIES = {
       role: "Role",
       keyOutcomes: "Key outcomes",
       technologies: "Technologies",
+      onThisPage: "On this page",
     },
+    caseStudy: {
+      problem: "Problem",
+      context: "Context",
+      constraints: "Constraints",
+      architecture: "Architecture",
+      keyDecisions: "Key decisions",
+      evidence: "Evidence",
+      port: { record: "Record", none: "No ADR" },
+      board: {
+        evidence: "Evidence",
+        type: "Type",
+        destination: "Destination",
+        external: "External",
+        externalSite: "(external site)",
+      },
+      evidenceTypes: {
+        repository: "Repository",
+        ci: "CI",
+        accessibility: "Accessibility",
+        performance: "Performance",
+        process: "Process",
+      },
+      commercialStatement:
+        "This case study presents an anonymized account of commercial engineering work. Only information cleared for public disclosure is included.",
+    },
+    adr: {
+      context: "Context",
+      decision: "Decision",
+      alternatives: "Alternatives considered",
+      consequences: "Consequences",
+      date: "Date:",
+      related: "Related records",
+      siblings: "Decision records",
+      back: "Back to project",
+      previous: "Previous record",
+      next: "Next record",
+      of: "of",
+      dateMonths: EN_MONTHS,
+    },
+    availability: { caseStudy: "Case study", adr: "ADR", adrs: "ADRs" },
     evidenceLabel: {
       prefix: "Evidence label:",
       personal: "Personal",
@@ -139,20 +235,7 @@ export const DICTIONARIES = {
     period: {
       label: "Period:",
       ongoing: "present",
-      months: [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-      ],
+      months: EN_MONTHS,
     },
     levelNav: { label: "Breadcrumb", levelKey: "Level", home: "Home" },
     nav: { work: "Work", profile: "Profile" },
@@ -196,7 +279,62 @@ export const DICTIONARIES = {
       role: "Роль",
       keyOutcomes: "Ключові результати",
       technologies: "Технології",
+      onThisPage: "На цій сторінці",
     },
+    caseStudy: {
+      problem: "Проблема",
+      context: "Контекст",
+      constraints: "Обмеження",
+      architecture: "Архітектура",
+      keyDecisions: "Ключові рішення",
+      evidence: "Докази",
+      port: { record: "Запис", none: "Без ADR" },
+      board: {
+        evidence: "Докази",
+        type: "Тип",
+        destination: "Адреса",
+        external: "Зовнішній",
+        externalSite: "(зовнішній сайт)",
+      },
+      evidenceTypes: {
+        repository: "Репозиторій",
+        ci: "CI",
+        accessibility: "Доступність",
+        performance: "Продуктивність",
+        process: "Процес",
+      },
+      commercialStatement:
+        "Цей кейс описує комерційну інженерну роботу в анонімізованому вигляді. Опубліковано лише інформацію, дозволену до публічного розкриття.",
+    },
+    adr: {
+      context: "Контекст",
+      decision: "Рішення",
+      alternatives: "Розглянуті альтернативи",
+      consequences: "Наслідки",
+      date: "Дата:",
+      related: "Пов’язані записи",
+      siblings: "Записи про рішення",
+      back: "До проєкту",
+      previous: "Попередній запис",
+      next: "Наступний запис",
+      of: "з",
+      // A full date takes the genitive: "21 грудня 2026".
+      dateMonths: [
+        "січня",
+        "лютого",
+        "березня",
+        "квітня",
+        "травня",
+        "червня",
+        "липня",
+        "серпня",
+        "вересня",
+        "жовтня",
+        "листопада",
+        "грудня",
+      ],
+    },
+    availability: { caseStudy: "Кейс", adr: "ADR", adrs: "ADR" },
     evidenceLabel: {
       prefix: "Тип доказу:",
       personal: "Особистий",
@@ -253,6 +391,7 @@ export const DICTIONARIES = {
     newTab: "(відкривається в новій вкладці)",
     englishFallbackNotice:
       "Український переклад ще не готовий — сторінку показано англійською.",
+    englishBoundaryNotice: "Далі текст англійською",
     englishLinkTag: "англійською",
   },
 } as const satisfies Record<Locale, Dictionary>;

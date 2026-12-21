@@ -42,3 +42,70 @@
     margin-block-start: var(--space-14);
   }
 }
+
+// ------------------------------------------------- the case study (14.2)
+
+// From bp-wide the station rail stands beside the article (V2 frame 04a);
+// below it the rail is a row at the article's start (05b).
+.withRail {
+  @media (min-width: breakpoints.$bp-wide) {
+    display: grid;
+    grid-template-columns: var(--space-rail) minmax(0, 1fr);
+    column-gap: var(--space-14);
+    margin-block-start: var(--space-12);
+  }
+}
+
+.article {
+  min-width: 0;
+
+  @media (min-width: breakpoints.$bp-wide) {
+    // Level with the rail's first line.
+    .withRail > & > .section:first-child {
+      margin-block-start: 0;
+    }
+  }
+}
+
+// The summary as the standfirst, in body-lede.
+.standfirst {
+  :is(p, li) {
+    font-size: var(--type-body-lede-fluid);
+    line-height: var(--type-body-lede-line-height);
+  }
+}
+
+.pairs {
+  margin-block-start: var(--space-8);
+}
+
+.tierNotice {
+  margin-block-start: var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
+}
+
+// English detail on a Ukrainian page: a 2px line-strong rule along it
+// (DESIGN.md language-availability-indicator, V2 frame 07a).
+.englishBody {
+  margin-block-start: var(--space-6);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-width-rule) solid var(--color-line-strong);
+
+  > .section:first-child {
+    margin-block-start: 0;
+  }
+}
+
+.part + .part {
+  margin-block-start: var(--space-8);
+}
+
+.partHeading {
+  @include type.label-mono;
+
+  margin-block-end: var(--space-2);
+  color: var(--color-ink-muted);
+}

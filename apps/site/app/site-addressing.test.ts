@@ -21,7 +21,6 @@ function sampleRefs(locale: RouteRef["locale"]): {
     home: { kind: "home", locale },
     work_index: { kind: "work_index", locale },
     project: { kind: "project", locale, slug: "fixture-project" },
-    case_study: { kind: "case_study", locale, slug: "fixture-case-study" },
     adr: { kind: "adr", locale, number: 7, slug: "fixture-decision" },
     profile: { kind: "profile", locale },
   };
@@ -45,8 +44,7 @@ describe("siteRouteHref", () => {
         `/${locale}/`,
         `/${locale}/work/`,
         `/${locale}/work/fixture-project/`,
-        `/${locale}/case-studies/fixture-case-study/`,
-        `/${locale}/adr/7-fixture-decision/`,
+        `/${locale}/work/fixture-decision/adr/7/`,
         `/${locale}/profile/`,
       ]);
     }

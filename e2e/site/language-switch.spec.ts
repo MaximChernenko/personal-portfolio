@@ -11,6 +11,8 @@ import { type Locale, routePath } from "@portfolio/contracts";
 import {
   CROSS_ENGINE,
   ENGLISH_FALLBACK_NOTICE,
+  adrPath,
+  CASE_STUDY,
   LANGUAGE_SWITCH,
   PAGES,
   contactButton,
@@ -26,10 +28,15 @@ const other = (locale: Locale): Locale => (locale === "en" ? "uk" : "en");
 
 /** The same item in the other Locale; a not-found body has none (Decision 2). */
 function expectedTarget({ path, locale }: SitePage): string {
-  const project = PROJECTS.find(
+  const project = [...PROJECTS, CASE_STUDY].find(
     (p) => routePath(p.locales[locale].route) === path,
   );
   if (project) return routePath(project.locales[other(locale)].route);
+  // An ADR switches to the same ADR (story 14.2).
+  const adr = CASE_STUDY.locales[locale].adrs.find(
+    ({ number }) => adrPath(locale, number) === path,
+  );
+  if (adr) return adrPath(other(locale), adr.number);
   // The Work index and the Profile page (story 13.2) switch to themselves.
   for (const kind of ["work_index", "profile"] as const) {
     if (routePath({ kind, locale }) === path) {

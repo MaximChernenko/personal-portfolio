@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entryIdSchema } from "./entry-id.js";
 import { profileBodySchema, profileGovernanceSchema } from "./profile.js";
 import { projectBodySchema, projectGovernanceSchema } from "./project.js";
 
@@ -58,6 +59,10 @@ export const savedAtSchema = z.iso.datetime({ precision: 3 });
  * item without pending changes, whose body and governance are its live
  * revision's), never for "unknown". Every Draft has a Working Copy, so a
  * Draft's `savedAt` is always set.
+ *
+ * `adrNumbers` (story 14.2) holds the permanent number of every ADR of this
+ * Project a Publish has numbered, keyed by the ADR's id, ADRs removed since
+ * included. Read-only: a Save carries no number.
  */
 export const projectItemSchema = z.strictObject({
   id: contentItemIdSchema,
@@ -65,6 +70,7 @@ export const projectItemSchema = z.strictObject({
   body: projectBodySchema,
   governance: projectGovernanceSchema,
   savedAt: savedAtSchema.nullable(),
+  adrNumbers: z.record(entryIdSchema, z.int().positive()),
 });
 
 export type ProjectItem = z.infer<typeof projectItemSchema>;

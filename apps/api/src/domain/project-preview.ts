@@ -10,6 +10,10 @@
 // own routes to its Preview route, never to a public page that may hold the
 // same slug.
 //
+// The ADR numbers (story 14.2) work the same way: a registered ADR shows its
+// permanent number, any other the number the next Publish would give it, by
+// the rule Publish itself uses. Nothing is written.
+//
 // A refusal (D2) becomes one closed, content-free reason; the builder's
 // issues are dropped, so no path, code or value of refused content leaves
 // the API. Nothing partial is returned.
@@ -18,6 +22,11 @@ import {
   type ProfileRenderModel,
   type ProjectPreviewResult,
 } from "@portfolio/contracts";
+import {
+  assignAdrNumbers,
+  storedAdrIds,
+  type AdrNumbers,
+} from "#api/domain/adr-numbers.js";
 import { buildProjectRenderModelFromWorkingCopy } from "#api/domain/project-render-model.js";
 
 /** A Working Copy as stored: every value untrusted. */
@@ -27,6 +36,8 @@ export interface ProjectPreviewSource {
   readonly governance: unknown;
   /** The item's `slug_registry` slug; `null` when it was never published. */
   readonly registrySlug: string | null;
+  /** The item's registered ADR numbers; `{}` when it was never published. */
+  readonly registeredAdrNumbers: AdrNumbers;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,6 +70,10 @@ export function buildProjectPreview(
     body: source.body,
     governance: source.governance,
     slug: previewSlug(source),
+    adrNumbers: assignAdrNumbers(
+      storedAdrIds(source.body),
+      source.registeredAdrNumbers,
+    ).numbers,
   });
   if (built.ok) {
     return profile === null

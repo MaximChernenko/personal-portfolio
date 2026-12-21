@@ -200,6 +200,8 @@ export interface ProjectContent {
 export interface StoredProject extends ProjectContent {
   readonly id: string;
   readonly contentState: string;
+  /** The permanent ADR numbers, by ADR id (story 14.2). */
+  readonly adrNumbers: Readonly<Record<string, number>>;
   readonly etag: string;
 }
 

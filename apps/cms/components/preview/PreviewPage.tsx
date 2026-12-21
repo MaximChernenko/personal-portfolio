@@ -9,15 +9,21 @@
 // the Profile's unpublished Working Copy. It never shows
 // unsaved editor content: the editor saves first ([Save and preview]).
 //
-// The previewed item's own links (the Language Switch) stay on this
-// protected route; every other link goes to the live public site. A model
+// The previewed item's own links (the Language Switch, its ADRs' pages under
+// `?adr=`, story 14.2, and the way back from them) stay on this protected
+// route; every other link goes to the live public site. A model
 // that cannot be built shows only the failure message, never a partial page;
 // focus moves to its heading. The document title stays "Portfolio CMS"
 // (story 8.3 D8, kept by 8.8 D3).
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { MAIN_CONTENT_ID, ProjectView, SiteFooter } from "@portfolio/public-ui";
+import {
+  AdrView,
+  MAIN_CONTENT_ID,
+  ProjectView,
+  SiteFooter,
+} from "@portfolio/public-ui";
 import { siteFooterProps } from "@portfolio/public-ui/site";
 import type { Locale } from "@portfolio/contracts";
 import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
@@ -27,6 +33,7 @@ import {
   fetchPreview,
   PREVIEW_COPY,
   PREVIEW_REASONS,
+  previewAdr,
   previewLocale,
   previewOpensInNewTab,
   previewRouteHref,
@@ -40,16 +47,26 @@ export function PreviewRoute() {
   const params = useSearchParams();
   const id = params.get("id");
   const locale = previewLocale(params.get("locale"));
-  // A new id or Locale is a new Preview.
-  return <PreviewPage key={`${id}|${locale}`} id={id} locale={locale} />;
+  const adr = previewAdr(params.get("adr"));
+  // A new id, Locale or ADR is a new Preview.
+  return (
+    <PreviewPage
+      key={`${id}|${locale}|${adr}`}
+      id={id}
+      locale={locale}
+      adr={adr}
+    />
+  );
 }
 
 interface PreviewPageProps {
   readonly id: string | null;
   readonly locale: Locale;
+  /** One ADR's page (story 14.2), `null` for an address that names none. */
+  readonly adr: number | null | undefined;
 }
 
-function PreviewPage({ id, locale }: PreviewPageProps) {
+function PreviewPage({ id, locale, adr }: PreviewPageProps) {
   const { signedOut } = useSession();
   const [load, setLoad] = useState<PreviewLoad>(
     id === null ? { kind: "not_found" } : { kind: "loading" },
@@ -84,21 +101,38 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
       typeof preview.result,
       { status: "ready" }
     >;
+    const status = PREVIEW_COPY.savedStatus(clock(preview.savedAt));
+    if (
+      adr !== undefined &&
+      !model.locales[locale].adrs.some(({ number }) => number === adr)
+    ) {
+      return (
+        <>
+          <PreviewBar status={status} back={back} backLabel={backLabel} />
+          <PreviewMessage
+            heading={PREVIEW_COPY.adrNotFound}
+            back={back}
+            backLabel={backLabel}
+          />
+        </>
+      );
+    }
+    const view = {
+      model,
+      profile,
+      locale,
+      routeHref: previewRouteHref(id, model.slug, preview.publicOrigin),
+      opensInNewTab: previewOpensInNewTab(model.slug),
+    };
     return (
       <>
-        <PreviewBar
-          status={PREVIEW_COPY.savedStatus(clock(preview.savedAt))}
-          back={back}
-          backLabel={backLabel}
-        />
+        <PreviewBar status={status} back={back} backLabel={backLabel} />
         <div lang={locale} className={styles.view} data-preview-view="">
-          <ProjectView
-            model={model}
-            profile={profile}
-            locale={locale}
-            routeHref={previewRouteHref(id, model.slug, preview.publicOrigin)}
-            opensInNewTab={previewOpensInNewTab(model.slug)}
-          />
+          {typeof adr === "number" ? (
+            <AdrView {...view} number={adr} />
+          ) : (
+            <ProjectView {...view} />
+          )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
             {...siteFooterProps(profile, locale, `${window.location.origin}/`)}

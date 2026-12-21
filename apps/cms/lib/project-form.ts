@@ -8,13 +8,22 @@
 // field, the technologies, the period, the Evidence Label, the NDA flag) is
 // sent exactly as it was loaded, so content the form cannot show the same
 // way is never rewritten by a Save of another field.
+//
+// The case study and the ADRs (story 14.2) add fixed keys for its texts and,
+// for each repeatable section, an ordered id list under its own name
+// (`keyDecisions`, `evidence`, `adrs`) with flat keys per entry
+// (`adrs.<id>.context-en`), as the Profile's Experience has (profile-form.ts).
+// An entry's id is its stored UUID, created once here and kept through every
+// edit and reorder. An ADR's number is not in the form: Publish assigns it.
 import {
+  ADR_PARTS,
   LOCALES,
   PROJECT_LIMITS,
   RICH_TEXT_LIMITS,
   projectPublishSchema,
   projectSaveSchema,
   type EvidenceLabel,
+  type EvidenceType,
   type FieldError,
   type Locale,
   type ProjectPeriod,
@@ -34,17 +43,30 @@ export const LOCALIZED_FIELDS = [
   "summary",
   "role",
   "keyOutcomes",
+  // The case study (story 14.2).
+  "problem",
+  "commercialStatement",
+  "constraints",
+  "architecture",
 ] as const;
 
 export type LocalizedField = (typeof LOCALIZED_FIELDS)[number];
 
 /** The rich-text fields: one rich-text editor per locale. */
-export const RICH_TEXT_FIELDS = ["summary", "role", "keyOutcomes"] as const;
+export const RICH_TEXT_FIELDS = [
+  "summary",
+  "role",
+  "keyOutcomes",
+  "problem",
+  "constraints",
+  "architecture",
+] as const;
 
 export type RichTextField = (typeof RICH_TEXT_FIELDS)[number];
 
 export type LocalizedKey = `${LocalizedField}-${Locale}`;
-export type TitleKey = `title-${Locale}`;
+/** The plain-text inputs: one line, or a text area (the statement). */
+export type TitleKey = `${"title" | "commercialStatement"}-${Locale}`;
 export type RichTextKey = `${RichTextField}-${Locale}`;
 
 /** A month of a year (the period's precision). */
@@ -63,11 +85,52 @@ export interface TechnologyChip {
   readonly name: string;
 }
 
+/** The repeatable sections, each an ordered id list under its own key. */
+export const PROJECT_COLLECTIONS = [
+  "keyDecisions",
+  "evidence",
+  "adrs",
+] as const;
+
+export type ProjectCollection = (typeof PROJECT_COLLECTIONS)[number];
+
+/** One input of one entry: `keyDecisions.<id>.title-en`, `adrs.<id>.date`. */
+export type EntryKey = `${ProjectCollection}.${string}`;
+
+export type EntryValue = string | RichText;
+
+/**
+ * Every entry's units, in the editor's order: localized plain text,
+ * localized rich text, and single values.
+ */
+export const ENTRY_UNITS = {
+  keyDecisions: [
+    { unit: "title", kind: "text" },
+    { unit: "rationale", kind: "text" },
+    { unit: "adrId", kind: "value" },
+  ],
+  evidence: [
+    { unit: "type", kind: "value" },
+    { unit: "label", kind: "text" },
+    { unit: "url", kind: "value" },
+  ],
+  adrs: [
+    { unit: "title", kind: "text" },
+    { unit: "date", kind: "value" },
+    ...ADR_PARTS.map((unit) => ({ unit, kind: "rich" }) as const),
+  ],
+} as const satisfies Record<
+  ProjectCollection,
+  readonly { unit: string; kind: "text" | "rich" | "value" }[]
+>;
+
 const PERIOD_KEYS = ["periodStart", "periodOngoing", "periodEnd"] as const;
 
 /** Every input's value; the keys are also the inputs' field ids. */
 export type ProjectForm = Readonly<Record<TitleKey, string>> &
-  Readonly<Record<RichTextKey, RichText>> & {
+  Readonly<Record<RichTextKey, RichText>> &
+  Readonly<Record<EntryKey, EntryValue>> &
+  Readonly<Record<ProjectCollection, readonly string[]>> & {
     readonly technologies: readonly TechnologyChip[];
     readonly periodStart: YearMonth | null;
     /** Ongoing: the period has no end; an entered end is kept, not sent. */
@@ -100,6 +163,28 @@ export function localeOf(field: FieldId): Locale | null {
   const match = /-(en|uk)$/.exec(field);
   return match === null ? null : (match[1] as Locale);
 }
+
+export const entryKey = (
+  collection: ProjectCollection,
+  id: string,
+  unit: string,
+): EntryKey => `${collection}.${id}.${unit}`;
+
+/** The entry a field belongs to (`adrs.<id>.…`), or `null`. */
+export function entryOfField(
+  field: string,
+): { readonly collection: ProjectCollection; readonly id: string } | null {
+  const match = /^(keyDecisions|evidence|adrs)\.([^.]+)\./u.exec(field);
+  return match === null
+    ? null
+    : { collection: match[1] as ProjectCollection, id: match[2]! };
+}
+
+/** A text input's value (`""` when absent). */
+export const textOf = (form: ProjectForm, key: string): string => {
+  const value = form[key as EntryKey];
+  return typeof value === "string" ? value : "";
+};
 
 /** Every text of a doc, in order (any node type). */
 function docTexts(node: unknown, out: string[] = []): string[] {
@@ -139,6 +224,45 @@ const sameNames = (
   a.length === b.length &&
   a.every((chip, index) => chip.name === b[index]!.name);
 
+/** The keys of one entry's unit: one per Locale, or the unit itself. */
+const unitKeys = (
+  collection: ProjectCollection,
+  id: string,
+  { unit, kind }: { unit: string; kind: string },
+): EntryKey[] =>
+  kind === "value"
+    ? [entryKey(collection, id, unit)]
+    : LOCALES.map((locale) => entryKey(collection, id, `${unit}-${locale}`));
+
+type StoredEntry = { readonly id: string } & Readonly<Record<string, unknown>>;
+
+const storedEntries = (
+  body: ProjectSave["body"],
+  collection: ProjectCollection,
+): readonly StoredEntry[] => (body[collection] ?? []) as StoredEntry[];
+
+/** The inputs of one entry (`{ id }` alone: a new, empty one). */
+function entryValues(
+  collection: ProjectCollection,
+  entry: StoredEntry,
+): Record<EntryKey, EntryValue> {
+  const values: Record<EntryKey, EntryValue> = {};
+  for (const each of ENTRY_UNITS[collection]) {
+    const stored = entry[each.unit];
+    if (each.kind === "value") {
+      values[entryKey(collection, entry.id, each.unit)] =
+        (stored as string | undefined) ?? "";
+      continue;
+    }
+    const map = stored as Partial<Record<Locale, EntryValue>> | undefined;
+    for (const locale of LOCALES) {
+      values[entryKey(collection, entry.id, `${each.unit}-${locale}`)] =
+        map?.[locale] ?? (each.kind === "rich" ? EMPTY_DOC : "");
+    }
+  }
+  return values;
+}
+
 /** The form showing stored content. */
 export function toForm(content: ProjectSave): ProjectForm {
   const { body, governance } = content;
@@ -151,7 +275,17 @@ export function toForm(content: ProjectSave): ProjectForm {
     }
   }
   const period = body.period;
+  const entries: Record<string, EntryValue | readonly string[]> = {};
+  for (const collection of PROJECT_COLLECTIONS) {
+    const stored = storedEntries(body, collection);
+    entries[collection] = stored.map(({ id }) => id);
+    for (const entry of stored) {
+      Object.assign(entries, entryValues(collection, entry));
+    }
+  }
   return {
+    ...(entries as Record<EntryKey, EntryValue> &
+      Record<ProjectCollection, readonly string[]>),
     ...(values as Record<TitleKey, string> & Record<RichTextKey, RichText>),
     technologies: (body.technologies ?? []).map(technologyChip),
     periodStart: period ? period.start : null,
@@ -177,6 +311,24 @@ export function valueEqual<K extends keyof ProjectForm>(
   return contentEqual(a, b);
 }
 
+/** One repeatable section holds the same entries, in the same order. */
+function collectionsEqual(
+  a: ProjectForm,
+  b: ProjectForm,
+  collection: ProjectCollection,
+): boolean {
+  return (
+    contentEqual(a[collection], b[collection]) &&
+    a[collection].every((id) =>
+      ENTRY_UNITS[collection].every((each) =>
+        unitKeys(collection, id, each).every((key) =>
+          contentEqual(a[key], b[key]),
+        ),
+      ),
+    )
+  );
+}
+
 /**
  * Every key of two forms holds the same value. While both are Ongoing, an
  * end kept in the form is not compared: it is never sent.
@@ -197,6 +349,10 @@ const COPY_LABELS: Readonly<Record<LocalizedField, string>> = {
   summary: "Summary",
   role: "Role",
   keyOutcomes: "Key outcomes",
+  problem: "Problem",
+  commercialStatement: "Commercial statement",
+  constraints: "Constraints",
+  architecture: "Architecture",
 };
 const LOCALE_TOKENS: Readonly<Record<Locale, string>> = { en: "EN", uk: "УКР" };
 /** Draft copy: an empty value in [Copy my changes]. */
@@ -279,6 +435,40 @@ function periodInWords(form: ProjectForm): string {
   return end === null ? from : `${from} – ${monthInWords(end)}`;
 }
 
+/** One section in full, every entry and input labelled. */
+function collectionText(
+  form: ProjectForm,
+  collection: ProjectCollection,
+): string {
+  const ids = form[collection];
+  if (ids.length === 0) return entry(SECTION_NAMES[collection], COPY_EMPTY);
+  return ids
+    .map((id) =>
+      [
+        entryName(form, collection, id),
+        ...ENTRY_UNITS[collection].flatMap((each) =>
+          unitKeys(collection, id, each).map((key) => {
+            const locale = localeOf(key);
+            const value = form[key];
+            const plain =
+              typeof value === "object"
+                ? richTextPlain(value)
+                : each.unit === "adrId" && value !== ""
+                  ? entryName(form, "adrs", textOf(form, key))
+                  : each.unit === "type" && value !== ""
+                    ? EVIDENCE_TYPE_NAMES[value as EvidenceType]
+                    : textOf(form, key);
+            return entry(
+              `${UNIT_NAMES[each.unit]}${locale === null ? "" : ` ${LOCALE_TOKENS[locale]}`}`,
+              isBlank(plain) ? COPY_EMPTY : plain,
+            );
+          }),
+        ),
+      ].join("\n"),
+    )
+    .join("\n\n");
+}
+
 const LABEL_NAMES: Readonly<Record<ProjectForm["evidenceLabel"], string>> = {
   "": "Not chosen yet",
   commercial: "Commercial",
@@ -291,8 +481,9 @@ const entry = (label: string, value: string) =>
 
 /**
  * [Copy my changes] (story 8.5, UX-H9): every unit of `form` that differs
- * from `base` (the loaded version), as plain text labelled by its input's
- * name, in form order, separated by blank lines. Empty when nothing differs.
+ * from `base` (the loaded version), and every changed repeatable section in
+ * full, as plain text labelled by its input's name, in form order,
+ * separated by blank lines. Empty when nothing differs.
  */
 export function changedFieldsText(
   form: ProjectForm,
@@ -311,6 +502,11 @@ export function changedFieldsText(
           ? value
           : richTextPlain(value);
       entries.push(entry(label, text));
+    }
+  }
+  for (const collection of PROJECT_COLLECTIONS) {
+    if (!collectionsEqual(form, base, collection)) {
+      entries.push(collectionText(form, collection));
     }
   }
   if (!valueEqual("technologies", form.technologies, base.technologies)) {
@@ -355,6 +551,7 @@ export function mergeAfterSave(
     }
     if (
       valueEqual(key, current[key], sent[key]) &&
+      key in stored &&
       !valueEqual(key, current[key], stored[key])
     ) {
       merged[key] = stored[key];
@@ -390,6 +587,53 @@ function localizedValue(value: string | RichText) {
   return richTextIsBlank(value) ? undefined : value;
 }
 
+/** A plain single line as stored: line breaks and outer spaces go. */
+const plainLine = (text: string) => text.replace(/\s*\n\s*/gu, " ").trim();
+
+/** One entry: changed units from the form, the others exactly as stored. */
+function entryOf(
+  form: ProjectForm,
+  loaded: { readonly content: ProjectSave; readonly form: ProjectForm },
+  collection: ProjectCollection,
+  id: string,
+): unknown {
+  const stored = storedEntries(loaded.content.body, collection).find(
+    (each) => each.id === id,
+  );
+  const same = (key: EntryKey) =>
+    stored !== undefined && contentEqual(form[key], loaded.form[key]);
+  const value = (key: EntryKey) => {
+    const input = form[key];
+    if (typeof input === "object") {
+      return richTextIsBlank(input) ? undefined : input;
+    }
+    return isBlank(textOf(form, key)) ? undefined : plainLine(input);
+  };
+  const next: Record<string, unknown> = { id };
+  for (const each of ENTRY_UNITS[collection]) {
+    const was = stored?.[each.unit];
+    const keys = unitKeys(collection, id, each);
+    if (each.kind === "value") {
+      next[each.unit] = same(keys[0]!) ? was : value(keys[0]!);
+      continue;
+    }
+    const map = defined(
+      Object.fromEntries(
+        LOCALES.map((locale, index) => {
+          const key = keys[index]!;
+          return [
+            locale,
+            same(key) ? (was as Record<string, unknown>)?.[locale] : value(key),
+          ];
+        }),
+      ),
+    );
+    // A map that was stored stays a map; a new one exists only with values.
+    if (was !== undefined || Object.keys(map).length > 0) next[each.unit] = map;
+  }
+  return defined(next);
+}
+
 /** The edited technologies' names; none is no value. */
 function technologiesOf(chipsList: readonly TechnologyChip[]) {
   return chipsList.length === 0
@@ -418,9 +662,12 @@ export function toPayload(
     const map: Partial<Record<Locale, unknown>> = {};
     for (const locale of LOCALES) {
       const key = localizedKey(field, locale);
-      map[locale] = changed(form, loaded.form, [key])
-        ? localizedValue(form[key])
-        : body[field]?.[locale];
+      const input = form[key];
+      map[locale] = !changed(form, loaded.form, [key])
+        ? body[field]?.[locale]
+        : field === "commercialStatement" && typeof input === "string"
+          ? localizedValue(plainLine(input))
+          : localizedValue(input);
     }
     const value = defined(map);
     // A map that was stored stays a map; a new one exists only with values.
@@ -428,6 +675,14 @@ export function toPayload(
       body[field] !== undefined || Object.keys(value).length > 0
         ? value
         : undefined;
+  }
+  for (const collection of PROJECT_COLLECTIONS) {
+    const ids = form[collection];
+    // An empty list is sent only when one was stored.
+    next[collection] =
+      ids.length === 0 && body[collection] === undefined
+        ? undefined
+        : ids.map((id) => entryOf(form, loaded, collection, id));
   }
   next.technologies = changed(form, loaded.form, ["technologies"])
     ? technologiesOf(form.technologies)
@@ -499,7 +754,11 @@ export function contentEqual(a: unknown, b: unknown): boolean {
 /** One problem to show: on its field, or (`field: null`) for the form. */
 export type FieldIssue = FieldIssueOf<FieldId>;
 
-/** The field a body path (from the request body's root) belongs to. */
+/**
+ * The field a body path (from the request body's root) belongs to. A path
+ * into a repeatable section names its entry by position (`adrs.2.date`):
+ * `resolveField` turns that into the entry's key in a form.
+ */
 export function fieldOfPath(
   path: readonly (string | number)[],
 ): FieldId | null {
@@ -510,6 +769,15 @@ export function fieldOfPath(
         ? (rest[0] as Locale)
         : "en";
       return localizedKey(name as LocalizedField, locale);
+    }
+    if ((PROJECT_COLLECTIONS as readonly unknown[]).includes(name)) {
+      const collection = name as ProjectCollection;
+      const [index, unit, locale] = rest;
+      if (typeof index !== "number") return collection;
+      const found = ENTRY_UNITS[collection].find((each) => each.unit === unit);
+      const at = found ?? ENTRY_UNITS[collection][0];
+      const keys = unitKeys(collection, String(index), at);
+      return (locale === "uk" ? keys[1] : undefined) ?? keys[0]!;
     }
     if (name === "technologies") return "technologies";
     if (name === "period")
@@ -525,24 +793,184 @@ export function fieldOfPath(
   return null;
 }
 
-/** Draft copy: an input's name in the error summary. */
-export const FIELD_NAMES: Readonly<Record<FieldId, string>> = {
-  "title-en": "Title, English",
-  "title-uk": "Title, Ukrainian",
-  "summary-en": "Summary, English",
-  "summary-uk": "Summary, Ukrainian",
-  "role-en": "Role, English",
-  "role-uk": "Role, Ukrainian",
-  "keyOutcomes-en": "Key outcomes, English",
-  "keyOutcomes-uk": "Key outcomes, Ukrainian",
-  technologies: "Technologies",
-  periodStart: "Start date",
-  periodEnd: "End date",
-  evidenceLabel: "Evidence label",
-  ndaSensitive: "NDA-sensitive content",
+/**
+ * A field id with a position (`fieldOfPath`) as the key of the entry at that
+ * position in `form`, or `null` when the form has no such input (the issue
+ * is then shown for the whole form).
+ */
+export function resolveField(
+  field: FieldId,
+  form: ProjectForm,
+): FieldId | null {
+  const position = /^(keyDecisions|evidence|adrs)\.(\d+)\.(.+)$/u.exec(field);
+  if (position === null) return field in form ? field : null;
+  const collection = position[1] as ProjectCollection;
+  const id = form[collection][Number(position[2])];
+  if (id === undefined) return null;
+  const key = entryKey(collection, id, position[3]!);
+  return key in form ? key : null;
+}
+
+/** Draft copy: the fixed inputs' names in the error summary. */
+export const FIELD_NAMES: Readonly<Record<Exclude<FieldId, EntryKey>, string>> =
+  {
+    "title-en": "Title, English",
+    "title-uk": "Title, Ukrainian",
+    "summary-en": "Summary, English",
+    "summary-uk": "Summary, Ukrainian",
+    "role-en": "Role, English",
+    "role-uk": "Role, Ukrainian",
+    "keyOutcomes-en": "Key outcomes, English",
+    "keyOutcomes-uk": "Key outcomes, Ukrainian",
+    "problem-en": "Problem, English",
+    "problem-uk": "Problem, Ukrainian",
+    "commercialStatement-en": "Commercial statement, English",
+    "commercialStatement-uk": "Commercial statement, Ukrainian",
+    "constraints-en": "Constraints, English",
+    "constraints-uk": "Constraints, Ukrainian",
+    "architecture-en": "Architecture, English",
+    "architecture-uk": "Architecture, Ukrainian",
+    keyDecisions: "Key decisions",
+    evidence: "Evidence",
+    adrs: "Public ADRs",
+    technologies: "Technologies",
+    periodStart: "Start date",
+    periodEnd: "End date",
+    evidenceLabel: "Evidence label",
+    ndaSensitive: "NDA-sensitive content",
+  };
+
+/** Draft copy: one entry's name, before its position. */
+const SECTION_NAMES: Readonly<Record<ProjectCollection, string>> = {
+  keyDecisions: "Decision",
+  evidence: "Evidence",
+  adrs: "ADR entry",
 };
 
+/** Draft copy: an entry's units, without the Locale. */
+const UNIT_NAMES: Readonly<Record<string, string>> = {
+  title: "Title",
+  rationale: "Rationale",
+  adrId: "ADR",
+  type: "Type",
+  label: "Label",
+  url: "Link",
+  date: "Date",
+  context: "Context",
+  decision: "Decision",
+  alternatives: "Alternatives considered",
+  consequences: "Consequences",
+};
+
+/** The Evidence types, as the English site names them. */
+export const EVIDENCE_TYPE_NAMES: Readonly<Record<EvidenceType, string>> = {
+  repository: "Repository",
+  ci: "CI",
+  accessibility: "Accessibility",
+  performance: "Performance",
+  process: "Process",
+};
+
+/** Draft copy: a card's title while its entry has none. */
+const UNTITLED_ENTRY: Readonly<Record<ProjectCollection, string>> = {
+  keyDecisions: "Untitled decision",
+  evidence: "Untitled evidence",
+  adrs: "Untitled ADR",
+};
+
+/** An entry's title or label: English, else Ukrainian, else `""`. */
+function entryLabel(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+): string {
+  const unit = collection === "evidence" ? "label" : "title";
+  for (const locale of LOCALES) {
+    const key = entryKey(collection, id, `${unit}-${locale}`);
+    const text = textOf(form, key).trim();
+    if (text !== "") return text;
+  }
+  return "";
+}
+
+/** Draft copy: a card's title. */
+export const entryTitle = (
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+) => entryLabel(form, collection, id) || UNTITLED_ENTRY[collection];
+
+/** Draft copy: an entry named by position and title, for messages. */
+export function entryName(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+): string {
+  const label = entryLabel(form, collection, id);
+  const name = `${SECTION_NAMES[collection]} ${form[collection].indexOf(id) + 1}`;
+  return label === "" ? name : `${name} (${label})`;
+}
+
+/** An ADR's permanent number as the site shows it, or that it has none yet. */
+export function adrNumberText(
+  id: string,
+  numbers: Readonly<Record<string, number>>,
+): string {
+  const number = numbers[id];
+  return number === undefined
+    ? "Numbered when published"
+    : `ADR-${String(number).padStart(3, "0")}`;
+}
+
+/** Draft copy: a collapsed card's summary line; missing parts are named. */
+export function entrySummary(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+  numbers: Readonly<Record<string, number>>,
+): string {
+  const text = (unit: string) =>
+    textOf(form, entryKey(collection, id, unit)).trim();
+  switch (collection) {
+    case "keyDecisions": {
+      const adr = text("adrId");
+      if (adr === "") return "No ADR";
+      return numbers[adr] === undefined
+        ? `ADR: ${entryTitle(form, "adrs", adr)}`
+        : adrNumberText(adr, numbers);
+    }
+    case "evidence": {
+      const type = text("type");
+      return [
+        type === "" ? "No type" : EVIDENCE_TYPE_NAMES[type as EvidenceType],
+        text("url") || "No link",
+      ].join(" · ");
+    }
+    case "adrs":
+      return [adrNumberText(id, numbers), text("date") || "No date"].join(
+        " · ",
+      );
+  }
+}
+
+/** Draft copy: any input's name in the error summary. */
+export function fieldName(field: FieldId, form: ProjectForm): string {
+  const owner = entryOfField(field);
+  if (owner === null) return FIELD_NAMES[field as keyof typeof FIELD_NAMES];
+  const unit = field.slice(`${owner.collection}.${owner.id}.`.length);
+  const locale = localeOf(field);
+  const name = UNIT_NAMES[locale === null ? unit : unit.slice(0, -3)] ?? unit;
+  const suffix =
+    locale === null ? "" : locale === "en" ? ", English" : ", Ukrainian";
+  return `${entryName(form, owner.collection, owner.id)}: ${name}${suffix}`;
+}
+
 const formatNumber = (value: number) => value.toLocaleString("en-GB");
+
+/** Draft copy: the case-study and ADR inputs' formats (story 14.2). */
+export const EVIDENCE_LINK_MESSAGE =
+  "Enter a link that starts with https:// and contains no spaces.";
+export const ADR_DATE_MESSAGE = `Choose a date from ${PROJECT_LIMITS.periodMinYear} to ${PROJECT_LIMITS.periodMaxYear}.`;
 
 /** Draft copy: a link outside R9. */
 export const LINK_MESSAGE =
@@ -573,6 +1001,10 @@ export function messageFromText(text: string): string | undefined {
   const blocks = /at most ([0-9,]+) paragraphs/.exec(text);
   if (blocks) return blocksMessage(blocks[1]!);
   if (/^R9: /.test(text)) return LINK_MESSAGE;
+  if (/^Must be an https:\/\/ link\.$/.test(text)) return EVIDENCE_LINK_MESSAGE;
+  if (/^A date is a calendar day|^The year is between/.test(text)) {
+    return ADR_DATE_MESSAGE;
+  }
   const characters = /at most ([0-9,]+) characters/.exec(text);
   if (characters) return `Use at most ${characters[1]} characters.`;
   return undefined;
@@ -601,6 +1033,9 @@ function issueMessage(issue: Issue, field: FieldId | null): string {
       : "Choose a month and year from the list.";
   }
   if (issue.code === "too_big" && typeof issue.maximum === "number") {
+    if ((PROJECT_COLLECTIONS as readonly unknown[]).includes(field)) {
+      return `Add at most ${issue.maximum}. Remove one to save.`;
+    }
     if (field === "technologies" && issue.origin === "array") {
       return `List at most ${issue.maximum} technologies.`;
     }
@@ -682,6 +1117,17 @@ export const FIELD_ORDER: readonly FieldId[] = [
   "role-uk",
   "keyOutcomes-en",
   "keyOutcomes-uk",
+  "problem-en",
+  "problem-uk",
+  "commercialStatement-en",
+  "commercialStatement-uk",
+  "constraints-en",
+  "constraints-uk",
+  "architecture-en",
+  "architecture-uk",
+  "keyDecisions",
+  "evidence",
+  "adrs",
   "technologies",
   "periodStart",
   "periodEnd",
@@ -689,8 +1135,39 @@ export const FIELD_ORDER: readonly FieldId[] = [
   "ndaSensitive",
 ];
 
-export function groupIssues(issues: readonly FieldIssue[]): FieldErrors {
-  return groupIssuesIn(FIELD_ORDER, issues);
+/** Every field of `form` in the editor's order, entries in their places. */
+export function fieldOrder(form: ProjectForm): FieldId[] {
+  return FIELD_ORDER.flatMap((field) => {
+    if (!(PROJECT_COLLECTIONS as readonly string[]).includes(field)) {
+      return [field];
+    }
+    const collection = field as ProjectCollection;
+    return [
+      collection,
+      ...form[collection].flatMap((id) =>
+        ENTRY_UNITS[collection].flatMap((each) =>
+          unitKeys(collection, id, each),
+        ),
+      ),
+    ];
+  });
+}
+
+/**
+ * Groups issues by field in the editor's order; a field named by position
+ * becomes its entry's input in `form` (none: shown for the form).
+ */
+export function groupIssues(
+  issues: readonly FieldIssue[],
+  form: ProjectForm,
+): FieldErrors {
+  return groupIssuesIn(
+    fieldOrder(form),
+    issues.map(({ field, message }) => ({
+      field: field === null ? null : resolveField(field, form),
+      message,
+    })),
+  );
 }
 
 /** How many things the Owner has to fix. */
@@ -713,14 +1190,114 @@ export function publishMessage(text: string): string {
   if (/The period must not end before it starts/.test(text)) {
     return "The end date must not be before the start date.";
   }
+  if (/An evidence type is required for Publish/.test(text)) {
+    return "Choose a type to publish.";
+  }
+  if (/A link is required for Publish/.test(text)) {
+    return "Enter a link to publish.";
+  }
+  if (/A date is required for Publish/.test(text)) {
+    return "Choose the date to publish.";
+  }
+  if (/names an ADR that is not here/.test(text)) {
+    return "Choose an ADR of this project, or No ADR.";
+  }
   return messageFromText(text) ?? GENERIC_FIELD_MESSAGE;
 }
+
+// -------------------------------------------------- the case study (14.2)
+
+const CASE_STUDY_TEXTS = [
+  "problem",
+  "commercialStatement",
+  "constraints",
+  "architecture",
+] as const;
+
+/**
+ * Whether the form holds a case study, as Publish reads it: any of its texts
+ * in either Locale, or a listed decision or evidence row. Publish then needs
+ * the problem in English.
+ */
+export function formHasCaseStudy(form: ProjectForm): boolean {
+  return (
+    CASE_STUDY_TEXTS.some((field) =>
+      LOCALES.some(
+        (locale) => !localizedIsBlank(form, localizedKey(field, locale)),
+      ),
+    ) ||
+    form.keyDecisions.length > 0 ||
+    form.evidence.length > 0
+  );
+}
+
+/** The form with one more, empty entry at the end of `collection`. */
+export function addEntry(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+): ProjectForm {
+  return {
+    ...form,
+    ...entryValues(collection, { id }),
+    [collection]: [...form[collection], id],
+  };
+}
+
+/**
+ * The form without the entry `id` and its inputs. A decision that named a
+ * removed ADR names none.
+ */
+export function removeEntry(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  id: string,
+): ProjectForm {
+  const next = Object.fromEntries(
+    Object.entries(form).filter(
+      ([key]) => !key.startsWith(`${collection}.${id}.`),
+    ),
+  ) as Record<string, unknown>;
+  next[collection] = form[collection].filter((each) => each !== id);
+  if (collection === "adrs") {
+    for (const decision of form.keyDecisions) {
+      const key = entryKey("keyDecisions", decision, "adrId");
+      if (form[key] === id) next[key] = "";
+    }
+  }
+  return next as unknown as ProjectForm;
+}
+
+/** The form with the entry at `from` of `collection` moved to `to`. */
+export function moveEntry(
+  form: ProjectForm,
+  collection: ProjectCollection,
+  from: number,
+  to: number,
+): ProjectForm {
+  const ids = [...form[collection]];
+  if (from === to || to < 0 || to >= ids.length || ids[from] === undefined) {
+    return form;
+  }
+  const [moved] = ids.splice(from, 1);
+  ids.splice(to, 0, moved!);
+  return { ...form, [collection]: ids };
+}
+
+/** How many entries each section holds at most. */
+export const ENTRY_LIMITS: Readonly<Record<ProjectCollection, number>> = {
+  keyDecisions: PROJECT_LIMITS.keyDecisionsMaxItems,
+  evidence: PROJECT_LIMITS.evidenceMaxItems,
+  adrs: PROJECT_LIMITS.adrsMaxItems,
+};
 
 /** The Project's form, for the shared editor flows (story 13.1). */
 /**
  * The inputs whose rules depend on `field` (refinement 2026-12-21): the
  * period's three units on each other, and the NDA flag on the Evidence
- * label (Commercial makes it NDA-sensitive).
+ * label (Commercial makes it NDA-sensitive); any case-study input can make
+ * the English problem required, and a Ukrainian text its English one (story
+ * 14.2).
  */
 export function projectDependentFields(field: string): readonly string[] {
   if (
@@ -730,6 +1307,9 @@ export function projectDependentFields(field: string): readonly string[] {
   ) {
     return ["periodStart", "periodOngoing", "periodEnd"];
   }
+  const text = CASE_STUDY_TEXTS.find((name) => field.startsWith(`${name}-`));
+  if (text !== undefined) return ["problem-en", `${text}-en`];
+  if (/^(keyDecisions|evidence)(\.|$)/u.test(field)) return ["problem-en"];
   return field === "evidenceLabel" ? ["ndaSensitive"] : [];
 }
 

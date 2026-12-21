@@ -739,6 +739,13 @@ describe("the migration (criterion 14)", () => {
   // deadlock against the waiting migration.
   it("runs while a Save and a stale Discard wait on held row locks: both complete first, the migration after, nothing deadlocks", async () => {
     const target = await freshAt0005();
+    // Today's Read and Save also read 0011's ADR numbers, which no API of
+    // the 0006 release did: a stand-in keeps this test about 0006's locks.
+    await query(
+      target.admin(),
+      `CREATE TABLE project_adr_number (item_id bigint, adr_id uuid, number integer);
+       GRANT SELECT ON project_adr_number TO ${API_ROLE};`,
+    );
     const database = createDatabase(target.url(API_ROLE));
     let app: FastifyInstance | undefined;
     const holder = new pg.Client(target.admin());

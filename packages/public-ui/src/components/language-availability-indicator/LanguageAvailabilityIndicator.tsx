@@ -15,11 +15,12 @@ export interface LanguageAvailabilityIndicatorProps {
 }
 
 /**
- * The Language Availability Indicator (DESIGN.md), whole-item English
- * Fallback notice form only (MVP): an informational note on a raised plate
- * with the boxed language plate, hidden from assistive tech, and the notice
- * text. No signal, warning or error styling. The Tier-2 boundary and link-tag
- * forms are Launch.
+ * The Language Availability Indicator (DESIGN.md): the whole-item English
+ * Fallback notice and the Tier-2 boundary (story 14.2; before a case study's
+ * English detail, and at the top of an English ADR), which differ only in
+ * their text: an informational note on a raised plate with the boxed
+ * language plate, hidden from assistive tech, and the notice text. No signal,
+ * warning or error styling. The link tag is `LanguageTag`.
  */
 export function LanguageAvailabilityIndicator({
   plate,

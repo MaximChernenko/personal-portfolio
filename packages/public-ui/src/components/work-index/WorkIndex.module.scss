@@ -138,17 +138,12 @@ $summary-share: 7fr;
   font-weight: 600;
 }
 
-// The "англійською" link tag (DESIGN.md language-availability-indicator,
-// link tag): label-mono 600 ink-muted in a line-strong box, beside the title.
-.tag {
+// Case study and ADR availability (DESIGN.md work-row, story 14.2):
+// label-mono ink-muted, after the period.
+.availability {
   @include type.label-mono;
 
-  display: inline-block;
-  padding: var(--space-0_5) var(--space-1_5);
-  border: var(--border-width-hairline) solid var(--color-line-strong);
   color: var(--color-ink-muted);
-  font-weight: 600;
-  vertical-align: middle;
 }
 
 // The Owner's summary in ink-muted (DESIGN.md work-row summaryColor); the

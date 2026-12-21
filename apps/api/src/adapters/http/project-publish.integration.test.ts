@@ -583,6 +583,7 @@ describe("Publish with the current ETag (criterion 1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...content,
     });
     expect(response.headers.etag).toBe(`"${epoch}.2"`);
@@ -666,6 +667,7 @@ describe("Publish with the current ETag (criterion 1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...edit,
     });
     expect(response.headers.etag).toBe(
@@ -1665,6 +1667,7 @@ describe("check beyond: random Save, Discard, Publish, Read and reload in two ta
               id,
               contentState: state(),
               savedAt: model.working === null ? null : model.latest.at,
+              adrNumbers: {},
               ...(model.working ?? model.live),
             });
             expect(response.headers.etag).toBe(etagOf(model.version));
@@ -1710,6 +1713,7 @@ describe("check beyond: random Save, Discard, Publish, Read and reload in two ta
                 id,
                 contentState: "published",
                 savedAt: null,
+                adrNumbers: {},
                 ...model.working,
               });
               model.version += 1;

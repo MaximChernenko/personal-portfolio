@@ -63,6 +63,8 @@ export interface ConfirmedOf<C extends Content, F> {
   readonly content: C;
   /** `toForm(content)`. */
   readonly form: F;
+  /** A Project's permanent ADR numbers, by ADR id (story 14.2). */
+  readonly adrNumbers?: Readonly<Record<string, number>>;
 }
 
 /** A Project's baseline. */
@@ -274,6 +276,7 @@ export function saveFlowFor<C extends Content, F, Id extends string>(
       savedAt: item.savedAt,
       content,
       form: kind.toForm(content),
+      ...(item.adrNumbers === undefined ? {} : { adrNumbers: item.adrNumbers }),
     };
   }
 

@@ -1,0 +1,66 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+.main {
+  @include layout.page-main;
+}
+
+.column {
+  @include layout.content-column;
+}
+
+.notice {
+  margin-block-start: var(--space-6);
+}
+
+// The record header's row above the title band, as a Project's.
+.meta {
+  @include layout.content-column;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3_5);
+  padding-block: var(--space-6) var(--space-4);
+}
+
+.id {
+  @include type.role(code-mono);
+
+  color: var(--color-data);
+  font-stretch: 87.5%;
+  font-weight: 600;
+}
+
+.date {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.section {
+  margin-block-start: var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
+}
+
+// DESIGN.md adr-decision-plate: the one framed section, raised, with the lg
+// chamfer, as wide as the reading text it holds.
+.plate {
+  @include geometry.chamfer-frame(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--color-surface-raised)
+  );
+
+  max-width: var(--space-reading-max);
+  padding: var(--space-5) var(--space-4);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding: var(--space-6) var(--space-8);
+  }
+}

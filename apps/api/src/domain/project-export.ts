@@ -72,13 +72,18 @@ export interface LiveProjectRow {
    * never part of a render model or the export.
    */
   readonly firstPublishedAt: Date | null;
+  /** The item's registered ADR numbers, by ADR id (story 14.2). */
+  readonly adrNumbers: unknown;
 }
 
 /**
  * The live Profile as stored: the same columns as a live Project, without
- * the first-publish date (the Profile is not in the Work order).
+ * the first-publish date (the Profile is not in the Work order) and ADRs.
  */
-export type LiveProfileRow = Omit<LiveProjectRow, "firstPublishedAt">;
+export type LiveProfileRow = Omit<
+  LiveProjectRow,
+  "firstPublishedAt" | "adrNumbers"
+>;
 
 export interface ProjectExportInput {
   /** `site_state.content_version`; `undefined` when the row is missing. */
@@ -265,6 +270,7 @@ export function buildProjectExport({
       governance: row.governance,
       slug: row.slug,
       availableLocales: row.availableLocales,
+      adrNumbers: row.adrNumbers,
     });
     if (!result.ok) return fail(result.reason, row);
     const live = decimal(row.liveContentVersion);

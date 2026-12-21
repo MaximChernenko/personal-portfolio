@@ -84,6 +84,7 @@ function wc(
     body: save.body,
     governance: save.governance,
     slug,
+    adrNumbers: {},
   };
 }
 
@@ -150,6 +151,10 @@ const EXPECTED_SEGMENTS = new Set<string>([
   "end",
   "year",
   "month",
+  // Story 14.2.
+  "adrNumbers",
+  "adrs",
+  "problem",
 ]);
 
 /** Every segment of every real refusal issue is an index or a fixed name. */
@@ -191,6 +196,7 @@ const ALLOWED_KEYS = new Set<string>([
   "end",
   "year",
   "month",
+  "adrs",
 ]);
 
 function keysOf(value: unknown, into = new Set<string>()): Set<string> {
@@ -239,6 +245,7 @@ function expectExactKeys(model: ProjectRenderModel): void {
         "summary",
         "role",
         "keyOutcomes",
+        "adrs",
       ].sort(),
     );
   }
@@ -258,6 +265,7 @@ describe("I/O matrix", () => {
       summary: save.body.summary?.en,
       role: save.body.role?.en,
       keyOutcomes: save.body.keyOutcomes?.en,
+      adrs: [],
     });
   });
 
@@ -274,6 +282,7 @@ describe("I/O matrix", () => {
         summary: save.body.summary?.[locale],
         role: save.body.role?.[locale],
         keyOutcomes: save.body.keyOutcomes?.[locale],
+        adrs: [],
       });
     }
   });
@@ -1223,15 +1232,22 @@ describe("criterion 12: models match the public site's fixture export", () => {
     return structuredClone({ body, governance });
   }
 
-  it("holds the three Projects, in the Work order (story 13.2)", () => {
+  it("holds the four Projects, in the Work order (story 13.2)", () => {
     expect(fixture.projects.map((project) => project.slug)).toEqual([
       "fixture-tracer-project",
       "fixture-bilingual-project",
       "fixture-complete-project",
+      "fixture-case-study",
     ]);
   });
 
-  it.each(fixture.projects.map((project) => [project.slug, project] as const))(
+  // The case study is built from a stored body with ids, which no model
+  // holds: its rules are tested below ("case study and ADRs").
+  const plain = fixture.projects.filter(
+    (project) => project.locales.en.caseStudy === undefined,
+  );
+
+  it.each(plain.map((project) => [project.slug, project] as const))(
     "%s: both sources rebuild the fixture model exactly",
     (slug, project) => {
       const save = sourceOf(project);
@@ -1247,6 +1263,176 @@ describe("criterion 12: models match the public site's fixture export", () => {
       ).toEqual(project);
     },
   );
+});
+
+const CASE_STUDY_FIELDS = new Set([
+  "problem",
+  "commercialStatement",
+  "constraints",
+  "architecture",
+  "keyDecisions",
+  "evidence",
+]);
+
+describe("case study and ADRs (story 14.2)", () => {
+  const ID = {
+    decision: "aaaaaaaa-0000-4000-8000-000000000001",
+    evidence: "aaaaaaaa-0000-4000-8000-000000000002",
+    first: "aaaaaaaa-0000-4000-8000-00000000000a",
+    second: "aaaaaaaa-0000-4000-8000-00000000000b",
+  };
+  const adr = (id: string, title: string, uk?: string) => {
+    const text = (en: string) =>
+      uk === undefined ? { en: doc(en) } : { en: doc(en), uk: doc(uk) };
+    return {
+      id,
+      title: uk === undefined ? { en: title } : { en: title, uk },
+      date: "2026-12-21",
+      context: text("Context."),
+      decision: text("Decision."),
+      alternatives: text("Alternatives."),
+      consequences: text("Consequences."),
+    };
+  };
+  /** Bilingual, one ADR of two in Ukrainian; numbered against its order. */
+  function caseStudy(): ProjectSave {
+    const save = bilingual();
+    return {
+      ...save,
+      body: {
+        ...save.body,
+        problem: { en: doc("Problem."), uk: doc("Проблема.") },
+        constraints: { en: doc("Two weeks."), uk: doc("Два тижні.") },
+        // Saved without text: no section, never an empty one (LR-3).
+        architecture: { en: doc("") },
+        keyDecisions: [
+          {
+            id: ID.decision,
+            title: { en: "Static", uk: "Статика" },
+            rationale: { en: "Simple.", uk: "Просто." },
+            adrId: ID.second,
+          },
+        ],
+        evidence: [
+          {
+            id: ID.evidence,
+            type: "ci",
+            label: { en: "Pipeline", uk: "Конвеєр" },
+            url: "https://example.org/ci",
+          },
+        ],
+        adrs: [adr(ID.first, "First", "Перший"), adr(ID.second, "Second")],
+      },
+    };
+  }
+  const NUMBERS = { [ID.first]: 3, [ID.second]: 1 };
+  const build = (save: ProjectSave, adrNumbers: unknown = NUMBERS) =>
+    buildProjectRenderModelFromWorkingCopy({ ...wc(save), adrNumbers });
+
+  it("resolves decisions to numbers, orders ADRs by number and holds no id", () => {
+    const model = expectModel(build(caseStudy()));
+    expect(model.locales.uk.caseStudy).toEqual({
+      problem: doc("Проблема."),
+      detail: {
+        lang: "uk",
+        constraints: doc("Два тижні."),
+        keyDecisions: [{ title: "Статика", rationale: "Просто.", adr: 1 }],
+        evidence: [
+          { type: "ci", label: "Конвеєр", url: "https://example.org/ci" },
+        ],
+      },
+    });
+    expect(
+      model.locales.uk.adrs.map(({ number, lang, title, route }) => ({
+        number,
+        lang,
+        title,
+        route,
+      })),
+    ).toEqual([
+      {
+        number: 1,
+        lang: "en",
+        title: "Second",
+        route: { kind: "adr", locale: "uk", slug: SLUG, number: 1 },
+      },
+      {
+        number: 3,
+        lang: "uk",
+        title: "Перший",
+        route: { kind: "adr", locale: "uk", slug: SLUG, number: 3 },
+      },
+    ]);
+    const json = JSON.stringify(model);
+    for (const id of Object.values(ID)) expect(json).not.toContain(id);
+  });
+
+  it("shows the whole detail in English when one part lacks Ukrainian", () => {
+    const save = caseStudy();
+    save.body.evidence![0].label = { en: "Pipeline" };
+    const model = expectModel(build(save));
+    expect(model.locales.uk).toMatchObject({ lang: "uk", fallback: false });
+    expect(model.locales.uk.caseStudy?.problem).toEqual(doc("Проблема."));
+    expect(model.locales.uk.caseStudy?.detail).toEqual(
+      model.locales.en.caseStudy?.detail,
+    );
+  });
+
+  it("falls back whole without a Ukrainian problem; an ADR keeps its own", () => {
+    const save = caseStudy();
+    save.body.problem = { en: doc("Problem.") };
+    const model = expectModel(build(save));
+    expect(model.availableLocales).toEqual(["en"]);
+    expect(model.locales.uk.caseStudy).toEqual(model.locales.en.caseStudy);
+    expect(model.locales.uk.adrs.map(({ lang }) => lang)).toEqual(["en", "uk"]);
+  });
+
+  it("carries a statement for a Commercial case study only", () => {
+    const save = caseStudy();
+    save.body.commercialStatement = { en: "Cleared.", uk: "Дозволено." };
+    expect(
+      expectModel(build(save)).locales.en.caseStudy?.statement,
+    ).toBeUndefined();
+    const commercial: ProjectSave = {
+      ...save,
+      governance: { evidenceLabel: "commercial", ndaSensitive: true },
+    };
+    expect(expectModel(build(commercial)).locales.uk.caseStudy?.statement).toBe(
+      "Дозволено.",
+    );
+  });
+
+  it("builds ADRs without a case study, and a case study without detail", () => {
+    const { adrs, problem } = caseStudy().body;
+    const save = bilingual();
+    const only = expectModel(build({ ...save, body: { ...save.body, adrs } }));
+    expect(only.locales.en.caseStudy).toBeUndefined();
+    expect(only.locales.en.adrs).toHaveLength(2);
+    const bare = expectModel(
+      build({ ...save, body: { ...save.body, problem } }),
+    );
+    expect(bare.locales.en.caseStudy).toEqual({ problem: doc("Problem.") });
+  });
+
+  it.each([
+    ["no numbers", undefined],
+    ["an ADR without a number", { [ID.first]: 1 }],
+    ["a number that is no positive integer", { ...NUMBERS, [ID.first]: 0 }],
+    ["an array", [1, 2]],
+  ])("refuses %s", (_name, numbers) => {
+    const result = buildProjectRenderModelFromWorkingCopy({
+      ...wc(caseStudy()),
+      adrNumbers: numbers,
+    });
+    expect(expectRefusal(result, "invalid_source")).toEqual([
+      { path: ["adrNumbers"], code: "invalid_value" },
+    ]);
+  });
+
+  it("refuses two ADRs with one number", () => {
+    const result = build(caseStudy(), { [ID.first]: 1, [ID.second]: 1 });
+    expectRefusal(result, "invalid_model");
+  });
 });
 
 describe("seeded randomized property test", () => {
@@ -1403,8 +1589,11 @@ describe("field classification", () => {
     const publicFields = Object.entries(PROJECT_FIELDS)
       .filter(([, field]) => field.exposure === "public")
       .map(([name]) => name)
+      // The case-study fields live under `caseStudy` (story 14.2).
+      .filter((name) => name === "adrs" || !CASE_STUDY_FIELDS.has(name))
       .sort();
     expect(publicFields).toEqual([
+      "adrs",
       "evidenceLabel",
       "keyOutcomes",
       "period",

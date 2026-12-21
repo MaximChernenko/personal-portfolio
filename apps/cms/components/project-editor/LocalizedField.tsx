@@ -55,6 +55,11 @@ export interface LocalizedFieldProps {
   /** Publish requires the English value. */
   readonly required: boolean;
   readonly tier: string;
+  /**
+   * An empty Tier-1 Ukrainian value is a missing translation (default);
+   * `false` while the field itself is not in use (story 14.2).
+   */
+  readonly expectsUkrainian?: boolean;
   readonly hint?: string;
   readonly locale: Locale;
   onLocale(locale: Locale): void;
@@ -84,6 +89,7 @@ export function LocalizedField({
   name,
   required,
   tier,
+  expectsUkrainian = true,
   hint,
   locale,
   onLocale,
@@ -99,7 +105,9 @@ export function LocalizedField({
   const hintId = `${base}-hint`;
   const missingId = `${base}-missing`;
   const missing =
-    tier.includes("Tier-1") && isBlankValue(form[localizedKey(field, "uk")]);
+    expectsUkrainian &&
+    tier.includes("Tier-1") &&
+    isBlankValue(form[localizedKey(field, "uk")]);
   const errorLocales = new Set(
     (["en", "uk"] as const).filter((each) =>
       errors.has(localizedKey(field, each)),

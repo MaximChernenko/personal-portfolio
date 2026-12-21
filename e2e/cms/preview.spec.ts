@@ -233,7 +233,7 @@ test("not publish-ready: only the failure, focus on its heading, [Try again] and
   await expect(previewBar(page)).toContainText(FAILED_STATUS);
   const heading = page.getByRole("heading", {
     level: 1,
-    name: "Preview could not be shown: it does not meet the publish requirements yet: an English title, summary, role and key outcomes, and an Evidence Label. Your saved content is unchanged.",
+    name: "Preview could not be shown: it does not meet the publish requirements yet: an English title, summary, role and key outcomes, an Evidence Label, an English problem when there is a case study, and every case-study entry and ADR complete in English. Your saved content is unchanged.",
   });
   await expect(heading).toBeFocused();
   await expect(previewView(page)).toHaveCount(0);
@@ -497,4 +497,70 @@ test("the Preview of a publish-ready page reflows at 320 with the bar's status a
     .getByRole("link", { name: "Back to editor" })
     .boundingBox();
   expect((back?.y ?? 0) >= (status?.y ?? 0) + (status?.height ?? 0)).toBe(true);
+});
+
+test("a Commercial case study previews with its statement under the title; its ADR opens in Preview; Publish answers 409", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { title } = unique("commercial case");
+  const adrId = "ffffffff-0000-4000-8000-000000000001";
+  const content = ready(title);
+  const draft = await seedProject(request, {
+    body: {
+      ...content.body,
+      problem: { en: doc("Synthetic problem.") },
+      adrs: [
+        {
+          id: adrId,
+          title: { en: "Synthetic record" },
+          date: "2026-12-21",
+          context: { en: doc("Context.") },
+          decision: { en: doc("Decision.") },
+          alternatives: { en: doc("Alternatives.") },
+          consequences: { en: doc("Consequences.") },
+        },
+      ],
+    },
+    governance: { evidenceLabel: "commercial", ndaSensitive: true },
+  });
+  await page.goto(previewUrl(draft.id));
+  await expectReady(page, title);
+  const view = previewView(page);
+  const statement = view.getByRole("note");
+  await expect(statement).toHaveText(
+    "This case study presents an anonymized account of commercial engineering work. Only information cleared for public disclosure is included.",
+  );
+  // Under the title, before the first section.
+  const [h1, note, summary] = await Promise.all(
+    [
+      view.getByRole("heading", { level: 1 }),
+      statement,
+      view.locator("#project-summary"),
+    ].map(async (locator) => (await locator.boundingBox())!.y),
+  );
+  expect(h1).toBeLessThan(note);
+  expect(note).toBeLessThan(summary);
+
+  // A provisional number, in this tab; nothing registers it.
+  await view.getByRole("link", { name: "ADR-001 Synthetic record" }).click();
+  await expect(page).toHaveURL(/&adr=1$/);
+  await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
+    "Synthetic record",
+  );
+  expect((await readProject(request, draft.id)).adrNumbers).toEqual({});
+
+  const refused = await request.post(
+    `${CMS_EDITOR_URL}/__test/api/projects/${draft.id}/publish`,
+    { headers: { "if-match": draft.etag } },
+  );
+  expect(refused.status()).toBe(409);
+
+  // An ADR the saved version does not have.
+  await page.goto(previewUrl(draft.id, "en", 9));
+  await expect(
+    page.getByRole("heading", { name: "The saved version has no such ADR." }),
+  ).toBeFocused();
+  await watch.expectClean();
 });

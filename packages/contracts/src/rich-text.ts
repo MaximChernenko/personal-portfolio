@@ -267,7 +267,7 @@ function* texts(doc: unknown): Generator<string> {
   }
 }
 
-export const richTextSchema = z
+const docSchema = z
   .strictObject({
     type: z.literal("doc"),
     content: z.array(blockSchema).min(1, "R1: a doc has at least one block."),
@@ -302,7 +302,19 @@ export const richTextSchema = z
     }
   });
 
-export type RichText = z.infer<typeof richTextSchema>;
+type DocSchema = typeof docSchema;
+
+/**
+ * The schema's type under one name. The emitted declarations then refer to
+ * it instead of repeating the whole tree at every use, which TypeScript cuts
+ * short (`any`) once it is nested deep enough (the case study, story 14.2).
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an alias would be expanded
+export interface RichTextSchema extends DocSchema {}
+
+export const richTextSchema: RichTextSchema = docSchema;
+
+export type RichText = z.infer<typeof docSchema>;
 export type RichTextBlock = z.infer<typeof blockSchema>;
 export type RichTextListItem = z.infer<typeof listItemSchema>;
 export type RichTextNestedListItem = z.infer<typeof nestedListItemSchema>;

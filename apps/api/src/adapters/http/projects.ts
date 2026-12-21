@@ -33,6 +33,7 @@ import {
   publishProject,
   readProjectPreview,
   saveProject,
+  type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
 import type { GitHubPort } from "#api/adapters/github.js";
@@ -125,6 +126,8 @@ export function sendItem<Body, Governance>(
   reply: FastifyReply,
   status: number,
   record: ItemRecord<Body, Governance>,
+  /** The type's own keys: a Project's ADR numbers (story 14.2). */
+  extra: Readonly<Record<string, unknown>> = {},
 ): FastifyReply {
   const item = {
     id: record.id,
@@ -132,12 +135,22 @@ export function sendItem<Body, Governance>(
     body: record.body,
     governance: record.governance,
     savedAt: record.savedAt,
+    ...extra,
   };
   return reply
     .code(status)
     .header("etag", formatEtag(record.dbEpoch, record.editVersion))
     .header("cache-control", "no-store")
     .send(item);
+}
+
+/** A Project's item response, with its ADRs' permanent numbers. */
+function sendProject(
+  reply: FastifyReply,
+  status: number,
+  record: ProjectRecord,
+): FastifyReply {
+  return sendItem(reply, status, record, { adrNumbers: record.adrNumbers });
 }
 
 export function projectHandlers({
@@ -153,7 +166,7 @@ export function projectHandlers({
       }
       const record = await createDraftProject(database.db, parsed.data);
       reply.header("location", `${request.routeOptions.url}/${record.id}`);
-      return sendItem(reply, 201, record);
+      return sendProject(reply, 201, record);
     },
     list: async (_request, reply) => {
       const list: ProjectList = { items: await listProjects(database.db) };
@@ -167,7 +180,7 @@ export function projectHandlers({
       }
       const record = await findProject(database.db, id);
       if (record === undefined) return sendProblem(reply, "not_found");
-      return sendItem(reply, 200, record);
+      return sendProject(reply, 200, record);
     },
     // Each check below runs before the next and before any connection: id
     // syntax (404), If-Match syntax (428), save-tier validation (422). Only
@@ -197,7 +210,7 @@ export function projectHandlers({
             outcome.current,
           );
         case "saved":
-          return sendItem(reply, 200, outcome.record);
+          return sendProject(reply, 200, outcome.record);
       }
     },
     // Id syntax (404) and If-Match syntax (428) before any connection; then
@@ -225,7 +238,7 @@ export function projectHandlers({
             outcome.current,
           );
         case "discarded":
-          return sendItem(reply, 200, outcome.record);
+          return sendProject(reply, 200, outcome.record);
       }
     },
     // Id syntax (404) and If-Match syntax (428) before any connection; then
@@ -261,7 +274,7 @@ export function projectHandlers({
           // Committed: the dispatch runs outside the transaction, inside
           // the request (Cloud Run throttles the CPU once it is answered).
           await dispatchAfterPublish(database, github, request.log);
-          return sendItem(reply, 200, outcome.record);
+          return sendProject(reply, 200, outcome.record);
       }
     },
     // Id syntax (404) before any connection; then one read-only statement.
@@ -272,13 +285,13 @@ export function projectHandlers({
       }
       const read = await readProjectPreview(database.db, id);
       if (read === undefined) return sendProblem(reply, "not_found");
-      const { workingCopy, registrySlug } = read;
+      const { workingCopy, registrySlug, registeredAdrNumbers } = read;
       if (workingCopy === null) return sendProblem(reply, "conflict");
       const preview: ProjectPreview = {
         savedAt: workingCopy.savedAt,
         publicOrigin: publicSiteOrigin,
         result: buildProjectPreview(
-          { ...workingCopy, registrySlug },
+          { ...workingCopy, registrySlug, registeredAdrNumbers },
           await liveProfileModel(database),
         ),
       };

@@ -100,7 +100,6 @@ export const ROUTE_KINDS = [
   "home",
   "work_index",
   "project",
-  "case_study",
   "adr",
   "profile",
 ] as const;
@@ -117,16 +116,13 @@ export const routeRefSchema = z.discriminatedUnion("kind", [
     locale: localeSchema,
     slug: slugSchema,
   }),
-  z.strictObject({
-    kind: z.literal("case_study"),
-    locale: localeSchema,
-    slug: slugSchema,
-  }),
+  // One Public ADR of a Project: the Project's slug and the ADR's permanent
+  // number within that Project (AD-8, story 14.2).
   z.strictObject({
     kind: z.literal("adr"),
     locale: localeSchema,
-    number: z.int().positive(),
     slug: slugSchema,
+    number: z.int().positive(),
   }),
   z.strictObject({ kind: z.literal("profile"), locale: localeSchema }),
 ]);
@@ -144,10 +140,8 @@ export function routePath(ref: RouteRef): string {
       return `${prefix}work/`;
     case "project":
       return `${prefix}work/${route.slug}/`;
-    case "case_study":
-      return `${prefix}case-studies/${route.slug}/`;
     case "adr":
-      return `${prefix}adr/${route.number}-${route.slug}/`;
+      return `${prefix}work/${route.slug}/adr/${route.number}/`;
     case "profile":
       return `${prefix}profile/`;
   }

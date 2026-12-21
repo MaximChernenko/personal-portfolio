@@ -22,12 +22,8 @@ describe.each(LOCALES)("routePath in %s", (locale) => {
       `/${locale}/work/portfolio-cms/`,
     ],
     [
-      { kind: "case_study", locale, slug: "static-export" },
-      `/${locale}/case-studies/static-export/`,
-    ],
-    [
-      { kind: "adr", locale, number: 7, slug: "static-export" },
-      `/${locale}/adr/7-static-export/`,
+      { kind: "adr", locale, slug: "static-export", number: 7 },
+      `/${locale}/work/static-export/adr/7/`,
     ],
     [{ kind: "profile", locale }, `/${locale}/profile/`],
   ])("%o -> %s", (ref, path) => {
@@ -43,9 +39,9 @@ it("matches the plan's examples", () => {
   ).toBe("/uk/work/portfolio-cms/");
   expect(
     routePath({ kind: "adr", locale: "en", number: 7, slug: "static-export" }),
-  ).toBe("/en/adr/7-static-export/");
+  ).toBe("/en/work/static-export/adr/7/");
   expect(routePath({ kind: "adr", locale: "en", number: 12, slug: "a" })).toBe(
-    "/en/adr/12-a/",
+    "/en/work/a/adr/12/",
   );
 });
 
@@ -56,8 +52,12 @@ describe("invalid RouteRefs", () => {
     ["slug with a space", { kind: "project", locale: "en", slug: "Bad Slug" }],
     ["uppercase slug", { kind: "project", locale: "en", slug: "Bad" }],
     ["double hyphen", { kind: "project", locale: "en", slug: "a--b" }],
-    ["leading hyphen", { kind: "case_study", locale: "en", slug: "-a" }],
-    ["trailing hyphen", { kind: "case_study", locale: "en", slug: "a-" }],
+    [
+      "the removed case_study kind",
+      { kind: "case_study", locale: "en", slug: "a" },
+    ],
+    ["leading hyphen", { kind: "project", locale: "en", slug: "-a" }],
+    ["trailing hyphen", { kind: "project", locale: "en", slug: "a-" }],
     ["empty slug", { kind: "project", locale: "en", slug: "" }],
     [
       "slug over 100 characters",

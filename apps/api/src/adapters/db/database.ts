@@ -67,6 +67,12 @@ export interface Project {
   item_type: Generated<string>;
 }
 
+export interface ProjectAdrNumber {
+  adr_id: string;
+  item_id: Int8;
+  number: number;
+}
+
 export interface PublishedRevision {
   available_locales: string[];
   body: Json;
@@ -163,6 +169,7 @@ export interface DB {
   content_item: ContentItem;
   content_reference: ContentReference;
   project: Project;
+  project_adr_number: ProjectAdrNumber;
   published_revision: PublishedRevision;
   rateLimit: RateLimit;
   session: Session;

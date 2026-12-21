@@ -1,0 +1,130 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/type";
+
+// Component-intrinsic (V2 frame 04a `.dec`): the numeral, wire and port
+// columns, in rem where they hold text, and the 8px diamond node.
+$numeral-column: 6rem;
+$wire-column: 54px;
+$port-column: 9.5rem;
+$node: 8px;
+
+@mixin lit {
+  --decision-wire: var(--color-data);
+  --adr-port-edge: var(--color-data);
+}
+
+.list {
+  max-width: var(--space-module-max);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+}
+
+.item {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-5);
+
+  & + & {
+    border-block-start: var(--border-width-hairline) solid var(--color-line);
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-template-columns:
+      $numeral-column minmax(0, 1fr)
+      $wire-column $port-column;
+    gap: 0;
+    align-items: center;
+  }
+
+  // Only the ADR link is interactive, so only it lights its wire and edge:
+  // focused, pressed or, with a pointer that hovers, pointed at.
+  &:has(a:focus-visible),
+  &:has(a:active) {
+    @include lit;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item:has(a:hover) {
+    @include lit;
+  }
+}
+
+.numeral {
+  @include type.role(display-numeral, var(--type-display-numeral-fluid));
+
+  color: var(--color-ink);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    align-self: start;
+  }
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  color: var(--color-ink);
+  @include type.role(heading-item);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+.rationale {
+  @include type.role(body);
+
+  margin-block-start: var(--space-1);
+  color: var(--color-ink-muted);
+}
+
+// The wire: a line-strong hairline from the decision to its port, with a
+// `data` diamond where it leaves the text. Gone below bp-medium.
+.wire {
+  display: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    position: relative;
+    display: block;
+    margin-inline-start: var(--space-3_5);
+    border-block-start: var(--border-width-hairline) solid
+      var(--decision-wire, var(--color-line-strong));
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(#{$node} / -2 - 0.5px);
+      inset-inline-start: calc(#{$node} / -2);
+      width: $node;
+      height: $node;
+      background-color: var(--color-data);
+      transform: rotate(45deg);
+    }
+  }
+}
+
+.port {
+  justify-self: start;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    justify-self: stretch;
+  }
+}
+
+// No ADR: the wire is dashed and its node empty; nothing lights up.
+.unrecorded {
+  .wire {
+    border-block-start-style: dashed;
+    border-block-start-color: var(--color-line-strong);
+
+    &::before {
+      border: var(--border-width-hairline) solid var(--color-line-strong);
+      background-color: var(--color-surface);
+    }
+  }
+}
