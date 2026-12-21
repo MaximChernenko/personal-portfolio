@@ -67,7 +67,8 @@ const ROW_LEVEL = 2;
  * work-row): the level nav (Home › Work), the slim title band with the H1,
  * then one list of the published Projects in the export's order. Each row:
  * the Evidence Label chip and the period (only when supplied) in
- * code-mono, the title link in display-plate, and the Owner's summary in
+ * code-mono, the title link in display-plate with a persistent "→" at its
+ * right edge (refinement 2026-12-21), and the Owner's summary in
  * rich text; rows divided by `line`. No ranking numbers, no sorting
  * controls. With no Project, one plain line and no list.
  */
@@ -115,13 +116,18 @@ export function WorkIndex({
                         href={row.href}
                         {...newTabAttributes(row.newTab !== undefined)}
                       >
-                        <span lang={row.lang}>{row.title}</span>
-                        {row.linkTag !== undefined && (
-                          <>
-                            {" "}
-                            <span className={styles.tag}>{row.linkTag}</span>
-                          </>
-                        )}
+                        <span className={styles.label}>
+                          <span lang={row.lang}>{row.title}</span>
+                          {row.linkTag !== undefined && (
+                            <>
+                              {" "}
+                              <span className={styles.tag}>{row.linkTag}</span>
+                            </>
+                          )}
+                        </span>
+                        <span className={styles.arrow} aria-hidden="true">
+                          →
+                        </span>
                         {row.newTab !== undefined && (
                           <span className="visually-hidden"> {row.newTab}</span>
                         )}

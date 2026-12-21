@@ -3,7 +3,7 @@ title: 'Story 13.2: Identity-first Homepage, Work index and Profile page'
 type: 'feature'
 ticket: '2'
 created: '2026-12-20'
-status: 'built'
+status: 'done'
 baseline_revision: '1f5048800b7ddc70be1ddc54543a4991600120e2'
 route: 'full'
 route_source: 'auto'
@@ -236,6 +236,10 @@ The Owner approved the visuals and reported a breadcrumb shift on navigation, a 
 ## Owner approval (2026-12-21)
 
 The Owner completed the final visual and functional review of the public site and the CMS and approved the implementation and every follow-up fix (breadcrumb and reload stability, the font fallbacks with their accepted cold-load residuals, the publication status read in its approved layout). The reviewed copy is approved in EXPERIENCE.md Draft copy (the nine 13.2 strings, "Full profile →" and the status-read line). The 13.2 ticket now states the approved scope: featured content is 14.3; the compact sticky header, the mobile Header menu and the mobile header keyboard order are 17.2. The story stays open until the merge, the post-merge staging check (`docs/staging-checklist.md`, "Homepage, Work and Profile on the real origin") and the closure.
+
+## Closure (2026-12-21)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval. Merged as **9e35c48** (PR #63, pinned to head 9c5995a; commits 2a075a3 plan and backlog, 9c5995a implementation). PR checks (run 50888748778) passed on attempt 2, including the requested cross-engine run (50888748887: Firefox and WebKit passed); attempt 1 failed only the 13.3-era CMS test "a skill row keeps its labels, inputs and actions aligned…" at its 390 px step. The `main` run 50890999208 failed the same test on attempt 1 with identical numbers (a reflow between two `boundingBox()` reads after a resize); re-running only the failed job passed every job: Staging image, migrate and deploy (API revision `portfolio-api-staging-00018-w8j`), `deploy-site` build and deploy (content version 10) and Staging smoke. Anonymous staging checks passed (the six pages 200 with `X-Robots-Tag: noindex, nofollow`, an unknown path 404 with noindex, `/version.json` and the per-deployment URL behind Access, the owner API 401, the header cells and `aria-current`, the Contact disclosure, the readout bay, the Work order and the "англійською" row, the Ukrainian English Fallback Profile page, no Owner-only key), and the Owner's manual staging pass (Profile Preview's Profile page view against the live page, the Homepage on a device, the status read in both editors) passed and was approved. The Owner confirmed "Nexus — Developer Analytics Platform" on public staging is synthetic. Recorded in `docs/staging-checklist.md`, row "Homepage, Work and Profile on the real origin". Known limitations (Owner-accepted): the residual cold-load font differences and the growth of exceptional publication statuses. The flaky skill-row test is a `deferred-work.md` follow-up, to be fixed as a separate focused commit in the next PR (Owner, 2026-12-21).
 
 ## Owner Learning Summary
 

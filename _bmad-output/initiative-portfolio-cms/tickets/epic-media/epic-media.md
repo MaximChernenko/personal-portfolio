@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-Validated, metadata-stripped, re-encoded uploads with per-asset keys and responsive WebP variants, usage-site alt text, only referenced and authorized media in builds, owner-only draft media, media in the nightly backup. No ordinary media deletion in v1 (Simplification 2).
+Validated, metadata-stripped, re-encoded uploads with per-asset keys and responsive WebP variants, usage-site alt text, inline images in every rich-text field through the shared editor, only referenced and authorized media in builds, owner-only draft media, media in the nightly backup. No ordinary media deletion in v1 (Simplification 2).
 
 ## Outcome
 

@@ -141,7 +141,7 @@ after = [{ epic = 9, needs = "the publication pipeline (9.12)" }]
 id = 14
 slug = "epic-case-studies-adrs"
 title = "Case Studies and Public ADRs are published with their dependencies protected"
-description = "Rich text as a Markdown subset (AD-18) and, on Project, optional case-study sections rendered outcome-first plus Public ADR sections numbered within the Project, each with its own page (Simplification 2: no separate types, parents or global numbering)."
+description = "AD-18 rich text with the shared Tiptap editor (delivered by 8.3; inline images follow in 15.1) and, on Project, optional case-study sections rendered outcome-first plus Public ADR sections numbered within the Project, each with its own page (Simplification 2: no separate types, parents or global numbering)."
 covers = ["R4", "R9", "R10", "R11", "R12", "R25", "R29", "R32", "R33", "R36"]
 milestone = "Launch"
 gates = []
@@ -151,11 +151,11 @@ after = [{ epic = 13, needs = "the generic content lifecycle (13.1)" }, { epic =
 id = 15
 slug = "epic-media"
 title = "The Owner uploads images that are safe and optimized"
-description = "Validated, metadata-stripped, re-encoded uploads with per-asset keys and responsive WebP variants, usage-site alt text, only referenced and authorized media in builds, owner-only draft media, media in the nightly backup. No ordinary media deletion in v1 (Simplification 2)."
+description = "Validated, metadata-stripped, re-encoded uploads with per-asset keys and responsive WebP variants, usage-site alt text, inline images in every rich-text field through the shared editor, only referenced and authorized media in builds, owner-only draft media, media in the nightly backup. No ordinary media deletion in v1 (Simplification 2)."
 covers = ["R34", "R54"]
 milestone = "Launch"
 gates = []
-after = [{ epic = 14, needs = "rich-text image usages (14.1)" }, { epic = 11, needs = "the nightly backup (11.7)" }]
+after = [{ epic = 14, needs = "case-study and ADR sections (14.2)" }, { epic = 11, needs = "the nightly backup (11.7)" }]
 
 [[epic]]
 id = 16

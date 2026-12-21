@@ -4,12 +4,12 @@
 id = 1
 type = "story"
 title = "Rich text as a Markdown subset"
-description = "Extends the AD-18 schema (subheadings, lists, links, emphasis, inline code, code blocks, images as MediaRef usages with alt text) and the safe renderer; the CMS edits it as a Markdown subset parsed on Save and serialized back, with raw HTML rejected; link schemes rechecked at render (deferred finding F9)."
-verify = "Unit tests for parse, serialize and round-trip, rejected HTML and unsafe links, and the renderer against malicious values; Playwright for editing and Preview."
+description = "Close-out; no rich-text code (Owner decisions D1 to D4, 2026-12-21). Story 8.3 already delivered the AD-18 node set (subheadings, lists, links, emphasis, inline code, code blocks), the safe renderer with link schemes rechecked at render (F9), and Tiptap as the editor of every rich-text field, which superseded the Markdown subset this title names (8.3 D17, D19). Inline images move to 15.1 as one shared rich-text capability."
+verify = "The delivered scope is covered by the 8.3 unit and Playwright tests; tickets.py status shows no cycle or new order conflict after the dependency edits."
 covers = []
 after = ["8.3"]
 hitl = false
-risk = "high"
+risk = "low"
 refine = false
 
 [[entry]]

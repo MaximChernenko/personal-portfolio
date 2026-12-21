@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-Rich text as a Markdown subset (AD-18) and, on Project, optional case-study sections rendered outcome-first plus Public ADR sections numbered within the Project, each with its own page (Simplification 2: no separate types, parents or global numbering).
+AD-18 rich text with the shared Tiptap editor (delivered by 8.3; inline images follow in 15.1) and, on Project, optional case-study sections rendered outcome-first plus Public ADR sections numbered within the Project, each with its own page (Simplification 2: no separate types, parents or global numbering).
 
 ## Outcome
 
