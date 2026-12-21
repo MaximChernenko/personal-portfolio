@@ -66,10 +66,19 @@ export interface LiveProjectRow {
   readonly slug: unknown;
   readonly availableLocales: unknown;
   readonly ndaEffectiveSensitive: unknown;
+  /**
+   * `content_item.first_published_at` (story 13.2): the Work order's
+   * fallback for a Project without a period. Used for sorting only: it is
+   * never part of a render model or the export.
+   */
+  readonly firstPublishedAt: Date | null;
 }
 
-/** The live Profile as stored: the same columns as a live Project. */
-export type LiveProfileRow = LiveProjectRow;
+/**
+ * The live Profile as stored: the same columns as a live Project, without
+ * the first-publish date (the Profile is not in the Work order).
+ */
+export type LiveProfileRow = Omit<LiveProjectRow, "firstPublishedAt">;
 
 export interface ProjectExportInput {
   /** `site_state.content_version`; `undefined` when the row is missing. */
@@ -98,7 +107,7 @@ function decimal(value: unknown): bigint | undefined {
 
 function fail(
   reason: ExportFailureReason,
-  row?: LiveProjectRow,
+  row?: Pick<LiveProjectRow, "itemId" | "revisionId">,
 ): { readonly ok: false; readonly failure: ExportFailure } {
   if (row === undefined) return { ok: false, failure: { reason } };
   const failure: ExportFailure =
@@ -118,10 +127,59 @@ function sensitive(governance: unknown): boolean {
   return effectiveSensitivity(governance as ProjectGovernance);
 }
 
-/** Code-unit order; slugs are ASCII, so this is code-point order (Owner D6). */
-function bySlug(a: ProjectRenderModel, b: ProjectRenderModel): number {
-  if (a.slug < b.slug) return -1;
-  return a.slug > b.slug ? 1 : 0;
+/** A built Project with the one stored value the Work order also reads. */
+export interface WorkOrderEntry {
+  readonly model: Pick<ProjectRenderModel, "slug" | "period">;
+  readonly firstPublishedAt: Date | null;
+}
+
+/** A month as one comparable number: `year * 12 + month`. */
+function monthIndex({ year, month }: { year: number; month: number }): number {
+  return year * 12 + month;
+}
+
+/** `-1`, `0` or `1` for `b` before, level with or after `a`, newest first. */
+function descending(a: number, b: number): number {
+  if (a === b) return 0;
+  return a > b ? -1 : 1;
+}
+
+/**
+ * The Work order (story 13.2; 5.4 Owner Decision 3, PRD FR-24), the order of
+ * `projects` in the export, which the site keeps:
+ *
+ * 1. Projects with a period before Projects without one;
+ * 2. with a period: ongoing ones first, then the latest end month, then the
+ *    latest start month;
+ * 3. without a period: the first-publish date, newest first (an unknown date
+ *    last); the date is never rendered or exported;
+ * 4. ties by slug in code-unit order (slugs are ASCII, so code-point order).
+ */
+export function workOrder(a: WorkOrderEntry, b: WorkOrderEntry): number {
+  const pa = a.model.period;
+  const pb = b.model.period;
+  if (pa !== undefined && pb === undefined) return -1;
+  if (pa === undefined && pb !== undefined) return 1;
+  let order = 0;
+  if (pa !== undefined && pb !== undefined) {
+    const ongoingA = pa.end === undefined;
+    const ongoingB = pb.end === undefined;
+    if (ongoingA !== ongoingB) return ongoingA ? -1 : 1;
+    if (pa.end !== undefined && pb.end !== undefined) {
+      order = descending(monthIndex(pa.end), monthIndex(pb.end));
+    }
+    if (order === 0) {
+      order = descending(monthIndex(pa.start), monthIndex(pb.start));
+    }
+  } else {
+    order = descending(
+      a.firstPublishedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
+      b.firstPublishedAt?.getTime() ?? Number.NEGATIVE_INFINITY,
+    );
+  }
+  if (order !== 0) return order;
+  if (a.model.slug < b.model.slug) return -1;
+  return a.model.slug > b.model.slug ? 1 : 0;
 }
 
 /**
@@ -172,7 +230,8 @@ function liveProfile(
  *    render-model builder on the stored values (its refusal reason, never its
  *    issues); `1 ≤ live_content_version ≤ contentVersion` as `BigInt`
  *    (`version_out_of_range`);
- * 4. the models ordered by slug; a repeated slug is `duplicate_slug`;
+ * 4. a repeated slug is `duplicate_slug` (naming the later row); the
+ *    models in the Work order (`workOrder`);
  * 5. the envelope must pass `exportSchema` (`invalid_envelope`).
  */
 export function buildProjectExport({
@@ -189,7 +248,11 @@ export function buildProjectExport({
   const profileModel = liveProfile(profile, version);
   if (!profileModel.ok) return profileModel;
 
-  const built: { model: ProjectRenderModel; row: LiveProjectRow }[] = [];
+  const built: {
+    model: ProjectRenderModel;
+    row: LiveProjectRow;
+    firstPublishedAt: Date | null;
+  }[] = [];
   for (const row of rows) {
     if (row.revisionId === null) return fail("live_revision_missing", row);
     if (row.ndaEffectiveSensitive !== false) {
@@ -208,15 +271,19 @@ export function buildProjectExport({
     if (live === undefined || live < 1n || live > version) {
       return fail("version_out_of_range", row);
     }
-    built.push({ model: result.model, row });
+    built.push({
+      model: result.model,
+      row,
+      firstPublishedAt: row.firstPublishedAt,
+    });
   }
 
-  built.sort((a, b) => bySlug(a.model, b.model));
-  for (let index = 1; index < built.length; index += 1) {
-    if (built[index].model.slug === built[index - 1].model.slug) {
-      return fail("duplicate_slug", built[index].row);
-    }
+  const slugs = new Set<string>();
+  for (const { model, row } of built) {
+    if (slugs.has(model.slug)) return fail("duplicate_slug", row);
+    slugs.add(model.slug);
   }
+  built.sort(workOrder);
 
   const parsed = exportSchema.safeParse({
     exportSchemaVersion: EXPORT_SCHEMA_VERSION,

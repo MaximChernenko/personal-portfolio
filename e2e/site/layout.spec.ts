@@ -30,7 +30,7 @@ test("the mobile header's second row has the first row's spacing", async ({
   const banner = page.getByRole("banner");
   const header = (await banner.boundingBox())!;
   const contact = (await banner
-    .getByRole("link", { name: "Contact" })
+    .getByRole("button", { name: "Contact" })
     .boundingBox())!;
   const language = (await banner
     .getByRole("link", { name: /^УКР/ })
@@ -65,23 +65,28 @@ test("a short page fills the viewport; its footer rests at the bottom", async ({
 
 /** Each Contact row's key and value boxes, and whether the page overflows. */
 async function contactRows(page: Page) {
-  return page.locator("main dl").evaluate((plate) => ({
-    plate: plate.getBoundingClientRect().width,
-    rows: [...plate.querySelectorAll("dt")].map((key) => {
-      const k = key.getBoundingClientRect();
-      const v = key.nextElementSibling!.getBoundingClientRect();
-      const line = parseFloat(getComputedStyle(key).lineHeight);
-      return {
-        keyLeft: k.left,
-        keyLines: Math.round(k.height / line),
-        keyBottom: k.bottom,
-        valueLeft: v.left,
-        valueTop: v.top,
-        valueRight: v.right,
-      };
-    }),
-    overflow: document.documentElement.scrollWidth > window.innerWidth,
-  }));
+  // The Contact region's plate (the readout bay, story 13.2, is a dl too).
+  return page
+    .getByRole("main")
+    .getByRole("region", { name: "Контакти" })
+    .locator("dl")
+    .evaluate((plate) => ({
+      plate: plate.getBoundingClientRect().width,
+      rows: [...plate.querySelectorAll("dt")].map((key) => {
+        const k = key.getBoundingClientRect();
+        const v = key.nextElementSibling!.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(key).lineHeight);
+        return {
+          keyLeft: k.left,
+          keyLines: Math.round(k.height / line),
+          keyBottom: k.bottom,
+          valueLeft: v.left,
+          valueTop: v.top,
+          valueRight: v.right,
+        };
+      }),
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    }));
 }
 
 test("the Contact plate: one key column from the plate's own width, on one line while it fits, stacked when narrow", async ({

@@ -25,6 +25,10 @@
 // Refinement 2026-12-21: the action bar at 320, 360, 390 and desktop;
 // narrow card headers; an edit's dependent error (Named → Employer name)
 // appearing at once while untouched new cards stay quiet.
+// Story 13.2: the Preview's Homepage (readout bay) and Profile page views
+// equal to the published static pages for a Working Copy equal to the
+// fixture's whole Profile (R29); the Profile cell and "Full profile →"
+// staying in Preview; an English-Fallback Profile page view with axe.
 import {
   expect,
   test,
@@ -78,6 +82,70 @@ const SEEDED_BODY = {
   githubUrl: SEEDED.contact.github!.href,
   linkedinUrl: SEEDED.contact.linkedin!.href,
 };
+
+/** The fixture's Anonymized entry's employer: the CI denylist's sentinel. */
+const ANONYMIZED_SOURCE = "Quillfeather Analytics";
+
+/**
+ * A Working Copy whose Preview model equals the fixture export's Profile
+ * (story 13.2): the seeded identity plus the fixture's primary expertise,
+ * Experience (a Named entry and an Anonymized one, with cleared flags),
+ * Skills and Education, so Preview and the static site render one Profile.
+ */
+function fixtureWorkingCopy() {
+  const { en, uk } = SEEDED.locales;
+  const ids = en.experience.map(
+    (_, index) =>
+      `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+  );
+  return {
+    body: {
+      ...SEEDED_BODY,
+      primaryExpertise: { en: en.primaryExpertise!, uk: uk.primaryExpertise! },
+      experience: en.experience.map((entry, index) => {
+        const other = uk.experience[index]!;
+        // The fixture's Named entry has one employer text in both Locales.
+        const named = entry.employer === other.employer;
+        return {
+          id: ids[index]!,
+          roleTitle: { en: entry.roleTitle, uk: other.roleTitle },
+          period: entry.period,
+          summary: { en: entry.summary, uk: other.summary },
+          employerDisclosure: named ? "named" : "anonymized",
+          employerName: named ? entry.employer : ANONYMIZED_SOURCE,
+          ...(named
+            ? {}
+            : {
+                employerDescriptor: { en: entry.employer, uk: other.employer },
+              }),
+        };
+      }),
+      skills: en.skills.map((group, index) => ({
+        name: { en: group.name, uk: uk.skills[index]!.name },
+        skills: group.skills.map((skill, at) => ({
+          en: skill,
+          uk: uk.skills[index]!.skills[at]!,
+        })),
+      })),
+      education: en.education.map((entry, index) => ({
+        institution: {
+          en: entry.institution,
+          uk: uk.education[index]!.institution,
+        },
+        qualification: {
+          en: entry.qualification,
+          uk: uk.education[index]!.qualification,
+        },
+        ...(entry.period === undefined ? {} : { period: entry.period }),
+      })),
+    },
+    governance: {
+      experience: Object.fromEntries(
+        ids.map((id) => [id, { ndaSensitive: false }]),
+      ),
+    },
+  };
+}
 
 /** JSON with every object's keys sorted, for order-insensitive equality. */
 function sortedJson(value: unknown): string {
@@ -177,6 +245,54 @@ test("the editor shows the seeded, Published Profile under the Profile nav item;
   );
   await expectNoBlockingViolations(page);
   await watch.expectClean();
+});
+
+test("at 390px with Pending Changes, a slow status read holds the status's place: Checking…, then Live in place, unannounced (refinement 2026-12-21)", async ({
+  page,
+  request,
+}) => {
+  // "Published with Pending Changes" and the placeholder chip share one row
+  // exactly as that chip and "Live" do (the placeholder is as wide as Live).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: fixtureWorkingCopy(),
+  });
+  expect(saved.ok()).toBe(true);
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  await page.route("**/api/site/publication", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await openEditor(page);
+  const checking = stateBlock(page).getByText(
+    "Checking the public site for the published version…",
+  );
+  await expect(checking).toBeVisible();
+  await expect(stateBlock(page)).toContainText(
+    "Published with Pending Changes",
+  );
+  const geometry = () =>
+    page.evaluate(() => {
+      const block = document.querySelector('[aria-label="Content state"]')!;
+      return [...block.children, document.querySelector("main input")!].map(
+        (element) => {
+          const rect = element.getBoundingClientRect();
+          return [rect.x + scrollX, rect.y + scrollY, rect.height].map(
+            Math.round,
+          );
+        },
+      );
+    });
+  const before = await geometry();
+
+  open();
+  await expect(stateBlock(page)).toContainText(/Live · published \d/);
+  await expect(checking).toHaveCount(0);
+  expect(await geometry()).toEqual(before);
+  await expect(page.locator("header [aria-live='polite']")).toHaveText("");
+  await expect(page.locator("header [aria-live='assertive']")).toHaveText("");
 });
 
 test("an invalid contact is refused on its field; nothing is saved and the input is kept", async ({
@@ -335,10 +451,12 @@ test("without a Ukrainian introduction, the Ukrainian Homepage is a whole-item E
   const name = view.getByRole("heading", { level: 1 });
   await expect(name).toHaveText(SEEDED.locales.en.name);
   await expect(name).toHaveAttribute("lang", "en");
+  // The header's identity (the Contact panel's name, closed, too).
   await expect(
-    view.getByRole("banner").locator("[lang='en']", {
-      hasText: SEEDED.locales.en.name,
-    }),
+    view
+      .getByRole("banner")
+      .getByRole("link", { name: SEEDED.locales.en.name })
+      .locator("[lang='en']", { hasText: SEEDED.locales.en.name }),
   ).toBeVisible();
   await expect(
     view.getByRole("main").getByText(SEEDED.locales.en.introduction[0]),
@@ -347,37 +465,159 @@ test("without a Ukrainian introduction, the Ukrainian Homepage is a whole-item E
 });
 
 for (const locale of LOCALES) {
-  test(`Profile Preview (${locale}) of the live content: its DOM equals the published Homepage's`, async ({
-    page,
-    context,
-    request,
-  }) => {
-    // A Working Copy equal to the live revision, so both render the same.
-    const saved = await request.put(PROFILE_API, {
-      headers: { "if-match": await profileEtag(request) },
-      data: { body: SEEDED_BODY, governance: {} },
-    });
-    expect(saved.ok()).toBe(true);
-    const watch = await watchPage(page);
-    await page.goto(`/profile/preview/?locale=${locale}`);
-    await expect(previewBar(page).getByText(SAVED_STATUS)).toBeVisible();
-    await expect(previewView(page).getByRole("main")).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const preview = await compositionTree(previewView(page), {
-      cmsOrigin: CMS_EDITOR_URL,
-      profile: true,
-    });
-    await watch.expectClean();
+  for (const view of ["home", "profile"] as const) {
+    const sitePath = view === "home" ? `/${locale}/` : `/${locale}/profile/`;
+    test(`Profile Preview (${locale}, ${view}) of the fixture's Profile: its DOM equals the published ${sitePath}`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      // A Working Copy equal to the fixture's Profile (story 13.2: the
+      // readout and the Profile page render its sections), so both render
+      // the same.
+      const saved = await request.put(PROFILE_API, {
+        headers: { "if-match": await profileEtag(request) },
+        data: fixtureWorkingCopy(),
+      });
+      expect(saved.ok()).toBe(true);
+      const watch = await watchPage(page);
+      await page.goto(
+        view === "home"
+          ? `/profile/preview/?locale=${locale}`
+          : `/profile/preview/?locale=${locale}&view=profile`,
+      );
+      await expect(previewBar(page).getByText(SAVED_STATUS)).toBeVisible();
+      const main = previewView(page).getByRole("main");
+      await expect(main).toBeVisible();
+      // The populated sections are rendered, not only equal.
+      if (view === "home") {
+        await expect(main).toContainText(
+          SEEDED.locales[locale].primaryExpertise!,
+        );
+      } else {
+        await expect(
+          main.getByRole("heading", { level: 3 }).first(),
+        ).toHaveText(SEEDED.locales[locale].experience[0]!.roleTitle);
+      }
+      await expect(main).not.toContainText(ANONYMIZED_SOURCE);
+      // Hydrated: the header's Contact is the disclosure on both sides.
+      await expect(
+        previewView(page).getByRole("banner").getByRole("button"),
+      ).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      const preview = await compositionTree(previewView(page), {
+        cmsOrigin: CMS_EDITOR_URL,
+        profile: true,
+      });
+      await watch.expectClean();
 
-    const site = await context.newPage();
-    await site.goto(`${PUBLIC_SITE_URL}/${locale}/`);
-    await expect(site.getByRole("main")).toBeVisible();
-    const published = await compositionTree(site.locator("body"));
-    await site.close();
+      const site = await context.newPage();
+      await site.goto(`${PUBLIC_SITE_URL}${sitePath}`);
+      await expect(site.getByRole("main")).toBeVisible();
+      await expect(site.getByRole("banner").getByRole("button")).toHaveCount(1);
+      const published = await compositionTree(site.locator("body"));
+      await site.close();
 
-    expect(preview).toEqual(published);
-  });
+      expect(preview).toEqual(published);
+    });
+  }
 }
+
+test("the Profile's own pages stay in Preview: the Profile cell, Full profile → and the Language Switch", async ({
+  page,
+  request,
+}) => {
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: fixtureWorkingCopy(),
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/profile/preview/?locale=en");
+  const view = previewView(page);
+  const full = view.getByRole("link", {
+    name: "Full profile",
+    exact: true,
+  });
+  await expect(full).toHaveAttribute(
+    "href",
+    "/profile/preview/?locale=en&view=profile",
+  );
+  await expect(full).not.toHaveAttribute("target", /./);
+  // Work leaves Preview for the live site, in a new tab.
+  await expect(
+    view.getByRole("main").getByRole("link", { name: /^View work/ }),
+  ).toHaveAttribute("target", "_blank");
+  await full.click();
+  await expect(page).toHaveURL(/\/profile\/preview\/\?locale=en&view=profile$/);
+  const cell = view
+    .getByRole("banner")
+    .getByRole("navigation")
+    .getByRole("link", { name: "Profile", exact: true });
+  await expect(cell).toHaveAttribute("aria-current", "page");
+  await expect(cell).toHaveAttribute(
+    "href",
+    "/profile/preview/?locale=en&view=profile",
+  );
+  await view.getByRole("banner").getByRole("link", { name: /^УКР/ }).click();
+  await expect(page).toHaveURL(/\/profile\/preview\/\?locale=uk&view=profile$/);
+  await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
+    SEEDED.locales.uk.name,
+  );
+});
+
+test("without a Ukrainian skill, the Ukrainian Profile page view is a whole-item English Fallback, with no axe violation", async ({
+  page,
+  request,
+}) => {
+  const copy = fixtureWorkingCopy();
+  const [group] = copy.body.skills;
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: {
+      ...copy,
+      body: {
+        ...copy.body,
+        skills: [{ ...group!, skills: [{ en: "English only skill" }] }],
+      },
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/profile/preview/?locale=uk&view=profile");
+  const view = previewView(page);
+  await expect(view).toHaveAttribute("lang", "uk");
+  await expect(view.getByRole("note")).toContainText(
+    "Український переклад ще не готовий — сторінку показано англійською.",
+  );
+  const main = view.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveAttribute(
+    "lang",
+    "en",
+  );
+  await expect(
+    main.getByRole("heading", {
+      level: 3,
+      name: SEEDED.locales.en.experience[0]!.roleTitle,
+    }),
+  ).toHaveAttribute("lang", "en");
+  // The interface stays Ukrainian: the section headings.
+  await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Досвід",
+  );
+  await expectNoBlockingViolations(page);
+
+  // The same Working Copy as the Homepage view: the readout bay's English
+  // Fallback state (one axe pass per fallback state).
+  await page.goto("/profile/preview/?locale=uk");
+  const home = previewView(page);
+  await expect(home.getByRole("note")).toContainText(
+    "Український переклад ще не готовий — сторінку показано англійською.",
+  );
+  const bay = home.getByRole("region", { name: "Показники профілю" });
+  await expect(
+    bay.getByText(SEEDED.locales.en.experience[0]!.roleTitle, { exact: true }),
+  ).toHaveAttribute("lang", "en");
+  await expectNoBlockingViolations(page);
+});
 
 // ------------------------------------------------------------ story 13.3
 
@@ -785,9 +1025,10 @@ test("a published English-Fallback Profile leaves a Ukrainian Project Preview in
     view.getByRole("main").locator("[lang='uk']").first(),
   ).toBeVisible();
   await expect(
-    view.getByRole("banner").locator("[lang='en']", {
-      hasText: SEEDED.locales.en.name,
-    }),
+    view
+      .getByRole("banner")
+      .getByRole("link", { name: SEEDED.locales.en.name })
+      .locator("[lang='en']", { hasText: SEEDED.locales.en.name }),
   ).toBeVisible();
 });
 

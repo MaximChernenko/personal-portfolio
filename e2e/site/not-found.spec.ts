@@ -47,10 +47,17 @@ for (const { path: url, locale } of NOT_FOUND) {
           ui.notFound.heading,
         );
         await expect(main.getByText(ui.notFound.line)).toBeVisible();
-        await expect(main.getByRole("link")).toHaveCount(1);
+        // The Homepage, then the Work index (story 13.2).
+        await expect(main.getByRole("link")).toHaveText([
+          ui.notFound.homeLink,
+          ui.notFound.workLink,
+        ]);
         await expect(
           main.getByRole("link", { name: ui.notFound.homeLink }),
         ).toHaveAttribute("href", routePath({ kind: "home", locale }));
+        await expect(
+          main.getByRole("link", { name: ui.notFound.workLink }),
+        ).toHaveAttribute("href", routePath({ kind: "work_index", locale }));
         await expect(
           page.getByRole("banner").getByRole("link", { name: ui.name }),
         ).toBeVisible();

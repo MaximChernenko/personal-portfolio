@@ -148,10 +148,11 @@ async function expectMetadata(
 }
 
 test("the fixture's slugs are the ones Preview builds with", () => {
+  // In the Work order (story 13.2): ongoing, newest start first, then ended.
   expect(SITE_EXPORT.projects.map((p) => p.slug)).toEqual([
     "fixture-tracer-project",
-    "fixture-complete-project",
     "fixture-bilingual-project",
+    "fixture-complete-project",
   ]);
 });
 

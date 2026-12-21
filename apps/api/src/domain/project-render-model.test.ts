@@ -1223,11 +1223,11 @@ describe("criterion 12: models match the public site's fixture export", () => {
     return structuredClone({ body, governance });
   }
 
-  it("holds the three Projects", () => {
+  it("holds the three Projects, in the Work order (story 13.2)", () => {
     expect(fixture.projects.map((project) => project.slug)).toEqual([
       "fixture-tracer-project",
-      "fixture-complete-project",
       "fixture-bilingual-project",
+      "fixture-complete-project",
     ]);
   });
 

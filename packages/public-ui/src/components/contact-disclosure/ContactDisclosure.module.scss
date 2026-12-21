@@ -1,0 +1,210 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+// DESIGN.md typography.nav: the 320px fit exception for Contact.
+$trigger-size-narrow: 0.875rem; // 14px
+$trigger-tracking-narrow: 0.03em;
+// The panel's width beside the header's end, from bp-medium.
+$panel-width: 26rem;
+// Rows put the key beside the value from this panel width (as the Contact
+// plate's key-value rows, refinement 2026-12-20): wider than the desktop
+// panel, so there each key sits above its value and an address never breaks.
+$wide-panel: 30rem;
+$key-share: 40%;
+// The chevron: a 6px square's two edges, turned to point down (up while
+// expanded). Decorative; the button's state is `aria-expanded`.
+$chevron: 6px;
+
+// The trigger and panel group: not positioned, so the panel is placed
+// against the header (SiteHeader sets the header's position).
+.disclosure {
+  display: flex;
+  align-items: center;
+}
+
+// The trigger: a secondary button on the chrome, md chamfer, 44px target
+// (DESIGN.md Button); expanded, it inverts to an ink fill with surface text.
+.trigger {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-chrome),
+    $width: var(--border-width-hairline)
+  );
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--space-target);
+  margin: 0;
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2_5) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--type-nav-font-family);
+  font-size: $trigger-size-narrow;
+  font-weight: var(--type-nav-font-weight);
+  line-height: var(--type-nav-line-height);
+  letter-spacing: $trigger-tracking-narrow;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.expanded {
+  color: var(--color-surface);
+
+  &::after {
+    background: var(--color-ink);
+  }
+}
+
+.chevron {
+  flex: none;
+  width: $chevron;
+  height: $chevron;
+  margin-block-start: calc(-0.5 * #{$chevron});
+  border-inline-end: var(--border-width-focus) solid currentcolor;
+  border-block-end: var(--border-width-focus) solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.expanded .chevron {
+  margin-block: calc(0.5 * #{$chevron}) 0;
+  transform: rotate(-135deg);
+}
+
+// The panel (DESIGN.md Contact disclosure): surface-raised under the header,
+// a line-strong edge; full width below bp-medium, at the header's end from
+// it. It overlays the page below, never the header, so no focused control
+// is obscured; it grows with zoom and text spacing (no fixed height).
+.panel {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-gutter-mobile) var(--space-3);
+  background-color: var(--color-surface-raised);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  border-block-start: 0;
+  color: var(--color-ink);
+  container: contact-panel / inline-size;
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    inset-inline: auto layout.content-inset-size(var(--space-gutter-desktop));
+    width: min(#{$panel-width}, 100% - 2 * var(--space-gutter-desktop));
+    padding-inline: var(--space-5);
+  }
+}
+
+// First row: the name and the professional title, as text.
+.identity {
+  padding-block-end: var(--space-3);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+.name {
+  @include type.role(heading-item);
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+.title {
+  color: var(--color-ink-muted);
+  @include type.role(body);
+  overflow-wrap: anywhere;
+}
+
+// Three 56px rows: a label-mono key and a data link, one key column sized
+// to the longest key; key above value in a narrow panel.
+.rows {
+  display: grid;
+  grid-template-columns: fit-content(#{$key-share}) minmax(0, 1fr);
+  column-gap: var(--space-4);
+}
+
+.row {
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: center;
+  min-height: var(--space-14);
+  padding-block: var(--space-2) var(--space-1);
+
+  & + & {
+    border-block-start: var(--border-width-hairline) solid var(--color-line);
+  }
+}
+
+@container contact-panel (min-width: #{$wide-panel}) {
+  .row {
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding-block: var(--space-1);
+  }
+}
+
+.key {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.value {
+  min-width: 0;
+}
+
+.link {
+  @include type.data-link(body);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--space-1);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}
+
+// Close in label-mono, a 44px target; a plain control, not a plate.
+.close {
+  @include type.label-mono;
+
+  min-height: var(--space-target);
+  margin: 0;
+  padding-inline: var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+
+@media (min-width: breakpoints.$bp-small) {
+  .trigger {
+    padding-inline: var(--space-3) var(--space-2_5);
+    font-size: var(--type-nav-font-size);
+    letter-spacing: var(--type-nav-letter-spacing);
+  }
+}
+
+@media (min-width: breakpoints.$bp-medium) {
+  .trigger {
+    padding-inline: var(--space-4) var(--space-3_5);
+    font-size: var(--type-nav-font-size-desktop);
+  }
+}

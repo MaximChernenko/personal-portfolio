@@ -1,12 +1,13 @@
 // Story 6.4 matrix row "Missing contact value": a channel the Owner leaves out
-// is rendered nowhere, and the header's Contact link goes when nothing is left.
+// is rendered nowhere (the header's Contact control, story 13.2: compose).
 // Story 6.6: the same in both Locales, with each Locale's labels. Story 13.1:
 // the identity and contacts come from the Profile's render model; an English
 // Fallback shows the English identity with its language and the notice.
 import type { ProfileRenderModel } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import { dictionary } from "./dictionaries";
-import { contactContent, homePageProps } from "./identity";
+import { homePageProps } from "./compose";
+import { contactContent } from "./identity";
 
 const PROFILE: ProfileRenderModel = {
   kind: "profile",
@@ -62,9 +63,6 @@ describe("contactContent", () => {
       "GitHub",
       "LinkedIn",
     ]);
-    expect(content.navItems).toEqual([
-      { kind: "action", label: "Contact", href: "#contact" },
-    ]);
   });
 
   it("labels the channels in Ukrainian and keeps the destinations", () => {
@@ -75,9 +73,6 @@ describe("contactContent", () => {
       { key: "LinkedIn", href: linkedin!.href, text: linkedin!.text },
     ]);
     expect(content.footerContact.label).toBe("Контакти");
-    expect(content.navItems).toEqual([
-      { kind: "action", label: "Контакти", href: "#contact" },
-    ]);
   });
 
   it("drops an omitted channel from the Contact plate and the footer", () => {
@@ -97,17 +92,19 @@ describe("contactContent", () => {
     ]);
   });
 
-  it("removes the header Contact link when no channel is supplied", () => {
+  it("renders no row when no channel is supplied", () => {
     const content = contactContent({}, en);
     expect(content.contactRows).toEqual([]);
     expect(content.footerContact.links).toEqual([]);
-    expect(content.navItems).toEqual([]);
   });
 });
 
+const href = () => "/";
+const NOW = { year: 2026, month: 12 };
+
 describe("homePageProps", () => {
   it("builds each Locale's Homepage from the Profile's page, with no lang or notice", () => {
-    const ukProps = homePageProps(PROFILE, "uk");
+    const ukProps = homePageProps(PROFILE, "uk", href, NOW);
     expect(ukProps).toMatchObject({
       name: "Синтетичний Власник",
       professionalTitle: "Синтетичний інженер",
@@ -116,7 +113,7 @@ describe("homePageProps", () => {
     });
     expect(ukProps.lang).toBeUndefined();
     expect(ukProps.languageNotice).toBeUndefined();
-    expect(homePageProps(PROFILE, "en")).toMatchObject({
+    expect(homePageProps(PROFILE, "en", href, NOW)).toMatchObject({
       name: "Synthetic Owner",
       introduction: ["One.", "Two."],
       contact: { heading: "Contact" },
@@ -132,7 +129,7 @@ describe("homePageProps", () => {
         uk: { ...PROFILE.locales.en, fallback: true },
       },
     };
-    expect(homePageProps(fallback, "uk")).toMatchObject({
+    expect(homePageProps(fallback, "uk", href, NOW)).toMatchObject({
       name: "Synthetic Owner",
       lang: "en",
       languageNotice: { plate: "EN", text: uk.englishFallbackNotice },

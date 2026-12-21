@@ -79,10 +79,27 @@ describe("build:export with an invalid export", () => {
   });
 });
 
-describe("build:export with a valid empty live set (story 9.15, F6)", () => {
-  it("builds the Homepage and the not-found bodies, and no Project output", () => {
+/** Every output file containing `needle`, case-insensitively. */
+function filesWith(needle: string): string {
+  return spawnSync("grep", ["-rli", "--", needle, OUT_DIR], {
+    encoding: "utf8",
+  }).stdout;
+}
+
+const read = (file: string) => readFileSync(path.join(OUT_DIR, file), "utf8");
+
+describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () => {
+  it("builds the Homepage, both Work indexes with the empty line, the Profile pages and the not-found bodies, and no Project output", () => {
+    // Also a Ukrainian English Fallback Profile (story 13.2): one build
+    // covers both states.
     const { status, output } = buildWith("empty", (data) => {
       data.projects = [];
+      const profile = data.profile as {
+        availableLocales: string[];
+        locales: Record<string, Record<string, unknown>>;
+      };
+      profile.availableLocales = ["en"];
+      profile.locales.uk = { ...profile.locales.en, fallback: true };
     });
     expect(status, output).toBe(0);
     for (const file of [
@@ -92,52 +109,124 @@ describe("build:export with a valid empty live set (story 9.15, F6)", () => {
       "uk/index.html",
       "en/404.html",
       "uk/404.html",
+      "en/work/index.html",
+      "uk/work/index.html",
+      "en/profile/index.html",
+      "uk/profile/index.html",
     ]) {
       expect(existsSync(path.join(OUT_DIR, file)), file).toBe(true);
     }
-    for (const locale of ["en", "uk"]) {
-      expect(existsSync(path.join(OUT_DIR, locale, "work"))).toBe(false);
+    // The Work index: one plain line and no list, in each Locale.
+    for (const [locale, line] of [
+      ["en", "No projects are published yet."],
+      ["uk", "Ще немає опублікованих проєктів."],
+    ] as const) {
+      const work = read(`${locale}/work/index.html`);
+      const main = work.slice(work.indexOf("<main"), work.indexOf("</main>"));
+      expect(main).toContain(line);
+      expect(main).not.toMatch(/<(ul|ol|li)[\s>]/);
     }
+    for (const locale of ["en", "uk"]) {
+      const entries = spawnSync(
+        "find",
+        [path.join(OUT_DIR, locale, "work"), "-mindepth", "1", "-type", "d"],
+        { encoding: "utf8" },
+      );
+      expect(entries.stdout, `${locale}/work/ Project folders`).toBe("");
+    }
+    // The Ukrainian Profile and readout are the English Profile, marked.
+    const ukProfile = read("uk/profile/index.html");
+    expect(ukProfile).toContain('<html lang="uk"');
+    expect(ukProfile).toContain(
+      "Український переклад ще не готовий — сторінку показано англійською.",
+    );
+    expect(ukProfile).toMatch(/<h3[^>]*lang="en"[^>]*>Fixture Lead Role</);
+    expect(ukProfile).not.toContain("Фікстурн");
+    const ukHome = read("uk/index.html");
+    expect(ukHome).toMatch(
+      /<dd[^>]*lang="en"[^>]*>Fixture expertise: accessible interfaces</,
+    );
+    // The readout's English content is marked; its years keep the page's
+    // Ukrainian word for "present", outside any lang="en".
+    expect(ukHome).toMatch(/<span[^>]*lang="en"[^>]*>Fixture Lead Role</);
+    expect(ukHome).toMatch(/<span class="[^"]*"[^>]*>2024 – дотепер</);
     // The reserved parameter leaves no trace in any output file.
-    const reserved = spawnSync("grep", ["-rl", "_no-projects", OUT_DIR], {
-      encoding: "utf8",
-    });
-    expect(reserved.stdout).toBe("");
+    expect(filesWith("_no-projects")).toBe("");
     rmSync(OUT_DIR, { recursive: true, force: true });
   });
 });
 
-describe("build:export with the v3 fixture (story 13.3)", () => {
-  it("builds, and renders none of the Profile's new sections (13.2 renders them)", () => {
+describe("build:export with the v3 fixture (story 13.3; rendered, 13.2)", () => {
+  it("renders the Profile's sections where Design Notes place them, and no Owner-only value", () => {
     const { status, output } = buildWith("v3", () => undefined);
     expect(status, output).toBe(0);
-    expect(readFileSync(path.join(OUT_DIR, "en/index.html"), "utf8")).toContain(
-      "Maksym Chernenko",
-    );
-    // Every new-section string of the fixture, the Named and the Anonymized
-    // entry's employer text, and the synthetic Anonymized source name that
-    // the CI dry run's denylist carries: none is in any output file.
+    const profile = read("en/profile/index.html");
+    // The Profile page: every populated field of the fixture.
     for (const needle of [
-      "Fixture expertise",
+      "Maksym Chernenko",
+      "Senior Frontend Engineer",
+      "Fixture expertise: accessible interfaces",
       "Fixture Lead Role",
-      "Fixture Engineer Role",
-      "Fixture experience",
-      "fixture-experience",
-      "Fixture anonymized",
       "Fixture Synthetic Works",
+      "Fixture experience summary",
+      'href="https://example.org/fixture-experience"',
+      "Fixture Engineer Role",
+      // The Anonymized entry's descriptor, never its source name.
       "A fixture analytics company",
-      "Fixture Skill",
+      "Fixture anonymized summary",
+      "Fixture Skill Group",
+      "Fixture Skill Alpha",
+      "Fixture Skill Beta",
       "Fixture University",
       "Fixture Degree",
-      "Фікстурн",
+    ]) {
+      expect(profile, needle).toContain(needle);
+    }
+    expect(profile).toMatch(/datetime="2010-09"/i);
+    const ukProfile = read("uk/profile/index.html");
+    for (const needle of [
+      "Фікстурна експертиза: доступні інтерфейси",
+      "Фікстурна провідна роль",
+      "Фікстурна аналітична компанія",
+      "Фікстурна навичка Бета",
+      "Фікстурний ступінь",
+    ]) {
+      expect(ukProfile, needle).toContain(needle);
+    }
+    // The readout: primary expertise and the entries, with their years.
+    const home = read("en/index.html");
+    for (const needle of [
+      "Fixture expertise: accessible interfaces",
+      "Fixture Lead Role",
+      "A fixture analytics company",
+      "2019 – 2024",
+      'href="/en/profile/"',
+      'href="/en/work/"',
+    ]) {
+      expect(home, needle).toContain(needle);
+    }
+    // The Work index lists every Project, in the export's order.
+    const work = read("en/work/index.html");
+    const order = [
+      "Fixture Tracer Project",
+      "Fixture Bilingual Project",
+      "Fixture Complete Project",
+    ].map((title) => work.indexOf(title));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // The synthetic Anonymized source name the CI dry run's denylist
+    // carries, and every Owner-only key: none is in any output file.
+    for (const needle of [
       "Quillfeather",
       "primaryExpertise",
       "employerName",
+      "employerDisclosure",
+      "employerDescriptor",
+      "ndaSensitive",
+      "governance",
+      "firstPublished",
     ]) {
-      const found = spawnSync("grep", ["-rli", "--", needle, OUT_DIR], {
-        encoding: "utf8",
-      });
-      expect(found.stdout, needle).toBe("");
+      expect(filesWith(needle), needle).toBe("");
     }
     rmSync(OUT_DIR, { recursive: true, force: true });
   });

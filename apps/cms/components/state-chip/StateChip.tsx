@@ -40,8 +40,11 @@ const STATUS_CLASS: Record<VisibilityStatus, string | undefined> = {
 };
 
 export interface VisibilityChipProps {
-  /** `null` renders nothing (no status to show). */
-  readonly status: VisibilityStatus | null;
+  /**
+   * `null` renders nothing (no status to show); `"checking"` holds the
+   * chip's place while the status is read (refinement 2026-12-21).
+   */
+  readonly status: VisibilityStatus | "checking" | null;
 }
 
 /**
@@ -50,6 +53,24 @@ export interface VisibilityChipProps {
  */
 export function VisibilityChip({ status }: VisibilityChipProps) {
   if (status === null) return null;
+  if (status === "checking") {
+    // A placeholder as wide as the narrowest status chip ("Live"), so the
+    // chip row does not re-wrap when Live arrives; the line beside it says
+    // what is happening, so assistive tech skips the ellipsis.
+    return (
+      <span
+        aria-hidden="true"
+        className={clsx(
+          styles.chip,
+          styles.status,
+          styles.unknown,
+          styles.checking,
+        )}
+      >
+        …
+      </span>
+    );
+  }
   return (
     <span className={clsx(styles.chip, styles.status, STATUS_CLASS[status])}>
       {VISIBILITY_PRESENTATION[status].label}

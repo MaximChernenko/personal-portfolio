@@ -1,0 +1,86 @@
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// Contact rows put the key beside the value from this plate width.
+$wide-plate: 30rem;
+// Beside the values, the key column is as wide as the longest key, up to
+// this share of the plate; past it a key wraps (refinement 2026-12-20).
+$key-share: 40%;
+
+.contact {
+  min-width: 0;
+}
+
+.contactHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.contactHeading {
+  @include type.label-mono;
+
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+.contactScale {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+// Contact plate: surface-raised, frame edge, lg chamfer top-left and
+// bottom-right; 56px rows divided by line.
+.plate {
+  @include geometry.chamfer-frame(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--color-surface-raised)
+  );
+
+  container: contact-plate / inline-size;
+  // One key column for every row (each row a subgrid of it once the plate
+  // is wide), so the values line up whatever the Locale's keys.
+  display: grid;
+  grid-template-columns: fit-content(#{$key-share}) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding: var(--space-1) var(--space-5);
+}
+
+// Key above value, beside it only when the plate itself is wide: the 392px
+// column cannot hold a key cell beside the longest address without
+// breaking it.
+.row {
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: center;
+  min-height: var(--space-14);
+  padding-block: var(--space-2) var(--space-1);
+
+  & + & {
+    border-block-start: var(--border-width-hairline) solid var(--color-line);
+  }
+}
+
+@container contact-plate (min-width: #{$wide-plate}) {
+  .row {
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding-block: var(--space-1);
+  }
+}
+
+.key {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.value {
+  min-width: 0;
+}
+
+.link {
+  @include type.data-link(body);
+}

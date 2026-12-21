@@ -1,19 +1,23 @@
 import { clsx } from "clsx";
+import {
+  ContactDisclosure,
+  type ContactDisclosureProps,
+} from "#components/contact-disclosure";
 import { newTabAttributes } from "#components/level-nav";
 import styles from "./SiteHeader.module.scss";
 
 export interface SiteHeaderNavItem {
-  /** Visible label (localized by the app). */
+  /** Visible label (localized by the app), e.g. "Work". */
   label: string;
-  /** A real, working destination: a built page or an existing fragment. */
+  /** A real, working destination: a built page. */
   href: string;
-  /**
-   * `page`: a nav cell (Work, Profile). `action`: a header control drawn as a
-   * secondary button (Contact).
-   */
-  kind: "page" | "action";
-  /** `page` on the exact page, `true` on a section ancestor (page cells only). */
+  /** `page` on the exact page, `true` within its section (a Project). */
   current?: "page" | "true";
+  /**
+   * The hidden note when the cell opens in a new tab (CMS Preview's links
+   * to the live site, story 13.2); absent on the public site.
+   */
+  newTab?: string;
 }
 
 export interface SiteHeaderLanguageSwitch {
@@ -49,19 +53,25 @@ export interface SiteHeaderProps {
   homeNewTab?: string;
   /** Accessible name of the navigation landmark, e.g. "Primary". */
   navLabel: string;
-  /** Only items with real destinations; the nav is omitted when empty. */
-  items: readonly SiteHeaderNavItem[];
+  /**
+   * The page cells, Work then Profile (story 13.2); the nav is omitted when
+   * there are none.
+   */
+  cells: readonly SiteHeaderNavItem[];
+  /** The Contact disclosure; absent when the Profile has no contact. */
+  contact?: ContactDisclosureProps;
   /** The Language Switch to the other Locale, after the nav. */
   languageSwitch?: SiteHeaderLanguageSwitch;
 }
 
 /**
- * The persistent full header (DESIGN.md Header): identity link, a Primary nav
- * of page cells and header actions, then the Language Switch. One 72px row
- * from bp-medium, the switch 8px after Contact; below it row 1 holds identity
- * and actions, and a second row appears only when page cells or the switch
- * exist, the switch at its end. Static, no client JavaScript: the app records
- * an explicit switch through the `data-language-switch` hook.
+ * The persistent full header (DESIGN.md Header, V2 frames 06a and 05a):
+ * identity link, the Primary nav of page cells (Work, Profile), the Contact
+ * disclosure, then the Language Switch. One 72px row from bp-medium; below
+ * it row 1 holds the identity and Contact, and row 2 the cells, then the
+ * switch at its end, each in its own grid column so nothing overlaps (story
+ * 13.2). The header is positioned so the Contact panel opens under it. The
+ * app records an explicit switch through the `data-language-switch` hook.
  */
 export function SiteHeader({
   name,
@@ -70,18 +80,17 @@ export function SiteHeader({
   homeHref,
   homeNewTab,
   navLabel,
-  items,
+  cells,
+  contact,
   languageSwitch,
 }: SiteHeaderProps) {
-  const cells = items.filter((item) => item.kind === "page");
-  const actions = items.filter((item) => item.kind === "action");
-
+  const hasCells = cells.length > 0;
   return (
     <header
       className={clsx(
         styles.header,
-        cells.length > 0 && styles.hasCells,
-        (cells.length > 0 || languageSwitch !== undefined) && styles.hasRow2,
+        hasCells && styles.hasCells,
+        (hasCells || languageSwitch !== undefined) && styles.hasRow2,
       )}
     >
       <a
@@ -99,35 +108,31 @@ export function SiteHeader({
           )}
         </span>
       </a>
-      {items.length > 0 && (
+      {hasCells && (
         <nav className={styles.nav} aria-label={navLabel}>
-          {cells.length > 0 && (
-            <ul className={styles.cells}>
-              {cells.map((item) => (
-                <li key={item.href}>
-                  <a
-                    className={styles.cell}
-                    href={item.href}
-                    aria-current={item.current}
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {actions.length > 0 && (
-            <ul className={styles.actions}>
-              {actions.map((item) => (
-                <li key={item.href}>
-                  <a className={styles.action} href={item.href}>
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul className={styles.cells}>
+            {cells.map((cell) => (
+              <li key={cell.label}>
+                <a
+                  className={styles.cell}
+                  href={cell.href}
+                  aria-current={cell.current}
+                  {...newTabAttributes(cell.newTab !== undefined)}
+                >
+                  {cell.label}
+                  {cell.newTab !== undefined && (
+                    <span className="visually-hidden"> {cell.newTab}</span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
         </nav>
+      )}
+      {contact !== undefined && (
+        <div className={styles.contact}>
+          <ContactDisclosure {...contact} />
+        </div>
       )}
       {languageSwitch !== undefined && (
         <div className={styles.tools}>

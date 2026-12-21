@@ -1,19 +1,14 @@
-import { Fragment } from "react";
-import { ExternalLink } from "#components/external-link";
+import { ContactPlate, type ContactPlateRow } from "#components/contact-plate";
 import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
+import { newTabAttributes } from "#components/level-nav";
+import { ReadoutBay, type ReadoutBayProps } from "#components/readout-bay";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TickScale } from "#components/tick-scale";
 import { TitleBand } from "#components/title-band";
 import styles from "./HomePage.module.scss";
 
-export interface HomeContactRow {
-  /** Row key, e.g. "Email" (localized by the app). */
-  key: string;
-  /** `mailto:` or `https:` destination. */
-  href: string;
-  /** Visible link text, e.g. the address or `github.com/…`. */
-  text: string;
-}
+/** One Contact plate row (story 8.8). */
+export type HomeContactRow = ContactPlateRow;
 
 export interface HomeContact {
   /** Heading of the Contact plate, e.g. "Contact". */
@@ -22,6 +17,14 @@ export interface HomeContact {
   rows: readonly HomeContactRow[];
   /** Visually hidden note on an `https:` link, e.g. "(opens in a new tab)". */
   newTab: string;
+}
+
+/** The Homepage's single primary action (story 13.2, D1). */
+export interface HomeAction {
+  href: string;
+  label: string;
+  /** The hidden note when it opens in a new tab (CMS Preview). */
+  newTab?: string;
 }
 
 export interface HomePageProps {
@@ -40,27 +43,27 @@ export interface HomePageProps {
    * introduction; absent otherwise.
    */
   lang?: string;
-  /** The English Fallback notice, under the title band, only with `lang`. */
+  /** The English Fallback notice, under the readout, only with `lang`. */
   languageNotice?: { plate: string; text: string };
+  /**
+   * The readout bay docked under the title band (story 13.2); absent when
+   * the Profile has neither primary expertise nor Experience.
+   */
+  readout?: ReadoutBayProps;
   contact?: HomeContact;
-}
-
-// Lets a narrow plate wrap an email address before its "@" instead of
-// mid-domain; overflow-wrap stays the last resort.
-function breakBeforeAt(text: string) {
-  return text.split(/(?=@)/).map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && <wbr />}
-      {part}
-    </Fragment>
-  ));
+  /** "View work": the Homepage's single primary action (story 13.2, D1). */
+  viewWork?: HomeAction;
 }
 
 /**
- * The static MVP Homepage (Engineered Megastructure V2, no Launch effects):
- * tick rule › H1 name › full-bleed title band › introduction and Contact
- * plate.
- * The app renders the persistent header before it and the footer after it.
+ * The Launch Homepage composition (story 13.2; Engineered Megastructure V2
+ * frames 02 and 05a, no Launch effects): tick rule › H1 name › full-bleed
+ * title band with the professional title › the readout bay docked under it
+ * › the English Fallback notice › the introduction beside the Contact plate
+ * › "View work", the single primary action (no featured platform until
+ * 14.3). Signal plates: the monogram, the bay tab and the action (DESIGN.md
+ * Signal plate, the Homepage exception). The app renders the persistent
+ * header before it and the footer after it.
  */
 export function HomePage({
   name,
@@ -68,12 +71,13 @@ export function HomePage({
   introduction = [],
   lang,
   languageNotice,
+  readout,
   contact,
+  viewWork,
 }: HomePageProps) {
   const paragraphs = introduction.filter((text) => text.trim() !== "");
   const words = name.trim().split(/\s+/);
   const hasContact = contact !== undefined && contact.rows.length > 0;
-  const contactHeadingId = "home-contact-heading";
 
   return (
     <>
@@ -90,6 +94,11 @@ export function HomePage({
           </h1>
         </div>
         <TitleBand lang={lang}>{professionalTitle}</TitleBand>
+        {readout !== undefined && (
+          <div className={styles.bayColumn}>
+            <ReadoutBay {...readout} />
+          </div>
+        )}
         {languageNotice !== undefined && (
           // In the content column, as on a Project page: the indicator keeps
           // its own measure, padding and plate (refinement 2026-12-20).
@@ -112,35 +121,32 @@ export function HomePage({
               </div>
             )}
             {hasContact && (
-              <section
+              <ContactPlate
+                heading={contact.heading}
+                headingId="home-contact-heading"
+                rows={contact.rows}
+                newTab={contact.newTab}
                 className={styles.contact}
-                aria-labelledby={contactHeadingId}
-              >
-                <div className={styles.contactHead}>
-                  <h2 id={contactHeadingId} className={styles.contactHeading}>
-                    {contact.heading}
-                  </h2>
-                  <TickScale variant="inline" className={styles.contactScale} />
-                </div>
-                <dl className={styles.plate}>
-                  {contact.rows.map((row) => (
-                    <div key={row.href} className={styles.row}>
-                      <dt className={styles.key}>{row.key}</dt>
-                      <dd className={styles.value}>
-                        <ExternalLink
-                          className={styles.link}
-                          href={row.href}
-                          newTab={contact.newTab}
-                        >
-                          {breakBeforeAt(row.text)}
-                        </ExternalLink>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
+              />
             )}
           </div>
+        )}
+        {viewWork !== undefined && (
+          <p className={styles.actions}>
+            <a
+              className={styles.primary}
+              href={viewWork.href}
+              {...newTabAttributes(viewWork.newTab !== undefined)}
+            >
+              {viewWork.label}
+              <span className={styles.arrow} aria-hidden="true">
+                →
+              </span>
+              {viewWork.newTab !== undefined && (
+                <span className="visually-hidden"> {viewWork.newTab}</span>
+              )}
+            </a>
+          </p>
         )}
       </main>
     </>

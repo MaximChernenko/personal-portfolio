@@ -12,9 +12,10 @@ import {
   type RouteOpensInNewTab,
 } from "#components/level-nav";
 import { RichText } from "#components/rich-text";
+import { Period, type PeriodPoint, type PeriodValue } from "#components/period";
+import { SectionHead } from "#components/section-head";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TechnologyList } from "#components/technology-list";
-import { TickScale } from "#components/tick-scale";
 import { TitleBand } from "#components/title-band";
 import styles from "./ProjectPage.module.scss";
 
@@ -29,24 +30,11 @@ export interface ProjectPageLabels {
   newTab: string;
 }
 
-/** One end of a Project period, as text and as a `<time>` value. */
-export interface ProjectPagePeriodPoint {
-  /** The month and year in the page's Locale, e.g. "April 2025". */
-  text: string;
-  /** `YYYY-MM`. */
-  dateTime: string;
-}
+/** One end of a Project period (story 8.8). */
+export type ProjectPagePeriodPoint = PeriodPoint;
 
 /** A Project period (story 8.8), as the Owner supplied it. */
-export interface ProjectPagePeriod {
-  /** The visually hidden key, e.g. "Period:". */
-  label: string;
-  start: ProjectPagePeriodPoint;
-  /** Omitted while the Project is ongoing. */
-  end?: ProjectPagePeriodPoint;
-  /** The end of an ongoing period, e.g. "present". */
-  ongoing: string;
-}
+export type ProjectPagePeriod = PeriodValue;
 
 export interface ProjectPageLevelNav {
   /** Accessible name of the breadcrumb landmark, e.g. "Breadcrumb". */
@@ -166,7 +154,9 @@ export function ProjectPage({
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
         <p className={styles.meta}>
           <EvidenceLabel {...evidenceLabel} />
-          {period !== undefined && <Period period={period} />}
+          {period !== undefined && (
+            <Period period={period} className={styles.period} />
+          )}
         </p>
         <TitleBand as="h1" variant="slim" lang={lang}>
           {title}
@@ -185,42 +175,16 @@ export function ProjectPage({
               className={styles.section}
               aria-labelledby={`${id}-heading`}
             >
-              <div className={styles.sectionHead}>
-                <span className={styles.sectionKey} aria-hidden="true">
-                  §{String(index + 1).padStart(2, "0")}
-                </span>
-                <h2 id={`${id}-heading`} className={styles.heading}>
-                  {heading}
-                </h2>
-                <TickScale variant="inline" className={styles.sectionScale} />
-              </div>
+              <SectionHead
+                index={index + 1}
+                id={`${id}-heading`}
+                heading={heading}
+              />
               {content}
             </section>
           ))}
         </div>
       </main>
     </>
-  );
-}
-
-/** "April 2025 – November 2026", "April 2025 – present" or "April 2025". */
-function Period({ period }: { period: ProjectPagePeriod }) {
-  const { label, start, end, ongoing } = period;
-  const single = end !== undefined && end.dateTime === start.dateTime;
-  return (
-    <span className={styles.period}>
-      <span className="visually-hidden">{label} </span>
-      <time dateTime={start.dateTime}>{start.text}</time>
-      {!single && (
-        <>
-          {" – "}
-          {end === undefined ? (
-            ongoing
-          ) : (
-            <time dateTime={end.dateTime}>{end.text}</time>
-          )}
-        </>
-      )}
-    </span>
   );
 }

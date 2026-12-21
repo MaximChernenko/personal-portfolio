@@ -22,9 +22,28 @@ import { saveFlowFor, type ItemApi } from "./save-flow";
 /** The editor's address. */
 export const PROFILE_EDITOR_PATH = "/profile/";
 
-/** The Profile Preview's address: one static route, the Locale in the query. */
-export function profilePreviewPath(locale: Locale = "en"): string {
-  return `/profile/preview/?locale=${locale}`;
+/**
+ * What Profile Preview renders (story 13.2): the Working Copy as the
+ * Homepage, or as the Profile page.
+ */
+export type ProfilePreviewView = "home" | "profile";
+
+/** The previewed view: `profile` when asked for, otherwise the Homepage. */
+export function profilePreviewView(value: string | null): ProfilePreviewView {
+  return value === "profile" ? "profile" : "home";
+}
+
+/**
+ * The Profile Preview's address: one static route, the Locale and the view
+ * in the query (the Homepage view keeps its story 13.1 address).
+ */
+export function profilePreviewPath(
+  locale: Locale = "en",
+  view: ProfilePreviewView = "home",
+): string {
+  return view === "home"
+    ? `/profile/preview/?locale=${locale}`
+    : `/profile/preview/?locale=${locale}&view=${view}`;
 }
 
 /** The Profile's API calls, same-origin (lib/api.ts). */
@@ -65,23 +84,32 @@ export const profileSaveFlow = saveFlowFor(PROFILE_FORM_KIND);
 export const profileConflictFlow = conflictFlowFor(PROFILE_FORM_KIND);
 export const profilePublishFlow = publishFlowFor(PROFILE_FORM_KIND);
 
+/** Whether a ref is one of the Profile's own pages, which Preview renders. */
+function isProfileView(ref: RouteRef): ref is RouteRef & {
+  kind: ProfilePreviewView;
+} {
+  return ref.kind === "home" || ref.kind === "profile";
+}
+
 /**
- * Profile Preview's addressing (AD-24, AD-13): the Homepage of either Locale
- * stays in Preview (the Language Switch and the header's identity link);
- * every other internal ref goes to the live public page.
+ * Profile Preview's addressing (AD-24, AD-13): the Profile's own pages, the
+ * Homepage and the Profile page (story 13.2) of either Locale, stay in
+ * Preview (the Language Switch, the header's identity link and Profile
+ * cell, "Full profile →"); every other internal ref goes to the live public
+ * page.
  */
 export function profilePreviewRouteHref(
   publicOrigin: string,
 ): (ref: RouteRef) => string {
   return (ref) =>
-    ref.kind === "home"
-      ? profilePreviewPath(ref.locale)
+    isProfileView(ref)
+      ? profilePreviewPath(ref.locale, ref.kind)
       : `${publicOrigin}${routePath(ref)}`;
 }
 
 /** Links that leave Profile Preview for the live site open in a new tab. */
 export const profilePreviewOpensInNewTab = (ref: RouteRef) =>
-  ref.kind !== "home";
+  !isProfileView(ref);
 
 export type ProfilePreviewLoad =
   | { readonly kind: "loading" }

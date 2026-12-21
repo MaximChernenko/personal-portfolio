@@ -30,7 +30,10 @@ describe("DICTIONARIES", () => {
     const keys = (d: Dictionary) =>
       leaves(d)
         .map(([path]) => path)
-        .filter((path) => path !== "englishFallbackNotice");
+        .filter(
+          (path) =>
+            path !== "englishFallbackNotice" && path !== "englishLinkTag",
+        );
     expect(keys(DICTIONARIES.uk)).toEqual(keys(DICTIONARIES.en));
   });
 
@@ -41,12 +44,27 @@ describe("DICTIONARIES", () => {
     }
   });
 
-  it("has an English Fallback notice in every Locale but English", () => {
+  it("has an English Fallback notice and link tag in every Locale but English", () => {
     for (const locale of LOCALES) {
-      const notice = dictionary(locale).englishFallbackNotice;
-      if (locale === "en") expect(notice).toBeUndefined();
-      else expect(notice, locale).toBeDefined();
+      const { englishFallbackNotice, englishLinkTag } = dictionary(locale);
+      if (locale === "en") {
+        expect(englishFallbackNotice).toBeUndefined();
+        expect(englishLinkTag).toBeUndefined();
+      } else {
+        expect(englishFallbackNotice, locale).toBeDefined();
+        expect(englishLinkTag, locale).toBeDefined();
+      }
     }
+  });
+
+  it("carries the story 13.2 copy of EXPERIENCE.md (Owner-approved, 2026-12-21)", () => {
+    expect(DICTIONARIES.en.work.empty).toBe("No projects are published yet.");
+    expect(DICTIONARIES.uk.work.empty).toBe("Ще немає опублікованих проєктів.");
+    expect(DICTIONARIES.en.readout.fullProfile).toBe("Full profile");
+    expect(DICTIONARIES.uk.readout.fullProfile).toBe("Повний профіль");
+    expect(DICTIONARIES.uk.englishLinkTag).toBe("англійською");
+    expect(DICTIONARIES.en.close).toBe("Close");
+    expect(DICTIONARIES.uk.close).toBe("Закрити");
   });
 
   it("holds no empty or padded string", () => {
@@ -132,10 +150,29 @@ describe("DICTIONARIES", () => {
         levelKey: "Рівень",
         home: "Головна",
       },
+      // Story 13.2: Owner-approved copy (EXPERIENCE.md, 2026-12-21).
+      nav: { work: "Роботи", profile: "Профіль" },
+      close: "Закрити",
+      work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
+      home: { viewWork: "Переглянути роботи" },
+      readout: {
+        label: "Показники профілю",
+        primaryExpertise: "Основна експертиза",
+        experience: "Досвід",
+        fullProfile: "Повний профіль",
+      },
+      profile: {
+        professionalTitle: "Професійна роль",
+        primaryExpertise: "Основна експертиза",
+        experience: "Досвід",
+        skills: "Навички",
+        education: "Освіта",
+      },
       notFound: {
         heading: "Сторінку не знайдено",
         line: "Такої сторінки немає або вона недоступна.",
         homeLink: "На головну",
+        workLink: "Роботи",
       },
       languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
       // Story 8.1 follow-up: the footer's Admin link (Owner review pending).
@@ -143,6 +180,7 @@ describe("DICTIONARIES", () => {
       newTab: "(відкривається в новій вкладці)",
       englishFallbackNotice:
         "Український переклад ще не готовий — сторінку показано англійською.",
+      englishLinkTag: "англійською",
     });
   });
 });

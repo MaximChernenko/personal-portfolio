@@ -43,6 +43,8 @@ export const COMPLETE_PROJECT = fixtureProject("fixture-complete-project");
  */
 export const BILINGUAL_PROJECT = fixtureProject("fixture-bilingual-project");
 export const PROJECTS = [PROJECT, COMPLETE_PROJECT, BILINGUAL_PROJECT] as const;
+/** The fixture's live Profile (story 13.1; its sections, 13.3). */
+export const PROFILE = SITE_EXPORT.profile;
 
 export interface SitePage {
   path: string;
@@ -64,8 +66,20 @@ export const HOMEPAGES: readonly SitePage[] = [
 // here. Not-found bodies are listed in NOT_FOUND. A page that adds something
 // engine-sensitive (a new layout, script or font use) also goes in
 // REPRESENTATIVE_PAGES, so Firefox and WebKit check it (story 6.9).
+/** The Work indexes and the Profile pages (story 13.2), one per Locale. */
+export const WORK_INDEXES: readonly SitePage[] = LOCALES.map((locale) => ({
+  path: routePath({ kind: "work_index", locale }),
+  locale,
+}));
+export const PROFILE_PAGES: readonly SitePage[] = LOCALES.map((locale) => ({
+  path: routePath({ kind: "profile", locale }),
+  locale,
+}));
+
 export const PAGES: readonly SitePage[] = [
   ...HOMEPAGES,
+  ...WORK_INDEXES,
+  ...PROFILE_PAGES,
   ...LOCALES.flatMap((locale) =>
     PROJECTS.map((project) => ({
       path: routePath(project.locales[locale].route),
@@ -155,6 +169,20 @@ export const UI = {
     skipLink: "Skip to content",
     primaryNav: "Primary",
     contact: "Contact",
+    // Story 13.2: the header's cells, the Contact panel's Close control,
+    // the Work index, the readout and the Profile page.
+    work: "Work",
+    profile: "Profile",
+    close: "Close",
+    workEmpty: "No projects are published yet.",
+    viewWork: "View work",
+    readout: "Profile readout",
+    readoutKeys: ["Primary expertise", "Experience"],
+    // The link's name; a decorative "→" follows it, hidden.
+    fullProfile: "Full profile",
+    profileKeys: ["Professional title", "Primary expertise"],
+    profileSections: ["Experience", "Skills", "Education"],
+    linkTag: undefined,
     channels: ["Email", "GitHub", "LinkedIn"],
     // The hidden note on links to other websites (new tab, 2026-12-16).
     newTab: "(opens in a new tab)",
@@ -187,6 +215,7 @@ export const UI = {
       heading: "Page not found",
       line: "This page does not exist or is not available.",
       homeLink: "Back to homepage",
+      workLink: "Work",
       title: "Page not found — Maksym Chernenko",
     },
     // How the Locale names itself on the other Locale's switch (6.7).
@@ -197,6 +226,17 @@ export const UI = {
     skipLink: "Перейти до основного вмісту",
     primaryNav: "Основна навігація",
     contact: "Контакти",
+    work: "Роботи",
+    profile: "Профіль",
+    close: "Закрити",
+    workEmpty: "Ще немає опублікованих проєктів.",
+    viewWork: "Переглянути роботи",
+    readout: "Показники профілю",
+    readoutKeys: ["Основна експертиза", "Досвід"],
+    fullProfile: "Повний профіль",
+    profileKeys: ["Професійна роль", "Основна експертиза"],
+    profileSections: ["Досвід", "Навички", "Освіта"],
+    linkTag: "англійською",
     channels: ["Електронна пошта", "GitHub", "LinkedIn"],
     newTab: "(відкривається в новій вкладці)",
     breadcrumb: "Навігаційний ланцюжок",
@@ -227,6 +267,7 @@ export const UI = {
       heading: "Сторінку не знайдено",
       line: "Такої сторінки немає або вона недоступна.",
       homeLink: "На головну",
+      workLink: "Роботи",
       title: "Сторінку не знайдено — Максим Черненко",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
@@ -238,6 +279,16 @@ export const ENGLISH_FALLBACK_NOTICE = {
   plate: "EN",
   text: "Український переклад ще не готовий — сторінку показано англійською.",
 } as const;
+
+/**
+ * The header's Contact disclosure trigger once hydrated (story 13.2): a
+ * button; before hydration and without JavaScript, a link to `#contact`.
+ */
+export function contactButton(page: Page, locale: Locale): Locator {
+  return page
+    .getByRole("banner")
+    .getByRole("button", { name: UI[locale].contact });
+}
 
 /** The Language Switch: the header link with the app's `data-` hook. */
 export const LANGUAGE_SWITCH = "header a[data-language-switch]";

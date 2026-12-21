@@ -13,6 +13,7 @@ import {
   ENGLISH_FALLBACK_NOTICE,
   LANGUAGE_SWITCH,
   PAGES,
+  contactButton,
   PROJECTS,
   REPRESENTATIVE_NOT_FOUND,
   type SitePage,
@@ -28,11 +29,14 @@ function expectedTarget({ path, locale }: SitePage): string {
   const project = PROJECTS.find(
     (p) => routePath(p.locales[locale].route) === path,
   );
-  return routePath(
-    project
-      ? project.locales[other(locale)].route
-      : { kind: "home", locale: other(locale) },
-  );
+  if (project) return routePath(project.locales[other(locale)].route);
+  // The Work index and the Profile page (story 13.2) switch to themselves.
+  for (const kind of ["work_index", "profile"] as const) {
+    if (routePath({ kind, locale }) === path) {
+      return routePath({ kind, locale: other(locale) });
+    }
+  }
+  return routePath({ kind: "home", locale: other(locale) });
 }
 
 /** The switch, found by its accessible name in the target language. */
@@ -130,10 +134,7 @@ test.describe("placement (Decision 3)", () => {
     async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/en/");
-      const contact = await page
-        .getByRole("banner")
-        .getByRole("link", { name: UI.en.contact })
-        .boundingBox();
+      const contact = await contactButton(page, "en").boundingBox();
       const link = await languageSwitch(page, "uk").boundingBox();
       expect(Math.round(link!.x - (contact!.x + contact!.width))).toBe(8);
       expect(Math.round(link!.y + link!.height / 2)).toBe(
@@ -147,10 +148,7 @@ test.describe("placement (Decision 3)", () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/uk/");
     const header = (await page.getByRole("banner").boundingBox())!;
-    const contact = (await page
-      .getByRole("banner")
-      .getByRole("link", { name: UI.uk.contact })
-      .boundingBox())!;
+    const contact = (await contactButton(page, "uk").boundingBox())!;
     const link = (await languageSwitch(page, "en").boundingBox())!;
     // Below row 1, at the inline end of the same content edge as Contact.
     expect(link.y).toBeGreaterThanOrEqual(contact.y + contact.height);

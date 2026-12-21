@@ -1,0 +1,192 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+// The ledger's key column from bp-medium: the period of an Experience or
+// Education entry, a Skills group's name (component-intrinsic, in rem so it
+// follows the reader's font size).
+$key-column: minmax(10rem, 15rem);
+// The Contact plate's width at the end of the page: keys beside values.
+$contact-max: 36rem;
+
+.main {
+  @include layout.page-main;
+}
+
+.column {
+  @include layout.content-column;
+}
+
+// The English Fallback notice: directly under the title band, first in the
+// column (as on a Project page).
+.notice {
+  margin-block-start: var(--space-6);
+}
+
+// The lead pairs (DESIGN.md Role/Problem readout pairs): a dl under a 2px
+// frame rule; side by side from bp-medium, divided by a line hairline;
+// keys in label-mono ink-muted, values in body-long ink.
+.lead {
+  display: grid;
+  margin-block-start: var(--space-8);
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin-block-start: var(--space-12);
+  }
+}
+
+.pair {
+  min-width: 0;
+  padding-block: var(--space-4);
+
+  & + & {
+    border-block-start: var(--border-width-hairline) solid var(--color-line);
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline-end: var(--space-6);
+
+    & + & {
+      padding-inline-start: var(--space-6);
+      border-block-start: 0;
+      border-inline-start: var(--border-width-hairline) solid var(--color-line);
+    }
+  }
+}
+
+.pairKey {
+  @include type.label-mono;
+
+  margin-block-end: var(--space-2);
+  color: var(--color-ink-muted);
+}
+
+.pairValue {
+  @include type.reading-body;
+}
+
+.section {
+  margin-block-start: var(--space-12);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
+}
+
+// A ledger: rows under a 2px frame rule, divided by line hairlines (as the
+// Work index; no cards, D5). From bp-medium each row has a key column (the
+// period, a group's name) beside its content.
+.ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+}
+
+.entry,
+.group {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-5) var(--space-6);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+@media (min-width: breakpoints.$bp-medium) {
+  .entry {
+    grid-template-columns: $key-column minmax(0, 1fr);
+    grid-template-areas:
+      "aside title"
+      "aside employer"
+      "aside body";
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-12);
+  }
+
+  // An Education entry has no body: no empty third track, so no extra gap.
+  .noBody {
+    grid-template-areas:
+      "aside title"
+      "aside employer";
+    grid-template-rows: auto 1fr;
+  }
+
+  .entryTitle {
+    grid-area: title;
+  }
+
+  .employer {
+    grid-area: employer;
+  }
+
+  .aside {
+    grid-area: aside;
+    padding-block-start: var(--space-1);
+  }
+
+  .entry > .body {
+    grid-area: body;
+  }
+
+  .group {
+    grid-template-columns: $key-column minmax(0, 1fr);
+    column-gap: var(--space-12);
+    align-items: start;
+  }
+}
+
+// heading-item: an entry's role or institution.
+.entryTitle {
+  min-width: 0;
+  @include type.role(heading-item);
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+// The employer (Anonymized: its neutral descriptor), the qualification.
+.employer {
+  min-width: 0;
+  color: var(--color-ink-muted);
+  @include type.role(body);
+  overflow-wrap: anywhere;
+}
+
+.aside {
+  min-width: 0;
+}
+
+.period {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+// The summary, below the employer, a little apart.
+.entry > .body {
+  margin-block-start: var(--space-2);
+}
+
+// A Skills group's name: label-mono, as a key beside its chips.
+.groupName {
+  @include type.label-mono;
+
+  min-width: 0;
+  padding-block-start: var(--space-2);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.contact {
+  max-width: $contact-max;
+  margin-block-start: var(--space-12);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
+}

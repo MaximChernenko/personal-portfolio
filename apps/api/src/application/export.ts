@@ -60,6 +60,9 @@ export async function readProjectExport(
         .select([
           "content_item.id as item_id",
           "content_item.live_content_version",
+          // The Work order's fallback (story 13.2); sorting only, never
+          // exported.
+          "content_item.first_published_at",
           "published_revision.id as revision_id",
           "published_revision.schema_version",
           "published_revision.body",
@@ -90,6 +93,7 @@ export async function readProjectExport(
       slug: row.slug,
       availableLocales: row.available_locales,
       ndaEffectiveSensitive: row.nda_effective_sensitive,
+      firstPublishedAt: row.first_published_at,
     })),
   });
 }
