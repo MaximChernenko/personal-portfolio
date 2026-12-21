@@ -69,8 +69,12 @@ for (const locale of LOCALES) {
           await expect(link).toContainText(ui.linkTag!);
           await expect(link.locator('[lang="en"]')).toHaveText(content.title);
         } else {
-          await expect(link).toHaveText(content.title);
+          await expect(link).toHaveAccessibleName(content.title);
         }
+        // The persistent "→" inside the one link, hidden from the name.
+        const arrow = link.locator('[aria-hidden="true"]');
+        await expect(arrow).toHaveText("→");
+        await expect(arrow).toBeVisible();
       }
       // No ranking numbers and no sorting controls.
       await expect(main.locator("ol, select, button")).toHaveCount(0);
