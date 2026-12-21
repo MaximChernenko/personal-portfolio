@@ -23,3 +23,6 @@ after = [1, "14.2", "14.3"]
 hitl = true
 risk = "medium"
 refine = false
+notes = [
+  "Narrow header navigation (Owner, 2026-12-22), part of the mobile navigation changes above, not a separate redesign: at narrow viewports the Work and Profile items take only their intrinsic width and leave excessive empty space before the language and theme switches. Distribute the available navigation space equally between Work and Profile; center the labels in their cells and make the entire cells clickable; keep the language and theme switches compact and right-aligned; preserve the active indicator, separators, hover and keyboard focus states; it works in both themes and both locales, and at 320px without overflow.",
+]
