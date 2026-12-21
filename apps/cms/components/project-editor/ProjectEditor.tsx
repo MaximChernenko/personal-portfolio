@@ -114,6 +114,7 @@ import {
   publishLabel,
   publishSummaryTitle,
   PUBLISH_COPY,
+  CHECKING_COPY,
   REBUILD_COPY,
   runPublish,
   statusText,
@@ -1190,6 +1191,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               (item) => item.id === confirmed.id,
             ) ?? null);
   const shownStatus = visibility === undefined ? null : statusText(visibility);
+  // The status is being read (on arrival, and after Publish): the chip and
+  // the line hold its places, so it arrives in place (refinement 2026-12-21).
+  const checking =
+    confirmed.id !== null &&
+    hasVisibility(confirmed.contentState) &&
+    publication.state.kind === "loading";
   const publicOrigin =
     publication.state.kind === "ready"
       ? publication.state.publication.publicOrigin
@@ -1210,12 +1217,21 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       {load.kind === "ready" && (
         <section aria-label="Content state" className={styles.stateBlock}>
           <StateChip state={confirmed.contentState} />
-          {shownStatus !== null && (
-            <VisibilityChip status={shownStatus.status} />
+          {checking ? (
+            <VisibilityChip status="checking" />
+          ) : (
+            shownStatus !== null && (
+              <VisibilityChip status={shownStatus.status} />
+            )
           )}
           <p ref={stateTextRef} tabIndex={-1} className={styles.stateText}>
             {state.explanation}
           </p>
+          {checking && (
+            <div className={styles.visibility}>
+              <p className={styles.statusText}>{CHECKING_COPY.text}</p>
+            </div>
+          )}
           {shownStatus !== null && visibility !== undefined && (
             <div className={styles.visibility}>
               <p

@@ -2,6 +2,71 @@
    page ground, the focus ring and a visually-hidden utility. Import it once,
    after tokens.css, as `@portfolio/public-ui/base.css`. Dark only (MVP). */
 
+/* Metric-matched fallback faces (refinement 2026-12-21). The brand faces load
+   with `font-display: swap`, so on a cold cache (first visit, hard reload)
+   the first frames use these local faces, then swap. Their metrics are
+   tuned to the brand faces so the swap changes the glyphs but not the
+   layout: `size-adjust` matches the advance widths (measured on English and
+   Ukrainian text in a browser), and the overrides, the brand face's ascent
+   and descent divided by `size-adjust`, keep the line boxes. The apps name
+   them in `next/font`'s `fallback` with `adjustFontFallback: false`
+   (apps/site/app/brand-fonts.ts, apps/cms/app/brand-fonts.ts).
+   - Mono: Martian Mono (instanced at wdth 87.5) advances 0.65em; Courier New
+     and its metric twins advance 0.6em, so every string matches exactly.
+   - Text: Fira Sans 400 against Arial (1.015–1.028 on paragraphs), 600
+     against Arial Bold (0.93–0.95), each weight with its own face so the
+     semibold fallback is never a synthesized Arial bold.
+   - Display: Fira Sans Extra Condensed 800, uppercase, against Arial Bold.
+   The bold faces end with the family name "Liberation Sans": WebKit on Linux
+   matches `local()` by family name only (checked in Playwright's Ubuntu
+   image), where it resolves to a face whose widths fit. */
+@font-face {
+  font-family: "Portfolio Mono Fallback";
+  src:
+    local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"),
+    local("Cousine"), local("Noto Sans Mono"), local("Droid Sans Mono");
+  font-weight: 500 600;
+  size-adjust: 108.32%;
+  ascent-override: 92.32%;
+  descent-override: 18.46%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Portfolio Text Fallback";
+  src:
+    local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
+  font-weight: 400;
+  size-adjust: 102.5%;
+  ascent-override: 91.22%;
+  descent-override: 25.85%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Portfolio Text Fallback";
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"),
+    local("Arimo Bold"), local("Liberation Sans");
+  font-weight: 600;
+  size-adjust: 94%;
+  ascent-override: 99.47%;
+  descent-override: 28.19%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Portfolio Display Fallback";
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"),
+    local("Arimo Bold"), local("Liberation Sans");
+  font-weight: 800;
+  size-adjust: 73.2%;
+  ascent-override: 127.73%;
+  descent-override: 36.2%;
+  line-gap-override: 0%;
+}
+
 *,
 *::before,
 *::after {

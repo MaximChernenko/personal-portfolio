@@ -1,0 +1,236 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// Component-intrinsic sizes (V2 `.bay-*`): the key cell's cap from bp-wide
+// (DESIGN.md readout-bay note), the bar's height and the tab's tracking.
+$key-cell-max: 300px;
+$bar-height: 8px;
+$tab-tracking: 0.14em;
+
+// The bay: surface-raised, a frame outline on three sides (its top joins
+// the title band above it), cut bottom-right with the lg chamfer, as bands
+// and bays are (DESIGN.md Shapes). Drawn on pseudo-elements: the edge, then
+// the fill inset by the frame width; the inner cut is smaller by
+// width × (2 − √2), so the diagonal is as thick as the straight edges.
+.bay {
+  position: relative;
+  isolation: isolate;
+  color: var(--color-ink);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: 0;
+    background: var(--color-frame);
+    @include geometry.chamfer-band(var(--chamfer-lg));
+  }
+
+  &::after {
+    inset: 0 var(--border-width-frame) var(--border-width-frame);
+    background: var(--color-surface-raised);
+    @include geometry.chamfer-band(
+      calc(var(--chamfer-lg) - var(--border-width-frame) * 0.586)
+    );
+  }
+}
+
+// The 34px (minimum) head: the signal-plate tab, then a tick scale.
+.head {
+  display: flex;
+  align-items: stretch;
+  min-height: var(--space-level-strip);
+  margin-inline: var(--border-width-frame);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+// The tab (DESIGN.md Signal plate): signal fill, signal-ink label-mono 600.
+.tab {
+  @include type.label-mono;
+
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-4);
+  background-color: var(--color-signal);
+  box-shadow:
+    inset calc(-1 * var(--border-width-frame)) 0 0 var(--color-signal-edge),
+    inset 0 calc(-1 * var(--border-width-frame)) 0 var(--color-signal-edge);
+  color: var(--color-signal-ink);
+  font-weight: 600;
+  letter-spacing: $tab-tracking;
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline: var(--space-5) var(--space-4);
+  }
+}
+
+.headScale {
+  flex: 1 1 auto;
+  align-self: flex-end;
+  min-width: var(--space-8);
+}
+
+// Cells: stacked below bp-wide, a line between them; one row from bp-wide,
+// the key cell at most 300px, the timeline the rest.
+.cells {
+  display: grid;
+  margin-inline: var(--border-width-frame);
+}
+
+.cell {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+
+  & + & {
+    border-block-start: var(--border-width-hairline) solid var(--color-line);
+  }
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+}
+
+@media (min-width: breakpoints.$bp-wide) {
+  .row {
+    grid-template-columns: fit-content($key-cell-max) minmax(0, 1fr);
+
+    .cell + .cell {
+      border-block-start: 0;
+      border-inline-start: var(--border-width-hairline) solid var(--color-line);
+    }
+  }
+}
+
+// Keys never wrap while they fit; label-mono ink-muted above the value.
+.key {
+  @include type.label-mono;
+
+  margin-block-end: var(--space-2);
+  color: var(--color-ink-muted);
+}
+
+.value {
+  color: var(--color-data);
+  @include type.role(readout-value, var(--type-readout-value-fluid));
+  overflow-wrap: anywhere;
+}
+
+// The Experience list: newest first, "role · employer · years", each a text
+// line that wraps; the bar under it from bp-medium.
+.timeline {
+  min-width: 0;
+}
+
+.entries {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: grid;
+  gap: var(--space-1_5);
+  min-width: 0;
+}
+
+.entryText {
+  overflow-wrap: anywhere;
+}
+
+.role {
+  color: var(--color-data);
+  @include type.role(readout-value, var(--type-readout-value-fluid));
+}
+
+.separator,
+.employer,
+.years {
+  color: var(--color-ink-muted);
+  @include type.role(body-sm);
+}
+
+.employer {
+  color: var(--color-ink);
+}
+
+// The decorative bar and its scale: only from bp-medium.
+.bar,
+.scale {
+  display: none;
+}
+
+@media (min-width: breakpoints.$bp-medium) {
+  .bar {
+    display: block;
+    width: 100%;
+    height: $bar-height;
+    overflow: visible;
+  }
+
+  .scale {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-start: var(--space-3);
+  }
+}
+
+.track {
+  fill: var(--color-line);
+}
+
+.span {
+  fill: none;
+  stroke: var(--color-data);
+  stroke-width: var(--border-width-hairline);
+}
+
+.spanOngoing {
+  fill: var(--color-data);
+}
+
+.scaleTicks {
+  width: 100%;
+}
+
+// Decorative scale ends: label-mono-sm, the one place it is allowed (the
+// years are in the entries' text).
+.scaleLabels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--color-ink-muted);
+  @include type.role(label-mono-sm);
+  font-stretch: 87.5%;
+  text-transform: uppercase;
+}
+
+// "Full profile →": a data link, 44px target, at the bay's end, clear of
+// the bottom-right cut.
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-inline: var(--border-width-frame);
+  padding-inline: var(--space-4) var(--space-6);
+  padding-block-end: var(--space-1);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-inline: var(--space-5) var(--space-8);
+  }
+}
+
+.more {
+  @include type.data-link(body);
+
+  // inline-flex drops the space before the arrow's span: the gap draws it.
+  gap: var(--space-1);
+}

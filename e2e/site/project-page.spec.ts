@@ -98,8 +98,10 @@ for (const locale of LOCALES)
     ] as const;
     // The level nav's ancestors as the site's addressing function resolves
     // them (unit-tested in site-addressing.test.ts).
+    // Home › Work (story 13.2).
     const ANCESTORS = [
       { name: ui.home, href: routePath({ kind: "home", locale }) },
+      { name: ui.work, href: routePath({ kind: "work_index", locale }) },
     ];
 
     test.describe(`Project ${PATH}`, () => {
@@ -250,7 +252,7 @@ for (const locale of LOCALES)
               breadcrumb.locator('[aria-hidden="true"]', {
                 hasText: /^L\d\s*$/,
               }),
-            ).toHaveText(["L0", "L2"]);
+            ).toHaveText(["L0", "L1", "L2"]);
           },
         );
       });
@@ -484,9 +486,12 @@ test("only the fixture's slugs have pages, in both Locales (6.1 criterion 3)", a
     const response = await request.get(`/${locale}/work/not-in-fixture/`);
     expect(response.status()).toBe(404);
 
+    // The Project folders; the Work index's own files (story 13.2) sit
+    // beside them.
     const built = readdirSync(path.join(OUT, locale, "work"), {
       withFileTypes: true,
     })
+      .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
     expect(built).toEqual(SITE_EXPORT.projects.map((p) => p.slug).sort());

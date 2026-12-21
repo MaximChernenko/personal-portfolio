@@ -1,5 +1,6 @@
-// Public components and compositions. Server Components only: no client
-// JavaScript. Every component takes its labels as props; the public site's
+// Public components and compositions. Server Components, except one client
+// leaf, the header's Contact disclosure (story 13.2), which takes strings
+// and hrefs only. Every component takes its labels as props; the public site's
 // copy and identity, shared with CMS Preview, are in ./site
 // (`@portfolio/public-ui/site`, story 8.8).
 export {
@@ -36,10 +37,48 @@ export {
 } from "#components/site-footer";
 export {
   HomePage,
+  type HomeAction,
   type HomeContact,
   type HomeContactRow,
   type HomePageProps,
 } from "#components/home-page";
+export {
+  ContactDisclosure,
+  type ContactDisclosureProps,
+  type ContactDisclosureRow,
+} from "#components/contact-disclosure";
+export {
+  ContactPlate,
+  type ContactPlateProps,
+  type ContactPlateRow,
+} from "#components/contact-plate";
+export {
+  READOUT_SCALE,
+  ReadoutBay,
+  type ReadoutBayProps,
+  type ReadoutExperience,
+  type ReadoutExperienceEntry,
+  type ReadoutLink,
+} from "#components/readout-bay";
+export {
+  WorkIndex,
+  type WorkIndexProps,
+  type WorkIndexRow,
+} from "#components/work-index";
+export {
+  ProfilePage,
+  type ProfilePageEducation,
+  type ProfilePageExperience,
+  type ProfilePageProps,
+  type ProfilePageSkillGroup,
+} from "#components/profile-page";
+export {
+  Period,
+  type PeriodPoint,
+  type PeriodProps,
+  type PeriodValue,
+} from "#components/period";
+export { SectionHead, type SectionHeadProps } from "#components/section-head";
 export {
   NotFoundPage,
   type NotFoundPageLink,

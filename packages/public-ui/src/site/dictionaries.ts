@@ -49,8 +49,48 @@ export interface Dictionary {
   };
   /** Level nav (story 6.5): landmark name, decorative key, Home cell. */
   levelNav: { label: string; levelKey: string; home: string };
-  /** The not-found page: H1, its one line and the back link. */
-  notFound: { heading: string; line: string; homeLink: string };
+  /**
+   * The header's page cells (story 13.2): the Work index and the Profile
+   * page; also their level-nav labels.
+   */
+  nav: { work: string; profile: string };
+  /**
+   * The header's Contact disclosure (story 13.2, D6): the control that
+   * closes its panel.
+   */
+  close: string;
+  /** The Work index (story 13.2): its H1 and the line with no Project. */
+  work: { heading: string; empty: string };
+  /** The Homepage's single primary action (story 13.2, D1). */
+  home: { viewWork: string };
+  /**
+   * The Homepage readout bay (story 13.2, D3): the bay's name (its tab),
+   * its keys and the link to the Profile page (the bay adds its "→",
+   * hidden from assistive tech, as "View work" does).
+   */
+  readout: {
+    label: string;
+    primaryExpertise: string;
+    experience: string;
+    fullProfile: string;
+  };
+  /**
+   * The Profile page (story 13.2): the lead keys and the section headings.
+   */
+  profile: {
+    professionalTitle: string;
+    primaryExpertise: string;
+    experience: string;
+    skills: string;
+    education: string;
+  };
+  /** The not-found page: H1, its one line and the links back. */
+  notFound: {
+    heading: string;
+    line: string;
+    homeLink: string;
+    workLink: string;
+  };
   /**
    * How this Locale names itself on the Language Switch of the other Locale
    * (story 6.7, Owner Decision 6): the visible token, and the accessible name,
@@ -71,6 +111,12 @@ export interface Dictionary {
    * the build.
    */
   englishFallbackNotice?: string;
+  /**
+   * The tag at a link to English-only content (story 13.2, a Work row of an
+   * English Fallback Project). Only a Locale with `englishFallbackNotice`
+   * has one.
+   */
+  englishLinkTag?: string;
 }
 
 export const DICTIONARIES = {
@@ -109,10 +155,28 @@ export const DICTIONARIES = {
       ],
     },
     levelNav: { label: "Breadcrumb", levelKey: "Level", home: "Home" },
+    nav: { work: "Work", profile: "Profile" },
+    close: "Close",
+    work: { heading: "Work", empty: "No projects are published yet." },
+    home: { viewWork: "View work" },
+    readout: {
+      label: "Profile readout",
+      primaryExpertise: "Primary expertise",
+      experience: "Experience",
+      fullProfile: "Full profile",
+    },
+    profile: {
+      professionalTitle: "Professional title",
+      primaryExpertise: "Primary expertise",
+      experience: "Experience",
+      skills: "Skills",
+      education: "Education",
+    },
     notFound: {
       heading: "Page not found",
       line: "This page does not exist or is not available.",
       homeLink: "Back to homepage",
+      workLink: "Work",
     },
     languageSwitch: { token: "EN", name: "EN — English version" },
     admin: { label: "Admin" },
@@ -161,16 +225,35 @@ export const DICTIONARIES = {
       levelKey: "Рівень",
       home: "Головна",
     },
+    nav: { work: "Роботи", profile: "Профіль" },
+    close: "Закрити",
+    work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
+    home: { viewWork: "Переглянути роботи" },
+    readout: {
+      label: "Показники профілю",
+      primaryExpertise: "Основна експертиза",
+      experience: "Досвід",
+      fullProfile: "Повний профіль",
+    },
+    profile: {
+      professionalTitle: "Професійна роль",
+      primaryExpertise: "Основна експертиза",
+      experience: "Досвід",
+      skills: "Навички",
+      education: "Освіта",
+    },
     notFound: {
       heading: "Сторінку не знайдено",
       line: "Такої сторінки немає або вона недоступна.",
       homeLink: "На головну",
+      workLink: "Роботи",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
     admin: { label: "Адмін" },
     newTab: "(відкривається в новій вкладці)",
     englishFallbackNotice:
       "Український переклад ще не готовий — сторінку показано англійською.",
+    englishLinkTag: "англійською",
   },
 } as const satisfies Record<Locale, Dictionary>;
 

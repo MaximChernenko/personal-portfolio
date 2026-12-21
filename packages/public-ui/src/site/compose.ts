@@ -1,6 +1,8 @@
 // The public page composition's props (story 8.8, Owner D1): the one place
 // a render model, a Locale, the site's copy and the Profile's identity (story
-// 13.1) become the props of the public header, Project page and footer. The public site (static
+// 13.1) become the props of the public header, the Homepage, the Work index,
+// the Profile page (story 13.2), the Project page and the footer. The public
+// site (static
 // pages) and CMS Preview (client-rendered) both build their props here, so
 // the two cannot drift; the Preview parity test proves that they do not.
 // Pure: the caller supplies the addressing function (AD-24), which is the
@@ -17,16 +19,37 @@ import {
   type ProjectRenderModel,
   type RouteRef,
 } from "@portfolio/contracts";
-import type { RouteHref, RouteOpensInNewTab } from "#components/level-nav";
+import type { HomePageProps } from "#components/home-page";
+import type {
+  LevelNavAncestor,
+  RouteHref,
+  RouteOpensInNewTab,
+} from "#components/level-nav";
+import type { PeriodValue } from "#components/period";
+import type { ProfilePageProps } from "#components/profile-page";
 import type {
   ProjectPageLanguageNotice,
-  ProjectPagePeriod,
   ProjectPageProps,
 } from "#components/project-page";
+import {
+  READOUT_SCALE,
+  type ReadoutBayProps,
+  type ReadoutExperienceEntry,
+} from "#components/readout-bay";
 import type { SiteFooterProps } from "#components/site-footer";
-import type { SiteHeaderProps } from "#components/site-header";
-import { dictionary } from "./dictionaries";
-import { contactContent, identity } from "./identity";
+import type {
+  SiteHeaderNavItem,
+  SiteHeaderProps,
+} from "#components/site-header";
+import type { WorkIndexProps } from "#components/work-index";
+import { type Dictionary, dictionary } from "./dictionaries";
+import {
+  CONTACT_ID,
+  CONTACT_PANEL_ID,
+  contactContent,
+  fallbackNotice,
+  identity,
+} from "./identity";
 
 /**
  * The Locale the Language Switch leads to (story 6.7): the one Locale that is
@@ -42,10 +65,42 @@ export function otherLocale(locale: Locale): Locale {
   return other;
 }
 
+/** A ref's hidden new-tab note when `opensInNewTab` says it leaves. */
+function newTabNote(
+  ref: RouteRef,
+  dict: Dictionary,
+  opensInNewTab: RouteOpensInNewTab | undefined,
+): string | undefined {
+  return opensInNewTab?.(ref) === true ? dict.newTab : undefined;
+}
+
+/**
+ * The header cell a page belongs to (story 13.2): the Work index is Work's
+ * own page and a Project (later a Case Study or ADR) is within Work; the
+ * Profile page is Profile's. The Homepage and a not-found body have none.
+ */
+function currentSection(
+  page: RouteRef,
+): { kind: "work_index" | "profile"; current: "page" | "true" } | undefined {
+  switch (page.kind) {
+    case "work_index":
+      return { kind: "work_index", current: "page" };
+    case "project":
+    case "case_study":
+    case "adr":
+      return { kind: "work_index", current: "true" };
+    case "profile":
+      return { kind: "profile", current: "page" };
+    case "home":
+      return undefined;
+  }
+}
+
 /**
  * The persistent header of a page in `locale` (story 6.7, Owner Decision 7):
  * the one route-specific input is the Language Switch target, the same item
- * in the other Locale. The name and the Contact action come from `profile`
+ * in the other Locale, which also names the page's header cell (story 13.2:
+ * `aria-current`). The name and the Contact disclosure come from `profile`
  * (story 13.1): the live Profile, or in Profile Preview its Working Copy.
  */
 export function siteHeaderProps(
@@ -62,7 +117,20 @@ export function siteHeaderProps(
   }
   const dict = dictionary(locale);
   const page = profile.locales[locale];
-  const { navItems } = contactContent(profile.contact, dict);
+  const { contactRows } = contactContent(profile.contact, dict);
+  const section = currentSection(switchTo);
+  const cell = (
+    kind: "work_index" | "profile",
+    label: string,
+  ): SiteHeaderNavItem => {
+    const ref: RouteRef = { kind, locale };
+    return {
+      label,
+      href: routeHref(ref),
+      current: section?.kind === kind ? section.current : undefined,
+      newTab: newTabNote(ref, dict, opensInNewTab),
+    };
+  };
   // The target Locale names itself, in its own language (Decision 6).
   const { token, name } = dictionary(switchTo.locale).languageSwitch;
   if (!name.startsWith(token)) {
@@ -81,7 +149,26 @@ export function siteHeaderProps(
         ? dict.newTab
         : undefined,
     navLabel: dict.primaryNav,
-    items: navItems,
+    // Work, then Profile (story 13.2): both pages always exist.
+    cells: [
+      cell("work_index", dict.nav.work),
+      cell("profile", dict.nav.profile),
+    ],
+    // No channel, no Contact control: its panel and target would be empty.
+    contact:
+      contactRows.length === 0
+        ? undefined
+        : {
+            label: dict.contact,
+            fallbackHref: `#${CONTACT_ID}`,
+            panelId: CONTACT_PANEL_ID,
+            name: page.name,
+            professionalTitle: page.professionalTitle,
+            lang: page.fallback ? page.lang : undefined,
+            rows: contactRows,
+            newTab: dict.newTab,
+            closeLabel: dict.close,
+          },
     languageSwitch: {
       href: routeHref(switchTo),
       hreflang: switchTo.locale,
@@ -138,7 +225,7 @@ function languageNotice(
  * build (Node) and Preview (the browser) print the same words; an omitted
  * end is ongoing.
  */
-function periodProps(period: ProjectPeriod, locale: Locale): ProjectPagePeriod {
+function periodProps(period: ProjectPeriod, locale: Locale): PeriodValue {
   const { label, ongoing, months } = dictionary(locale).period;
   const point = ({ year, month }: { year: number; month: number }) => ({
     text: `${months[month - 1]} ${year}`,
@@ -188,18 +275,306 @@ export function projectPageProps(
     levelNav: {
       label: labels.levelNav.label,
       levelKey: labels.levelNav.levelKey,
-      // Home (L0) only: the Work cell (L1) arrives with the Work index
-      // story (story 6.5, Owner Decision 1).
+      // Home (L0) › Work (L1) (story 13.2; deferred entry 6.5).
       ancestors: [
+        homeAncestor(locale),
         {
-          ref: { kind: "home", locale },
-          label: labels.levelNav.home,
-          level: 0,
+          ref: { kind: "work_index", locale },
+          label: labels.nav.work,
+          level: 1,
         },
       ],
     },
     routeHref,
     opensInNewTab,
     languageNotice: languageNotice(locale, model.slug, page),
+  };
+}
+
+/** The level nav's Home cell (L0) of a page in `locale`. */
+function homeAncestor(locale: Locale): LevelNavAncestor {
+  return {
+    ref: { kind: "home", locale },
+    label: dictionary(locale).levelNav.home,
+    level: 0,
+  };
+}
+
+/** A month as one comparable number. */
+function monthIndex({ year, month }: { year: number; month: number }): number {
+  return year * 12 + (month - 1);
+}
+
+/** The calendar month of `date` (UTC): the readout's "now". */
+export function currentMonth(date: Date = new Date()): {
+  year: number;
+  month: number;
+} {
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+}
+
+/** The readout lists the newest entries only (story 13.2). */
+export const READOUT_ENTRIES = 4;
+
+/** "2019 – 2024", "2024 – present" or "2024": a period in years. */
+function yearsText(period: ProjectPeriod, locale: Locale): string {
+  const { start, end } = period;
+  if (end === undefined) {
+    return `${start.year} – ${dictionary(locale).period.ongoing}`;
+  }
+  return end.year === start.year
+    ? String(start.year)
+    : `${start.year} – ${end.year}`;
+}
+
+/**
+ * The Homepage readout bay of one Locale (story 13.2, D3; EXPERIENCE.md
+ * Readout bay): only the Profile's published facts, primary expertise and
+ * the newest four Experience entries ("role · employer · years", the
+ * employer as the model resolved it, so an Anonymized entry shows its
+ * descriptor). With two or more entries, each gets its span on one scale
+ * from the earliest start to the end of `now`'s month (later if an entry
+ * ends after it), for the decorative bar. With neither fact, no bay.
+ */
+export function readoutProps(
+  profile: ProfileRenderModel,
+  locale: Locale,
+  routeHref: RouteHref,
+  now: { year: number; month: number },
+  opensInNewTab?: RouteOpensInNewTab,
+): ReadoutBayProps | undefined {
+  const dict = dictionary(locale);
+  const page = profile.locales[locale];
+  const latest = page.experience.slice(0, READOUT_ENTRIES);
+  if (page.primaryExpertise === undefined && latest.length === 0) {
+    return undefined;
+  }
+
+  let experience: ReadoutBayProps["experience"];
+  if (latest.length > 0) {
+    const drawn = latest.length >= 2;
+    const nowEnd = monthIndex(now) + 1;
+    const from = Math.min(...latest.map((e) => monthIndex(e.period.start)));
+    const to = Math.max(
+      nowEnd,
+      ...latest.map((e) =>
+        e.period.end === undefined ? nowEnd : monthIndex(e.period.end) + 1,
+      ),
+    );
+    const span = Math.max(to - from, 1);
+    const at = (index: number) =>
+      Math.round(
+        (Math.min(Math.max(index - from, 0), span) / span) * READOUT_SCALE * 10,
+      ) / 10;
+    const entries = latest.map((entry): ReadoutExperienceEntry => {
+      const { start, end } = entry.period;
+      return {
+        role: entry.roleTitle,
+        employer: entry.employer,
+        years: yearsText(entry.period, locale),
+        bar: drawn
+          ? {
+              from: at(monthIndex(start)),
+              to: at(end === undefined ? nowEnd : monthIndex(end) + 1),
+              ongoing: end === undefined,
+            }
+          : undefined,
+      };
+    });
+    experience = {
+      key: dict.readout.experience,
+      entries,
+      scale: drawn
+        ? {
+            start: String(Math.floor(from / 12)),
+            end:
+              to === nowEnd
+                ? dict.period.ongoing
+                : String(Math.floor((to - 1) / 12)),
+          }
+        : undefined,
+    };
+  }
+
+  const profileRef: RouteRef = { kind: "profile", locale };
+  return {
+    label: dict.readout.label,
+    lang: page.fallback ? page.lang : undefined,
+    primaryExpertise:
+      page.primaryExpertise === undefined
+        ? undefined
+        : { key: dict.readout.primaryExpertise, value: page.primaryExpertise },
+    experience,
+    fullProfile: {
+      href: routeHref(profileRef),
+      label: dict.readout.fullProfile,
+      newTab: newTabNote(profileRef, dict, opensInNewTab),
+    },
+  };
+}
+
+/**
+ * The Homepage of one Locale (story 6.4; the Profile, story 13.1; the
+ * Launch composition, story 13.2), as `HomePage` props: the Profile's
+ * pre-resolved page for the Locale, its readout bay and contacts, and
+ * "View work". On an English Fallback the identity carries `lang="en"`
+ * under the notice.
+ */
+export function homePageProps(
+  profile: ProfileRenderModel,
+  locale: Locale,
+  routeHref: RouteHref,
+  now: { year: number; month: number },
+  opensInNewTab?: RouteOpensInNewTab,
+): HomePageProps {
+  const dict = dictionary(locale);
+  const page = profile.locales[locale];
+  const { contactRows } = contactContent(profile.contact, dict);
+  const workRef: RouteRef = { kind: "work_index", locale };
+  return {
+    name: page.name,
+    professionalTitle: page.professionalTitle,
+    introduction: page.introduction,
+    lang: page.fallback ? page.lang : undefined,
+    languageNotice: fallbackNotice(locale, page.lang, page.fallback),
+    readout: readoutProps(profile, locale, routeHref, now, opensInNewTab),
+    contact: { heading: dict.contact, rows: contactRows, newTab: dict.newTab },
+    viewWork: {
+      href: routeHref(workRef),
+      label: dict.home.viewWork,
+      newTab: newTabNote(workRef, dict, opensInNewTab),
+    },
+  };
+}
+
+/**
+ * The Work index of one Locale (story 13.2): the export's Projects in their
+ * order (the Work order, applied by the API), each from its pre-resolved
+ * `locales[locale]`. A row of an English Fallback Project carries the
+ * content's `lang` and, in a Locale that has one, the "англійською" tag; a
+ * fallback in a Locale without a tag throws.
+ */
+export function workIndexProps(
+  projects: readonly ProjectRenderModel[],
+  locale: Locale,
+  routeHref: RouteHref,
+  opensInNewTab?: RouteOpensInNewTab,
+): WorkIndexProps {
+  const dict = dictionary(locale);
+  return {
+    heading: dict.work.heading,
+    empty: dict.work.empty,
+    newTab: dict.newTab,
+    rows: projects.map((model) => {
+      const page = model.locales[locale];
+      let linkTag: string | undefined;
+      if (page.fallback) {
+        linkTag = dict.englishLinkTag;
+        if (linkTag === undefined) {
+          throw new Error(
+            `Project "${model.slug}": its "${locale}" page is an English Fallback, but "${locale}" has no englishLinkTag.`,
+          );
+        }
+      }
+      return {
+        slug: model.slug,
+        href: routeHref(page.route),
+        newTab: newTabNote(page.route, dict, opensInNewTab),
+        lang: page.lang,
+        title: page.title,
+        summary: page.summary,
+        evidenceLabel: {
+          kind: model.evidenceLabel,
+          text: dict.evidenceLabel[model.evidenceLabel],
+          prefix: dict.evidenceLabel.prefix,
+        },
+        period:
+          model.period === undefined
+            ? undefined
+            : periodProps(model.period, locale),
+        linkTag,
+      };
+    }),
+    levelNav: {
+      label: dict.levelNav.label,
+      levelKey: dict.levelNav.levelKey,
+      ancestors: [homeAncestor(locale)],
+    },
+    routeHref,
+    opensInNewTab,
+  };
+}
+
+/**
+ * The Profile page of one Locale (story 13.2): the Profile's pre-resolved
+ * page, so an English Fallback shows every section in English with
+ * `lang="en"` under the notice; each section only when it has entries
+ * (LR-3, FR-7). Only render-model fields reach it.
+ */
+export function profilePageProps(
+  profile: ProfileRenderModel,
+  locale: Locale,
+  routeHref: RouteHref,
+  opensInNewTab?: RouteOpensInNewTab,
+): ProfilePageProps {
+  const dict = dictionary(locale);
+  const page = profile.locales[locale];
+  const { contactRows } = contactContent(profile.contact, dict);
+  const labels = dict.profile;
+  return {
+    lang: page.lang,
+    name: page.name,
+    professionalTitle: {
+      key: labels.professionalTitle,
+      value: page.professionalTitle,
+    },
+    primaryExpertise:
+      page.primaryExpertise === undefined
+        ? undefined
+        : { key: labels.primaryExpertise, value: page.primaryExpertise },
+    experience:
+      page.experience.length === 0
+        ? undefined
+        : {
+            heading: labels.experience,
+            entries: page.experience.map((entry) => ({
+              role: entry.roleTitle,
+              employer: entry.employer,
+              period: periodProps(entry.period, locale),
+              summary: entry.summary,
+            })),
+          },
+    skills:
+      page.skills.length === 0
+        ? undefined
+        : { heading: labels.skills, groups: page.skills },
+    education:
+      page.education.length === 0
+        ? undefined
+        : {
+            heading: labels.education,
+            entries: page.education.map((entry) => ({
+              institution: entry.institution,
+              qualification: entry.qualification,
+              period:
+                entry.period === undefined
+                  ? undefined
+                  : periodProps(entry.period, locale),
+            })),
+          },
+    contact:
+      contactRows.length === 0
+        ? undefined
+        : { heading: dict.contact, rows: contactRows },
+    languageNotice: fallbackNotice(locale, page.lang, page.fallback),
+    newTab: dict.newTab,
+    levelNav: {
+      label: dict.levelNav.label,
+      levelKey: dict.levelNav.levelKey,
+      ancestors: [homeAncestor(locale)],
+      current: dict.nav.profile,
+    },
+    routeHref,
+    opensInNewTab,
   };
 }

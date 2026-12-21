@@ -120,6 +120,19 @@ export const VISIBILITY_EXPLANATION: Readonly<
 /** Draft copy: Live's one-line explanation (its state-block line is dated). */
 export const LIVE_EXPLANATION = "The public site shows the published version.";
 
+/**
+ * Owner-approved copy (2026-12-21): the state block while the status is
+ * read (on arrival, and after Publish until the read answers). A placeholder
+ * chip (StateChip.tsx) and this line hold the places the status's chip and
+ * line take, so it arrives in place; the line is about as long as Live's
+ * dated line ("Live · published 21 Dec 2026, 20:46 · View live page"), so it
+ * wraps the same way at each width. Plain text, not announced: the result
+ * is not either.
+ */
+export const CHECKING_COPY = {
+  text: "Checking the public site for the published version…",
+} as const;
+
 /** Draft copy (Owner D6): a dispatch whose outcome is unknown. */
 export const UNCONFIRMED_EXPLANATION =
   "The CMS could not confirm that a site deployment started.";

@@ -41,11 +41,17 @@ export default async function NotFound({ params }: PageProps<"/[locale]/404">) {
       <NotFoundPage
         heading={notFound.heading}
         line={notFound.line}
-        // The Homepage only: the Work index does not exist yet.
-        homeLink={{
-          label: notFound.homeLink,
-          href: siteRouteHref({ kind: "home", locale }),
-        }}
+        // The Homepage, then the Work index (story 13.2).
+        links={[
+          {
+            label: notFound.homeLink,
+            href: siteRouteHref({ kind: "home", locale }),
+          },
+          {
+            label: notFound.workLink,
+            href: siteRouteHref({ kind: "work_index", locale }),
+          },
+        ]}
       />
     </>
   );

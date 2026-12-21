@@ -1,5 +1,10 @@
 import localFont from "next/font/local";
 
+// Each family's fallback is a metric-matched local face from
+// @portfolio/public-ui base.css ("Portfolio … Fallback", refinement
+// 2026-12-21), not next/font's generated Arial: on a cold cache the swap
+// then changes the glyphs without moving the layout. Keep the two in step.
+
 // The brand faces in the CMS register (story 8.1; DESIGN.md "CMS visual
 // register"), one next/font/local call per family, as apps/site does. The
 // layout puts the variable classes on <html>; tokens.css's font stacks start
@@ -15,6 +20,8 @@ export const textFont = localFont({
   display: "swap",
   preload: true,
   variable: "--font-face-text",
+  adjustFontFallback: false,
+  fallback: ["Portfolio Text Fallback"],
 });
 
 // Display: the page H1 (`heading-section`) only.
@@ -25,6 +32,8 @@ export const displayFont = localFont({
   display: "swap",
   preload: false,
   variable: "--font-face-display",
+  adjustFontFallback: false,
+  fallback: ["Portfolio Display Fallback"],
 });
 
 // Mono: metadata only (state chips, timestamps, table headers). Instanced at
@@ -36,5 +45,7 @@ export const monoFont = localFont({
   display: "swap",
   preload: false,
   variable: "--font-face-mono",
+  adjustFontFallback: false,
+  fallback: ["Portfolio Mono Fallback"],
   declarations: [{ prop: "font-stretch", value: "87.5%" }],
 });

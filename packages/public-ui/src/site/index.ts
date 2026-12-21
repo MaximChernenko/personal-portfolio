@@ -10,14 +10,20 @@ export {
 } from "./dictionaries";
 export {
   CONTACT_ID,
+  CONTACT_PANEL_ID,
   contactContent,
   fallbackNotice,
-  homePageProps,
   identity,
 } from "./identity";
 export {
+  currentMonth,
+  homePageProps,
   otherLocale,
+  profilePageProps,
   projectPageProps,
+  READOUT_ENTRIES,
+  readoutProps,
   siteFooterProps,
   siteHeaderProps,
+  workIndexProps,
 } from "./compose";

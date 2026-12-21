@@ -3,27 +3,33 @@
 // Profile Preview (story 13.1; AD-13, AD-24; EXPERIENCE.md Preview bar and
 // UX-H8). The Profile's last saved Working Copy, fetched from the
 // Owner-only, no-store API route and rendered client-side as the public
-// Homepage renders it: the header, the Homepage and the footer, all from
-// that Working Copy, contacts included (Owner, 2026-12-19), through the
-// composition the static site uses (`@portfolio/public-ui/site`), under the
-// CMS's Preview bar. It never shows unsaved editor content: the editor saves
-// first ([Save and preview]).
+// site renders it: the header, then the Homepage (`?view=home`, the
+// default) or the Profile page (`?view=profile`, story 13.2, R29), and the
+// footer, all from that Working Copy, contacts included (Owner,
+// 2026-12-19), through the composition the static site uses
+// (`@portfolio/public-ui/site`), under the CMS's Preview bar. It never
+// shows unsaved editor content: the editor saves first ([Save and
+// preview]).
 //
-// The Homepage's own links (the Language Switch, the header's identity)
-// stay on this protected route; every other link goes to the live public
-// site. A model that cannot be built shows only the failure message, never a
-// partial page; focus moves to its heading.
+// The Profile's own pages (the Language Switch, the header's identity and
+// Profile cell, "Full profile →") stay on this protected route; every other
+// link goes to the live public site. A model that cannot be built shows
+// only the failure message, never a partial page; focus moves to its
+// heading.
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   HomePage,
   MAIN_CONTENT_ID,
+  ProfilePage,
   SiteFooter,
   SiteHeader,
 } from "@portfolio/public-ui";
 import {
+  currentMonth,
   homePageProps,
   otherLocale,
+  profilePageProps,
   siteFooterProps,
   siteHeaderProps,
 } from "@portfolio/public-ui/site";
@@ -39,17 +45,29 @@ import {
   PROFILE_PREVIEW_REASONS,
   profilePreviewOpensInNewTab,
   profilePreviewRouteHref,
+  profilePreviewView,
   type ProfilePreviewLoad,
+  type ProfilePreviewView,
 } from "@/lib/profile";
 import { useSession } from "@/lib/session";
 
 export function ProfilePreviewRoute() {
-  const locale = previewLocale(useSearchParams().get("locale"));
-  // A new Locale is a new Preview.
-  return <ProfilePreview key={locale} locale={locale} />;
+  const params = useSearchParams();
+  const locale = previewLocale(params.get("locale"));
+  const view = profilePreviewView(params.get("view"));
+  // A new Locale or view is a new Preview.
+  return (
+    <ProfilePreview key={`${locale}-${view}`} locale={locale} view={view} />
+  );
 }
 
-function ProfilePreview({ locale }: { readonly locale: Locale }) {
+function ProfilePreview({
+  locale,
+  view,
+}: {
+  readonly locale: Locale;
+  readonly view: ProfilePreviewView;
+}) {
   const { signedOut } = useSession();
   const [load, setLoad] = useState<ProfilePreviewLoad>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -92,12 +110,31 @@ function ProfilePreview({ locale }: { readonly locale: Locale }) {
             {...siteHeaderProps(
               model,
               locale,
-              { kind: "home", locale: otherLocale(locale) },
+              { kind: view, locale: otherLocale(locale) },
               routeHref,
               profilePreviewOpensInNewTab,
             )}
           />
-          <HomePage {...homePageProps(model, locale)} />
+          {view === "home" ? (
+            <HomePage
+              {...homePageProps(
+                model,
+                locale,
+                routeHref,
+                currentMonth(),
+                profilePreviewOpensInNewTab,
+              )}
+            />
+          ) : (
+            <ProfilePage
+              {...profilePageProps(
+                model,
+                locale,
+                routeHref,
+                profilePreviewOpensInNewTab,
+              )}
+            />
+          )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
             {...siteFooterProps(model, locale, `${window.location.origin}/`)}

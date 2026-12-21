@@ -462,6 +462,124 @@ test("the list shows the status as a second chip and announces a change", async 
   await watch.expectClean();
 });
 
+// --------------------------------- the status read (refinement 2026-12-21)
+
+const CHECKING = "Checking the public site for the published version…";
+
+/**
+ * A slow status API: while armed, each `GET /api/site/publication` waits
+ * until `release()`; the editor is otherwise real.
+ */
+async function holdPublication(page: Page, armed: boolean) {
+  let held = armed;
+  let open = () => {};
+  let gate = new Promise<void>((resolve) => (open = resolve));
+  await page.route("**/api/site/publication", async (route) => {
+    if (held) await gate;
+    await route.continue();
+  });
+  return {
+    arm() {
+      held = true;
+      gate = new Promise<void>((resolve) => (open = resolve));
+    },
+    release() {
+      held = false;
+      open();
+    },
+  };
+}
+
+/**
+ * Where the state block's parts and the first field are in the document
+ * (not the viewport: focus moving to the status may scroll), rounded.
+ */
+const stateGeometry = (page: Page) =>
+  page.evaluate(() => {
+    const block = document.querySelector('[aria-label="Content state"]')!;
+    const box = (element: Element | null) => {
+      const rect = element!.getBoundingClientRect();
+      return [rect.x + scrollX, rect.y + scrollY, rect.height].map(Math.round);
+    };
+    return {
+      parts: [...block.children].map(box),
+      field: box(document.querySelector("main input")),
+    };
+  });
+
+for (const width of [1280, 360]) {
+  test(`at ${width}px a slow status read holds the status's place: Checking…, the editor editable, Live arriving in place, unannounced`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const title = uniqueTitle("slow");
+    const draft = await seedProject(request, publishable(title));
+    await publishElsewhere(request, draft.id, draft.etag);
+    const status = await holdPublication(page, true);
+    await openEditor(page, draft.id);
+
+    // The placeholder chip and line hold the status's places; the chip is
+    // hidden from assistive tech, the line says what is happening.
+    await expect(stateBlock(page).getByText(CHECKING)).toBeVisible();
+    await expect(stateBlock(page)).not.toContainText("Live");
+    await expect(stateBlock(page).locator("[aria-hidden='true']")).toHaveText(
+      "…",
+    );
+    // The editor does not wait for the status.
+    await field(page, "Title EN").fill(`${title} edited`);
+    await expect(field(page, "Title EN")).toHaveValue(`${title} edited`);
+    const before = await stateGeometry(page);
+
+    status.release();
+    await expect(statusText(page)).toContainText(/^Live · published \d/);
+    await expect(stateBlock(page).getByText(CHECKING)).toHaveCount(0);
+    expect(await stateGeometry(page)).toEqual(before);
+    // The first answer is not a change: nothing announced.
+    await expect(polite(page)).toHaveText("");
+    await expect(assertive(page)).toHaveText("");
+  });
+}
+
+test("at 360px the read after Publish shows Checking…; Not yet deployed then adds its Rebuild below without moving the explanation or the status line", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await siteBehind(request);
+  await stub(request, { dispatch: "refused" });
+  const title = uniqueTitle("slow publish");
+  const draft = await seedProject(request, publishable(title));
+  const status = await holdPublication(page, false);
+  await openEditor(page, draft.id);
+
+  status.arm();
+  await publishThroughReview(page, title);
+  await expect(stateBlock(page).getByText(CHECKING)).toBeVisible();
+  await expect(
+    stateBlock(page).getByText("Published", { exact: true }),
+  ).toBeVisible();
+  const before = await stateGeometry(page);
+
+  status.release();
+  await expect(statusText(page)).toContainText(
+    "Not yet deployed Your published revision is saved, but no site deployment has started.",
+  );
+  await expect(statusText(page)).toBeFocused();
+  await expect(
+    stateBlock(page).getByRole("button", { name: "Rebuild site" }),
+  ).toBeVisible();
+  const after = await stateGeometry(page);
+  // The Content State chip, the explanation and the status line stay; the
+  // Rebuild row is the new information below them.
+  expect(after.parts.slice(0, 1)).toEqual(before.parts.slice(0, 1));
+  expect(after.parts.slice(2, 4).map(([x, y]) => [x, y])).toEqual(
+    before.parts.slice(2, 4).map(([x, y]) => [x, y]),
+  );
+  await expect(polite(page)).toHaveText("");
+  await expect(assertive(page)).toHaveText("");
+});
+
 test("Publish Review is a full-screen sheet below 720px with Cancel at the top", async ({
   page,
   request,

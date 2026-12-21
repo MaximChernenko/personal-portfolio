@@ -2,8 +2,9 @@
 // R11, FR-1), in both Locales (story 6.6). Chromium runs every page; Firefox
 // and WebKit run the Tab walk, reflow, no-JS, skip-link and first-viewport
 // checks on the representative pages (story 6.9).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { routePath } from "@portfolio/contracts";
+import { expectNoBlockingViolations } from "@e2e/support/axe";
 import { tabKey } from "@e2e/support/keyboard";
 import { reflowProblems } from "@e2e/support/reflow";
 import {
@@ -16,6 +17,7 @@ import {
   REPRESENTATIVE_NOT_FOUND,
   REPRESENTATIVE_PAGES,
   UI,
+  contactButton,
   expectLinkTarget,
   isRepresentative,
   linkName,
@@ -24,8 +26,10 @@ import {
 
 for (const { path, locale } of PAGES) {
   const ui = UI[locale];
-  // The main nav holds only real destinations: Contact (6.4 Decision 1).
-  const NAV_LINKS = [ui.contact];
+  // The main nav holds only real destinations (6.4 Decision 1): the Work
+  // index and the Profile page (story 13.2). Contact is the disclosure,
+  // a link to the footer's contact group while scripts are blocked.
+  const NAV_LINKS = [ui.work, ui.profile];
 
   test.describe(`header on ${path}`, () => {
     test("identity and navigation are text with enhancements blocked (R1), and every link points to something that exists (Decision 1)", async ({
@@ -54,6 +58,9 @@ for (const { path, locale } of PAGES) {
       );
       const nav = banner.getByRole("navigation", { name: ui.primaryNav });
       await expect(nav.getByRole("link")).toHaveText(NAV_LINKS);
+      await expect(
+        banner.getByRole("link", { name: ui.contact, exact: true }),
+      ).toHaveAttribute("href", "#contact");
 
       const order = await page.evaluate(() => {
         const header = document.querySelector("body header");
@@ -137,6 +144,8 @@ for (const { path, locale } of [
       CROSS_ENGINE,
       async ({ page, browserName }) => {
         await page.goto(path);
+        // Hydrated: Contact is the disclosure's button (story 13.2).
+        await expect(contactButton(page, locale)).toBeVisible();
         const describe = () =>
           page.evaluate(() => {
             const el = document.activeElement;
@@ -156,7 +165,9 @@ for (const { path, locale } of [
               .filter(
                 (el) =>
                   el.getAttribute("tabindex") !== "-1" &&
-                  !(el as HTMLButtonElement).disabled,
+                  !(el as HTMLButtonElement).disabled &&
+                  // The closed Contact panel's controls (story 13.2).
+                  el.closest("[hidden]") === null,
               )
               .map(
                 (el) =>
@@ -243,7 +254,9 @@ for (const { path, locale } of HOMEPAGES) {
           page.getByRole("heading", { level: 1, name: ui.name }),
         ).toBeInViewport({ ratio: 1 });
         await expect(
-          page.getByText(OWNER.professionalTitle, { exact: true }),
+          page
+            .getByRole("main")
+            .getByText(OWNER.professionalTitle, { exact: true }),
         ).toBeInViewport({ ratio: 1 });
       },
     );
@@ -261,9 +274,9 @@ for (const { path, locale } of HOMEPAGES) {
             banner.getByRole("link", { name: ui.name, exact: true }),
           ).toHaveAttribute("href", homeHref);
 
-          const contact = banner
-            .getByRole("navigation", { name: ui.primaryNav })
-            .getByRole("link", { name: ui.contact });
+          // The disclosure's no-JavaScript form (story 13.2, D6).
+          const contact = banner.getByRole("link", { name: ui.contact });
+          await expect(banner.getByRole("button")).toHaveCount(0);
           await expect(contact).toHaveAttribute("href", "#contact");
           await contact.click();
           await expect(page).toHaveURL(/#contact$/);
@@ -311,3 +324,257 @@ for (const { path, locale } of HOMEPAGES) {
     });
   });
 }
+
+// ------------------------------------------------------------ story 13.2
+
+// The header's cells: Work, then Profile, each current across its section.
+for (const [path, locale, current] of [
+  ["/en/", "en", [null, null]],
+  ["/uk/work/", "uk", ["page", null]],
+  [routePath(COMPLETE_PROJECT.locales.uk.route), "uk", ["true", null]],
+  ["/en/profile/", "en", [null, "page"]],
+] as const) {
+  test(`header on ${path}: Work and Profile cells, current ${JSON.stringify(current)}`, async ({
+    page,
+  }) => {
+    const ui = UI[locale];
+    await page.goto(path);
+    const cells = page
+      .getByRole("banner")
+      .getByRole("navigation", { name: ui.primaryNav })
+      .getByRole("link");
+    await expect(cells).toHaveText([ui.work, ui.profile]);
+    const hrefs = [
+      routePath({ kind: "work_index", locale }),
+      routePath({ kind: "profile", locale }),
+    ];
+    for (const [index, href] of hrefs.entries()) {
+      const cell = cells.nth(index);
+      await expect(cell).toHaveAttribute("href", href);
+      const value = current[index];
+      if (value === null)
+        await expect(cell).not.toHaveAttribute("aria-current");
+      else await expect(cell).toHaveAttribute("aria-current", value);
+    }
+  });
+}
+
+test("at 320px in Ukrainian: header row 2 holds the cells, then the switch, with no overlap", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/uk/work/");
+  const banner = page.getByRole("banner");
+  const header = (await banner.boundingBox())!;
+  const identity = (await banner
+    .getByRole("link", { name: UI.uk.name, exact: true })
+    .boundingBox())!;
+  const contact = (await contactButton(page, "uk").boundingBox())!;
+  const cells = await banner
+    .getByRole("navigation", { name: UI.uk.primaryNav })
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links.map((link) => {
+        const box = link.getBoundingClientRect();
+        return { x: box.x, y: box.y, width: box.width, height: box.height };
+      }),
+    );
+  const language = (await banner
+    .getByRole("link", { name: UI.en.languageSwitch.name })
+    .boundingBox())!;
+  const row1 = Math.max(
+    identity.y + identity.height,
+    contact.y + contact.height,
+  );
+  // Row 1: the identity, then Contact; row 2: the cells, then the switch.
+  expect(identity.x + identity.width).toBeLessThanOrEqual(contact.x);
+  const boxes = [...cells, language];
+  for (const [index, box] of boxes.entries()) {
+    expect(box.y, `row 2 box ${index}`).toBeGreaterThanOrEqual(row1);
+    expect(box.height, `row 2 box ${index}`).toBeGreaterThanOrEqual(44);
+    expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `row 2 box ${index}`).toBeLessThanOrEqual(320);
+    expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
+    if (index > 0) {
+      const before = boxes[index - 1]!;
+      expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(
+        before.x + before.width,
+      );
+    }
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
+/** The Contact panel: the element the trigger's `aria-controls` names. */
+async function contactPanel(page: Page, locale: "en" | "uk") {
+  const id = await contactButton(page, locale).getAttribute("aria-controls");
+  return page.locator(`[id="${id}"]`);
+}
+
+test.describe("the Contact disclosure (story 13.2, D6)", () => {
+  // The Ukrainian Homepage: the longest labels, a representative page.
+  const ui = UI.uk;
+
+  test(
+    "opens from the keyboard with focus kept on the trigger; Escape inside it returns focus there",
+    CROSS_ENGINE,
+    async ({ page, browserName }) => {
+      await page.goto("/uk/");
+      const trigger = contactButton(page, "uk");
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      const panel = await contactPanel(page, "uk");
+      await expect(panel).toBeHidden();
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await expect(trigger).toBeFocused();
+      await expect(panel).toBeVisible();
+      // The name and professional title as text, then the three channels.
+      await expect(panel).toContainText(OWNER.professionalTitle);
+      await expect(panel.getByText(ui.name, { exact: true })).toBeVisible();
+      await expect(panel.getByRole("link")).toHaveText([
+        "chernenko.maxim.14@gmail.com",
+        `github.com/MaximChernenko ${ui.newTab}`,
+        `linkedin.com/in/maksym-chernenko ${ui.newTab}`,
+      ]);
+      // In DOM order the panel follows its trigger: Tab enters it.
+      await page.keyboard.press(tabKey(browserName));
+      await expect(panel.getByRole("link").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await expect(trigger).toBeFocused();
+      // Space toggles it too; Escape on the trigger keeps focus there.
+      await page.keyboard.press("Space");
+      await expect(panel).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect(trigger).toBeFocused();
+    },
+  );
+
+  test(
+    "Close returns focus to the trigger; Tab out of it closes it without moving focus back",
+    CROSS_ENGINE,
+    async ({ page, browserName }) => {
+      await page.goto("/uk/");
+      const trigger = contactButton(page, "uk");
+      const panel = await contactPanel(page, "uk");
+      await trigger.click();
+      const close = panel.getByRole("button", { name: ui.close });
+      await close.click();
+      await expect(panel).toBeHidden();
+      await expect(trigger).toBeFocused();
+
+      await page.keyboard.press("Enter");
+      await expect(panel).toBeVisible();
+      // Through the three links and Close, then out to the Language Switch.
+      for (let i = 0; i < 4; i++)
+        await page.keyboard.press(tabKey(browserName));
+      await expect(close).toBeFocused();
+      await page.keyboard.press(tabKey(browserName));
+      await expect(panel).toBeHidden();
+      await expect(
+        page.getByRole("link", { name: UI.en.languageSwitch.name }),
+      ).toBeFocused();
+      // Shift+Tab back to the trigger leaves it closed.
+      await page.keyboard.press(`Shift+${tabKey(browserName)}`);
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    },
+  );
+
+  test(
+    "an outside click closes it, without moving focus; a click inside does not",
+    CROSS_ENGINE,
+    async ({ page }) => {
+      await page.goto("/uk/");
+      const trigger = contactButton(page, "uk");
+      const panel = await contactPanel(page, "uk");
+      await trigger.click();
+      await panel.getByText(OWNER.professionalTitle).click();
+      await expect(panel).toBeVisible();
+      await page.getByRole("heading", { level: 1 }).click();
+      await expect(panel).toBeHidden();
+      await expect(trigger).not.toBeFocused();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    },
+  );
+
+  test.describe("at 320px with 200% text", () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test(
+      "fits the viewport with no horizontal scroll, each link a 44px target, and nothing focused obscured",
+      CROSS_ENGINE,
+      async ({ page }) => {
+        await page.goto("/uk/");
+        await expect(contactButton(page, "uk")).toBeVisible();
+        // Browser text zoom: the root font size doubled (every size is rem).
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        const trigger = contactButton(page, "uk");
+        await trigger.click();
+        const panel = await contactPanel(page, "uk");
+        await expect(panel).toBeVisible();
+        const box = (await panel.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+        const controls = panel.locator("a, button");
+        await expect(controls).toHaveCount(4);
+        for (const control of await controls.all()) {
+          const target = (await control.boundingBox())!;
+          expect(target.height).toBeGreaterThanOrEqual(44);
+          expect(target.x + target.width).toBeLessThanOrEqual(320);
+          // Scrolled to, every control is wholly visible (2.4.11).
+          await control.focus();
+          await expect(control).toBeInViewport({ ratio: 1 });
+        }
+      },
+    );
+  });
+
+  test("focus on the no-JavaScript link before hydration moves to the button that replaces it", async ({
+    page,
+  }) => {
+    // Hold the scripts until the link has focus.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/uk/", { waitUntil: "domcontentloaded" });
+    const link = page
+      .getByRole("banner")
+      .getByRole("link", { name: ui.contact, exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    release();
+    const trigger = contactButton(page, "uk");
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("open, it has no serious or critical axe violations", async ({
+    page,
+  }) => {
+    await page.goto("/en/");
+    await contactButton(page, "en").click();
+    await expect(await contactPanel(page, "en")).toBeVisible();
+    await expectNoBlockingViolations(page);
+  });
+});

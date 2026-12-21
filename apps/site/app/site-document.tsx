@@ -16,6 +16,7 @@ import { SiteFooter, SkipLink } from "@portfolio/public-ui";
 import { dictionary, siteFooterProps } from "@portfolio/public-ui/site";
 import { displayFont, monoFont, textFont } from "./brand-fonts";
 import { ChunkReload } from "./chunk-reload";
+import { FocusInView } from "./focus-in-view";
 import { cmsUrl } from "./cms-link";
 import { LocaleChoice } from "./locale-choice";
 import { siteExport } from "./site-export";
@@ -53,6 +54,7 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
         />
         <LocaleChoice />
         <ChunkReload />
+        <FocusInView />
       </body>
     </html>
   );

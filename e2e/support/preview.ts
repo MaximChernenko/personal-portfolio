@@ -124,8 +124,12 @@ export async function compositionTree(
           }
         }
         if (map.profile === true) {
-          const own = /^\/profile\/preview\/\?locale=(en|uk)$/.exec(out);
-          if (own !== null) out = `/${own[1]}/`;
+          // The Homepage view, and the Profile page view (story 13.2).
+          const own =
+            /^\/profile\/preview\/\?locale=(en|uk)(&view=profile)?$/.exec(out);
+          if (own !== null) {
+            out = own[2] === undefined ? `/${own[1]}/` : `/${own[1]}/profile/`;
+          }
         }
         if (map.cmsOrigin !== undefined && out === `${map.cmsOrigin}/`) {
           out = "https://cms.example.test/";
@@ -157,7 +161,7 @@ export async function compositionTree(
         return [node.tagName.toLowerCase(), attributes, children];
       };
       return [...element.children]
-        .filter((child) => /^(HEADER|MAIN|FOOTER)$/.test(child.tagName))
+        .filter((child) => /^(HEADER|NAV|MAIN|FOOTER)$/.test(child.tagName))
         .map((child) => tree(child));
     },
     { map, site: PUBLIC_SITE_URL },

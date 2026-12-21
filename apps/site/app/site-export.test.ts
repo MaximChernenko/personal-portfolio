@@ -58,10 +58,10 @@ describe("readSiteExport", () => {
     expect(data.profile.locales.uk.education).toHaveLength(1);
     expect(data.projects.map((p) => p.slug)).toEqual([
       "fixture-tracer-project",
-      "fixture-complete-project",
       "fixture-bilingual-project",
+      "fixture-complete-project",
     ]);
-    const [tracer, complete, bilingual] = data.projects;
+    const [tracer, bilingual, complete] = data.projects;
     for (const project of [tracer, complete]) {
       expect(project.availableLocales).toEqual(["en"]);
       expect(project.locales.uk).toMatchObject({ lang: "en", fallback: true });

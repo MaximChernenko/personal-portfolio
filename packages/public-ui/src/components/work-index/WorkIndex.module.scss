@@ -1,0 +1,118 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/layout";
+@use "../../styles/type";
+
+// From bp-wide a row is two columns: the lead (meta and title), then the
+// summary (an editorial index rather than cards; no plates, D5).
+$lead-share: 5fr;
+$summary-share: 7fr;
+
+.main {
+  @include layout.page-main;
+}
+
+.column {
+  @include layout.content-column;
+
+  margin-block-start: var(--space-8);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
+}
+
+// No Project: one plain line, at the reading measure.
+.empty {
+  @include type.reading-body;
+}
+
+// One list under a 2px frame rule; rows divided by line hairlines.
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+}
+
+.row {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-6);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    padding-block: var(--space-8);
+  }
+
+  @media (min-width: breakpoints.$bp-wide) {
+    grid-template-columns: minmax(0, $lead-share) minmax(0, $summary-share);
+    column-gap: var(--space-16);
+    align-items: start;
+  }
+}
+
+.lead {
+  min-width: 0;
+}
+
+// The Evidence Label chip and the period (code-mono ink-muted, DESIGN.md
+// work-row), wrapping on a narrow screen.
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3_5);
+  margin-block-end: var(--space-3);
+}
+
+.period {
+  @include type.role(code-mono);
+
+  color: var(--color-ink-muted);
+  font-stretch: 87.5%;
+}
+
+// The title in display-plate, uppercase, ink: standalone navigation, so no
+// underline at rest (DESIGN.md Colors); the focus ring marks it for the
+// keyboard and an underline for a hovering pointer.
+.title {
+  min-width: 0;
+  @include type.role(display-plate, var(--type-display-plate-fluid));
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--color-ink);
+  text-decoration: none;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: underline;
+      text-decoration-thickness: var(--border-width-rule);
+      text-decoration-color: var(--color-line-strong);
+      text-underline-offset: var(--space-1);
+    }
+  }
+}
+
+// The "англійською" link tag (DESIGN.md language-availability-indicator,
+// link tag): label-mono 600 ink-muted in a line-strong box, beside the title.
+.tag {
+  @include type.label-mono;
+
+  display: inline-block;
+  padding: var(--space-0_5) var(--space-1_5);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+// The Owner's summary in ink-muted (DESIGN.md work-row summaryColor); the
+// rich text keeps its own sizes and rhythm.
+.summary {
+  :is(p, li, h3, h4) {
+    color: var(--color-ink-muted);
+  }
+}

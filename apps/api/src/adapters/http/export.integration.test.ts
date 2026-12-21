@@ -413,7 +413,7 @@ async function lockWaiters(env: Env, count: number): Promise<void> {
   }
 }
 
-/** Every live revision as stored, keyed by slug, with its live version. */
+/** Every live revision as stored, in the Work order, with its live version. */
 async function liveRevisions(env: Env) {
   return admin<{
     item_id: string;
@@ -432,7 +432,9 @@ async function liveRevisions(env: Env) {
          ON r.id = i.live_revision_id AND r.item_id = i.id
       -- The live Projects; the seeded Profile is exported apart (13.1).
       WHERE i.type = 'project'
-      ORDER BY r.slug COLLATE "C"`,
+      -- The Work order (story 13.2) for Projects without a period, which
+      -- every caller seeds: first publish, newest first, then the slug.
+      ORDER BY i.first_published_at DESC, r.slug COLLATE "C"`,
   );
 }
 
@@ -749,7 +751,9 @@ describe("the live set (criteria 5, 6 and 8)", () => {
     expect(stored.map((row) => row.item_id).sort()).toEqual(
       [published.id, pending.id].sort(),
     );
-    // Ordered by slug, each the builder's model of its live revision.
+    // In the Work order (story 13.2): neither has a period, and the later
+    // first Publish (alpha-live, seeded second) comes first, which here is
+    // also slug order; each the builder's model of its live revision.
     expect(body.projects).toEqual(stored.map(builderModel));
     expect(body.projects.map((project) => project.slug)).toEqual([
       "alpha-live",
@@ -803,6 +807,50 @@ describe("the live set (criteria 5, 6 and 8)", () => {
         first.headers["content-length"],
       );
     }
+  });
+});
+
+describe("the Work order (story 13.2)", () => {
+  it("dated Projects first; undated ones by first publish, newest first, from the stored date, which is never exported", async () => {
+    const env = await fresh();
+    const dated = ready(unique());
+    await seedProject(env.db.as(MIGRATOR_ROLE), "published", {
+      body: {
+        ...dated.body,
+        period: {
+          start: { year: 2019, month: 2 },
+          end: { year: 2020, month: 7 },
+        },
+      },
+      governance: dated.governance,
+      slug: "z-dated",
+    });
+    // Each seed is its own transaction, so first_published_at increases in
+    // seeding order, which is not slug order.
+    for (const slug of ["a-first", "c-second", "b-third"]) {
+      await seed(env, "published", unique(), slug);
+    }
+    const stamps = await admin<{ slug: string; first: Date }>(
+      env,
+      `SELECT r.slug, i.first_published_at AS first
+         FROM content_item i
+         JOIN published_revision r ON r.id = i.live_revision_id
+        WHERE i.type = 'project'`,
+    );
+    expect(new Set(stamps.map((row) => row.first.getTime())).size).toBe(4);
+
+    const response = await exportRequest(env.app);
+    const body = expectExport(response);
+    expect(body.projects.map((project) => project.slug)).toEqual([
+      "z-dated",
+      "b-third",
+      "c-second",
+      "a-first",
+    ]);
+    for (const { first } of stamps) {
+      expect(response.body).not.toContain(first.toISOString().slice(0, 19));
+    }
+    expect(response.body).not.toMatch(/first_?published/i);
   });
 });
 

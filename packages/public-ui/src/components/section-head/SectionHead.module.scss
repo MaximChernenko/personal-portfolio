@@ -1,0 +1,33 @@
+@use "../../styles/type";
+
+// V2 section header (`.sec-h`): the §NN key in label-mono, the H2 in
+// heading-section and a tick scale filling the rest of the row, aligned on
+// their bottom edges.
+.sectionHead {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3_5);
+  margin-block-end: var(--space-5);
+}
+
+.sectionKey {
+  @include type.label-mono;
+
+  flex: none;
+  padding-block-end: var(--space-0_5);
+  color: var(--color-ink-muted);
+}
+
+// heading-section, uppercase (DESIGN.md: section headings).
+.heading {
+  min-width: 0;
+  @include type.role(heading-section, var(--type-heading-section-fluid));
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.sectionScale {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-block-end: var(--space-0_5);
+}

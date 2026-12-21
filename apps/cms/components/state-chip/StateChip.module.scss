@@ -58,3 +58,14 @@
 .unknown {
   color: var(--color-ink-muted);
 }
+
+// The status being read (refinement 2026-12-21): an ellipsis chip exactly as
+// wide as "Live" (mono, so `ch` is the advance of every glyph, and the
+// letter spacing follows each), so Live arrives without re-wrapping the chips.
+.checking {
+  justify-content: center;
+  min-inline-size: calc(
+    4 * (1ch + var(--type-label-mono-letter-spacing)) + 2 * var(--space-2) + 2 *
+      var(--border-width-hairline)
+  );
+}

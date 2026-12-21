@@ -65,7 +65,27 @@ function row(
     slug,
     availableLocales: ["en"],
     ndaEffectiveSensitive: false,
+    firstPublishedAt: null,
     ...overrides,
+  };
+}
+
+type Month = { year: number; month: number };
+
+/** A live row whose body carries a period (story 13.2, the Work order). */
+function periodRow(
+  slug: string,
+  start: Month,
+  end?: Month,
+  overrides: Partial<LiveProjectRow> = {},
+): LiveProjectRow {
+  const base = row(slug, overrides);
+  return {
+    ...base,
+    body: {
+      ...(base.body as object),
+      period: end === undefined ? { start } : { start, end },
+    },
   };
 }
 
@@ -134,7 +154,7 @@ describe("a well-formed live set", () => {
     );
   });
 
-  it("orders Projects by slug in code-point order", () => {
+  it("orders Projects without a period or a first-publish date by slug in code-point order", () => {
     const slugs = ["b", "a-2", "a", "z9", "a10", "0-start", "a1"];
     const result = fold(slugs.map((slug) => row(slug)));
     expect(result.ok).toBe(true);
@@ -148,6 +168,115 @@ describe("a well-formed live set", () => {
       "b",
       "z9",
     ]);
+  });
+
+  describe("the Work order (story 13.2, 5.4 Owner Decision 3)", () => {
+    const slugsOf = (result: ProjectExportResult) =>
+      result.ok ? result.export.projects.map((p) => p.slug) : [];
+    const at = (iso: string) => new Date(iso);
+
+    it("puts Projects with a period before Projects without one", () => {
+      const result = fold([
+        row("a-undated", { firstPublishedAt: at("2026-12-01T00:00:00Z") }),
+        periodRow(
+          "z-dated",
+          { year: 2001, month: 1 },
+          { year: 2001, month: 2 },
+        ),
+      ]);
+      expect(slugsOf(result)).toEqual(["z-dated", "a-undated"]);
+    });
+
+    it("puts ongoing Projects first, newest start first among them", () => {
+      const result = fold([
+        periodRow(
+          "ended-late",
+          { year: 2020, month: 1 },
+          { year: 2030, month: 1 },
+        ),
+        periodRow("ongoing-old", { year: 2019, month: 5 }),
+        periodRow("ongoing-new", { year: 2024, month: 3 }),
+      ]);
+      expect(slugsOf(result)).toEqual([
+        "ongoing-new",
+        "ongoing-old",
+        "ended-late",
+      ]);
+    });
+
+    it("orders ended Projects by the latest end month, then the latest start month", () => {
+      const result = fold([
+        periodRow(
+          "end-2023-03",
+          { year: 2021, month: 1 },
+          { year: 2023, month: 3 },
+        ),
+        periodRow(
+          "end-2024-01",
+          { year: 2018, month: 1 },
+          { year: 2024, month: 1 },
+        ),
+        periodRow(
+          "end-2023-11",
+          { year: 2022, month: 6 },
+          { year: 2023, month: 11 },
+        ),
+        // The same end month: the later start comes first.
+        periodRow(
+          "same-end-late-start",
+          { year: 2023, month: 2 },
+          { year: 2023, month: 3 },
+        ),
+      ]);
+      expect(slugsOf(result)).toEqual([
+        "end-2024-01",
+        "end-2023-11",
+        "same-end-late-start",
+        "end-2023-03",
+      ]);
+    });
+
+    it("orders Projects without a period by first publish, newest first, an unknown date last", () => {
+      const result = fold([
+        row("old", { firstPublishedAt: at("2025-01-10T08:00:00Z") }),
+        row("unknown", { firstPublishedAt: null }),
+        row("new", { firstPublishedAt: at("2026-06-01T08:00:00Z") }),
+      ]);
+      expect(slugsOf(result)).toEqual(["new", "old", "unknown"]);
+    });
+
+    it("breaks ties by slug: equal periods, equal first-publish dates", () => {
+      const period = [
+        { year: 2022, month: 4 },
+        { year: 2023, month: 9 },
+      ] as const;
+      const same = at("2026-01-01T00:00:00Z");
+      const result = fold([
+        periodRow("b-equal", ...period),
+        row("y-undated", { firstPublishedAt: same }),
+        periodRow("a-equal", ...period),
+        row("x-undated", { firstPublishedAt: same }),
+        periodRow("c-ongoing", { year: 2022, month: 4 }),
+        periodRow("b-ongoing", { year: 2022, month: 4 }),
+      ]);
+      expect(slugsOf(result)).toEqual([
+        "b-ongoing",
+        "c-ongoing",
+        "a-equal",
+        "b-equal",
+        "x-undated",
+        "y-undated",
+      ]);
+    });
+
+    it("never exports the first-publish date", () => {
+      const result = fold([
+        row("a", { firstPublishedAt: at("2026-03-04T05:06:07.000Z") }),
+      ]);
+      expect(result.ok).toBe(true);
+      const text = JSON.stringify(result);
+      expect(text).not.toMatch(/firstPublished|2026-03-04/);
+    });
   });
 
   it("is deterministic: the same rows in any order give byte-identical envelopes", () => {

@@ -120,12 +120,34 @@ test("a publish-ready Draft: the bar, then the public page with its provisional 
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
-  // The Language Switch, the Contact anchor and [Back to editor] stay here.
+  // Story 13.2: the header's Work cell (current within its section) and
+  // Profile cell, and the level nav's Work, leave for the live site too.
+  const nav = previewView(page)
+    .getByRole("banner")
+    .getByRole("navigation", { name: "Primary" });
+  const work = nav.getByRole("link", { name: "Work (opens in a new tab)" });
+  await expect(work).toHaveAttribute("href", `${PUBLIC_SITE_URL}/en/work/`);
+  await expect(work).toHaveAttribute("aria-current", "true");
+  await expect(work).toHaveAttribute("target", "_blank");
+  await expect(
+    nav.getByRole("link", { name: "Profile (opens in a new tab)" }),
+  ).toHaveAttribute("href", `${PUBLIC_SITE_URL}/en/profile/`);
+  await expect(
+    previewView(page)
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Work (opens in a new tab)" }),
+  ).toHaveAttribute("href", `${PUBLIC_SITE_URL}/en/work/`);
+  // The Contact disclosure is a control, not a link (story 13.2, D6).
+  await expect(
+    previewView(page)
+      .getByRole("banner")
+      .getByRole("button", { name: "Contact", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
+  // The Language Switch and [Back to editor] stay here.
   const own = previewView(page).getByRole("link", { name: /^УКР/ });
   await expect(own).toHaveAttribute("href", previewUrl(draft.id, "uk"));
   for (const link of [
     own,
-    previewView(page).getByRole("link", { name: "Contact", exact: true }),
     previewBar(page).getByRole("link", { name: "Back to editor" }),
   ]) {
     await expect(link).not.toHaveAttribute("target", /.+/);
