@@ -1,6 +1,6 @@
 /* Shared floor for the public site (and later the CMS): a minimal reset, the
    page ground, the focus ring and a visually-hidden utility. Import it once,
-   after tokens.css, as `@portfolio/public-ui/base.css`. Dark only (MVP). */
+   after tokens.css, as `@portfolio/public-ui/base.css`. Both themes: every colour is a role. */
 
 /* Metric-matched fallback faces (refinement 2026-12-21). The brand faces load
    with `font-display: swap`, so on a cold cache (first visit, hard reload)

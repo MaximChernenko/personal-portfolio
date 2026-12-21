@@ -7,6 +7,7 @@ import {
   previewOpensInNewTab,
   previewPath,
   previewRouteHref,
+  previewTheme,
 } from "./preview";
 
 const ORIGIN = "https://site.example.test";
@@ -14,7 +15,9 @@ const ORIGIN = "https://site.example.test";
 describe("previewPath and previewLocale", () => {
   it("keeps the id and the Locale in the query of the one static route", () => {
     expect(previewPath("42")).toBe("/projects/preview/?id=42&locale=en");
-    expect(previewPath("42", "uk")).toBe("/projects/preview/?id=42&locale=uk");
+    expect(previewPath("42", { locale: "uk" })).toBe(
+      "/projects/preview/?id=42&locale=uk",
+    );
   });
 
   it("previews English unless Ukrainian is asked for", () => {
@@ -22,6 +25,29 @@ describe("previewPath and previewLocale", () => {
     for (const value of [null, "", "en", "UK", "fr", "uk "]) {
       expect(previewLocale(value)).toBe("en");
     }
+  });
+});
+
+describe("the previewed theme (story 17.1)", () => {
+  it("is Dark unless Light is asked for", () => {
+    expect(previewTheme("light")).toBe("light");
+    for (const value of [null, "", "dark", "Light", "blue"]) {
+      expect(previewTheme(value)).toBe("dark");
+    }
+  });
+
+  it("is in the address, and kept by the previewed item's own routes only", () => {
+    expect(previewPath("42", { locale: "uk", theme: "light" })).toBe(
+      "/projects/preview/?id=42&locale=uk&theme=light",
+    );
+    expect(previewPath("42", { theme: "dark" })).toBe(
+      "/projects/preview/?id=42&locale=en",
+    );
+    const href = previewRouteHref("42", "my-project", ORIGIN, "light");
+    expect(href({ kind: "project", locale: "uk", slug: "my-project" })).toBe(
+      "/projects/preview/?id=42&locale=uk&theme=light",
+    );
+    expect(href({ kind: "home", locale: "uk" })).toBe(`${ORIGIN}/uk/`);
   });
 });
 

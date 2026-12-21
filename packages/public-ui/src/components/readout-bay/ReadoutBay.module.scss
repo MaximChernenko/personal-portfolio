@@ -41,12 +41,14 @@ $tab-tracking: 0.14em;
   }
 }
 
-// The 34px (minimum) head: the signal-plate tab, then a tick scale.
+// The 34px (minimum) head: the signal-plate tab, then a tick scale. The
+// bay's content is inset by the same 1px in both themes, so a theme switch
+// moves nothing (story 17.1); the Light frame is 1.5px.
 .head {
   display: flex;
   align-items: stretch;
   min-height: var(--space-level-strip);
-  margin-inline: var(--border-width-frame);
+  margin-inline: var(--border-width-hairline);
   border-block-end: var(--border-width-hairline) solid var(--color-line);
 }
 
@@ -58,7 +60,11 @@ $tab-tracking: 0.14em;
   align-items: center;
   padding-inline: var(--space-4);
   background-color: var(--color-signal);
+  // The first shadow keeps the frame whole beside the tab: the part of a
+  // frame wider than the content's 1px inset (none in Dark).
   box-shadow:
+    inset calc(var(--border-width-frame) - var(--border-width-hairline)) 0 0
+      var(--color-frame),
     inset calc(-1 * var(--border-width-frame)) 0 0 var(--color-signal-edge),
     inset 0 calc(-1 * var(--border-width-frame)) 0 var(--color-signal-edge);
   color: var(--color-signal-ink);
@@ -81,7 +87,7 @@ $tab-tracking: 0.14em;
 // the key cell at most 300px, the timeline the rest.
 .cells {
   display: grid;
-  margin-inline: var(--border-width-frame);
+  margin-inline: var(--border-width-hairline);
 }
 
 .cell {
@@ -218,7 +224,7 @@ $tab-tracking: 0.14em;
 .foot {
   display: flex;
   justify-content: flex-end;
-  margin-inline: var(--border-width-frame);
+  margin-inline: var(--border-width-hairline);
   padding-inline: var(--space-4) var(--space-6);
   padding-block-end: var(--space-1);
   border-block-start: var(--border-width-hairline) solid var(--color-line);

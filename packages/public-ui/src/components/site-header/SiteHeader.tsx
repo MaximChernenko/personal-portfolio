@@ -4,6 +4,7 @@ import {
   type ContactDisclosureProps,
 } from "#components/contact-disclosure";
 import { newTabAttributes } from "#components/level-nav";
+import { ThemeSwitch } from "#components/theme-switch";
 import styles from "./SiteHeader.module.scss";
 
 export interface SiteHeaderNavItem {
@@ -62,16 +63,19 @@ export interface SiteHeaderProps {
   contact?: ContactDisclosureProps;
   /** The Language Switch to the other Locale, after the nav. */
   languageSwitch?: SiteHeaderLanguageSwitch;
+  /** The Theme switch's fixed name, after the Language Switch. */
+  themeSwitch?: string;
 }
 
 /**
  * The persistent full header (DESIGN.md Header, V2 frames 06a and 05a):
  * identity link, the Primary nav of page cells (Work, Profile), the Contact
- * disclosure, then the Language Switch. One 72px row from bp-medium; below
- * it row 1 holds the identity and Contact, and row 2 the cells, then the
- * switch at its end, each in its own grid column so nothing overlaps (story
- * 13.2). The header is positioned so the Contact panel opens under it. The
- * app records an explicit switch through the `data-language-switch` hook.
+ * disclosure, then the Language Switch and the Theme switch (story 17.1).
+ * One 72px row from bp-medium; below it row 1 holds the identity and
+ * Contact, and row 2 the cells, then the two switches at its end, in their
+ * own grid column so nothing overlaps (story 13.2). The header is
+ * positioned so the Contact panel opens under it. The app records an
+ * explicit switch through the `data-language-switch` hook.
  */
 export function SiteHeader({
   name,
@@ -83,14 +87,16 @@ export function SiteHeader({
   cells,
   contact,
   languageSwitch,
+  themeSwitch,
 }: SiteHeaderProps) {
   const hasCells = cells.length > 0;
+  const hasTools = languageSwitch !== undefined || themeSwitch !== undefined;
   return (
     <header
       className={clsx(
         styles.header,
         hasCells && styles.hasCells,
-        (hasCells || languageSwitch !== undefined) && styles.hasRow2,
+        (hasCells || hasTools) && styles.hasRow2,
       )}
     >
       <a
@@ -134,20 +140,23 @@ export function SiteHeader({
           <ContactDisclosure {...contact} />
         </div>
       )}
-      {languageSwitch !== undefined && (
+      {hasTools && (
         <div className={styles.tools}>
-          <a
-            className={styles.languageSwitch}
-            href={languageSwitch.href}
-            hrefLang={languageSwitch.hreflang}
-            lang={languageSwitch.hreflang}
-            data-language-switch=""
-          >
-            {languageSwitch.token}
-            <span className="visually-hidden">
-              {languageSwitch.name.slice(languageSwitch.token.length)}
-            </span>
-          </a>
+          {languageSwitch !== undefined && (
+            <a
+              className={styles.languageSwitch}
+              href={languageSwitch.href}
+              hrefLang={languageSwitch.hreflang}
+              lang={languageSwitch.hreflang}
+              data-language-switch=""
+            >
+              {languageSwitch.token}
+              <span className="visually-hidden">
+                {languageSwitch.name.slice(languageSwitch.token.length)}
+              </span>
+            </a>
+          )}
+          {themeSwitch !== undefined && <ThemeSwitch label={themeSwitch} />}
         </div>
       )}
     </header>

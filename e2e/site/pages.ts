@@ -220,6 +220,8 @@ export const UI = {
     },
     // How the Locale names itself on the other Locale's switch (6.7).
     languageSwitch: { token: "EN", name: "EN — English version" },
+    // The Theme switch's fixed name (story 17.1).
+    themeSwitch: "Dark theme",
   },
   uk: {
     name: "Максим Черненко",
@@ -271,6 +273,7 @@ export const UI = {
       title: "Сторінку не знайдено — Максим Черненко",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    themeSwitch: "Темна тема",
   },
 } as const satisfies Record<Locale, unknown>;
 
@@ -288,6 +291,13 @@ export function contactButton(page: Page, locale: Locale): Locator {
   return page
     .getByRole("banner")
     .getByRole("button", { name: UI[locale].contact });
+}
+
+/** The header's Theme switch (story 17.1); pressed while Dark is shown. */
+export function themeSwitch(page: Page, locale: Locale): Locator {
+  return page
+    .getByRole("banner")
+    .getByRole("button", { name: UI[locale].themeSwitch, exact: true });
 }
 
 /** The Language Switch: the header link with the app's `data-` hook. */

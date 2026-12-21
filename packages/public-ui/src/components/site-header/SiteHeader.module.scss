@@ -17,9 +17,9 @@ $switch-weight: 600;
 $switch-tracking: 0.08em;
 
 // Mobile first: row 1 = identity + Contact (56px minimum); row 2 = the page
-// cells, then the Language Switch at its end (56px minimum, so its 44px
-// controls get row 1's 6px above and below), present only with .hasRow2.
-// Each part has its own grid area, so the cells and the switch can never
+// cells, then the Language and Theme switches at its end (56px minimum, so its
+// 44px controls get row 1's 6px above and below), present only with .hasRow2.
+// Each part has its own grid area, so the cells and the switches can never
 // overlap (story 13.2; at 320px in Ukrainian too). Heights are minimums.
 // Positioned (and above the level nav) so the Contact panel opens under it.
 .header {
@@ -152,6 +152,7 @@ li + li > .cell {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
   padding-inline-start: var(--space-2);
   border-block-start: var(--border-width-hairline) solid var(--color-line);
 }
@@ -193,7 +194,8 @@ li + li > .cell {
   }
 }
 
-// Desktop: one 72px row — identity, page cells, Contact, then the switch.
+// Desktop: one 72px row — identity, page cells, Contact, then the
+// switches.
 @media (min-width: breakpoints.$bp-medium) {
   .header,
   .hasRow2 {
@@ -241,8 +243,8 @@ li + li > .cell {
     border-inline-start: var(--border-width-hairline) solid var(--color-line);
   }
 
-  // The switch ends the row in its own area, 8px after Contact; with no
-  // Contact it opens its own cell. The named area (not `grid-column: auto`)
+  // The switches end the row in their own area, 8px after Contact; with no
+  // Contact they open their own cell. The named area (not `grid-column: auto`)
   // undoes the mobile full-width span without auto-placing it before Contact.
   .tools,
   .hasRow2:not(.hasCells) .tools {

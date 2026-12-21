@@ -14,12 +14,17 @@
 // that cannot be built shows only the failure message, never a partial page;
 // focus moves to its heading. The document title stays "Portfolio CMS"
 // (story 8.3 D8, kept by 8.8 D3).
+//
+// The previewed theme (story 17.1) is the `theme` parameter, Dark by
+// default, set by the bar or by the previewed header's own Theme switch. It
+// applies to the previewed page only; the CMS's own theme, which loading and
+// failure messages follow, is never read or written here.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { MAIN_CONTENT_ID, ProjectView, SiteFooter } from "@portfolio/public-ui";
 import { siteFooterProps } from "@portfolio/public-ui/site";
-import type { Locale } from "@portfolio/contracts";
+import { ThemeProvider } from "@portfolio/public-ui/theme";
 import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
 import { clock } from "@/lib/conflict-flow";
 import { focusFor } from "@/lib/focus";
@@ -29,27 +34,41 @@ import {
   PREVIEW_REASONS,
   previewLocale,
   previewOpensInNewTab,
+  previewPath,
   previewRouteHref,
+  previewTheme,
   type PreviewLoad,
+  type PreviewView,
 } from "@/lib/preview";
 import { editorPath } from "@/lib/projects";
 import { useSession } from "@/lib/session";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { PreviewOptions, type PreviewOptionsProps } from "./PreviewOptions";
 import styles from "./Preview.module.scss";
 
 export function PreviewRoute() {
   const params = useSearchParams();
   const id = params.get("id");
-  const locale = previewLocale(params.get("locale"));
-  // A new id or Locale is a new Preview.
-  return <PreviewPage key={`${id}|${locale}`} id={id} locale={locale} />;
+  const view: PreviewView = {
+    locale: previewLocale(params.get("locale")),
+    theme: previewTheme(params.get("theme")),
+  };
+  // A new id is a new Preview; the model holds both Locales.
+  return <PreviewPage key={id} id={id} view={view} />;
 }
 
 interface PreviewPageProps {
   readonly id: string | null;
-  readonly locale: Locale;
+  readonly view: PreviewView;
 }
 
-function PreviewPage({ id, locale }: PreviewPageProps) {
+/** Changes the address in place: no navigation, no new request. */
+export function showPreview(path: string): void {
+  window.history.replaceState(null, "", path);
+}
+
+function PreviewPage({ id, view }: PreviewPageProps) {
+  const { locale, theme } = view;
   const { signedOut } = useSession();
   const [load, setLoad] = useState<PreviewLoad>(
     id === null ? { kind: "not_found" } : { kind: "loading" },
@@ -77,6 +96,10 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
   const back = id === null ? "/projects/" : editorPath(id);
   const backLabel =
     id === null ? PREVIEW_COPY.backToProjects : PREVIEW_COPY.backToEditor;
+  const show = (next: PreviewView) => {
+    if (id !== null) showPreview(previewPath(id, next));
+  };
+  const options = { view, onChange: show };
 
   if (load.kind === "loaded" && load.preview.result.status === "ready" && id) {
     const { preview } = load;
@@ -90,20 +113,26 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
           status={PREVIEW_COPY.savedStatus(clock(preview.savedAt))}
           back={back}
           backLabel={backLabel}
+          options={options}
         />
-        <div lang={locale} className={styles.view} data-preview-view="">
+        <PreviewedPage {...options}>
           <ProjectView
             model={model}
             profile={profile}
             locale={locale}
-            routeHref={previewRouteHref(id, model.slug, preview.publicOrigin)}
+            routeHref={previewRouteHref(
+              id,
+              model.slug,
+              preview.publicOrigin,
+              theme,
+            )}
             opensInNewTab={previewOpensInNewTab(model.slug)}
           />
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
             {...siteFooterProps(profile, locale, `${window.location.origin}/`)}
           />
-        </div>
+        </PreviewedPage>
       </>
     );
   }
@@ -115,6 +144,7 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
           status={PREVIEW_COPY.status}
           back={back}
           backLabel={backLabel}
+          options={options}
         />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.message}>
           <PageLoading label={PREVIEW_COPY.loading} />
@@ -152,20 +182,120 @@ function PreviewPage({ id, locale }: PreviewPageProps) {
   );
 }
 
+interface PreviewedPageProps extends PreviewOptionsProps {
+  readonly children: ReactNode;
+}
+
+/** The previewed page, in its own Locale and theme (both Previews). */
+export function PreviewedPage({
+  view,
+  onChange,
+  children,
+}: PreviewedPageProps) {
+  return (
+    <ThemeProvider
+      theme={view.theme}
+      setTheme={(theme) => onChange({ ...view, theme })}
+    >
+      <div
+        lang={view.locale}
+        data-theme={view.theme}
+        className={styles.view}
+        data-preview-view=""
+      >
+        {children}
+      </div>
+    </ThemeProvider>
+  );
+}
+
+/** Where the bar's options fit beside its status: `bp-medium` (tokens). */
+const WIDE_QUERY = "(min-width: 720px)";
+
 interface PreviewBarProps {
   readonly status: string;
   readonly back: string;
   readonly backLabel: string;
+  /** Theme and Language; absent where no page can be shown. */
+  readonly options?: PreviewOptionsProps;
 }
 
-/** The Preview bar (also Profile Preview's, story 13.1). */
-export function PreviewBar({ status, back, backLabel }: PreviewBarProps) {
+/**
+ * The Preview bar (also Profile Preview's, story 13.1), always Dark. From
+ * bp-medium: the status, the options, then the way back. Below it: the
+ * status, a row with the way back and [View options], and under them the
+ * options that button shows. They are in the flow and cover nothing, so only
+ * the button and Escape close them.
+ */
+export function PreviewBar({
+  status,
+  back,
+  backLabel,
+  options,
+}: PreviewBarProps) {
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const disclosed = open && !wide;
+
+  useEffect(() => {
+    if (!disclosed) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const inside = panel.current?.contains(document.activeElement) === true;
+      setOpen(false);
+      if (inside) trigger.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [disclosed]);
+
+  const backLink = (
+    <Link href={back} className={styles.back}>
+      {backLabel}
+    </Link>
+  );
   return (
-    <section aria-label={PREVIEW_COPY.barLabel} className={styles.bar}>
+    <section
+      aria-label={PREVIEW_COPY.barLabel}
+      className={styles.bar}
+      data-theme="dark"
+    >
       <p className={styles.status}>{status}</p>
-      <Link href={back} className={styles.back}>
-        {backLabel}
-      </Link>
+      {options === undefined ? (
+        backLink
+      ) : wide ? (
+        <>
+          <PreviewOptions {...options} />
+          {backLink}
+        </>
+      ) : (
+        <>
+          <div className={styles.controls}>
+            {backLink}
+            <button
+              ref={trigger}
+              type="button"
+              className={styles.option}
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => setOpen((value) => !value)}
+            >
+              {PREVIEW_COPY.viewOptions}
+            </button>
+          </div>
+          <div
+            ref={panel}
+            id={panelId}
+            className={styles.options}
+            hidden={!open}
+          >
+            <PreviewOptions {...options} />
+          </div>
+        </>
+      )}
     </section>
   );
 }

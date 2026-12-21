@@ -46,7 +46,7 @@
 
 @include cms.hover {
   .row:hover .box {
-    border-color: var(--color-ink-muted);
+    border-color: cms.$state-edge;
   }
 }
 

@@ -25,6 +25,29 @@
   --color-dark-label-personal: #86dcec;
   --color-dark-label-commercial: #ffc21a;
   --color-dark-error: #ff5545;
+  --color-dark-grid-line: #252b32;
+  --color-light-surface: #e4e6e5;
+  --color-light-surface-raised: #f7f7f5;
+  --color-light-surface-sunken: #f2f3f1;
+  --color-light-surface-chrome: #f2f3f1;
+  --color-light-band: #1a1d21;
+  --color-light-band-ink: #f2f3f1;
+  --color-light-ink: #121417;
+  --color-light-ink-muted: #454b52;
+  --color-light-line: #a8adb1;
+  --color-light-line-strong: #5c656e;
+  --color-light-frame: #1a1d21;
+  --color-light-signal: #f7b81b;
+  --color-light-signal-ink: #120d02;
+  --color-light-signal-edge: #1a1d21;
+  --color-light-signal-text: #7a4a00;
+  --color-light-data: #0b5d66;
+  --color-light-focus: #0b5d66;
+  --color-light-level-marker: #c0281f;
+  --color-light-label-personal: #0b5d66;
+  --color-light-label-commercial: #7a4a00;
+  --color-light-error: #c0281f;
+  --color-light-grid-line: #c2c7c8;
   --type-display-hero-font-family: var(--font-display);
   --type-display-hero-font-weight: 800;
   --type-display-hero-font-size: 62px;
@@ -123,6 +146,7 @@
   --chamfer-lg: 16px;
   --border-width-hairline: 1px;
   --border-width-dark-frame: 1px;
+  --border-width-light-frame: 1.5px;
   --border-width-rule: 2px;
   --border-width-indicator: 3px;
   --border-width-focus: 2px;
@@ -186,5 +210,63 @@
   --color-label-personal: var(--color-dark-label-personal);
   --color-label-commercial: var(--color-dark-label-commercial);
   --color-error: var(--color-dark-error);
+  --color-grid-line: var(--color-dark-grid-line);
   --border-width-frame: var(--border-width-dark-frame);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-surface: var(--color-light-surface);
+  --color-surface-raised: var(--color-light-surface-raised);
+  --color-surface-sunken: var(--color-light-surface-sunken);
+  --color-surface-chrome: var(--color-light-surface-chrome);
+  --color-band: var(--color-light-band);
+  --color-band-ink: var(--color-light-band-ink);
+  --color-ink: var(--color-light-ink);
+  --color-ink-muted: var(--color-light-ink-muted);
+  --color-line: var(--color-light-line);
+  --color-line-strong: var(--color-light-line-strong);
+  --color-frame: var(--color-light-frame);
+  --color-signal: var(--color-light-signal);
+  --color-signal-ink: var(--color-light-signal-ink);
+  --color-signal-edge: var(--color-light-signal-edge);
+  --color-signal-text: var(--color-light-signal-text);
+  --color-data: var(--color-light-data);
+  --color-focus: var(--color-light-focus);
+  --color-level-marker: var(--color-light-level-marker);
+  --color-label-personal: var(--color-light-label-personal);
+  --color-label-commercial: var(--color-light-label-commercial);
+  --color-error: var(--color-light-error);
+  --color-grid-line: var(--color-light-grid-line);
+  --border-width-frame: var(--border-width-light-frame);
+}
+
+/* No `data-theme`: the head script did not run (no JavaScript). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --color-surface: var(--color-light-surface);
+    --color-surface-raised: var(--color-light-surface-raised);
+    --color-surface-sunken: var(--color-light-surface-sunken);
+    --color-surface-chrome: var(--color-light-surface-chrome);
+    --color-band: var(--color-light-band);
+    --color-band-ink: var(--color-light-band-ink);
+    --color-ink: var(--color-light-ink);
+    --color-ink-muted: var(--color-light-ink-muted);
+    --color-line: var(--color-light-line);
+    --color-line-strong: var(--color-light-line-strong);
+    --color-frame: var(--color-light-frame);
+    --color-signal: var(--color-light-signal);
+    --color-signal-ink: var(--color-light-signal-ink);
+    --color-signal-edge: var(--color-light-signal-edge);
+    --color-signal-text: var(--color-light-signal-text);
+    --color-data: var(--color-light-data);
+    --color-focus: var(--color-light-focus);
+    --color-level-marker: var(--color-light-level-marker);
+    --color-label-personal: var(--color-light-label-personal);
+    --color-label-commercial: var(--color-light-label-commercial);
+    --color-error: var(--color-light-error);
+    --color-grid-line: var(--color-light-grid-line);
+    --border-width-frame: var(--border-width-light-frame);
+  }
 }

@@ -47,7 +47,7 @@
   background: var(--color-line);
 }
 
-// A 44px square tool: transparent, ink-muted glyph; hover raises it;
+// A 44px square tool: transparent, ink glyph; hover fills it;
 // pressed is an ink fill with the surface glyph, the same treatment as a
 // checked Checkbox; unavailable reads muted and does nothing.
 .tool {
@@ -65,13 +65,13 @@
 
   @include cms.hover {
     &:hover {
-      background: var(--color-surface-raised);
+      background: cms.$state-fill;
     }
   }
 
   // Touch: feedback while pressed only.
   &:active {
-    background: var(--color-surface-raised);
+    background: cms.$state-fill;
   }
 
   &[aria-pressed="true"] {
@@ -188,7 +188,8 @@
   }
 
   // Inline code: code-mono on the `band` fill with a `line-strong`
-  // hairline (4.06:1 against the editor surface; ink on band 13.6:1) and a
+  // hairline (4.06:1 against the editor surface in Dark, 5.33:1 in Light;
+  // `band-ink`, never `ink`, which is unreadable on the Light band) and a
   // small cut on the top-left and bottom-right corners (the chamfer
   // vocabulary at chip scale, no radii). The edge and the cuts are
   // background layers, not a clip-path, so every line of a wrapped code
@@ -200,7 +201,7 @@
     @include cms.role(code-mono);
     padding: 0.1em 0.4em;
     font-size: 0.9em;
-    color: var(--color-ink);
+    color: var(--color-band-ink);
     background:
       linear-gradient(
           to bottom right,
@@ -251,6 +252,7 @@
     code {
       padding: 0;
       background: transparent;
+      color: inherit;
       font: inherit;
       letter-spacing: inherit;
     }

@@ -126,7 +126,7 @@
 
 @include cms.hover {
   .radioRow:hover .radioBox {
-    border-color: var(--color-ink-muted);
+    border-color: cms.$state-edge;
   }
 }
 

@@ -9,6 +9,9 @@
  */
 export const PRODUCT_NAME = "Portfolio CMS";
 
+/** The Theme switch's fixed name (story 17.1), as on the public site. */
+export const THEME_SWITCH_NAME = "Dark theme";
+
 /** Owner-approved copy (2026-12-14): the network, service or invalid-response failure. */
 export const UNREACHABLE_MESSAGE =
   "Could not reach the CMS. Check your connection and try again.";

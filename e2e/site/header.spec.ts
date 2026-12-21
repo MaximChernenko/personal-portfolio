@@ -22,6 +22,7 @@ import {
   isRepresentative,
   linkName,
   onEngines,
+  themeSwitch,
 } from "./pages";
 
 for (const { path, locale } of PAGES) {
@@ -359,55 +360,60 @@ for (const [path, locale, current] of [
   });
 }
 
-test("at 320px in Ukrainian: header row 2 holds the cells, then the switch, with no overlap", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/uk/work/");
-  const banner = page.getByRole("banner");
-  const header = (await banner.boundingBox())!;
-  const identity = (await banner
-    .getByRole("link", { name: UI.uk.name, exact: true })
-    .boundingBox())!;
-  const contact = (await contactButton(page, "uk").boundingBox())!;
-  const cells = await banner
-    .getByRole("navigation", { name: UI.uk.primaryNav })
-    .getByRole("link")
-    .evaluateAll((links) =>
-      links.map((link) => {
-        const box = link.getBoundingClientRect();
-        return { x: box.x, y: box.y, width: box.width, height: box.height };
-      }),
-    );
-  const language = (await banner
-    .getByRole("link", { name: UI.en.languageSwitch.name })
-    .boundingBox())!;
-  const row1 = Math.max(
-    identity.y + identity.height,
-    contact.y + contact.height,
-  );
-  // Row 1: the identity, then Contact; row 2: the cells, then the switch.
-  expect(identity.x + identity.width).toBeLessThanOrEqual(contact.x);
-  const boxes = [...cells, language];
-  for (const [index, box] of boxes.entries()) {
-    expect(box.y, `row 2 box ${index}`).toBeGreaterThanOrEqual(row1);
-    expect(box.height, `row 2 box ${index}`).toBeGreaterThanOrEqual(44);
-    expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, `row 2 box ${index}`).toBeLessThanOrEqual(320);
-    expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
-    if (index > 0) {
-      const before = boxes[index - 1]!;
-      expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(
-        before.x + before.width,
+test(
+  "at 320px in Ukrainian: header row 2 holds the cells, then the two switches, with no overlap",
+  CROSS_ENGINE,
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/uk/work/");
+    const banner = page.getByRole("banner");
+    const header = (await banner.boundingBox())!;
+    const identity = (await banner
+      .getByRole("link", { name: UI.uk.name, exact: true })
+      .boundingBox())!;
+    const contact = (await contactButton(page, "uk").boundingBox())!;
+    const cells = await banner
+      .getByRole("navigation", { name: UI.uk.primaryNav })
+      .getByRole("link")
+      .evaluateAll((links) =>
+        links.map((link) => {
+          const box = link.getBoundingClientRect();
+          return { x: box.x, y: box.y, width: box.width, height: box.height };
+        }),
       );
+    const language = (await banner
+      .getByRole("link", { name: UI.en.languageSwitch.name })
+      .boundingBox())!;
+    const theme = (await themeSwitch(page, "uk").boundingBox())!;
+    expect(theme.width).toBeGreaterThanOrEqual(44);
+    const row1 = Math.max(
+      identity.y + identity.height,
+      contact.y + contact.height,
+    );
+    // Row 1: the identity, then Contact; row 2: the cells, then the Language
+    // and Theme switches.
+    expect(identity.x + identity.width).toBeLessThanOrEqual(contact.x);
+    const boxes = [...cells, language, theme];
+    for (const [index, box] of boxes.entries()) {
+      expect(box.y, `row 2 box ${index}`).toBeGreaterThanOrEqual(row1);
+      expect(box.height, `row 2 box ${index}`).toBeGreaterThanOrEqual(44);
+      expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `row 2 box ${index}`).toBeLessThanOrEqual(320);
+      expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
+      if (index > 0) {
+        const before = boxes[index - 1]!;
+        expect(box.x, `row 2 box ${index}`).toBeGreaterThanOrEqual(
+          before.x + before.width,
+        );
+      }
     }
-  }
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
-});
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+  },
+);
 
 /** The Contact panel: the element the trigger's `aria-controls` names. */
 async function contactPanel(page: Page, locale: "en" | "uk") {

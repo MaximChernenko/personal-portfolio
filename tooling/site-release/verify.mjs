@@ -7,8 +7,9 @@
 //    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
 // 3. accessibility baseline: axe (the product's tags, serious and critical
 //    block, e2e/support/axe.ts) on every page, each 404 body requested at an
-//    unknown path of its locale, served with V1's host rules; a wrong status,
-//    a CSP violation or a page error blocks too.
+//    unknown path of its locale, served with V1's host rules, on a dark
+//    system and again, colours only, on a light one (story 17.1); a wrong
+//    status, theme, a CSP violation or a page error blocks too.
 //
 //   node tooling/site-release/verify.mjs --dir <release> [--browser <engine>]
 //     [--show-paths]
@@ -185,6 +186,8 @@ const AXE_TAGS = [
   "best-practice",
 ];
 const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
+// The rules whose result depends on the theme.
+const COLOUR_RULES = ["color-contrast", "link-in-text-block"];
 
 export const BROWSERS = ["chromium", "firefox", "webkit"];
 
@@ -204,37 +207,47 @@ export async function checkPages(dir, engine = "chromium") {
   try {
     for (const file of files) {
       const { route, status } = pageRequest(file);
-      const context = await browser.newContext();
-      const page = await context.newPage();
       const problems = [];
-      page.on("console", (message) => {
-        if (/content.security.policy/i.test(message.text())) {
-          problems.push("CSP violation");
-        }
-      });
-      page.on("pageerror", () => problems.push("page error"));
-      // Playwright's errors quote the URL, which can hold a slug: a failure
-      // becomes a generic finding against the file number.
-      try {
-        const response = await page.goto(origin + route, {
-          waitUntil: "load",
-        });
-        if (response?.status() !== status) {
-          problems.push(`HTTP ${response?.status()}, expected ${status}`);
-        }
-        const results = await new AxeBuilder({ page })
-          .withTags(AXE_TAGS)
-          .analyze();
-        for (const violation of results.violations) {
-          if (BLOCKING_IMPACTS.has(violation.impact ?? "")) {
-            problems.push(`axe [${violation.impact}] ${violation.id}`);
+      for (const theme of ["dark", "light"]) {
+        const context = await browser.newContext({ colorScheme: theme });
+        const page = await context.newPage();
+        page.on("console", (message) => {
+          if (/content.security.policy/i.test(message.text())) {
+            problems.push("CSP violation");
           }
+        });
+        page.on("pageerror", () => problems.push("page error"));
+        // Playwright's errors quote the URL, which can hold a slug: a failure
+        // becomes a generic finding against the file number.
+        try {
+          const response = await page.goto(origin + route, {
+            waitUntil: "load",
+          });
+          if (response?.status() !== status) {
+            problems.push(`HTTP ${response?.status()}, expected ${status}`);
+          }
+          const shown = await page.locator("html").getAttribute("data-theme");
+          if (shown !== theme)
+            problems.push(`not ${theme} on a ${theme} system`);
+          const axe = new AxeBuilder({ page });
+          const results = await (
+            theme === "dark"
+              ? axe.withTags(AXE_TAGS)
+              : axe.withRules(COLOUR_RULES)
+          ).analyze();
+          for (const violation of results.violations) {
+            if (BLOCKING_IMPACTS.has(violation.impact ?? "")) {
+              problems.push(
+                `axe [${violation.impact}] ${violation.id} (${theme})`,
+              );
+            }
+          }
+        } catch {
+          problems.push("navigation or analysis failed");
         }
-      } catch {
-        problems.push("navigation or analysis failed");
+        await context.close();
       }
       for (const detail of new Set(problems)) findings.push({ file, detail });
-      await context.close();
     }
   } finally {
     await browser.close();
@@ -279,7 +292,7 @@ async function main() {
 
   const pages = await checkPages(dir, values.browser);
   console.log(
-    `pages: ${pages.pages} pages checked on ${values.browser} (axe, status, CSP)`,
+    `pages: ${pages.pages} pages checked on ${values.browser} (axe in both themes, status, CSP)`,
   );
   lines.push(...report("pages", pages.findings, files, show));
 
