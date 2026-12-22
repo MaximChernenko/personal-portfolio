@@ -119,13 +119,14 @@ function validProfile(): ProfileRenderModel {
 
 function validExport(): Export {
   return {
-    exportSchemaVersion: 4,
+    exportSchemaVersion: 5,
     contentVersion: 42,
     commit: "bc3ce28f7269cf67559f74f4b48cb92cc6b8affb",
     profile: validProfile(),
     projects: [englishOnly(), { ...bilingual(), slug: "other" }].map((model) =>
       withSlug(model, model.slug),
     ),
+    featured: ["other", "portfolio-cms"],
   };
 }
 
@@ -545,12 +546,40 @@ describe("I/O matrix: export", () => {
 
   it("accepts an export with no live Projects", () => {
     expect(
-      check(exportSchema, { ...validExport(), projects: [] }).success,
+      check(exportSchema, { ...validExport(), projects: [], featured: [] })
+        .success,
     ).toBe(true);
   });
 
-  it("has export schema version 4 (story 14.2: case studies and ADRs)", () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(4);
+  it("has export schema version 5 (story 14.3: featured Projects)", () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(5);
+  });
+
+  it("keeps the featured order, which is not the Projects' order", () => {
+    const parsed = exportSchema.parse(validExport());
+    expect(parsed.projects.map(({ slug }) => slug)).toEqual([
+      "portfolio-cms",
+      "other",
+    ]);
+    expect(parsed.featured).toEqual(["other", "portfolio-cms"]);
+    expect(
+      check(exportSchema, { ...validExport(), featured: [] }).success,
+    ).toBe(true);
+  });
+
+  it("features at most three Projects", () => {
+    const slugs = ["a", "b", "c", "d"];
+    const data = {
+      ...validExport(),
+      projects: slugs.map((slug) => withSlug(englishOnly(), slug)),
+    };
+    expect(
+      check(exportSchema, { ...data, featured: slugs.slice(0, 3) }).success,
+    ).toBe(true);
+    expect(check(exportSchema, { ...data, featured: slugs })).toMatchObject({
+      success: false,
+      paths: ["featured"],
+    });
   });
 
   it.each<[string, Edit, string]>([
@@ -570,8 +599,13 @@ describe("I/O matrix: export", () => {
       "exportSchemaVersion",
     ],
     [
+      "export schema version 4",
+      [["exportSchemaVersion"], 4],
+      "exportSchemaVersion",
+    ],
+    [
       "a string export schema version",
-      [["exportSchemaVersion"], "4"],
+      [["exportSchemaVersion"], "5"],
       "exportSchemaVersion",
     ],
     [
@@ -601,10 +635,18 @@ describe("I/O matrix: export", () => {
     ["a missing profile", [["profile"], DELETE], "profile"],
     ["an invalid profile", [["profile", "kind"], "project"], "profile.kind"],
     ["an extra top-level key", [["drafts"], []], ""],
+    ["a missing featured list", [["featured"], DELETE], "featured"],
+    [
+      "a featured Project outside the export",
+      [["featured", 1], "missing"],
+      "featured.1",
+    ],
+    ["a Project featured twice", [["featured", 1], "other"], "featured.1"],
+    ["a featured item id", [["featured", 0], 7], "featured.0"],
     [
       "a duplicate slug",
-      [["projects", 1], withSlug(bilingual(), "portfolio-cms")],
-      "projects.1.slug",
+      [["projects", 2], withSlug(bilingual(), "portfolio-cms")],
+      "projects.2.slug",
     ],
     [
       "an invalid render model",
@@ -890,11 +932,12 @@ describe("public allowlist contract", () => {
     }
   });
 
-  it("the export carries only the five allowlisted top-level keys", () => {
+  it("the export carries only the six allowlisted top-level keys", () => {
     expect(Object.keys(exportSchema.shape).sort()).toEqual([
       "commit",
       "contentVersion",
       "exportSchemaVersion",
+      "featured",
       "profile",
       "projects",
     ]);

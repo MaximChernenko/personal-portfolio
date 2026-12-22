@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { contentItemIdSchema, savedAtSchema } from "./content-item.js";
+import { contentItemIdSchema } from "./content-item-id.js";
+import { savedAtSchema } from "./content-item.js";
 import { webOriginSchema } from "./preview.js";
 import { slugSchema } from "./routes.js";
 

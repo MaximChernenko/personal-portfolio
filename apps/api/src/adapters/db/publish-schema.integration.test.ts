@@ -179,12 +179,14 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "last_dispatch_run_id",
     ]);
     expect(await columnPrivileges("site_state", "INSERT")).toEqual([]);
-    for (const privilege of ["INSERT", "UPDATE"]) {
-      expect(await columnPrivileges("content_reference", privilege)).toEqual(
-        [],
-      );
-    }
-    // No table-level write privilege anywhere Publish writes.
+    // Story 14.3 (0012): a slot is rebuilt by DELETE and INSERT, never UPDATE.
+    expect(await columnPrivileges("content_reference", "INSERT")).toEqual([
+      "slot",
+      "source_item_id",
+      "target_item_id",
+    ]);
+    expect(await columnPrivileges("content_reference", "UPDATE")).toEqual([]);
+    // No table-level write privilege anywhere Publish writes, but the DELETE.
     const { rows } = await query<{ table: string; privilege: string }>(
       db.admin(),
       `SELECT t AS table, p AS privilege
@@ -194,7 +196,7 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
         WHERE has_table_privilege($1, 'public.' || t, p)`,
       [API_ROLE],
     );
-    expect(rows).toEqual([]);
+    expect(rows).toEqual([{ table: "content_reference", privilege: "DELETE" }]);
   });
 
   interface Fixtures {
@@ -348,14 +350,14 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
         `INSERT INTO content_reference (source_item_id, slot, target_item_id)
            VALUES (${f.draft}, 'live', ${f.published.id})`,
       ],
-      "42501",
+      "ok",
       "ok",
       "ok",
     ],
     [
       "delete a content reference",
       () => ["DELETE FROM content_reference"],
-      "42501",
+      "no row",
       "no row",
       "no row",
     ],

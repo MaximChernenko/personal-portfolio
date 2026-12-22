@@ -738,15 +738,16 @@ describe("privileges of the new objects (Decision 5a)", () => {
   ];
 
   // Column grants since 0006 (story 9.5): INSERT on revisions and slug rows;
-  // publish-schema.integration.test.ts pins the columns.
+  // since 0012 (story 14.3) INSERT on references, whose DELETE is the one
+  // table-level write; publish-schema.integration.test.ts pins the columns.
   const COLUMN_GRANTS: Record<string, string[]> = {
     published_revision: ["INSERT"],
     slug_registry: ["INSERT"],
-    content_reference: [],
+    content_reference: ["INSERT"],
   };
 
   it.each(Object.keys(COLUMN_GRANTS))(
-    "%s: portfolio_api exactly SELECT at table level, column grants only from 0006; PUBLIC nothing; owned by the migrator",
+    "%s: portfolio_api SELECT at table level (references: and DELETE), column grants only from 0006 and 0012; PUBLIC nothing; owned by the migrator",
     async (table) => {
       const held = async (role: string) =>
         (
@@ -759,7 +760,9 @@ describe("privileges of the new objects (Decision 5a)", () => {
         ).rows
           .filter((row) => row.has)
           .map((row) => row.privilege);
-      expect(await held(API_ROLE)).toEqual(["SELECT"]);
+      expect(await held(API_ROLE)).toEqual(
+        table === "content_reference" ? ["SELECT", "DELETE"] : ["SELECT"],
+      );
       expect(await held("public")).toEqual([]);
 
       const { rows } = await query(
@@ -1099,13 +1102,14 @@ describe("check-beyond matrix", () => {
       "RESTRICT content_reference_target_item_id_fkey",
       "RESTRICT content_reference_target_item_id_fkey",
     ],
-    // content_reference
+    // content_reference: since 0012 (story 14.3) portfolio_api holds INSERT and
+    // DELETE, never UPDATE; the constraints hold for every role.
     [
       "INSERT a candidate-slot reference",
       (f) => [
         `INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES (${f.draft}, 'candidate', ${f.pending.id})`,
       ],
-      "42501",
+      "23514 content_reference_slot_check",
       "23514 content_reference_slot_check",
       "23514 content_reference_slot_check",
     ],
@@ -1114,7 +1118,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES (${f.draft}, 'working', ${f.draft})`,
       ],
-      "42501",
+      "23514 content_reference_no_self",
       "23514 content_reference_no_self",
       "23514 content_reference_no_self",
     ],
@@ -1123,7 +1127,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES (${f.draft}, 'working', ${f.published.id})`,
       ],
-      "42501",
+      "23505 content_reference_pkey",
       "23505 content_reference_pkey",
       "23505 content_reference_pkey",
     ],
@@ -1132,7 +1136,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES (${f.draft}, 'live', ${f.published.id})`,
       ],
-      "42501",
+      "ok",
       "ok",
       "ok",
     ],
@@ -1150,7 +1154,7 @@ describe("check-beyond matrix", () => {
       (f) => [
         `DELETE FROM content_reference WHERE source_item_id = ${f.pending.id}`,
       ],
-      "42501",
+      "ok",
       "ok",
       "ok",
     ],

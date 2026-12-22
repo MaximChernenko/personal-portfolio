@@ -1,13 +1,17 @@
 // The Profile render-model builder and Preview (story 13.1): the model from
 // a Working Copy and from a revision, whole-item English Fallback, the
 // contacts' destinations and derived text, and fail-closed refusals that
-// carry no content.
+// carry no content; the featured Projects of story 14.3.
 import { describe, expect, it } from "vitest";
-import { buildProfilePreview } from "./profile-preview.js";
+import {
+  buildProfilePreview,
+  storedFeaturedProjects,
+} from "./profile-preview.js";
 import {
   buildProfileRenderModelFromRevision,
   buildProfileRenderModelFromWorkingCopy,
 } from "./profile-render-model.js";
+import type { LiveProjectRow } from "./project-export.js";
 
 const MARKER = "profileSecretMarker";
 
@@ -35,6 +39,7 @@ describe("buildProfileRenderModelFromWorkingCopy", () => {
     const result = buildProfileRenderModelFromWorkingCopy(working());
     expect(result).toEqual({
       ok: true,
+      featured: [],
       model: {
         kind: "profile",
         availableLocales: ["en", "uk"],
@@ -404,17 +409,129 @@ describe("buildProfileRenderModelFromRevision", () => {
 
 describe("buildProfilePreview", () => {
   it("is ready with the Working Copy's model", () => {
-    expect(buildProfilePreview(working()).status).toBe("ready");
+    expect(buildProfilePreview(working(), []).status).toBe("ready");
   });
 
   it("maps a publish-tier refusal to not_publishable and others to unrenderable", () => {
-    expect(buildProfilePreview(working({ body: {} }))).toEqual({
+    expect(buildProfilePreview(working({ body: {} }), [])).toEqual({
       status: "unavailable",
       reason: "not_publishable",
     });
-    expect(buildProfilePreview(working({ schemaVersion: 9 }))).toEqual({
+    expect(buildProfilePreview(working({ schemaVersion: 9 }), [])).toEqual({
       status: "unavailable",
       reason: "unrenderable",
+    });
+  });
+
+  // ------------------------------------------------- story 14.3
+
+  const doc = (text: string) => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const liveRow = (
+    itemId: string,
+    overrides: Partial<LiveProjectRow> = {},
+  ): LiveProjectRow => ({
+    itemId,
+    liveContentVersion: "1",
+    revisionId: `1${itemId}`,
+    schemaVersion: 1,
+    body: {
+      title: { en: `Project ${itemId}` },
+      summary: { en: doc("Summary.") },
+      role: { en: doc("Role.") },
+      keyOutcomes: { en: doc("Outcomes.") },
+    },
+    governance: { evidenceLabel: "personal" },
+    slug: `project-${itemId}`,
+    availableLocales: ["en"],
+    ndaEffectiveSensitive: false,
+    firstPublishedAt: null,
+    adrNumbers: {},
+    ...overrides,
+  });
+  const featuring = (...ids: string[]) =>
+    working({ body: { ...BODY, featuredProjects: ids } });
+
+  it("carries the featured Projects' models in the Owner's order, whatever the rows' order", () => {
+    const result = buildProfilePreview(featuring("42", "41"), [
+      liveRow("41"),
+      liveRow("42"),
+    ]);
+    expect(
+      result.status === "ready" && result.featured.map(({ slug }) => slug),
+    ).toEqual(["project-42", "project-41"]);
+  });
+
+  it("is unavailable as a whole when any featured Project is not published", () => {
+    const refused = {
+      status: "unavailable",
+      reason: "featured_not_published",
+    };
+    expect(buildProfilePreview(featuring("41"), [])).toEqual(refused);
+    // Also after one that cannot be built: this reason has a way to fix it.
+    expect(
+      buildProfilePreview(featuring("41", "42"), [
+        liveRow("41", { schemaVersion: 9 }),
+      ]),
+    ).toEqual(refused);
+  });
+
+  it("names the publish tier first, as Publish does", () => {
+    expect(
+      buildProfilePreview(working({ body: { featuredProjects: ["41"] } }), []),
+    ).toEqual({ status: "unavailable", reason: "not_publishable" });
+  });
+
+  it.each<[string, Partial<LiveProjectRow>]>([
+    ["cannot be built", { schemaVersion: 9 }],
+    ["is NDA-sensitive", { ndaEffectiveSensitive: true }],
+    ["has no revision", { revisionId: null }],
+  ])("is unrenderable when a live Project %s", (_name, overrides) => {
+    expect(
+      buildProfilePreview(featuring("41"), [liveRow("41", overrides)]),
+    ).toEqual({ status: "unavailable", reason: "unrenderable" });
+  });
+
+  it("reads the stored ids without trusting the body", () => {
+    expect(storedFeaturedProjects({ featuredProjects: ["41", "7"] })).toEqual([
+      "41",
+      "7",
+    ]);
+    for (const body of [
+      null,
+      "x",
+      {},
+      { featuredProjects: "41" },
+      { featuredProjects: ["41", "x"] },
+      { featuredProjects: ["1", "2", "3", "4"] },
+    ]) {
+      expect(storedFeaturedProjects(body)).toEqual([]);
+    }
+  });
+});
+
+describe("the featured Projects' ids (story 14.3)", () => {
+  it("leave the builder beside the model, never in it", () => {
+    const result = buildProfileRenderModelFromWorkingCopy(
+      working({ body: { ...BODY, featuredProjects: ["7654321"] } }),
+    );
+    expect(result.ok && result.featured).toEqual(["7654321"]);
+    expect(result.ok && JSON.stringify(result.model)).not.toMatch(
+      /7654321|featured/,
+    );
+  });
+
+  it("a malformed list is refused by its field name", () => {
+    expect(
+      buildProfileRenderModelFromWorkingCopy(
+        working({ body: { ...BODY, featuredProjects: [] } }),
+      ),
+    ).toMatchObject({
+      ok: false,
+      reason: "invalid_source",
+      issues: [{ path: ["body", "featuredProjects"], code: "too_small" }],
     });
   });
 });

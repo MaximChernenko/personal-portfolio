@@ -1,0 +1,36 @@
+-- Item references written by the API (story 14.3; AD-4, AD-5, AD-7, RI-1).
+-- Runs as portfolio_migrator in one transaction. Expand-only: grants only, no
+-- table, column, constraint or row changes, so the deployed API keeps working
+-- unchanged.
+--
+-- content_reference (0004) gets its first writer: the Profile's featured
+-- Projects. The Profile body holds the Project item ids in the Owner's order;
+-- the rows mirror which items each of its two contents depends on, one slot
+-- each, and are always written in the transaction that writes that content:
+--
+-- - `working`: rebuilt by every Save from the saved body; deleted by Discard
+--   and by Publish, which clear the Working Copy.
+-- - `live`: rebuilt by Publish from the revision it makes, and by nothing
+--   else, so a Project removed in a draft stays referenced until the Profile
+--   is published without it.
+--
+-- Rebuilding a slot is DELETE, then INSERT, so there is no UPDATE grant: a
+-- row never changes. The foreign keys keep refusing the delete of a
+-- referenced item (0004, RESTRICT); blocking its Unpublish is 12.1's.
+--
+-- A grant cannot restrict values, so the database lets portfolio_api write
+-- either slot; that only Publish writes `live` is an application rule
+-- (src/application/content-lifecycle.ts), proven by
+-- profile-featured.integration.test.ts.
+--
+-- Existing data: none. No body holds a reference before this story, so both
+-- slots are rightly empty and nothing is backfilled.
+--
+-- Rollback: keep this file. The grants are harmless to an older API, which
+-- never writes the table, and the migrator refuses a database whose applied
+-- migration file is missing (README "Rolling back featured Projects").
+--
+-- Locks: GRANT takes none on the table that a read or a Save waits for.
+
+GRANT INSERT (source_item_id, slot, target_item_id), DELETE
+  ON content_reference TO portfolio_api;

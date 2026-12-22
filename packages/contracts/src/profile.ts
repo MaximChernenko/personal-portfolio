@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contentItemIdSchema } from "./content-item-id.js";
 import { entryIdSchema } from "./entry-id.js";
 import { LOCALES, type Locale } from "./locale.js";
 import {
@@ -21,7 +22,8 @@ import { hasVisibleText, trimmedText } from "./text.js";
  * The Owner's public identity: name, professional title, the Homepage
  * introduction and the contacts; story 13.3 adds primary expertise,
  * Experience (with Employer Disclosure, and NDA flags in governance),
- * grouped Skills and Education. Like the Project contract, the body and
+ * grouped Skills and Education; story 14.3 adds the featured Projects of the
+ * Homepage, by item id. Like the Project contract, the body and
  * governance are separate schemas (separate Working Copy columns), the save
  * and publish tiers wrap both, and schemas validate only: they never convert,
  * default or rewrite a value to make it pass.
@@ -57,6 +59,8 @@ export const PROFILE_LIMITS = {
   educationMaxEntries: 10,
   institutionMaxLength: 160,
   qualificationMaxLength: 160,
+  // Story 14.3 (Owner decision D1, 2026-12-22).
+  featuredProjectsMaxItems: 3,
 } as const;
 
 const nameSchema = trimmedText(PROFILE_LIMITS.nameMaxLength, "A name");
@@ -254,6 +258,39 @@ export const educationEntrySchema = z.strictObject({
 
 export type EducationEntry = z.infer<typeof educationEntrySchema>;
 
+// ---------------------------------------------------------- featured Projects
+
+/**
+ * The Projects the Homepage features (story 14.3; FR-24, AD-7): Project item
+ * ids in the Owner's order, each once. A reference only: no title, slug or
+ * copy of a Project. "None" is an absent key, never an empty list, so a
+ * Profile that features nothing has the body it had before the key existed.
+ * Whether an id names a Project, and a published one, only the database
+ * knows: the API checks it at Save and at Publish.
+ */
+export const featuredProjectsSchema = z
+  .array(contentItemIdSchema)
+  .min(1)
+  .max(PROFILE_LIMITS.featuredProjectsMaxItems)
+  .superRefine((ids, ctx) => {
+    ids.forEach((id, index) => {
+      if (ids.indexOf(id) !== index) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index],
+          message: "Each Project is featured once.",
+        });
+      }
+    });
+  });
+
+/** A Save's refusal of an id that names no Project (the API's 422). */
+export const FEATURED_UNKNOWN_MESSAGE = "Not a Project.";
+
+/** A Publish's refusal of a Project without a live revision (D3). */
+export const FEATURED_NOT_PUBLISHED_MESSAGE =
+  "A featured Project must be published.";
+
 // ------------------------------------------------------------ the tiers
 
 /** The Profile body at the save tier: every field is optional. */
@@ -283,6 +320,7 @@ export const profileBodySchema = z.strictObject({
     .array(educationEntrySchema)
     .max(PROFILE_LIMITS.educationMaxEntries)
     .optional(),
+  featuredProjects: featuredProjectsSchema.optional(),
 });
 
 export type ProfileBody = z.infer<typeof profileBodySchema>;
@@ -309,13 +347,15 @@ export type ProfileGovernance = z.infer<typeof profileGovernanceSchema>;
  * The body and governance keys that are Owner-only and never serialized into
  * public output (AD-24): the build scan's markers. The entry ids are
  * Owner-only too, but `id` is no usable marker; tests assert their values
- * absent instead.
+ * absent instead. Of the featured Projects only the choice and order they
+ * express are public, as slugs, never the key or its item ids.
  */
 export const PROFILE_OWNER_ONLY_KEYS = [
   "employerName",
   "employerDisclosure",
   "employerDescriptor",
   "ndaSensitive",
+  "featuredProjects",
 ] as const;
 
 /** The localized fields Publish requires in English, in form order. */

@@ -150,6 +150,7 @@ export async function fetchProfilePreview(
 export const PROFILE_PREVIEW_REASONS = {
   not_publishable:
     "it does not meet the publish requirements yet: a name, a professional title and an introduction in English",
+  featured_not_published: "a featured project is not published",
   unrenderable: "the saved content could not be turned into a page",
   unreachable: "the CMS could not be reached",
 } as const;

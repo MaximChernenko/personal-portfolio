@@ -94,6 +94,7 @@ describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () =
     // covers both states.
     const { status, output } = buildWith("empty", (data) => {
       data.projects = [];
+      data.featured = [];
       const profile = data.profile as {
         availableLocales: string[];
         locales: Record<string, Record<string, unknown>>;
@@ -161,6 +162,9 @@ describe("build:export with Projects but no ADR on the whole site (story 14.2)",
     const { status, output } = buildWith("no-adrs", (data) => {
       data.projects = (data.projects as { slug: string }[]).filter(
         ({ slug }) => slug !== "fixture-case-study",
+      );
+      data.featured = (data.featured as string[]).filter(
+        (slug) => slug !== "fixture-case-study",
       );
     });
     expect(status, output).toBe(0);

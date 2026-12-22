@@ -1,5 +1,5 @@
 {
-  "exportSchemaVersion": 4,
+  "exportSchemaVersion": 5,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
   "profile": {
@@ -2212,5 +2212,10 @@
         }
       }
     }
+  ],
+  "featured": [
+    "fixture-case-study",
+    "fixture-bilingual-project",
+    "fixture-tracer-project"
   ]
 }

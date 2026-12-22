@@ -7,6 +7,8 @@
 // subtype row and no slug registry row: every revision snapshots the fixed
 // slug `profile` (AD-8).
 import {
+  FEATURED_NOT_PUBLISHED_MESSAGE,
+  FEATURED_UNKNOWN_MESSAGE,
   PROFILE_BODY_SCHEMA_VERSION,
   PROFILE_SLUG,
   profileAvailableLocales,
@@ -17,7 +19,11 @@ import {
 import type { Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import { effectiveSensitivity } from "#api/domain/nda.js";
-import type { LiveProfileRow } from "#api/domain/project-export.js";
+import { storedFeaturedProjects } from "#api/domain/profile-preview.js";
+import type {
+  LiveProfileRow,
+  LiveProjectRow,
+} from "#api/domain/project-export.js";
 import { checkProfilePublishReadiness } from "#api/domain/publish-readiness.js";
 import {
   discardItem,
@@ -35,6 +41,7 @@ import {
   type PublishOutcome,
   type SaveOutcome,
 } from "./content-lifecycle.js";
+import { readLiveProjects } from "./live-projects.js";
 
 /** The Profile with the two halves of its ETag, read in one snapshot. */
 export type ProfileRecord = ItemRecord<ProfileBody, ProfileGovernance>;
@@ -95,7 +102,8 @@ async function readProfile(
 
 /**
  * The Profile's lifecycle spec: no subtype, Experience flags in governance
- * (matched to the body's entry ids), a fixed slug.
+ * (matched to the body's entry ids), a fixed slug, and the featured Projects
+ * it refers to (story 14.3).
  */
 const PROFILE_SPEC: ContentTypeSpec<
   ProfileBody,
@@ -112,6 +120,13 @@ const PROFILE_SPEC: ContentTypeSpec<
   availableLocales: profileAvailableLocales,
   slug: () => Promise.resolve(PROFILE_SLUG),
   numberSections: null,
+  references: {
+    target: "project",
+    ids: (body) => body.featuredProjects ?? [],
+    path: ["body", "featuredProjects"],
+    unknown: FEATURED_UNKNOWN_MESSAGE,
+    notLive: FEATURED_NOT_PUBLISHED_MESSAGE,
+  },
   read: readProfile,
 };
 
@@ -174,9 +189,28 @@ export interface ProfilePreviewRead {
     /** RFC 3339 UTC with milliseconds, the database's clock. */
     readonly savedAt: string;
   } | null;
+  /**
+   * The Projects that Working Copy features which are live, from their live
+   * revisions, in no particular order (story 14.3).
+   */
+  readonly featured: readonly LiveProjectRow[];
 }
 
-export async function readProfilePreview(
+/**
+ * One REPEATABLE READ, READ ONLY transaction, so the selection and the
+ * Projects it names come from one snapshot, as in the export.
+ */
+export function readProfilePreview(
+  db: Kysely<DB>,
+): Promise<ProfilePreviewRead | undefined> {
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(readPreview);
+}
+
+async function readPreview(
   db: Kysely<DB>,
 ): Promise<ProfilePreviewRead | undefined> {
   const row = await db
@@ -190,7 +224,7 @@ export async function readProfilePreview(
     .where("type", "=", "profile")
     .executeTakeFirst();
   if (row === undefined) return undefined;
-  if (row.working_body === null) return { workingCopy: null };
+  if (row.working_body === null) return { workingCopy: null, featured: [] };
   // content_item_working_copy_whole: the Working Copy is all set or all NULL.
   if (row.working_governance === null || row.working_saved_at === null) {
     throw unreadable("incomplete Working Copy");
@@ -202,6 +236,10 @@ export async function readProfilePreview(
       governance: row.working_governance,
       savedAt: toSavedAt(row.working_saved_at),
     },
+    featured: await readLiveProjects(
+      db,
+      storedFeaturedProjects(row.working_body),
+    ),
   };
 }
 

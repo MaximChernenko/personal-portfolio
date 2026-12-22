@@ -10,6 +10,7 @@ import {
   projectPeriodSchema,
   projectTechnologiesSchema,
 } from "./project.js";
+import { PROFILE_LIMITS } from "./profile.js";
 import { profileRenderModelSchema } from "./profile-render-model.js";
 import { richTextHasText, richTextSchema } from "./rich-text.js";
 import { routeRefSchema, slugSchema } from "./routes.js";
@@ -18,7 +19,8 @@ import { hasVisibleText, safeTextSchema, trimmedText } from "./text.js";
 /*
  * Project render-model v1 and the public export (AD-6, AD-19, AD-24; export
  * v2 adds the Profile, story 13.1; v3 its new sections, story 13.3; v4 the
- * case study and the Public ADRs, story 14.2). Every key is on an explicit public
+ * case study and the Public ADRs, story 14.2; v5 the featured Projects, story
+ * 14.3). Every key is on an explicit public
  * allowlist: the schema is written field by field, never derived from the
  * body by removing private keys, and every object is strict, so an
  * Owner-only value has no key to travel in. English Fallback is whole-item
@@ -327,9 +329,10 @@ export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
  * (story 13.1) adds the live Profile; a v1 site build refuses it, and a v2
  * build refuses a v1 export, before upload. v3 (story 13.3) adds the
  * Profile's primary expertise, Experience, Skills and Education. v4 (story
- * 14.2) adds each Project's case study and its Public ADRs.
+ * 14.2) adds each Project's case study and its Public ADRs. v5 (story 14.3)
+ * adds the Homepage's featured Projects.
  */
-export const EXPORT_SCHEMA_VERSION = 4;
+export const EXPORT_SCHEMA_VERSION = 5;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
@@ -346,6 +349,11 @@ export const exportSchema = z
     profile: profileRenderModelSchema,
     /** The live Project render models. */
     projects: z.array(projectRenderModelSchema),
+    /**
+     * The Homepage's featured Projects (story 14.3), by slug in the Owner's
+     * order, each one of `projects`; empty when nothing is featured.
+     */
+    featured: z.array(slugSchema).max(PROFILE_LIMITS.featuredProjectsMaxItems),
   })
   .superRefine((data, ctx) => {
     const seen = new Set<string>();
@@ -358,6 +366,22 @@ export const exportSchema = z
         });
       }
       seen.add(project.slug);
+    });
+    data.featured.forEach((slug, index) => {
+      if (data.featured.indexOf(slug) !== index) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["featured", index],
+          message: `Project "${slug}" is featured twice.`,
+        });
+      }
+      if (!seen.has(slug)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["featured", index],
+          message: `Featured Project "${slug}" is not in the export.`,
+        });
+      }
     });
   });
 

@@ -51,7 +51,8 @@ export interface ProfileHandlers {
   readonly publish: RouteHandlerMethod;
   /**
    * `GET …/profile/preview`: 200 with the saved Working Copy's render model
-   * (or a closed reason it cannot render), `savedAt` and the public origin;
+   * and its featured Projects' live ones (or a closed reason it cannot
+   * render), `savedAt` and the public origin;
    * 409 `conflict` when there is no Working Copy. Read-only,
    * `Cache-Control: private, no-store`.
    */
@@ -90,6 +91,9 @@ export function profileHandlers({
             outcome.savedAt,
             outcome.current,
           );
+        // A featured Project that does not exist (story 14.3).
+        case "invalid":
+          return sendValidationProblem(reply, outcome.issues);
         case "saved":
           return sendItem(reply, 200, outcome.record);
       }
@@ -152,7 +156,7 @@ export function profileHandlers({
       const preview: ProfilePreview = {
         savedAt: read.workingCopy.savedAt,
         publicOrigin: publicSiteOrigin,
-        result: buildProfilePreview(read.workingCopy),
+        result: buildProfilePreview(read.workingCopy, read.featured),
       };
       return reply
         .code(200)

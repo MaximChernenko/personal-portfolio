@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { savedAtSchema } from "./content-item.js";
+import { PROFILE_LIMITS } from "./profile.js";
 import { profileRenderModelSchema } from "./profile-render-model.js";
 import { projectRenderModelSchema } from "./project-render-model.js";
 
@@ -53,6 +54,19 @@ export const PREVIEW_UNAVAILABLE_REASONS = [
 export type PreviewUnavailableReason =
   (typeof PREVIEW_UNAVAILABLE_REASONS)[number];
 
+/**
+ * The Profile's reasons (story 14.3): also `featured_not_published`, when the
+ * saved selection holds a Project that is not published, so a Publish of it
+ * would be refused.
+ */
+export const PROFILE_PREVIEW_UNAVAILABLE_REASONS = [
+  ...PREVIEW_UNAVAILABLE_REASONS,
+  "featured_not_published",
+] as const;
+
+export type ProfilePreviewUnavailableReason =
+  (typeof PROFILE_PREVIEW_UNAVAILABLE_REASONS)[number];
+
 const unavailableSchema = z.strictObject({
   status: z.literal("unavailable"),
   reason: z.enum(PREVIEW_UNAVAILABLE_REASONS),
@@ -89,13 +103,21 @@ export type ProjectPreviewResult = z.infer<typeof projectPreviewResultSchema>;
 /**
  * The Profile's Preview renders its saved Working Copy everywhere: the
  * Homepage, the header, the footer and the contacts (Owner, 2026-12-19).
+ * `featured` holds the render models of the Projects that Working Copy
+ * features, in its order, each from its live revision (story 14.3).
  */
 export const profilePreviewResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("ready"),
     model: profileRenderModelSchema,
+    featured: z
+      .array(projectRenderModelSchema)
+      .max(PROFILE_LIMITS.featuredProjectsMaxItems),
   }),
-  unavailableSchema,
+  z.strictObject({
+    status: z.literal("unavailable"),
+    reason: z.enum(PROFILE_PREVIEW_UNAVAILABLE_REASONS),
+  }),
 ]);
 
 /**

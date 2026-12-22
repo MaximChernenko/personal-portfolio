@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { type Export, PROJECT_LIMITS } from "@portfolio/contracts";
-import { readSiteExport, siteExportFile } from "./site-export";
+import { featuredModels, readSiteExport, siteExportFile } from "./site-export";
 
 const FIXTURE = path.join(__dirname, "../fixtures/site-export.json");
 const dir = mkdtempSync(path.join(tmpdir(), "site-export-test-"));
@@ -46,7 +46,7 @@ function project(data: Record<string, unknown>): Record<string, unknown> {
 describe("readSiteExport", () => {
   it("returns the committed fixture, validated", () => {
     const data = readSiteExport(FIXTURE);
-    expect(data.exportSchemaVersion).toBe(4);
+    expect(data.exportSchemaVersion).toBe(5);
     // The live Profile (story 13.1): today's identity, in both Locales.
     expect(data.profile.availableLocales).toEqual(["en", "uk"]);
     expect(data.profile.locales.en.name).toBe("Maksym Chernenko");
@@ -61,6 +61,12 @@ describe("readSiteExport", () => {
       "fixture-bilingual-project",
       "fixture-complete-project",
       "fixture-case-study",
+    ]);
+    // Story 14.3: the Owner's order, with a case study and an English-only one.
+    expect(data.featured).toEqual([
+      "fixture-case-study",
+      "fixture-bilingual-project",
+      "fixture-tracer-project",
     ]);
     const [tracer, bilingual, complete] = data.projects;
     for (const project of [tracer, complete]) {
@@ -85,6 +91,12 @@ describe("readSiteExport", () => {
     expect(ukText).toMatch(/[а-яґєії]{30,}/);
   });
 
+  it("resolves the featured slugs to their models, in their order", () => {
+    const data = readSiteExport(FIXTURE);
+    expect(featuredModels(data).map(({ slug }) => slug)).toEqual(data.featured);
+    expect(featuredModels({ ...data, featured: [] })).toEqual([]);
+  });
+
   it("keeps an empty paragraph (rendering skips it)", () => {
     const { summary } = readSiteExport(FIXTURE).projects[0].locales.en;
     expect(summary.content).toContainEqual({ type: "paragraph" });
@@ -107,6 +119,13 @@ describe("readSiteExport", () => {
   });
 
   it.each([
+    [
+      "a featured Project that is not in the export",
+      (data: Record<string, unknown>) => {
+        data.featured = ["fixture-case-study", "gone"];
+      },
+      /^ {2}featured\.1: .*"gone"/m,
+    ],
     [
       "a smuggled ndaSensitive",
       (data: Record<string, unknown>) => {

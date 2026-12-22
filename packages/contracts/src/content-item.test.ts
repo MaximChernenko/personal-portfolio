@@ -1,11 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { CONTENT_ITEM_ID_MAX, contentItemIdSchema } from "./content-item-id.js";
 import {
-  CONTENT_ITEM_ID_MAX,
   CONTENT_STATES,
   type ContentState,
   type ProjectItem,
   type ProjectListItem,
-  contentItemIdSchema,
   contentStateSchema,
   projectItemSchema,
   projectListItemSchema,
