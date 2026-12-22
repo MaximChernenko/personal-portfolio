@@ -174,7 +174,10 @@ Routine choices made during the build (no Owner decision needed):
 - After the Owner's refinements 1 to 7: focused checks only (Owner). 348 unit tests of the CMS and `public-ui`, 310 Chromium tests (site and editor projects), the 85 `@cross-engine` tests on Firefox and on WebKit, types, lint, motion lint, tokens and the public bundle. The Publish and Profile browser specs passed before the rail's last naming change.
 - After refinement 8: 80 unit tests of `public-ui` and 50 Chromium tests (ADR and case-study pages, axe, Preview parity).
 - **Owner visual approval:** 2026-12-22, all refinements included.
-- **Pending:** the merge of `main` with 17.1 and the steps under "If this branch merges second", the full gate on the combined tree, PR CI with the `cross-engine` label, the Owner's merge approval and staging.
+- **On the combined tree with 17.1:** the full gate in CI order passed (unit 2,888, integration 650, build regression 11, Chromium 472), then the 106 `@cross-engine` tests on Firefox and on WebKit. A first run found that the suggested button fix showed Publish Review's phone-only [Cancel] on desktop; it now changes the fill only.
+- **After the Owner's last refinements (final tree, 2026-12-22):** every step of the full gate passed: unit 2,888, integration 650, build regression 11, Chromium 476; then the 106 `@cross-engine` tests on Firefox and on WebKit. In a first run one integration test of `owner-admin` (untouched here) got a 401; the suite passed when run again by itself. The cause is not confirmed (`deferred-work.md`).
+- **Owner's final visual approval:** 2026-12-22, the integration, every refinement and the sign-in Theme switch included.
+- **Pending:** PR CI with the `cross-engine` label, the merge approval and staging.
 
 ## Owner Learning Summary
 
@@ -193,6 +196,23 @@ Routine choices made during the build (no Owner decision needed):
    The nav is named by `aria-label`, like the site's other navs: Playwright's Firefox 159 crashes when a script resolves its `aria-labelledby` twice.
 7. The ADR position reads "n of m". The limits (12, 20, 20) are approved.
 8. The ADR footer always shows its three slots; a missing neighbour is a muted "—" instead of a link.
+
+**Integration with 17.1, 2026-12-22** (`main` at 2b23756 merged in, then 17.1's closure; handoff approved by the Owner):
+
+1. Preview keeps `theme` and `adr` together across every in-Preview link, the bar and the Language Switch. It is keyed by the Project only, so a change of language or theme loads nothing again.
+2. Every Project and Profile Preview opened from an editor starts in the CMS's current theme, read when it opens. Inside Preview the theme changes on its own and never touches a stored preference.
+3. Secondary buttons in the state block, banners and dialogs show the raised plate instead of the page ground (`ProjectEditor.module.scss`); the Dark fill there changes from `#0b0d10` to `#15191e`.
+4. The Evidence board's inset is the same in both themes, so a theme switch moves nothing on the new pages (tested). No new pair of colour roles was needed.
+5. Light parity, pixels included, for the case-study page and an ADR page.
+
+**Owner refinements after the integration, 2026-12-22** (the rest of the combined implementation approved, Light included), in the shared components, so Preview has them too:
+
+1. The rail's EN marker continues the section title's text and wraps with it, whole. Below `bp-wide` it stays under its square.
+2. In Light the ADR port's face takes a `data` tint on hover, focus and press. Dark, the decision row and "No ADR" are unchanged.
+3. The ADR footer's language tag has a wider space before it, and the title's underline ends with the title. The three slots are unchanged. The same in Related records and the Work index (Owner, second pass).
+4. In the CMS in Light a focused field, an open Select or date picker and a dragged chip have a 2px `focus` edge, and a hovered Select or date picker a 2px edge: their `ink` hairline did not show. Dark is unchanged.
+5. The rail keeps the tick's place at every station, and the current title's weight no longer changes its width, so a change of section moves nothing.
+6. The CMS sign-in page has the Theme switch (17.1 had left it out). The CMS stays English only, so it has no language switch.
 
 ## Review Triage Log
 
