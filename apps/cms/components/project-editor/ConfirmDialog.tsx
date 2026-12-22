@@ -2,7 +2,8 @@
 
 // A short confirmation (story 8.3's leave dialog, generalized in story 8.5;
 // EXPERIENCE.md Dialogs, DESIGN.md Dialog): a native modal `<dialog>`, so
-// the page behind it is inert and focus stays inside. Focus starts on the
+// the page behind it is inert and does not scroll, and focus stays inside
+// (lib/modal-dialog.ts). Focus starts on the
 // cancel action; Escape cancels; closing returns focus to where it was.
 // After a pointer or touch press neither shows the keyboard ring
 // (lib/focus.ts); keyboard use always does. The confirm button is the
@@ -17,7 +18,8 @@
 // Cancel at the top too.
 import { clsx } from "clsx";
 import { useEffect, useId, useRef } from "react";
-import { focusFor, quietIfPointer } from "@/lib/focus";
+import { focusFor } from "@/lib/focus";
+import { useModalDialog } from "@/lib/modal-dialog";
 import styles from "./ProjectEditor.module.scss";
 
 export interface ConfirmDialogProps {
@@ -57,28 +59,14 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  // Where focus returns on close (the browser restores it).
-  const opener = useRef<Element | null>(null);
+  const ref = useModalDialog(
+    open,
+    initialFocus === "title" ? titleRef : cancelRef,
+  );
   const titleId = useId();
   const bodyId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog === null) return;
-    if (open && !dialog.open) {
-      opener.current = document.activeElement;
-      dialog.showModal();
-      focusFor(initialFocus === "title" ? titleRef.current : cancelRef.current);
-    } else if (!open && dialog.open) {
-      quietIfPointer(opener.current);
-      dialog.close();
-    }
-    // `initialFocus` is fixed per dialog.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
 
   const localNotice = useRef<HTMLParagraphElement>(null);
   const noticeKey = notice?.key;
@@ -108,7 +96,7 @@ export function ConfirmDialog({
       aria-describedby={bodyId}
       className={clsx(styles.dialog, sheet && styles.sheet)}
       onCancel={(event) => {
-        // Escape: cancel. The dialog closes through `open`.
+        // Escape, or a press outside: cancel. The dialog closes through `open`.
         event.preventDefault();
         cancel();
       }}
