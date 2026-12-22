@@ -32,7 +32,10 @@ export interface LevelNavAncestor {
 export interface LevelNavCurrent {
   /** The current page's label, e.g. the Project title. Never truncated. */
   label: string;
-  /** The label's language when it may differ from the page's. */
+  /**
+   * The language of an authored label, a Project title, as an ancestor's;
+   * absent for the site's own labels and an ADR id, which stay on one line.
+   */
   lang?: string;
   level: number;
 }
@@ -61,7 +64,8 @@ const LEVELS = 5;
  * are links; the current page carries `aria-current="page"`. L-codes, the
  * "Level" key, the compact "‹" and the scale are decorative and hidden from
  * assistive tech. Below bp-medium it shows only "‹ parent | current". No label
- * is truncated: the current label wraps instead.
+ * is truncated: a Project title, wherever it is, wraps in the space the other
+ * cells leave, and they keep their own width.
  */
 export function LevelNav({
   label,
@@ -86,7 +90,7 @@ export function LevelNav({
             className={clsx(
               styles.cell,
               index !== parentIndex && styles.distant,
-              ancestor.lang !== undefined && styles.authored,
+              ancestor.lang !== undefined && styles.title,
             )}
           >
             <a
@@ -112,7 +116,13 @@ export function LevelNav({
             </a>
           </li>
         ))}
-        <li className={clsx(styles.cell, styles.current)}>
+        <li
+          className={clsx(
+            styles.cell,
+            styles.current,
+            current.lang !== undefined && styles.title,
+          )}
+        >
           <span aria-current="page">
             <span aria-hidden="true">L{current.level} </span>
             <span lang={current.lang}>{current.label}</span>

@@ -3,6 +3,11 @@
 @use "../../styles/layout";
 @use "../../styles/type";
 
+// Component-intrinsic: a wrapped title's line spacing and its underline's
+// distance, so the rule stays with its own line, clear of the next one.
+$title-line-height: 1.5;
+$title-underline-offset: 0.25em;
+
 // The strip (V2 `.lvl`): label-mono on surface, a line bottom edge and a row
 // of minor ticks every 8px rising from it. Mobile first: the compact
 // "‹ parent | current" form with the decorative five-level scale (V2
@@ -57,8 +62,10 @@
   }
 }
 
-// Compact: no separator before the parent; desktop: every cell starts with a
-// line-strong separator.
+// A cell is as wide as its label, which stays on one line: the site's own
+// short labels and ADR ids. Only a title gives way (`.title`). Compact: no
+// separator before the parent; desktop: every cell starts with a line-strong
+// separator.
 .cell {
   position: relative;
   display: flex;
@@ -68,11 +75,13 @@
   white-space: nowrap;
 
   @media (min-width: breakpoints.$bp-medium) {
-    // One level slot of five (L0–L4) at least, as on the V2 scale.
-    min-width: 20%;
-    padding-inline: var(--space-2_5) var(--space-3_5);
+    padding-inline: var(--space-2_5);
     border-inline-start: var(--border-width-hairline) solid
       var(--color-line-strong);
+  }
+
+  @media (min-width: breakpoints.$bp-wide) {
+    padding-inline: var(--space-3_5);
   }
 }
 
@@ -85,33 +94,22 @@
   }
 }
 
-// An authored ancestor label (a Project title above its ADR): any length, so
-// it wraps, and never pushes the current label out.
-.authored {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding-block: var(--space-2);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-// The current level: ink 600; its label may wrap. A 3px
-// level-marker bar on the desktop form; the compact form marks the level on
-// its scale instead.
+// The current level: ink 600. A 3px level-marker bar on the desktop form; the
+// compact form marks the level on its scale instead.
 .current {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding-block: var(--space-2);
   padding-inline-start: var(--space-2_5);
   border-inline-start: var(--border-width-hairline) solid
     var(--color-line-strong);
   color: var(--color-ink);
   font-weight: 600;
-  white-space: normal;
-  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-wide) {
+    padding-inline-start: var(--space-3_5);
+  }
 
   @media (min-width: breakpoints.$bp-medium) {
-    flex: 1 1 0;
+    // The last cell: nothing follows it.
+    padding-inline-end: 0;
 
     &::before {
       content: "";
@@ -124,12 +122,19 @@
   }
 }
 
-// Beside an authored parent the current label is a short id ("ADR-001"): on
-// the compact form the parent gives way and the id stays whole.
-@media (max-width: breakpoints.$bp-medium - 0.02px) {
-  .authored + .current {
-    flex: none;
-    white-space: nowrap;
+// An authored label, a Project title: current on its own page, an ancestor
+// above its ADR. Any length, so it takes the space the other cells leave and
+// wraps between words; one line keeps the strip at its minimum height.
+.title {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1_5);
+  line-height: $title-line-height;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  .link {
+    text-underline-offset: $title-underline-offset;
   }
 }
 
