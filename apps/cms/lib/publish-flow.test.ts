@@ -47,6 +47,7 @@ const item = (overrides: Partial<ProjectItem> = {}): ProjectItem => ({
   contentState: "published",
   ...READY,
   savedAt: null,
+  adrNumbers: {},
   ...overrides,
 });
 

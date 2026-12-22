@@ -1,0 +1,69 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/type";
+
+.records {
+  margin-block-start: var(--space-12);
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-16);
+  }
+}
+
+.heading {
+  @include type.role(heading-section, var(--type-heading-section-fluid));
+
+  margin-block-end: var(--space-3);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--space-target);
+  padding-block: var(--space-2_5);
+  color: var(--color-data);
+  text-decoration: none;
+}
+
+.id {
+  @include type.role(code-mono);
+
+  flex: none;
+  font-stretch: 87.5%;
+  font-weight: 600;
+}
+
+.title {
+  @include type.role(heading-item);
+
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex: 1 1 0;
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+// The title only, not the space before its language tag.
+.name {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}

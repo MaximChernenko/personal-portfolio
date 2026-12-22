@@ -3,7 +3,7 @@ title: 'Story 14.1: Rich text as a Markdown subset (close-out of the residual sc
 type: 'chore'
 ticket: '1'
 created: '2026-12-21'
-status: 'built'
+status: 'done'
 baseline_revision: '9e35c48d01b1689c813c511ee54f3f91917d7e57'
 route: 'full'
 route_source: 'auto'
@@ -118,6 +118,13 @@ Quick review, 2026-12-21, one reviewer.
 
 ## Closure (2026-12-21)
 
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval (2026-12-21). Merged as **6ad77a0** (PR #64, pinned to head 865a0e4; commits b2697ff 13.2 closure, f4f11cf Work index refinement, 4b1f448 flaky-test fix, 865a0e4 this story).
+
+- **PR checks:** CI run 50901364806 passed on attempt 1 (352 Chromium tests), as did the requested cross-engine run 50901366731 (Firefox and WebKit).
+- **`main` run 50902790112:** every job passed on attempt 1: Staging migrate and deploy (API revision `portfolio-api-staging-00019-4t9`), `deploy-site` (content version 10 at 6ad77a0) and Staging smoke.
+- **Flaky skill-row test:** "a skill row keeps its labels, inputs and actions aligned…" passed on the first attempt, without a retry, in both the PR and the `main` run (881 ms and 871 ms).
+- **Staging:** the automated checks of the Work index in both locales, the public pages, the Access gate and the owner API passed, and so did the Owner's manual check on a phone. Recorded in `docs/staging-checklist.md`, row "Homepage, Work and Profile on the real origin".
+
 Story 14.1 closes without rich-text code. Story 8.3 had delivered its scope: the AD-18 node set, the safe renderer with the link recheck, and Tiptap as the editor of every rich-text field. Inline images are now a stated requirement of 15.1, which waits on 14.2.
 
 **Verification on the final tree:**
@@ -129,7 +136,7 @@ Story 14.1 closes without rich-text code. Story 8.3 had delivered its scope: the
 | `tickets.py status` | exit 0; the only `order_conflict` is the earlier epic-cms-editor-preview / epic-publish-project one; 14.2 `[1, "13.1"]`, 14.3 `["13.2", 2]`, 15.1 `["14.2"]`, 15.2 `[1, "11.7"]` |
 | Work index refinement: 37 targeted site specs and the Owner's visual approval | passed earlier on 2026-12-21; files unchanged since |
 
-The rows of the I/O matrix were delivered and tested by 8.3; no file they cover changed here. The quick review gave seven findings: three patched, three rejected, one deferred. PR CI, the Owner's merge approval and the staging deploy are pending.
+The rows of the I/O matrix were delivered and tested by 8.3; no file they cover changed here. The quick review gave seven findings: three patched, three rejected, one deferred.
 
 **Owner Learning Summary (AI-generated):**
 

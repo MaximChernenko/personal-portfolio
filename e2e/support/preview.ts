@@ -28,10 +28,13 @@ export const previewView = (page: Page) => page.locator("[data-preview-view]");
 
 export const previewUrl = (
   id: string,
-  locale: Locale = "en",
-  theme: "dark" | "light" = "dark",
+  {
+    locale = "en",
+    adr,
+    theme = "dark",
+  }: { locale?: Locale; adr?: number; theme?: "dark" | "light" } = {},
 ) =>
-  `/projects/preview/?id=${id}&locale=${locale}${theme === "light" ? "&theme=light" : ""}`;
+  `/projects/preview/?id=${id}&locale=${locale}${adr === undefined ? "" : `&adr=${adr}`}${theme === "light" ? "&theme=light" : ""}`;
 
 export const SAVED_STATUS = /^PREVIEW · Not live · Saved \d\d:\d\d$/;
 export const FAILED_STATUS = "PREVIEW · Not live · Could not render";
@@ -44,7 +47,9 @@ export async function seedInState(
   request: APIRequestContext,
   state: "published" | "published_with_pending_changes" | "unpublished",
   slug: string,
-  content: ProjectContent,
+  content: ProjectContent & {
+    readonly adrNumbers?: Readonly<Record<string, number>>;
+  },
 ): Promise<string> {
   const response = await request.post(
     `${CMS_EDITOR_URL}/__test/e2e/seed-project`,
@@ -57,9 +62,13 @@ export async function seedInState(
 /**
  * The stored content a fixture Project is built from: every non-fallback
  * page's fields, its technologies and period, and its Evidence Label
- * (Commercial with the NDA flag the save tier requires).
+ * (Commercial with the NDA flag the save tier requires); a case study and
+ * ADRs (story 14.2) with synthetic entry ids, and the ADRs' registered
+ * numbers. A part the Ukrainian page shows in English has no Ukrainian text.
  */
-export function fixtureContent(project: ProjectRenderModel): ProjectContent {
+export function fixtureContent(project: ProjectRenderModel): ProjectContent & {
+  readonly adrNumbers: Readonly<Record<string, number>>;
+} {
   const body: Record<string, unknown> = {
     title: {},
     summary: {},
@@ -75,11 +84,62 @@ export function fixtureContent(project: ProjectRenderModel): ProjectContent {
       (body[field] as Record<string, unknown>)[locale] = page[field];
     }
   }
+  const id = (kind: string, n: number) =>
+    `${kind.repeat(8)}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const { en, uk } = project.locales;
+  const adrNumbers = Object.fromEntries(
+    en.adrs.map(({ number }) => [id("a", number), number]),
+  );
+  if (en.adrs.length > 0) {
+    body.adrs = en.adrs.map((adr, index) => {
+      const own = uk.adrs[index]!;
+      const both = (
+        part:
+          "title" | "context" | "decision" | "alternatives" | "consequences",
+      ) =>
+        own.lang === "uk"
+          ? { en: adr[part], uk: own[part] }
+          : { en: adr[part] };
+      return {
+        id: id("a", adr.number),
+        title: both("title"),
+        date: adr.date,
+        context: both("context"),
+        decision: both("decision"),
+        alternatives: both("alternatives"),
+        consequences: both("consequences"),
+      };
+    });
+  }
+  if (en.caseStudy !== undefined) {
+    body.problem = {
+      en: en.caseStudy.problem,
+      ...(uk.fallback ? {} : { uk: uk.caseStudy!.problem }),
+    };
+    const detail = en.caseStudy.detail!;
+    const own = uk.caseStudy!.detail!;
+    const both = <T>(enValue: T, ukValue: T) =>
+      own.lang === "uk" ? { en: enValue, uk: ukValue } : { en: enValue };
+    body.constraints = both(detail.constraints, own.constraints);
+    body.architecture = both(detail.architecture, own.architecture);
+    body.keyDecisions = detail.keyDecisions.map((item, index) => ({
+      id: id("d", index),
+      title: both(item.title, own.keyDecisions[index]!.title),
+      rationale: both(item.rationale, own.keyDecisions[index]!.rationale),
+      ...(item.adr === undefined ? {} : { adrId: id("a", item.adr) }),
+    }));
+    body.evidence = detail.evidence.map((row, index) => ({
+      id: id("e", index),
+      type: row.type,
+      label: both(row.label, own.evidence[index]!.label),
+      url: row.url,
+    }));
+  }
   const governance =
     project.evidenceLabel === "commercial"
       ? { evidenceLabel: "commercial", ndaSensitive: true }
       : { evidenceLabel: project.evidenceLabel };
-  return structuredClone({ body, governance });
+  return structuredClone({ body, governance, adrNumbers });
 }
 
 /** How one page's addresses are written for comparison. */
@@ -121,11 +181,12 @@ export async function compositionTree(
         let out = value.startsWith(site) ? value.slice(site.length) : value;
         if (map.id !== undefined && map.slug !== undefined) {
           const own =
-            /^\/projects\/preview\/\?id=([^&]+)&locale=(en|uk)(?:&theme=light)?$/.exec(
+            /^\/projects\/preview\/\?id=([^&]+)&locale=(en|uk)(?:&adr=(\d+))?(?:&theme=light)?$/.exec(
               out,
             );
           if (own !== null && own[1] === map.id) {
-            out = `/${own[2]}/work/${map.slug}/`;
+            const adr = own[3] === undefined ? "" : `adr/${own[3]}/`;
+            out = `/${own[2]}/work/${map.slug}/${adr}`;
           }
         }
         if (map.profile === true) {

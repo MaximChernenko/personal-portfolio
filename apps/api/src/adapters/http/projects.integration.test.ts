@@ -181,6 +181,7 @@ describe("create and read (AC1)", () => {
         id: item.id,
         contentState: "draft",
         savedAt: item.savedAt,
+        adrNumbers: {},
         ...input,
       });
       expect(response.headers.location).toBe(`${PROJECTS}/${item.id}`);

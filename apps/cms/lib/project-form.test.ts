@@ -1,4 +1,7 @@
 import {
+  jsonBodyBytes,
+  PROJECT_LIMITS,
+  REQUEST_BODY_LIMIT_BYTES,
   RICH_TEXT_LIMITS,
   projectSaveSchema,
   type ProjectSave,
@@ -6,12 +9,23 @@ import {
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  ADR_DATE_MESSAGE,
   changedFieldsText,
   contentEqual,
   COPY_EMPTY,
   EMPTY_CONTENT,
   EMPTY_DOC,
+  addEntry,
+  adrNumberText,
+  entryKey,
+  entrySummary,
+  fieldName,
   fieldOfPath,
+  formHasCaseStudy,
+  moveEntry,
+  projectDependentFields,
+  publishMessage,
+  removeEntry,
   formsEqual,
   groupIssues,
   LINK_MESSAGE,
@@ -49,8 +63,12 @@ const saveUnchanged = (content: ProjectSave) => {
 /** Loads `content`, changes the inputs, and builds the Save body. */
 const saveWith = (content: ProjectSave, changes: Partial<ProjectForm>) => {
   const form = toForm(content);
-  return toPayload({ ...form, ...changes }, { content, form });
+  return toPayload(changedForm(form, changes), { content, form });
 };
+
+/** `form` with some inputs changed. */
+const changedForm = (form: ProjectForm, changes: Partial<ProjectForm>) =>
+  ({ ...form, ...changes }) as ProjectForm;
 
 /** Every D17 node type and mark, canonical. */
 const FORMATTED = {
@@ -325,7 +343,7 @@ describe("edited values", () => {
 
 describe("validateForm (the contracts save schema, browser-side)", () => {
   const issuesOf = (changes: Partial<ProjectForm>) => {
-    const form = { ...toForm(EMPTY_CONTENT), ...changes };
+    const form = changedForm(toForm(EMPTY_CONTENT), changes);
     return validateForm(
       form,
       toPayload(form, { content: EMPTY_CONTENT, form: toForm(EMPTY_CONTENT) }),
@@ -359,7 +377,7 @@ describe("validateForm (the contracts save schema, browser-side)", () => {
     const tooLong = issuesOf({
       "role-uk": doc("a".repeat(RICH_TEXT_LIMITS.maxCharacters + 1)),
     });
-    expect([...groupIssues(tooLong).byField]).toEqual([
+    expect([...groupIssues(tooLong, toForm(EMPTY_CONTENT)).byField]).toEqual([
       ["role-uk", "Use at most 20,000 characters."],
     ]);
     expect(issuesOf({ "title-en": "bell \u0007" })).toEqual([
@@ -516,13 +534,16 @@ describe("issues and field ids", () => {
   });
 
   it("keeps the first message per field, in form order", () => {
-    const grouped = groupIssues([
-      { field: "technologies", message: "b" },
-      { field: "title-en", message: "a" },
-      { field: "technologies", message: "c" },
-      { field: null, message: "d" },
-      { field: null, message: "d" },
-    ]);
+    const grouped = groupIssues(
+      [
+        { field: "technologies", message: "b" },
+        { field: "title-en", message: "a" },
+        { field: "technologies", message: "c" },
+        { field: null, message: "d" },
+        { field: null, message: "d" },
+      ],
+      toForm(EMPTY_CONTENT),
+    );
     expect([...grouped.byField]).toEqual([
       ["title-en", "a"],
       ["technologies", "b"],
@@ -772,6 +793,224 @@ describe("richTextPlain", () => {
         "const a = 1;",
         "  return a;",
       ].join("\n"),
+    );
+  });
+});
+
+describe("the case study and ADR sections (story 14.2)", () => {
+  const D = "aaaaaaaa-0000-4000-8000-00000000000d";
+  const E = "aaaaaaaa-0000-4000-8000-00000000000e";
+  const A1 = "aaaaaaaa-0000-4000-8000-0000000000a1";
+  const A2 = "aaaaaaaa-0000-4000-8000-0000000000a2";
+  const adr = (id: string, title: string) => ({
+    id,
+    title: { en: title },
+    date: "2026-12-21",
+    context: { en: FORMATTED as RichText },
+    decision: { en: doc("Decision.") },
+    alternatives: { en: doc("Alternatives.") },
+    consequences: { en: doc("Consequences."), uk: doc("Наслідки.") },
+  });
+  const STORED: ProjectSave = {
+    body: {
+      title: { en: "Case" },
+      problem: { en: doc("Problem.") },
+      commercialStatement: {},
+      keyDecisions: [
+        {
+          id: D,
+          title: { en: "Static" },
+          rationale: { en: "Simple." },
+          adrId: A2,
+        },
+      ],
+      evidence: [
+        { id: E, type: "ci", label: {}, url: "https://example.org/ci" },
+      ],
+      adrs: [adr(A1, "First"), adr(A2, "Second")],
+    },
+    governance: { evidenceLabel: "personal" },
+  };
+  const loaded = { content: STORED, form: toForm(STORED) };
+
+  it("sends an untouched body exactly as stored, and nothing for no entry", () => {
+    expect(saveUnchanged(STORED)).toEqual(STORED);
+    expect(saveUnchanged(EMPTY_CONTENT)).toEqual(EMPTY_CONTENT);
+    const empty: ProjectSave = { body: { adrs: [] }, governance: {} };
+    expect(saveUnchanged(empty)).toEqual(empty);
+  });
+
+  it("changes only the edited unit, on its entry, through a reorder", () => {
+    const key = entryKey("adrs", A2, "title-uk");
+    const form = moveEntry(
+      changedForm(loaded.form, { [key]: "  Другий \n запис " }),
+      "adrs",
+      1,
+      0,
+    );
+    expect(formsEqual(form, loaded.form)).toBe(false);
+    const { body } = toPayload(form, loaded);
+    expect(body.adrs).toEqual([
+      { ...adr(A2, "Second"), title: { en: "Second", uk: "Другий запис" } },
+      adr(A1, "First"),
+    ]);
+    expect(body.keyDecisions).toEqual(STORED.body.keyDecisions);
+  });
+
+  it("adds an entry with only its id, and drops cleared values", () => {
+    const form = addEntry(loaded.form, "evidence", A1);
+    expect(toPayload(form, loaded).body.evidence).toEqual([
+      ...STORED.body.evidence!,
+      { id: A1 },
+    ]);
+    const cleared = changedForm(loaded.form, {
+      [entryKey("evidence", E, "url")]: " ",
+      [entryKey("evidence", E, "type")]: "",
+    });
+    expect(toPayload(cleared, loaded).body.evidence).toEqual([
+      { id: E, label: {} },
+    ]);
+  });
+
+  it("removes an ADR with its inputs and clears the decision that named it", () => {
+    const form = removeEntry(loaded.form, "adrs", A2);
+    expect(Object.keys(form).some((key) => key.includes(A2))).toBe(false);
+    const { body } = toPayload(form, loaded);
+    expect(body.adrs).toEqual([adr(A1, "First")]);
+    expect(body.keyDecisions![0]).not.toHaveProperty("adrId");
+    // Another ADR's removal leaves the link.
+    const other = toPayload(removeEntry(loaded.form, "adrs", A1), loaded);
+    expect(other.body.keyDecisions![0].adrId).toBe(A2);
+  });
+
+  it("puts a server or browser issue on its entry's input, by position", () => {
+    const issues = serverIssues([
+      { path: ["body", "adrs", 1, "date"], message: "x" },
+      { path: ["body", "keyDecisions", 0, "title", "uk"], message: "x" },
+      { path: ["body", "evidence", 0, "label"], message: "x" },
+      {
+        path: ["body", "adrs", 1, "context", "uk", "content", 0],
+        message: "x",
+      },
+      { path: ["body", "adrs", 7, "date"], message: "gone" },
+      { path: ["body", "adrs"], message: "x" },
+    ]);
+    const grouped = groupIssues(issues, loaded.form);
+    expect([...grouped.byField.keys()]).toEqual([
+      `keyDecisions.${D}.title-uk`,
+      `evidence.${E}.label-en`,
+      "adrs",
+      `adrs.${A2}.date`,
+      `adrs.${A2}.context-uk`,
+    ]);
+    // An entry the form no longer has: shown for the whole form.
+    expect(grouped.general).toHaveLength(1);
+    expect(fieldName(`adrs.${A2}.context-uk`, loaded.form)).toBe(
+      "ADR entry 2 (Second): Context, Ukrainian",
+    );
+    expect(fieldName(`evidence.${E}.url`, loaded.form)).toBe(
+      "Evidence 1: Link",
+    );
+    expect(fieldName("problem-en", loaded.form)).toBe("Problem, English");
+  });
+
+  it("explains a refused link, date and count", () => {
+    const issuesOf = (form: ProjectForm) =>
+      groupIssues(validateForm(form, toPayload(form, loaded)), form).byField;
+    const form = changedForm(loaded.form, {
+      [entryKey("evidence", E, "url")]: "http://example.org",
+      [entryKey("adrs", A1, "date")]: "21.12.2026",
+    });
+    expect(issuesOf(form).get(`evidence.${E}.url`)).toMatch(/https:\/\//);
+    expect(issuesOf(form).get(`adrs.${A1}.date`)).toBe(ADR_DATE_MESSAGE);
+    let many = loaded.form;
+    for (let n = 10; n < 30; n += 1) {
+      many = addEntry(many, "adrs", `bbbbbbbb-0000-4000-8000-0000000000${n}`);
+    }
+    expect(issuesOf(many).get("adrs")).toBe(
+      "Add at most 20. Remove one to save.",
+    );
+  });
+
+  it("has Publish copy for every new rule", () => {
+    for (const text of [
+      "An evidence type is required for Publish.",
+      "A link is required for Publish.",
+      "A date is required for Publish.",
+      "The decision names an ADR that is not here.",
+    ]) {
+      expect(publishMessage(text)).not.toMatch(/cannot be saved/);
+    }
+  });
+
+  it("re-checks the English problem when any case-study input changes", () => {
+    expect(formHasCaseStudy(toForm(EMPTY_CONTENT))).toBe(false);
+    expect(formHasCaseStudy(loaded.form)).toBe(true);
+    expect(formHasCaseStudy(addEntry(toForm(EMPTY_CONTENT), "adrs", A1))).toBe(
+      false,
+    );
+    expect(projectDependentFields("constraints-uk")).toEqual([
+      "problem-en",
+      "constraints-en",
+    ]);
+    expect(projectDependentFields("evidence")).toEqual(["problem-en"]);
+    expect(projectDependentFields(`adrs.${A1}.date`)).toEqual([]);
+  });
+
+  it("summarizes a card, with the ADR's number once it has one", () => {
+    const numbers = { [A2]: 3 };
+    expect(adrNumberText(A2, numbers)).toBe("ADR-003");
+    expect(entrySummary(loaded.form, "adrs", A1, numbers)).toBe(
+      "Numbered when published · 2026-12-21",
+    );
+    expect(entrySummary(loaded.form, "keyDecisions", D, numbers)).toBe(
+      "ADR-003",
+    );
+    expect(entrySummary(loaded.form, "keyDecisions", D, {})).toBe(
+      "ADR: Second",
+    );
+    expect(entrySummary(loaded.form, "evidence", E, {})).toBe(
+      "CI · https://example.org/ci",
+    );
+  });
+
+  it("copies a changed section in full, labelled, and keeps in-flight edits", () => {
+    const key = entryKey("keyDecisions", D, "rationale-uk");
+    const form = changedForm(loaded.form, { [key]: "Просто." });
+    expect(changedFieldsText(form, loaded.form)).toBe(
+      [
+        "Decision 1 (Static)",
+        "Title EN: Static",
+        "Title УКР: (empty)",
+        "Rationale EN: Simple.",
+        "Rationale УКР: Просто.",
+        "ADR: ADR entry 2 (Second)",
+      ].join("\n"),
+    );
+    // A Save of `form` confirmed while another entry was added.
+    const current = addEntry(form, "evidence", A1);
+    const stored = toForm(toPayload(form, loaded));
+    const merged = mergeAfterSave(current, form, stored);
+    expect(merged.evidence).toEqual([E, A1]);
+    expect(formsEqual(merged, stored)).toBe(false);
+    expect(formsEqual(mergeAfterSave(form, form, stored), stored)).toBe(true);
+  });
+
+  it("fits the request limit with every section full of ordinary texts", () => {
+    // Eight rich texts of 2,000 Ukrainian characters per ADR.
+    const long = doc("т".repeat(2_000));
+    const both = { en: long, uk: long };
+    const body = {
+      adrs: Array.from({ length: PROJECT_LIMITS.adrsMaxItems }, (_, n) => ({
+        id: `cccccccc-0000-4000-8000-0000000000${n + 10}`,
+        context: both,
+        decision: both,
+        alternatives: both,
+        consequences: both,
+      })),
+    };
+    expect(jsonBodyBytes({ body, governance: {} })).toBeLessThan(
+      REQUEST_BODY_LIMIT_BYTES,
     );
   });
 });

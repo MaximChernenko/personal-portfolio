@@ -1,0 +1,45 @@
+@use "../../styles/cms";
+
+// The Project editor's case-study and ADR sections (story 14.2): a heading,
+// a hint, then fields or collapsible cards (components/entity-card) and an
+// [Add] button. Fields inside reuse the editor's Field styles
+// (ProjectEditor.module.scss). Role tokens only; no motion (M0).
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+// The case study's texts keep the form's own gap between fields.
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  @include cms.field-label;
+  @include cms.role(heading-item);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.add {
+  @include cms.button-secondary;
+  align-self: flex-start;
+}
+
+.note {
+  @include cms.field-hint;
+}

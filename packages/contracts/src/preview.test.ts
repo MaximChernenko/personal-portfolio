@@ -36,12 +36,14 @@ const MODEL: ProjectRenderModel = {
       fallback: false,
       route: { kind: "project", locale: "en", slug: "portfolio-cms" },
       ...english,
+      adrs: [],
     },
     uk: {
       lang: "en",
       fallback: true,
       route: { kind: "project", locale: "uk", slug: "portfolio-cms" },
       ...english,
+      adrs: [],
     },
   },
 };

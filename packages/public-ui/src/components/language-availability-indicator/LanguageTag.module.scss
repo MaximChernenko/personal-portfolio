@@ -1,0 +1,20 @@
+@use "../../styles/type";
+
+// The link tag (DESIGN.md language-availability-indicator): label-mono 600
+// ink-muted in a line-strong box, beside the link's title.
+.tag {
+  @include type.label-mono;
+
+  display: inline-block;
+  padding: var(--space-0_5) var(--space-1_5);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+// Added to the word space, not a margin: a tag that wraps starts its line
+// without an indent.
+.gap {
+  word-spacing: var(--space-1_5);
+}

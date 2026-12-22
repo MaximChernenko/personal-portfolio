@@ -118,14 +118,15 @@ $summary-share: 7fr;
 
 // Hover (a fine pointer), keyboard focus and a press share one cue, the
 // underlined title; no motion (R7), so nothing changes under reduced motion.
-// The underline is on the label, not the link, so it skips the arrow.
-.link:focus-visible .label,
-.link:active .label {
+// The underline is on the title alone, so it skips its language tag, the space
+// before it and the arrow.
+.link:focus-visible .name,
+.link:active .name {
   @include title-underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .link:hover .label {
+  .link:hover .name {
     @include title-underline;
   }
 }
@@ -138,17 +139,12 @@ $summary-share: 7fr;
   font-weight: 600;
 }
 
-// The "англійською" link tag (DESIGN.md language-availability-indicator,
-// link tag): label-mono 600 ink-muted in a line-strong box, beside the title.
-.tag {
+// Case study and ADR availability (DESIGN.md work-row, story 14.2):
+// label-mono ink-muted, after the period.
+.availability {
   @include type.label-mono;
 
-  display: inline-block;
-  padding: var(--space-0_5) var(--space-1_5);
-  border: var(--border-width-hairline) solid var(--color-line-strong);
   color: var(--color-ink-muted);
-  font-weight: 600;
-  vertical-align: middle;
 }
 
 // The Owner's summary in ink-muted (DESIGN.md work-row summaryColor); the

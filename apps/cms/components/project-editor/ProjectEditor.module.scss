@@ -444,6 +444,13 @@ $metadata-two-columns: 880px;
   @include cms.button-secondary(var(--color-surface-chrome));
 }
 
+// On raised plates it shows the plate, not the page ground, which reads as a
+// grey fill in Light. The fill alone, unavailable buttons included: the whole
+// mixin here would outrank a single class's layout (`.sheetCancel`).
+:is(.stateBlock, .banner, .dialog) .secondary::after {
+  background: var(--color-surface-raised);
+}
+
 // Destructive: error outline and text, never filled; dialog confirms only.
 .destructive {
   @include cms.button-base;

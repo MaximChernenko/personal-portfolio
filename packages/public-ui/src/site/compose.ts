@@ -14,20 +14,25 @@ import {
   LOCALES,
   type Locale,
   type ProfileRenderModel,
+  type ProjectAdr,
   type ProjectPeriod,
   type ProjectRenderLocale,
   type ProjectRenderModel,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { AdrPageProps } from "#components/adr-page";
+import type { AdrLink } from "#components/adr-port";
+import type { AdrSiblingLink } from "#components/adr-sibling-nav";
 import type { HomePageProps } from "#components/home-page";
 import type {
   LevelNavAncestor,
   RouteHref,
   RouteOpensInNewTab,
 } from "#components/level-nav";
-import type { PeriodValue } from "#components/period";
+import type { PeriodPoint, PeriodValue } from "#components/period";
 import type { ProfilePageProps } from "#components/profile-page";
 import type {
+  ProjectPageCaseStudy,
   ProjectPageLanguageNotice,
   ProjectPageProps,
 } from "#components/project-page";
@@ -76,7 +81,7 @@ function newTabNote(
 
 /**
  * The header cell a page belongs to (story 13.2): the Work index is Work's
- * own page and a Project (later a Case Study or ADR) is within Work; the
+ * own page and a Project or one of its ADRs is within Work; the
  * Profile page is Profile's. The Homepage and a not-found body have none.
  */
 function currentSection(
@@ -86,7 +91,6 @@ function currentSection(
     case "work_index":
       return { kind: "work_index", current: "page" };
     case "project":
-    case "case_study":
     case "adr":
       return { kind: "work_index", current: "true" };
     case "profile":
@@ -220,6 +224,131 @@ function languageNotice(
   return { plate: dictionary(page.lang).languageSwitch.token, text };
 }
 
+/** The tag at a link to English content on `locale`'s page, if it has one. */
+function englishTag(
+  locale: Locale,
+  lang: Locale,
+  what: string,
+): string | undefined {
+  if (lang === locale) return undefined;
+  const tag = dictionary(locale).englishLinkTag;
+  if (tag === undefined) {
+    throw new Error(
+      `${what} is shown in "${lang}" on "${locale}" pages, but "${locale}" has no englishLinkTag.`,
+    );
+  }
+  return tag;
+}
+
+/** The boundary notice before English content on `locale`'s page (14.2). */
+function boundaryNotice(
+  locale: Locale,
+  lang: Locale,
+  what: string,
+): ProjectPageLanguageNotice | undefined {
+  if (lang === locale) return undefined;
+  const text = dictionary(locale).englishBoundaryNotice;
+  if (text === undefined) {
+    throw new Error(
+      `${what} is shown in "${lang}" on "${locale}" pages, but "${locale}" has no englishBoundaryNotice.`,
+    );
+  }
+  return { plate: dictionary(lang).languageSwitch.token, text };
+}
+
+/** "ADR-001": an ADR's visible id, the same in every Locale. */
+export function adrId(number: number): string {
+  return `ADR-${String(number).padStart(3, "0")}`;
+}
+
+/** The Project's ADR `number` on `locale`'s pages; an unknown one throws. */
+export function projectAdr(
+  model: ProjectRenderModel,
+  locale: Locale,
+  number: number,
+): ProjectAdr {
+  const adr = model.locales[locale].adrs.find((item) => item.number === number);
+  if (adr === undefined) {
+    throw new Error(`Project "${model.slug}" has no ${adrId(number)}.`);
+  }
+  return adr;
+}
+
+/** A link to an ADR from `locale`'s page (story 14.2). */
+function adrLink(
+  adr: ProjectAdr,
+  locale: Locale,
+  routeHref: RouteHref,
+  opensInNewTab: RouteOpensInNewTab | undefined,
+): AdrLink {
+  return {
+    id: adrId(adr.number),
+    href: routeHref(adr.route),
+    title: adr.title,
+    lang: adr.lang,
+    tag: englishTag(locale, adr.lang, adrId(adr.number)),
+    newTab: newTabNote(adr.route, dictionary(locale), opensInNewTab),
+  };
+}
+
+/**
+ * The case study of `model` in `locale` (story 14.2), or `undefined`: only a
+ * Commercial one has a statement, customized (in the page's language) or the
+ * Locale's default. The detail shows its boundary notice when it is in
+ * English on a page that is not; under the whole-item notice, which covers
+ * the page, it shows none.
+ */
+function caseStudyProps(
+  model: ProjectRenderModel,
+  locale: Locale,
+  routeHref: RouteHref,
+  opensInNewTab: RouteOpensInNewTab | undefined,
+): ProjectPageCaseStudy | undefined {
+  const page = model.locales[locale];
+  if (page.caseStudy === undefined) return undefined;
+  const dict = dictionary(locale);
+  const { evidenceTypes, commercialStatement, board, ...labels } =
+    dict.caseStudy;
+  const { problem, statement, detail } = page.caseStudy;
+  return {
+    labels: { ...labels, board: { ...board, newTab: dict.newTab } },
+    problem,
+    statement:
+      model.evidenceLabel !== "commercial"
+        ? undefined
+        : statement === undefined
+          ? { text: commercialStatement }
+          : { text: statement, lang: page.lang },
+    detail: detail && {
+      lang: detail.lang,
+      boundary: page.fallback
+        ? undefined
+        : boundaryNotice(locale, detail.lang, `"${model.slug}"'s detail`),
+      constraints: detail.constraints,
+      architecture: detail.architecture,
+      keyDecisions: detail.keyDecisions.map(({ title, rationale, adr }) => ({
+        title,
+        rationale,
+        adr:
+          adr === undefined
+            ? undefined
+            : adrLink(
+                projectAdr(model, locale, adr),
+                locale,
+                routeHref,
+                opensInNewTab,
+              ),
+      })),
+      evidence: detail.evidence.map(({ type, label, url }) => ({
+        type: evidenceTypes[type],
+        label,
+        href: url,
+        destination: new URL(url).host,
+      })),
+    },
+  };
+}
+
 /**
  * A Project period in `locale` (story 8.8): each end as the Locale's month
  * name and the year, from the dictionary rather than `Intl`, so the static
@@ -289,6 +418,107 @@ export function projectPageProps(
     routeHref,
     opensInNewTab,
     languageNotice: languageNotice(locale, model.slug, page),
+    caseStudy: caseStudyProps(model, locale, routeHref, opensInNewTab),
+    records:
+      page.adrs.length === 0
+        ? undefined
+        : {
+            heading: labels.adr.related,
+            adrs: page.adrs.map((adr) =>
+              adrLink(adr, locale, routeHref, opensInNewTab),
+            ),
+          },
+  };
+}
+
+/** A calendar day in `locale`, from the dictionary: "21 December 2026". */
+function dayProps(date: string, locale: Locale): PeriodPoint {
+  const [year, month, day] = date.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const { dateMonths } = dictionary(locale).adr;
+  return { text: `${day} ${dateMonths[month - 1]} ${year}`, dateTime: date };
+}
+
+/**
+ * The page of one Public ADR in `locale` (story 14.2; FR-11): the record as
+ * the model resolved it, whole in the page's language or, under the notice,
+ * in English; the level nav down to its Project; and the sibling nav: back
+ * to the Project, the neighbours by number, and its place among the ADRs
+ * (which is not its number once one was removed).
+ */
+export function adrPageProps(
+  model: ProjectRenderModel,
+  locale: Locale,
+  number: number,
+  routeHref: RouteHref,
+  opensInNewTab?: RouteOpensInNewTab,
+): AdrPageProps {
+  const dict = dictionary(locale);
+  const page = model.locales[locale];
+  const adr = projectAdr(model, locale, number);
+  const at = page.adrs.indexOf(adr);
+  const { siblings, back, previous, next, of } = dict.adr;
+  // Without a record the slot stays, without a link.
+  const sibling = (
+    key: string,
+    record: ProjectAdr | undefined,
+  ): AdrSiblingLink => ({
+    key,
+    link: record && adrLink(record, locale, routeHref, opensInNewTab),
+  });
+  return {
+    id: adrId(number),
+    lang: adr.lang,
+    title: adr.title,
+    date: dayProps(adr.date, locale),
+    context: adr.context,
+    decision: adr.decision,
+    alternatives: adr.alternatives,
+    consequences: adr.consequences,
+    labels: {
+      context: dict.adr.context,
+      decision: dict.adr.decision,
+      alternatives: dict.adr.alternatives,
+      consequences: dict.adr.consequences,
+      date: dict.adr.date,
+      newTab: dict.newTab,
+    },
+    levelNav: {
+      label: dict.levelNav.label,
+      levelKey: dict.levelNav.levelKey,
+      ancestors: [
+        homeAncestor(locale),
+        {
+          ref: { kind: "work_index", locale },
+          label: dict.nav.work,
+          level: 1,
+        },
+        { ref: page.route, label: page.title, lang: page.lang, level: 2 },
+      ],
+    },
+    siblings: {
+      label: siblings,
+      position: `${at + 1} ${of} ${page.adrs.length}`,
+      links: [
+        {
+          key: back,
+          link: {
+            href: routeHref(page.route),
+            title: page.title,
+            lang: page.lang,
+            newTab: newTabNote(page.route, dict, opensInNewTab),
+          },
+        },
+        sibling(previous, page.adrs[at - 1]),
+        sibling(next, page.adrs[at + 1]),
+      ],
+    },
+    routeHref,
+    opensInNewTab,
+    languageNotice: boundaryNotice(locale, adr.lang, adrId(number)),
   };
 }
 
@@ -448,6 +678,21 @@ export function homePageProps(
   };
 }
 
+/** "Case study · 3 ADRs", or `undefined` with neither (story 14.2). */
+function availability(
+  page: ProjectRenderLocale,
+  dict: Dictionary,
+): string | undefined {
+  const { caseStudy, adr, adrs } = dict.availability;
+  const parts = [
+    ...(page.caseStudy === undefined ? [] : [caseStudy]),
+    ...(page.adrs.length === 0
+      ? []
+      : [`${page.adrs.length} ${page.adrs.length === 1 ? adr : adrs}`]),
+  ];
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
 /**
  * The Work index of one Locale (story 13.2): the export's Projects in their
  * order (the Work order, applied by the API), each from its pre-resolved
@@ -494,6 +739,7 @@ export function workIndexProps(
             ? undefined
             : periodProps(model.period, locale),
         linkTag,
+        availability: availability(page, dict),
       };
     }),
     levelNav: {

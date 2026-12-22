@@ -5,14 +5,15 @@
 // and stored content is returned as stored, never re-validated: a rule
 // tightened later must not make an existing item unreadable. Only Publish
 // writes live state (a new revision, a slug registry row, the live pointer,
-// first_published_at, live_content_version and site_state.content_version),
-// within the column grants of migration 0006; nothing ever updates or
-// deletes a revision or a slug row, and content_reference is never written.
+// first_published_at, live_content_version, site_state.content_version and
+// the numbers of new ADRs), within the column grants of migrations 0006 and
+// 0011; nothing ever updates or deletes a revision, a slug row or an ADR
+// number, and content_reference is never written.
 //
 // Save, Discard and Publish run the lifecycle shared with the Profile
 // (./content-lifecycle.ts, story 13.1) with the Project spec below: the
-// `project` subtype row, the Project tiers and sensitivity, and the slug
-// registry, which stay here.
+// `project` subtype row, the Project tiers and sensitivity, the slug registry
+// and the ADR number registry (story 14.2), which stay here.
 import {
   PROJECT_BODY_SCHEMA_VERSION,
   contentStateSchema,
@@ -26,6 +27,11 @@ import {
 } from "@portfolio/contracts";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB, Json } from "#api/adapters/db/database.js";
+import {
+  assignAdrNumbers,
+  storedAdrIds,
+  type AdrNumbers,
+} from "#api/domain/adr-numbers.js";
 import { effectiveSensitivity } from "#api/domain/nda.js";
 import { checkProjectPublishReadiness } from "#api/domain/publish-readiness.js";
 import {
@@ -54,8 +60,27 @@ export {
   type StaleReason,
 } from "./content-lifecycle.js";
 
-/** A Project item with the two halves of its ETag, read in one snapshot. */
-export type ProjectRecord = ItemRecord<ProjectBody, ProjectGovernance>;
+/**
+ * A Project item with the two halves of its ETag and its registered ADR
+ * numbers, read in one snapshot.
+ */
+export interface ProjectRecord extends ItemRecord<
+  ProjectBody,
+  ProjectGovernance
+> {
+  readonly adrNumbers: AdrNumbers;
+}
+
+/**
+ * Every ADR number the registry holds for the statement's `content_item`
+ * row, removed ADRs included, by ADR id: a scalar subquery, so the numbers
+ * come from the statement's own snapshot.
+ */
+export const ADR_NUMBERS = sql<AdrNumbers>`(
+  SELECT coalesce(jsonb_object_agg(adr_id, number), '{}'::jsonb)
+    FROM project_adr_number
+   WHERE project_adr_number.item_id = content_item.id
+)`;
 
 /**
  * Raised for a row this code cannot read: one with neither a Working Copy nor
@@ -75,8 +100,18 @@ const unreadable = (reason: string) => new UnreadableProjectError(reason);
  * The item as the API returns it: its Working Copy when it has one, otherwise
  * its current live revision with `savedAt: null`.
  */
-function toRecord(row: ItemRow & Partial<LiveRevisionColumns>): ProjectRecord {
-  return recordFrom(row, PROJECT_BODY_SCHEMA_VERSION, unreadable);
+function toRecord(
+  row: ItemRow & Partial<LiveRevisionColumns>,
+  adrNumbers: AdrNumbers,
+): ProjectRecord {
+  return {
+    ...recordFrom<ProjectBody, ProjectGovernance>(
+      row,
+      PROJECT_BODY_SCHEMA_VERSION,
+      unreadable,
+    ),
+    adrNumbers,
+  };
 }
 
 /**
@@ -112,7 +147,8 @@ export function createDraftProject(
       ])
       .executeTakeFirstOrThrow();
     await trx.insertInto("project").values({ item_id: item.id }).execute();
-    return toRecord(item);
+    // Only a Publish numbers ADRs.
+    return toRecord(item, {});
   });
 }
 
@@ -141,17 +177,18 @@ export async function findProject(
       "published_revision.body as live_body",
       "published_revision.governance as live_governance",
       "published_revision.schema_version as live_schema_version",
+      ADR_NUMBERS.as("adr_numbers"),
     ])
     .where("content_item.id", "=", id)
     .executeTakeFirst();
-  return row === undefined ? undefined : toRecord(row);
+  return row === undefined ? undefined : toRecord(row, row.adr_numbers);
 }
 
 /**
  * What Preview (story 8.8) reads of one Project: its Working Copy exactly as
  * stored (never parsed or upgraded here; the render-model builder validates
- * it) and its registry slug, in one statement, so both come from one
- * snapshot. `undefined` when the item does not exist; `workingCopy: null`
+ * it), its registry slug and its ADR numbers, in one statement, so all come
+ * from one snapshot. `undefined` when the item does not exist; `workingCopy: null`
  * when it has none (a Published item). Read-only: nothing is locked, written
  * or registered.
  */
@@ -165,6 +202,8 @@ export interface ProjectPreviewRead {
   } | null;
   /** The item's `slug_registry` slug; `null` when it was never published. */
   readonly registrySlug: string | null;
+  /** The numbers Publish has assigned (story 14.2); `{}` before the first. */
+  readonly registeredAdrNumbers: AdrNumbers;
 }
 
 export async function readProjectPreview(
@@ -179,6 +218,7 @@ export async function readProjectPreview(
       "content_item.working_governance",
       "content_item.working_schema_version",
       "content_item.working_saved_at",
+      ADR_NUMBERS.as("adr_numbers"),
     ])
     // A scalar subquery: an item holding two slugs (which Publish never
     // writes) fails the statement rather than choosing one.
@@ -194,7 +234,10 @@ export async function readProjectPreview(
     .executeTakeFirst();
   if (row === undefined) return undefined;
   const registrySlug = row.registry_slug ?? null;
-  if (row.working_body === null) return { workingCopy: null, registrySlug };
+  const registeredAdrNumbers = row.adr_numbers;
+  if (row.working_body === null) {
+    return { workingCopy: null, registrySlug, registeredAdrNumbers };
+  }
   // content_item_working_copy_whole: the Working Copy is all set or all NULL.
   if (row.working_governance === null || row.working_saved_at === null) {
     throw new UnreadableProjectError("incomplete Working Copy");
@@ -207,6 +250,7 @@ export async function readProjectPreview(
       savedAt: toSavedAt(row.working_saved_at),
     },
     registrySlug,
+    registeredAdrNumbers,
   };
 }
 
@@ -286,7 +330,8 @@ export type PublishOutcome = ItemPublishOutcome<ProjectRecord>;
 /**
  * The Project's lifecycle spec (story 13.1): its subtype row, its schema
  * version, its publish tier and effective sensitivity (Owner D7), its
- * availability, and its slug from the registry (`itemSlug`).
+ * availability, its slug from the registry (`itemSlug`) and its ADRs'
+ * numbers (`numberAdrs`).
  */
 const PROJECT_SPEC: ContentTypeSpec<
   ProjectBody,
@@ -302,8 +347,8 @@ const PROJECT_SPEC: ContentTypeSpec<
     effectiveSensitivity(governance as ProjectGovernance),
   availableLocales: projectAvailableLocales,
   slug: itemSlug,
+  numberSections: numberAdrs,
   read: findProject,
-  toRecord,
 };
 
 /**
@@ -345,8 +390,9 @@ export const MAX_SLUG_ATTEMPTS = 1_000;
  * only if, the stored item still has the expected version (story 9.5; AD-10;
  * `publishItem`, steps 1–10): 404, 412, 409 `conflict`, 422, 409
  * `nda_publish_blocked`, the working-reference check, the slug (its registry
- * row or a reservation), the revision, `content_version`, the live pointer.
- * Lock order: item row, slug registry, site_state. `id` must be a valid
+ * row or a reservation), the numbers of its new ADRs, the revision,
+ * `content_version`, the live pointer. Lock order: item row, slug registry,
+ * ADR numbers, site_state. `id` must be a valid
  * decimal `bigint`.
  */
 export function publishProject(
@@ -378,6 +424,39 @@ async function itemSlug(
   if (owned.length > 1) throw new Error("project holds more than one slug");
   if (owned.length === 1) return owned[0].slug;
   return reserveSlug(trx, id, slugify(body.title?.en ?? ""));
+}
+
+/**
+ * Gives every ADR of the body that has no number yet the next one after the
+ * highest this Project ever assigned, in authored order (story 14.2; AD-8,
+ * `assignAdrNumbers`). Runs under the item's row lock, in a statement
+ * snapshot taken after the lock was granted, so two Publishes of one item
+ * never number at once; the registry's primary key and UNIQUE (item_id,
+ * number) are the backstop.
+ */
+async function numberAdrs(
+  trx: Transaction<DB>,
+  id: string,
+  body: ProjectBody,
+): Promise<void> {
+  const ids = storedAdrIds(body);
+  if (ids.length === 0) return;
+  const rows = await trx
+    .selectFrom("project_adr_number")
+    .select(["adr_id", "number"])
+    .where("item_id", "=", id)
+    .execute();
+  const { added } = assignAdrNumbers(
+    ids,
+    Object.fromEntries(rows.map((row) => [row.adr_id, row.number])),
+  );
+  if (added.length === 0) return;
+  await trx
+    .insertInto("project_adr_number")
+    .values(
+      added.map((adr) => ({ item_id: id, adr_id: adr.id, number: adr.number })),
+    )
+    .execute();
 }
 
 /**

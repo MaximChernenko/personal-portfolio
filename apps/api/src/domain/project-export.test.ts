@@ -66,6 +66,7 @@ function row(
     availableLocales: ["en"],
     ndaEffectiveSensitive: false,
     firstPublishedAt: null,
+    adrNumbers: {},
     ...overrides,
   };
 }
@@ -545,7 +546,7 @@ describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
     const result = fold([row("a")]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.export.exportSchemaVersion).toBe(3);
+    expect(result.export.exportSchemaVersion).toBe(4);
     expect(result.export.profile).toEqual({
       kind: "profile",
       availableLocales: ["en"],

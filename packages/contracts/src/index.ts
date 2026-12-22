@@ -29,6 +29,7 @@ export {
   projectListSchema,
   savedAtSchema,
 } from "./content-item.js";
+export { entryIdSchema } from "./entry-id.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
 export {
   type FieldError,
@@ -48,8 +49,14 @@ export {
   staleWriteProblemSchema,
 } from "./problem.js";
 export {
+  ADR_PARTS,
+  type AdrSection,
   EVIDENCE_LABELS,
+  EVIDENCE_TYPES,
+  type EvidenceEntry,
   type EvidenceLabel,
+  type EvidenceType,
+  type KeyDecision,
   PROJECT_BODY_SCHEMA_VERSION,
   PROJECT_FIELDS,
   PROJECT_LIMITS,
@@ -60,10 +67,19 @@ export {
   type ProjectPeriod,
   type ProjectPublish,
   type ProjectSave,
+  adrDateSchema,
+  adrLocale,
+  adrSectionSchema,
+  caseStudyDetailLocale,
+  evidenceEntrySchema,
   evidenceLabelSchema,
+  evidenceTypeSchema,
+  evidenceUrlSchema,
+  keyDecisionSchema,
   projectAvailableLocales,
   projectBodySchema,
   projectGovernanceSchema,
+  projectHasCaseStudy,
   projectPeriodIsOrdered,
   projectPeriodSchema,
   projectPublishSchema,
@@ -120,7 +136,12 @@ export {
 } from "./profile-render-model.js";
 export {
   EXPORT_SCHEMA_VERSION,
+  type CaseStudyDetail,
   type Export,
+  type ProjectAdr,
+  type ProjectCaseStudy,
+  type ProjectDecision,
+  type ProjectEvidence,
   type ProjectRenderLocale,
   type ProjectRenderModel,
   exportSchema,

@@ -20,6 +20,8 @@ export interface ItemOf<C extends Content> {
   readonly body: C["body"];
   readonly governance: C["governance"];
   readonly savedAt: string | null;
+  /** A Project's permanent ADR numbers, by ADR id (story 14.2). */
+  readonly adrNumbers?: Readonly<Record<string, number>>;
 }
 
 /** One problem to show: on its field, or (`field: null`) for the form. */

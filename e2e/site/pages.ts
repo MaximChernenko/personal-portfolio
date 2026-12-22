@@ -42,6 +42,12 @@ export const COMPLETE_PROJECT = fixtureProject("fixture-complete-project");
  * word).
  */
 export const BILINGUAL_PROJECT = fixtureProject("fixture-bilingual-project");
+/**
+ * The 14.2 case study: every section, an English detail on its Ukrainian
+ * page, and ADRs 1 (both Locales), 2 and 4 (English only; 3 was removed).
+ */
+export const CASE_STUDY = fixtureProject("fixture-case-study");
+/** The plain Projects: the 8.8 composition, without a case study or ADRs. */
 export const PROJECTS = [PROJECT, COMPLETE_PROJECT, BILINGUAL_PROJECT] as const;
 /** The fixture's live Profile (story 13.1; its sections, 13.3). */
 export const PROFILE = SITE_EXPORT.profile;
@@ -86,7 +92,20 @@ export const PAGES: readonly SitePage[] = [
       locale,
     })),
   ),
+  // The case study in both Locales (the Ukrainian one adds the boundary and
+  // its markers), and an ADR of each kind (story 14.2).
+  ...LOCALES.map((locale) => ({
+    path: routePath(CASE_STUDY.locales[locale].route),
+    locale,
+  })),
+  { path: adrPath("en", 1), locale: "en" },
+  { path: adrPath("uk", 2), locale: "uk" },
 ];
+
+/** The public path of one of the case study's ADRs. */
+export function adrPath(locale: Locale, number: number): string {
+  return routePath({ kind: "adr", locale, slug: CASE_STUDY.slug, number });
+}
 
 /** Unknown URLs and the Locale of the not-found body each one gets. */
 export const NOT_FOUND: readonly SitePage[] = [
@@ -95,6 +114,8 @@ export const NOT_FOUND: readonly SitePage[] = [
   { path: "/uk/x", locale: "uk" },
   { path: "/en/work/not-in-fixture/", locale: "en" },
   { path: "/uk/work/not-in-fixture/", locale: "uk" },
+  // A removed ADR's number (story 14.2).
+  { path: "/en/work/fixture-case-study/adr/3/", locale: "en" },
 ];
 
 // Firefox and WebKit run only tests tagged CROSS_ENGINE (their projects grep
@@ -117,13 +138,15 @@ function pick(list: readonly SitePage[], paths: readonly string[]) {
 /**
  * The pages the per-page checks run on in every engine: the locale-less
  * Homepage, the Ukrainian Homepage, the English Fallback page with the long
- * title and hostile text, and the Cyrillic Project page.
+ * title and hostile text, the Cyrillic Project page, and the Ukrainian case
+ * study (the sticky rail, the board and the decision grid, story 14.2).
  */
 export const REPRESENTATIVE_PAGES = pick(PAGES, [
   "/",
   "/uk/",
   routePath(COMPLETE_PROJECT.locales.uk.route),
   routePath(BILINGUAL_PROJECT.locales.uk.route),
+  routePath(CASE_STUDY.locales.uk.route),
 ]);
 
 /** One URL per not-found body: the root, `en/` and `uk/` 404.html. */
@@ -191,6 +214,29 @@ export const UI = {
     sections: ["Summary", "Role", "Key outcomes"],
     // Story 8.8: the Project metadata (Evidence Label, period, technologies).
     technologies: "Technologies",
+    // Story 14.2: the case study and the ADR pages.
+    availability: "Case study · 3 ADRs",
+    onThisPage: "On this page",
+    problem: "Problem",
+    caseStudySections: [
+      "Summary",
+      "Key outcomes",
+      "Context",
+      "Key decisions",
+      "Evidence",
+      "Technologies",
+    ],
+    noAdr: "No ADR",
+    externalSite: "(external site)",
+    relatedRecords: "Related records",
+    adrSections: [
+      "Context",
+      "Decision",
+      "Alternatives considered",
+      "Consequences",
+    ],
+    adrNav: "Decision records",
+    adrPosition: "2 of 3",
     evidenceLabel: {
       prefix: "Evidence label:",
       personal: "Personal",
@@ -245,6 +291,23 @@ export const UI = {
     home: "Головна",
     sections: ["Огляд", "Роль", "Ключові результати"],
     technologies: "Технології",
+    availability: "Кейс · 3 ADR",
+    onThisPage: "На цій сторінці",
+    problem: "Проблема",
+    caseStudySections: [
+      "Огляд",
+      "Ключові результати",
+      "Контекст",
+      "Ключові рішення",
+      "Докази",
+      "Технології",
+    ],
+    noAdr: "Без ADR",
+    externalSite: "(зовнішній сайт)",
+    relatedRecords: "Пов’язані записи",
+    adrSections: ["Контекст", "Рішення", "Розглянуті альтернативи", "Наслідки"],
+    adrNav: "Записи про рішення",
+    adrPosition: "2 з 3",
     evidenceLabel: {
       prefix: "Тип доказу:",
       personal: "Особистий",
@@ -282,6 +345,9 @@ export const ENGLISH_FALLBACK_NOTICE = {
   plate: "EN",
   text: "Український переклад ще не готовий — сторінку показано англійською.",
 } as const;
+
+/** The boundary before English content on a `uk` page (story 14.2). */
+export const ENGLISH_BOUNDARY = "Далі текст англійською";
 
 /**
  * The header's Contact disclosure trigger once hydrated (story 13.2): a

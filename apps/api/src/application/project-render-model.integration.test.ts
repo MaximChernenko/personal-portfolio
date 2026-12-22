@@ -176,6 +176,7 @@ function fromWorkingCopy(
     body: row.working_body,
     governance: row.working_governance,
     slug,
+    adrNumbers: {},
   });
 }
 
@@ -189,6 +190,7 @@ function fromRevision(
     governance: row.governance,
     slug,
     availableLocales: row.available_locales,
+    adrNumbers: {},
   });
 }
 
@@ -344,10 +346,15 @@ describe("fixture-equivalent content round-trips through Publish", () => {
   }
 
   // The Commercial fixture cannot be published (the NDA/Commercial block);
-  // its parity is proven by the unit tests.
+  // its parity is proven by the unit tests, as is the case study's: a model
+  // holds no entry ids, so it has no equivalent stored body.
   it.each(
     fixture.projects
-      .filter((project) => project.evidenceLabel === "personal")
+      .filter(
+        (project) =>
+          project.evidenceLabel === "personal" &&
+          project.locales.en.caseStudy === undefined,
+      )
       .map((project) => [project.slug, project] as const),
   )("%s", async (_slug, project) => {
     const {

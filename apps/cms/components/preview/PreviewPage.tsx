@@ -9,20 +9,27 @@
 // the Profile's unpublished Working Copy. It never shows
 // unsaved editor content: the editor saves first ([Save and preview]).
 //
-// The previewed item's own links (the Language Switch) stay on this
-// protected route; every other link goes to the live public site. A model
+// The previewed item's own links (the Language Switch, its ADRs' pages under
+// `?adr=`, story 14.2, and the way back from them) stay on this protected
+// route; every other link goes to the live public site. A model
 // that cannot be built shows only the failure message, never a partial page;
 // focus moves to its heading. The document title stays "Portfolio CMS"
 // (story 8.3 D8, kept by 8.8 D3).
 //
-// The previewed theme (story 17.1) is the `theme` parameter, Dark by
-// default, set by the bar or by the previewed header's own Theme switch. It
+// The previewed theme (story 17.1) is the `theme` parameter, Dark without
+// one. An editor opens Preview in the CMS's theme at that moment (story
+// 14.2); from there it changes on its own, set by the bar or by the previewed header's own Theme switch. It
 // applies to the previewed page only; the CMS's own theme, which loading and
 // failure messages follow, is never read or written here.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { MAIN_CONTENT_ID, ProjectView, SiteFooter } from "@portfolio/public-ui";
+import {
+  AdrView,
+  MAIN_CONTENT_ID,
+  ProjectView,
+  SiteFooter,
+} from "@portfolio/public-ui";
 import { siteFooterProps } from "@portfolio/public-ui/site";
 import { ThemeProvider } from "@portfolio/public-ui/theme";
 import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
@@ -32,6 +39,7 @@ import {
   fetchPreview,
   PREVIEW_COPY,
   PREVIEW_REASONS,
+  previewAdr,
   previewLocale,
   previewOpensInNewTab,
   previewPath,
@@ -53,13 +61,22 @@ export function PreviewRoute() {
     locale: previewLocale(params.get("locale")),
     theme: previewTheme(params.get("theme")),
   };
-  // A new id is a new Preview; the model holds both Locales.
-  return <PreviewPage key={id} id={id} view={view} />;
+  // A new id is a new Preview; the model holds both Locales and every ADR.
+  return (
+    <PreviewPage
+      key={id}
+      id={id}
+      view={view}
+      adr={previewAdr(params.get("adr"))}
+    />
+  );
 }
 
 interface PreviewPageProps {
   readonly id: string | null;
   readonly view: PreviewView;
+  /** One ADR's page (story 14.2), `null` for an address that names none. */
+  readonly adr: number | null | undefined;
 }
 
 /** Changes the address in place: no navigation, no new request. */
@@ -67,7 +84,7 @@ export function showPreview(path: string): void {
   window.history.replaceState(null, "", path);
 }
 
-function PreviewPage({ id, view }: PreviewPageProps) {
+function PreviewPage({ id, view, adr }: PreviewPageProps) {
   const { locale, theme } = view;
   const { signedOut } = useSession();
   const [load, setLoad] = useState<PreviewLoad>(
@@ -97,7 +114,10 @@ function PreviewPage({ id, view }: PreviewPageProps) {
   const backLabel =
     id === null ? PREVIEW_COPY.backToProjects : PREVIEW_COPY.backToEditor;
   const show = (next: PreviewView) => {
-    if (id !== null) showPreview(previewPath(id, next));
+    // The same page, an ADR's too, in the new view.
+    if (id !== null) {
+      showPreview(previewPath({ id, adr: adr ?? undefined, ...next }));
+    }
   };
   const options = { view, onChange: show };
 
@@ -107,27 +127,43 @@ function PreviewPage({ id, view }: PreviewPageProps) {
       typeof preview.result,
       { status: "ready" }
     >;
+    const status = PREVIEW_COPY.savedStatus(clock(preview.savedAt));
+    if (
+      adr !== undefined &&
+      !model.locales[locale].adrs.some(({ number }) => number === adr)
+    ) {
+      return (
+        <>
+          <PreviewBar status={status} back={back} backLabel={backLabel} />
+          <PreviewMessage
+            heading={PREVIEW_COPY.adrNotFound}
+            back={back}
+            backLabel={backLabel}
+          />
+        </>
+      );
+    }
+    const composition = {
+      model,
+      profile,
+      locale,
+      routeHref: previewRouteHref(id, model.slug, preview.publicOrigin, theme),
+      opensInNewTab: previewOpensInNewTab(model.slug),
+    };
     return (
       <>
         <PreviewBar
-          status={PREVIEW_COPY.savedStatus(clock(preview.savedAt))}
+          status={status}
           back={back}
           backLabel={backLabel}
           options={options}
         />
         <PreviewedPage {...options}>
-          <ProjectView
-            model={model}
-            profile={profile}
-            locale={locale}
-            routeHref={previewRouteHref(
-              id,
-              model.slug,
-              preview.publicOrigin,
-              theme,
-            )}
-            opensInNewTab={previewOpensInNewTab(model.slug)}
-          />
+          {typeof adr === "number" ? (
+            <AdrView {...composition} number={adr} />
+          ) : (
+            <ProjectView {...composition} />
+          )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
             {...siteFooterProps(profile, locale, `${window.location.origin}/`)}

@@ -22,6 +22,7 @@ import {
   type ProfileSave,
 } from "@portfolio/contracts";
 import { ExternalLink } from "@portfolio/public-ui";
+import { useTheme } from "@portfolio/public-ui/theme";
 import { clsx } from "clsx";
 import {
   useCallback,
@@ -315,7 +316,10 @@ export function ProfileEditor() {
   const nextKey = () => (keys.current += 1);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
-  const previewAfterSave = useRef<string | null>(null);
+  const previewAfterSave = useRef(false);
+  // Every Preview starts in the CMS's theme (story 14.2), read as it opens.
+  const { theme } = useTheme();
+  const previewHref = profilePreviewPath("en", "home", theme);
   const [locales, setLocales] = useState(DEFAULT_LOCALES);
   // The one expanded card of each section, by its entry id (none: all
   // collapsed); cards load collapsed.
@@ -370,10 +374,9 @@ export function ProfileEditor() {
 
   // Open Preview after a confirmed [Save and preview], through the guard.
   useEffect(() => {
-    const href = previewAfterSave.current;
-    if (href === null) return;
-    previewAfterSave.current = null;
-    if (!dirty) guard.go(href);
+    if (!previewAfterSave.current) return;
+    previewAfterSave.current = false;
+    if (!dirty) guard.go(previewHref);
   });
 
   // The title is "Portfolio CMS", marked "• " only while unsaved.
@@ -596,7 +599,7 @@ export function ProfileEditor() {
     const outcome = await save();
     if (outcome?.kind !== "saved") return;
     if (!profileFormsEqual(formRef.current, sentFrom)) return;
-    previewAfterSave.current = profilePreviewPath();
+    previewAfterSave.current = true;
     setFocusRequest((count) => count + 1);
   }
 
@@ -1017,9 +1020,8 @@ export function ProfileEditor() {
           ? { kind: "unavailable", reason: PREVIEW_COPY.published }
           : {
               kind: "open",
-              href: profilePreviewPath(),
-              onClick: (event) =>
-                guard.onLinkClick(event, profilePreviewPath()),
+              href: previewHref,
+              onClick: (event) => guard.onLinkClick(event, previewHref),
             };
 
   const publishNow = publishAction({

@@ -20,6 +20,11 @@ export interface LevelNavAncestor {
   ref: RouteRef;
   /** Visible label, e.g. "Home" (localized by the app). */
   label: string;
+  /**
+   * The language of an authored label, a Project title above its ADR (story
+   * 14.2). Unlike the site's own short labels, it may wrap.
+   */
+  lang?: string;
   /** IA level of the page (Home = 0), shown as its L-code. */
   level: number;
 }
@@ -81,6 +86,7 @@ export function LevelNav({
             className={clsx(
               styles.cell,
               index !== parentIndex && styles.distant,
+              ancestor.lang !== undefined && styles.authored,
             )}
           >
             <a
@@ -94,7 +100,11 @@ export function LevelNav({
                   {"‹\u00a0"}
                 </span>
                 <span aria-hidden="true">L{ancestor.level} </span>
-                {ancestor.label}
+                {ancestor.lang === undefined ? (
+                  ancestor.label
+                ) : (
+                  <span lang={ancestor.lang}>{ancestor.label}</span>
+                )}
                 {opensInNewTab?.(ancestor.ref) === true && (
                   <span className="visually-hidden"> {newTab}</span>
                 )}

@@ -2,7 +2,10 @@ import { z } from "zod";
 import { LOCALES, type Locale, localeSchema } from "./locale.js";
 import {
   PROJECT_LIMITS,
+  adrDateSchema,
   evidenceLabelSchema,
+  evidenceTypeSchema,
+  evidenceUrlSchema,
   projectPeriodIsOrdered,
   projectPeriodSchema,
   projectTechnologiesSchema,
@@ -10,16 +13,19 @@ import {
 import { profileRenderModelSchema } from "./profile-render-model.js";
 import { richTextHasText, richTextSchema } from "./rich-text.js";
 import { routeRefSchema, slugSchema } from "./routes.js";
-import { hasVisibleText, safeTextSchema } from "./text.js";
+import { hasVisibleText, safeTextSchema, trimmedText } from "./text.js";
 
 /*
  * Project render-model v1 and the public export (AD-6, AD-19, AD-24; export
- * v2 adds the Profile, story 13.1; v3 its new sections, story 13.3). Every key is on an explicit public
+ * v2 adds the Profile, story 13.1; v3 its new sections, story 13.3; v4 the
+ * case study and the Public ADRs, story 14.2). Every key is on an explicit public
  * allowlist: the schema is written field by field, never derived from the
  * body by removing private keys, and every object is strict, so an
  * Owner-only value has no key to travel in. English Fallback is whole-item
  * and pre-resolved per Locale by the single builder (8.7); components read
- * `lang` and `fallback` and never compute them.
+ * `lang` and `fallback` and never compute them. The Tier-2 parts carry their
+ * own `lang`: the case-study detail as one group (Owner D3), each ADR on its
+ * own. A decision names its ADR by number; no entry id has a key here.
  */
 
 const publishedTitleSchema = safeTextSchema(
@@ -32,6 +38,86 @@ const publishedRichTextSchema = richTextSchema.refine(
   "A published rich-text field has visible text.",
 );
 
+const adrNumberSchema = z.int().positive();
+
+/** One key decision, with the number of the ADR that records it, if any. */
+export const projectDecisionSchema = z.strictObject({
+  title: trimmedText(PROJECT_LIMITS.decisionTitleMaxLength, "A decision title"),
+  rationale: trimmedText(
+    PROJECT_LIMITS.decisionRationaleMaxLength,
+    "A rationale",
+  ),
+  adr: adrNumberSchema.optional(),
+});
+
+export type ProjectDecision = z.infer<typeof projectDecisionSchema>;
+
+/** One Evidence board row: Owner-authored, a public `https://` resource. */
+export const projectEvidenceSchema = z.strictObject({
+  type: evidenceTypeSchema,
+  label: trimmedText(PROJECT_LIMITS.evidenceLabelMaxLength, "A label"),
+  url: evidenceUrlSchema,
+});
+
+export type ProjectEvidence = z.infer<typeof projectEvidenceSchema>;
+
+/**
+ * The Tier-2 part of a case study (Context, Key decisions, Evidence), in one
+ * language. A section without content is absent (a list is empty); with no
+ * content at all the whole part is absent.
+ */
+export const caseStudyDetailSchema = z
+  .strictObject({
+    lang: localeSchema,
+    constraints: publishedRichTextSchema.optional(),
+    architecture: publishedRichTextSchema.optional(),
+    keyDecisions: z
+      .array(projectDecisionSchema)
+      .max(PROJECT_LIMITS.keyDecisionsMaxItems),
+    evidence: z
+      .array(projectEvidenceSchema)
+      .max(PROJECT_LIMITS.evidenceMaxItems),
+  })
+  .refine(
+    (detail) =>
+      detail.constraints !== undefined ||
+      detail.architecture !== undefined ||
+      detail.keyDecisions.length > 0 ||
+      detail.evidence.length > 0,
+    "A case-study detail has content.",
+  );
+
+export type CaseStudyDetail = z.infer<typeof caseStudyDetailSchema>;
+
+/** A Project's case study on one Locale's page. */
+export const projectCaseStudySchema = z.strictObject({
+  problem: publishedRichTextSchema,
+  /** The customized statement of a Commercial case study; else absent. */
+  statement: trimmedText(
+    PROJECT_LIMITS.commercialStatementMaxLength,
+    "A statement",
+  ).optional(),
+  detail: caseStudyDetailSchema.optional(),
+});
+
+export type ProjectCaseStudy = z.infer<typeof projectCaseStudySchema>;
+
+/** One Public ADR on one Locale's pages, whole in `lang`. */
+export const projectAdrSchema = z.strictObject({
+  /** Permanent within the Project (AD-8). */
+  number: adrNumberSchema,
+  lang: localeSchema,
+  route: routeRefSchema,
+  title: trimmedText(PROJECT_LIMITS.adrTitleMaxLength, "An ADR title"),
+  date: adrDateSchema,
+  context: publishedRichTextSchema,
+  decision: publishedRichTextSchema,
+  alternatives: publishedRichTextSchema,
+  consequences: publishedRichTextSchema,
+});
+
+export type ProjectAdr = z.infer<typeof projectAdrSchema>;
+
 /** One Locale's page of a Project, already resolved to its content. */
 export const projectRenderLocaleSchema = z.strictObject({
   /** The language of the content: `"en"` on an English Fallback page. */
@@ -43,6 +129,9 @@ export const projectRenderLocaleSchema = z.strictObject({
   summary: publishedRichTextSchema,
   role: publishedRichTextSchema,
   keyOutcomes: publishedRichTextSchema,
+  caseStudy: projectCaseStudySchema.optional(),
+  /** The Public ADRs, by number. */
+  adrs: z.array(projectAdrSchema).max(PROJECT_LIMITS.adrsMaxItems),
 });
 
 export type ProjectRenderLocale = z.infer<typeof projectRenderLocaleSchema>;
@@ -52,7 +141,84 @@ const LOCALIZED_CONTENT_KEYS = [
   "summary",
   "role",
   "keyOutcomes",
+  "caseStudy",
 ] as const satisfies ReadonlyArray<keyof ProjectRenderLocale>;
+
+type Issue = (path: (string | number)[], message: string) => void;
+
+/** The Tier-2 language rules of one Locale's page, against the English one. */
+function checkTier2(
+  page: ProjectRenderLocale,
+  english: ProjectRenderLocale,
+  locale: Locale,
+  issue: Issue,
+): void {
+  const detail = page.caseStudy?.detail;
+  const englishDetail = english.caseStudy?.detail;
+  if (
+    (page.caseStudy === undefined) !== (english.caseStudy === undefined) ||
+    (detail === undefined) !== (englishDetail === undefined)
+  ) {
+    issue(["caseStudy"], "Both Locales show the same case-study parts.");
+  }
+  if (detail !== undefined) {
+    if (detail.lang !== locale && detail.lang !== "en") {
+      issue(
+        ["caseStudy", "detail", "lang"],
+        "The detail is in the page's Locale or in English.",
+      );
+    }
+    if (
+      detail.lang === "en" &&
+      JSON.stringify(detail) !== JSON.stringify(englishDetail)
+    ) {
+      issue(["caseStudy", "detail"], "An English detail is the English one.");
+    }
+    detail.keyDecisions.forEach(({ adr }, index) => {
+      if (adr !== undefined && !page.adrs.some((item) => item.number === adr)) {
+        issue(
+          ["caseStudy", "detail", "keyDecisions", index, "adr"],
+          "A decision names an ADR of this Project.",
+        );
+      }
+    });
+  }
+  if (page.adrs.length !== english.adrs.length) {
+    issue(["adrs"], "Both Locales list the same ADRs.");
+  }
+  page.adrs.forEach((adr, index) => {
+    const at = ["adrs", index];
+    const before = page.adrs[index - 1];
+    if (before !== undefined && before.number >= adr.number) {
+      issue([...at, "number"], "ADRs are ordered by their unique numbers.");
+    }
+    const source = english.adrs[index];
+    if (source !== undefined && source.number !== adr.number) {
+      issue([...at, "number"], "Both Locales list the same ADRs.");
+    }
+    const route = adr.route;
+    if (
+      route.kind !== "adr" ||
+      route.locale !== locale ||
+      page.route.kind !== "project" ||
+      route.slug !== page.route.slug ||
+      route.number !== adr.number
+    ) {
+      issue([...at, "route"], "The ADR's route is its own in this Locale.");
+    }
+    if (adr.lang !== locale && adr.lang !== "en") {
+      issue([...at, "lang"], "An ADR is in the page's Locale or in English.");
+    }
+    if (
+      adr.lang === "en" &&
+      source !== undefined &&
+      JSON.stringify({ ...adr, route: null }) !==
+        JSON.stringify({ ...source, route: null })
+    ) {
+      issue(at, "An English ADR shows the English content.");
+    }
+  });
+}
 
 const renderLocalesShape = {
   en: projectRenderLocaleSchema,
@@ -98,6 +264,19 @@ export const projectRenderModelSchema = z
     for (const locale of LOCALES) {
       const page = model.locales[locale];
       const path = ["locales", locale];
+      if (
+        page.caseStudy?.statement !== undefined &&
+        model.evidenceLabel !== "commercial"
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: [...path, "caseStudy", "statement"],
+          message: "Only a Commercial case study has a statement.",
+        });
+      }
+      checkTier2(page, english, locale, (at, message) =>
+        ctx.addIssue({ code: "custom", path: [...path, ...at], message }),
+      );
       const expectFallback = !available.includes(locale);
       if (page.fallback !== expectFallback) {
         ctx.addIssue({
@@ -147,9 +326,10 @@ export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
  * The export schema version the public site build validates (AD-24). v2
  * (story 13.1) adds the live Profile; a v1 site build refuses it, and a v2
  * build refuses a v1 export, before upload. v3 (story 13.3) adds the
- * Profile's primary expertise, Experience, Skills and Education.
+ * Profile's primary expertise, Experience, Skills and Education. v4 (story
+ * 14.2) adds each Project's case study and its Public ADRs.
  */
-export const EXPORT_SCHEMA_VERSION = 3;
+export const EXPORT_SCHEMA_VERSION = 4;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);

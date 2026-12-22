@@ -275,8 +275,9 @@ test.describe("rich text", () => {
       };
       return { toolbars: record.__toolbarsAtForm, shift: record.__shift };
     });
-    // Three rich-text fields, two locales each.
-    expect(measured).toEqual({ toolbars: 6, shift: 0 });
+    // Six rich-text fields (three of the case study, story 14.2), two
+    // locales each; a collapsed card mounts none.
+    expect(measured).toEqual({ toolbars: 12, shift: 0 });
   });
 
   test("Tab leaves the field; the toolbar is one stop with named, pressed buttons", async ({

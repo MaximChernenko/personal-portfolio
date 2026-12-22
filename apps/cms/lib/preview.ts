@@ -20,16 +20,42 @@ export interface PreviewView {
   readonly theme: Theme;
 }
 
+export interface PreviewAddress {
+  readonly id: string;
+  /** English by default. */
+  readonly locale?: Locale;
+  /** One of the item's ADRs, by number (story 14.2); else the Project page. */
+  readonly adr?: number;
+  /** Dark by default (story 17.1). */
+  readonly theme?: Theme;
+}
+
 /** The `theme` parameter; Dark, the default, is left out. */
 export const themeParam = (theme: Theme | undefined): string =>
   theme === "light" ? "&theme=light" : "";
 
-/** The Preview's address: one static route, id, Locale and theme in the query. */
-export function previewPath(
-  id: string,
-  { locale = "en", theme }: Partial<PreviewView> = {},
-): string {
-  return `/projects/preview/?id=${encodeURIComponent(id)}&locale=${locale}${themeParam(theme)}`;
+/**
+ * The Preview's address: one static route, with the id, the Locale, an ADR's
+ * number and the theme in the query.
+ */
+export function previewPath({
+  id,
+  locale = "en",
+  adr,
+  theme,
+}: PreviewAddress): string {
+  const query = `id=${encodeURIComponent(id)}&locale=${locale}`;
+  const record = adr === undefined ? "" : `&adr=${adr}`;
+  return `/projects/preview/?${query}${record}${themeParam(theme)}`;
+}
+
+/**
+ * The previewed ADR's number: `undefined` without the parameter (the Project
+ * page), `null` for a value that is no number an ADR can have.
+ */
+export function previewAdr(value: string | null): number | null | undefined {
+  if (value === null) return undefined;
+  return /^[1-9][0-9]{0,8}$/.test(value) ? Number(value) : null;
 }
 
 /** The previewed theme (story 17.1): Dark unless Light is asked for. */
@@ -42,9 +68,13 @@ export function previewLocale(value: string | null): Locale {
   return value === "uk" ? "uk" : "en";
 }
 
+/** Whether a ref is the previewed Project's own page or one of its ADRs. */
+const isOwnRoute = (ref: RouteRef, slug: string) =>
+  (ref.kind === "project" || ref.kind === "adr") && ref.slug === slug;
+
 /**
  * Preview's addressing function (AD-24, AD-13). The previewed item's own
- * routes (the Language Switch) stay in Preview, on the protected route; every
+ * routes (the Language Switch, its ADRs and the way back from them) stay in Preview, on the protected route; every
  * other internal ref goes to the live public page, on the public origin the
  * API is configured with. The slug is the one the model was built with,
  * provisional for a never-published item: it never leads to a public page,
@@ -58,8 +88,13 @@ export function previewRouteHref(
   theme?: Theme,
 ): (ref: RouteRef) => string {
   return (ref) =>
-    ref.kind === "project" && ref.slug === slug
-      ? previewPath(id, { locale: ref.locale, theme })
+    isOwnRoute(ref, slug)
+      ? previewPath({
+          id,
+          locale: ref.locale,
+          adr: ref.kind === "adr" ? ref.number : undefined,
+          theme,
+        })
       : `${publicOrigin}${routePath(ref)}`;
 }
 
@@ -69,7 +104,7 @@ export function previewRouteHref(
  * [Back to editor] and same-page anchors do. Those links open in a new tab.
  */
 export function previewOpensInNewTab(slug: string): (ref: RouteRef) => boolean {
-  return (ref) => !(ref.kind === "project" && ref.slug === slug);
+  return (ref) => !isOwnRoute(ref, slug);
 }
 
 export type PreviewLoad =
@@ -133,6 +168,7 @@ export const PREVIEW_COPY = {
     "Nothing to preview: the published version matches your saved version.",
   /** The editor's own wording (EDITOR_COPY). */
   notFoundHeading: "Project not found.",
+  adrNotFound: "The saved version has no such ADR.",
   backToProjects: "Back to projects",
   tryAgain: "Try again",
 } as const;
@@ -142,7 +178,7 @@ export const PREVIEW_REASONS: Readonly<
   Record<PreviewUnavailableReason | "unreachable", string>
 > = {
   not_publishable:
-    "it does not meet the publish requirements yet: an English title, summary, role and key outcomes, and an Evidence Label",
+    "it does not meet the publish requirements yet: an English title, summary, role and key outcomes, an Evidence Label, an English problem when there is a case study, and every case-study entry and ADR complete in English",
   unrenderable: "the saved content could not be turned into a page",
   unreachable: "the CMS could not be reached",
 };

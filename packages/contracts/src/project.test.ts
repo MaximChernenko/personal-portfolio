@@ -6,8 +6,11 @@ import {
   type ProjectFieldClassification,
   type ProjectFieldName,
   type ProjectGovernance,
+  adrLocale,
+  caseStudyDetailLocale,
   projectAvailableLocales,
   projectBodySchema,
+  projectHasCaseStudy,
   projectGovernanceSchema,
   projectPublishSchema,
   projectSaveSchema,
@@ -856,6 +859,20 @@ describe("PROJECT_FIELDS classification", () => {
         "public",
       ],
       ["period", "body", "period", "notLocalized", "optional", "public"],
+      ["problem", "body", "richText", "tier1", "caseStudy", "public"],
+      [
+        "commercialStatement",
+        "body",
+        "plainText",
+        "tier1",
+        "optional",
+        "public",
+      ],
+      ["constraints", "body", "richText", "tier2", "optional", "public"],
+      ["architecture", "body", "richText", "tier2", "optional", "public"],
+      ["keyDecisions", "body", "decisionList", "tier2", "optional", "public"],
+      ["evidence", "body", "evidenceList", "tier2", "optional", "public"],
+      ["adrs", "body", "adrList", "tier2", "optional", "public"],
       [
         "evidenceLabel",
         "governance",
@@ -946,5 +963,229 @@ describe("projectAvailableLocales", () => {
       keyOutcomes: { uk: doc("K") },
     };
     expect(projectAvailableLocales(body)).toEqual(["uk"]);
+  });
+});
+
+describe("case-study and ADR sections (story 14.2)", () => {
+  const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const governance = personal;
+  const both = (en: string, uk?: string) =>
+    uk === undefined ? { en } : { en, uk };
+  const rich = (en: string, uk?: string) =>
+    uk === undefined ? { en: doc(en) } : { en: doc(en), uk: doc(uk) };
+  const adr = (n: number, uk = false) => ({
+    id: ID(n),
+    title: both(`ADR ${n}`, uk ? `ADR ${n} укр` : undefined),
+    date: "2026-12-21",
+    context: rich("Context.", uk ? "Контекст." : undefined),
+    decision: rich("Decision.", uk ? "Рішення." : undefined),
+    alternatives: rich("Alternatives.", uk ? "Альтернативи." : undefined),
+    consequences: rich("Consequences.", uk ? "Наслідки." : undefined),
+  });
+  const full = {
+    ...completeBody,
+    problem: rich("Problem.", "Проблема."),
+    constraints: rich("Two weeks.", "Два тижні."),
+    keyDecisions: [
+      {
+        id: ID(1),
+        title: both("Static", "Статика"),
+        rationale: both("Simple.", "Просто."),
+        adrId: ID(1),
+      },
+    ],
+    evidence: [
+      {
+        id: ID(1),
+        type: "ci" as const,
+        label: both("Pipeline", "Конвеєр"),
+        url: "https://example.org/ci",
+      },
+    ],
+    adrs: [adr(1), adr(2, true)],
+  } satisfies ProjectBody;
+  const issues = (body: unknown) => publish({ body, governance }).paths;
+
+  it("publishes a complete case study with ADRs", () => {
+    expect(issues(full)).toEqual([]);
+  });
+
+  it("publishes ADRs without a case study", () => {
+    const body = { ...completeBody, adrs: [adr(1)] };
+    expect(issues(body)).toEqual([]);
+    expect(projectHasCaseStudy(body)).toBe(false);
+  });
+
+  it.each<[string, Partial<ProjectBody>, boolean]>([
+    ["nothing", {}, false],
+    ["empty lists", { keyDecisions: [], evidence: [], adrs: [] }, false],
+    ["a problem without text", { problem: { en: doc("") } }, false],
+    ["a Ukrainian architecture", { architecture: { uk: doc("А.") } }, true],
+    ["a statement", { commercialStatement: { en: "S." } }, true],
+    ["a listed decision", { keyDecisions: [{ id: ID(1) }] }, true],
+    ["a listed evidence row", { evidence: [{ id: ID(1) }] }, true],
+  ])("a case study exists with %s: %s", (_name, body, expected) => {
+    expect(projectHasCaseStudy(body)).toBe(expected);
+  });
+
+  it.each([
+    ["constraints", { constraints: rich("Two weeks.") }],
+    ["architecture", { architecture: rich("Static.") }],
+    ["a statement", { commercialStatement: { en: "Cleared." } }],
+    ["evidence", { evidence: full.evidence }],
+  ])("requires the English problem once there is %s", (_name, fields) => {
+    expect(issues({ ...completeBody, ...fields })).toEqual(["body.problem.en"]);
+  });
+
+  it.each(["commercialStatement", "constraints", "architecture"] as const)(
+    "refuses %s in Ukrainian only",
+    (field) => {
+      const uk = field === "commercialStatement" ? "Текст." : doc("Текст.");
+      expect(issues({ ...full, [field]: { uk } })).toEqual([
+        `body.${field}.en`,
+      ]);
+    },
+  );
+
+  it("names every missing part of a listed entry, and Save keeps it", () => {
+    const body = {
+      ...full,
+      keyDecisions: [{ id: ID(1), title: { uk: "Лише українською" } }],
+      evidence: [{ id: ID(1) }],
+      adrs: [{ id: ID(1) }],
+    };
+    expect(save({ body, governance }).success).toBe(true);
+    expect(issues(body)).toEqual([
+      "body.keyDecisions.0.title.en",
+      "body.keyDecisions.0.rationale.en",
+      "body.evidence.0.type",
+      "body.evidence.0.label.en",
+      "body.evidence.0.url",
+      "body.adrs.0.title.en",
+      "body.adrs.0.date",
+      "body.adrs.0.context.en",
+      "body.adrs.0.decision.en",
+      "body.adrs.0.alternatives.en",
+      "body.adrs.0.consequences.en",
+    ]);
+  });
+
+  it("refuses a decision naming an ADR that is not in the body", () => {
+    const body = { ...full, adrs: [adr(2)] };
+    expect(save({ body, governance }).success).toBe(true);
+    expect(issues(body)).toEqual(["body.keyDecisions.0.adrId"]);
+  });
+
+  it.each([
+    ["a number in an ADR", { adrs: [{ ...adr(1), number: 1 }] }],
+    ["adrNumbers in the body", { adrNumbers: { [ID(1)]: 1 } }],
+    ["a duplicate id", { adrs: [adr(1), adr(1)] }],
+    ["an id that is no UUID", { evidence: [{ id: "e0" }] }],
+    ["an unknown evidence type", { evidence: [{ id: ID(1), type: "blog" }] }],
+    ["an http link", { evidence: [{ id: ID(1), url: "http://example.org/" }] }],
+    [
+      "a mailto link",
+      { evidence: [{ id: ID(1), url: "mailto:owner@example.org" }] },
+    ],
+    [
+      "a link with credentials",
+      { evidence: [{ id: ID(1), url: "https://a:b@example.org/" }] },
+    ],
+    [
+      "a day that does not exist",
+      { adrs: [{ id: ID(1), date: "2026-02-30" }] },
+    ],
+    ["a year out of range", { adrs: [{ id: ID(1), date: "1899-12-31" }] }],
+    ["a padded title", { adrs: [{ id: ID(1), title: { en: " A" } }] }],
+    [
+      "too many ADRs",
+      {
+        adrs: Array.from({ length: 21 }, (_, n) => ({
+          id: `00000000-0000-4000-8000-0000000000${String(n + 10)}`,
+        })),
+      },
+    ],
+  ])("Save refuses %s", (_name, body) => {
+    expect(save({ body, governance }).success).toBe(false);
+  });
+
+  it.each([
+    "https://999.999.999.999/",
+    "https://1.2.3.4.5/",
+    "https://example.123/x",
+    "https://[::::]/",
+  ])("Save refuses an evidence link that is no URL: %s", (url) => {
+    const { issues } = save({
+      body: { evidence: [{ id: ID(1), url }] },
+      governance,
+    });
+    expect(issues).toMatchObject([
+      {
+        path: ["body", "evidence", 0, "url"],
+        message: "Must be an https:// link.",
+      },
+    ]);
+  });
+
+  describe("localization", () => {
+    const ukIdentity = {
+      title: both("Portfolio CMS", "Портфоліо CMS"),
+      summary: rich("S.", "П."),
+      role: rich("R.", "Р."),
+      keyOutcomes: rich("K.", "К."),
+    };
+
+    it("is Ukrainian only when the problem is, whatever Tier-2 holds", () => {
+      const body = { ...full, ...ukIdentity, constraints: rich("Two weeks.") };
+      expect(projectAvailableLocales(body)).toEqual(["en", "uk"]);
+      expect(
+        projectAvailableLocales({ ...body, problem: rich("Problem.") }),
+      ).toEqual(["en"]);
+    });
+
+    it("needs a customized statement in Ukrainian too", () => {
+      const body = { ...full, ...ukIdentity };
+      expect(
+        projectAvailableLocales({ ...body, commercialStatement: { en: "S." } }),
+      ).toEqual(["en"]);
+      expect(
+        projectAvailableLocales({
+          ...body,
+          commercialStatement: both("S.", "Т."),
+        }),
+      ).toEqual(["en", "uk"]);
+    });
+
+    it("shows the detail in Ukrainian when every English part has it", () => {
+      // No architecture at all: not a missing translation.
+      expect(caseStudyDetailLocale(full, "uk")).toBe("uk");
+      expect(caseStudyDetailLocale(full, "en")).toBe("en");
+    });
+
+    it.each<[string, Partial<ProjectBody>]>([
+      ["architecture", { architecture: rich("Static.") }],
+      [
+        "one rationale",
+        {
+          keyDecisions: [{ ...full.keyDecisions[0], rationale: { en: "S." } }],
+        },
+      ],
+      [
+        "one evidence label",
+        { evidence: [{ ...full.evidence[0], label: { en: "Pipeline" } }] },
+      ],
+    ])("shows the whole detail in English when only %s is", (_name, part) => {
+      expect(caseStudyDetailLocale({ ...full, ...part }, "uk")).toBe("en");
+    });
+
+    it("resolves each ADR on its own", () => {
+      expect(full.adrs.map((item) => adrLocale(item, "uk"))).toEqual([
+        "en",
+        "uk",
+      ]);
+      expect(
+        adrLocale({ ...adr(2, true), consequences: rich("C.") }, "uk"),
+      ).toBe("en");
+    });
   });
 });

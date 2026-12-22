@@ -136,4 +136,10 @@ $reading-width: var(--space-reading-max);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 2;
+
+  // Browsers give `code` their own monospace font and size: it takes the
+  // block's role instead.
+  > code {
+    font: inherit;
+  }
 }

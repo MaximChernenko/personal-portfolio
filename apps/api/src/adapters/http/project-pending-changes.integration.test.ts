@@ -380,6 +380,7 @@ describe("read", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...LIVE,
     });
     expect(response.headers.etag).toBe(`"${await dbEpoch()}.2"`);
@@ -396,6 +397,7 @@ describe("read", () => {
         id,
         contentState: state,
         savedAt: row.working_saved_at?.toISOString(),
+        adrNumbers: {},
         ...PENDING,
       });
       expect(response.headers.etag).toBe(`"${await dbEpoch()}.${editVersion}"`);
@@ -471,6 +473,7 @@ describe("save with the current ETag (AC1-AC5)", () => {
         id,
         contentState: AFTER_SAVE[state],
         savedAt: row.working_saved_at?.toISOString(),
+        adrNumbers: {},
         ...EDIT,
       });
       expect(row).toMatchObject({
@@ -584,6 +587,7 @@ describe("a stale ETag", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...LIVE,
     });
     const before = await stored(id);
@@ -775,6 +779,7 @@ describe("a live pointer moved while a stale Save waits on the row lock", () => 
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...PENDING,
     });
   });

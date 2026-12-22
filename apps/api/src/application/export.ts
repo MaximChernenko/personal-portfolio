@@ -14,7 +14,7 @@
 import { sql, type Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import { readLiveProfile } from "./profile.js";
-import { WRITE_LOCK_TIMEOUT } from "./projects.js";
+import { ADR_NUMBERS, WRITE_LOCK_TIMEOUT } from "./projects.js";
 import {
   buildProjectExport,
   type LiveProjectRow,
@@ -70,6 +70,8 @@ export async function readProjectExport(
           "published_revision.slug",
           "published_revision.available_locales",
           "published_revision.nda_effective_sensitive",
+          // The ADRs' permanent numbers, in the same snapshot (story 14.2).
+          ADR_NUMBERS.as("adr_numbers"),
         ])
         .where("content_item.type", "=", "project")
         .where("content_item.live_revision_id", "is not", null)
@@ -94,6 +96,7 @@ export async function readProjectExport(
       availableLocales: row.available_locales,
       ndaEffectiveSensitive: row.nda_effective_sensitive,
       firstPublishedAt: row.first_published_at,
+      adrNumbers: row.adr_numbers,
     })),
   });
 }

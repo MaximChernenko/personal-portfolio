@@ -136,3 +136,13 @@ export function safeTextSchema(
     }
   });
 }
+
+/** Safe text with visible content and no leading or trailing whitespace. */
+export function trimmedText(max: number, what: string) {
+  return safeTextSchema(1, max)
+    .refine(hasVisibleText, `${what} has visible text.`)
+    .refine(
+      (value) => !/^\s|\s$/u.test(value),
+      `${what} has no leading or trailing whitespace.`,
+    );
+}

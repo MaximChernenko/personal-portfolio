@@ -73,6 +73,7 @@ const item = (
   contentState: "published_with_pending_changes",
   ...content,
   savedAt: SAVED_AT,
+  adrNumbers: {},
   ...overrides,
 });
 const ok = (data: ProjectItem, etag: string): ApiResult<ProjectItem> => ({

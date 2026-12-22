@@ -35,6 +35,7 @@ import {
   type RichText,
 } from "@portfolio/contracts";
 import { ExternalLink } from "@portfolio/public-ui";
+import { useTheme } from "@portfolio/public-ui/theme";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -80,7 +81,9 @@ import {
 } from "@/lib/conflict-flow";
 import {
   changedFieldsText,
+  entryOfField,
   errorCount,
+  fieldName,
   formsEqual,
   groupIssues,
   isRichTextField,
@@ -91,6 +94,7 @@ import {
   type FieldId,
   type FieldIssue,
   type LocalizedField as LocalizedFieldName,
+  type ProjectCollection,
   type ProjectForm,
   type RichTextKey,
   type TitleKey,
@@ -136,6 +140,7 @@ import {
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
+import { CaseStudyFields } from "./CaseStudyFields";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CONFLICT_COPY, ConflictBanner } from "./ConflictBanner";
 import {
@@ -241,12 +246,8 @@ export const ONGOING_NO_END = "Ongoing: no end date.";
 export const ongoingKeepsEnd = (end: string) =>
   `${end} is kept here but not saved while Ongoing is on.`;
 
-const DEFAULT_LOCALES: Readonly<Record<LocalizedFieldName, Locale>> = {
-  title: "en",
-  summary: "en",
-  role: "en",
-  keyOutcomes: "en",
-};
+/** No ADR has a number before the first Publish. */
+const NO_NUMBERS: Readonly<Record<string, number>> = {};
 
 /** Draft copy (EXPERIENCE.md): the Commercial lock, as text. */
 export const NDA_LOCKED =
@@ -366,10 +367,17 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const nextKey = () => (keys.current += 1);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
-  // Preview's address after a confirmed [Save and preview], until it opens.
+  // The item to preview after a confirmed [Save and preview], until it opens.
   const previewAfterSave = useRef<string | null>(null);
+  // Every Preview starts in the CMS's theme (story 14.2), read as it opens.
+  const { theme } = useTheme();
   // Which locale each localized field shows (its own switch; not saved).
-  const [locales, setLocales] = useState(DEFAULT_LOCALES);
+  const [locales, setLocales] = useState<Readonly<Record<string, Locale>>>({});
+  // The one expanded card of each repeatable section (story 14.2), by its
+  // entry id (none: all collapsed); cards load collapsed.
+  const [expanded, setExpanded] = useState<
+    Readonly<Partial<Record<ProjectCollection, string>>>
+  >({});
   // A render that applies a pending focus when nothing else changed.
   const [, setFocusRequest] = useState(0);
   // Publish Review's refusal (nothing changed), and [Rebuild site].
@@ -389,10 +397,11 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const stateTextRef = useRef<HTMLParagraphElement>(null);
   const statusTextRef = useRef<HTMLParagraphElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
-  // What to focus after the next render.
-  const pendingFocus = useRef<RefObject<HTMLElement | null> | FieldId | null>(
-    null,
-  );
+  // What to focus after the next render: a message, a field, or (a card's
+  // toggle or menu, after a structural edit) an element by its id.
+  const pendingFocus = useRef<
+    RefObject<HTMLElement | null> | FieldId | { readonly id: string } | null
+  >(null);
 
   const dirty = load.kind === "ready" && !formsEqual(form, confirmed.form);
   const id = confirmed.id ?? initialId;
@@ -420,10 +429,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   // unsaved: it is never bypassed. One chance only: an edit that is still
   // unsaved by then cancels it.
   useEffect(() => {
-    const href = previewAfterSave.current;
-    if (href === null) return;
+    const saved = previewAfterSave.current;
+    if (saved === null) return;
     previewAfterSave.current = null;
-    if (!dirty) guard.go(href);
+    if (!dirty) guard.go(previewPath({ id: saved, theme }));
   });
 
   // D8: the title is "Portfolio CMS", marked "• " only while unsaved.
@@ -479,6 +488,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     // A field gets native focus; a message or Save shows its ring only for
     // keyboard use (lib/focus.ts).
     if (typeof target === "string") focusField(target);
+    else if ("id" in target) focusFor(document.getElementById(target.id));
     else focusFor(target.current);
   });
 
@@ -505,18 +515,51 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     [update],
   );
 
-  /** Shows a field (its locale, if localized) and focuses it after render. */
-  const reveal = useCallback((field: FieldId) => {
-    const locale = localeOf(field);
-    if (locale !== null) {
-      const name = field.slice(0, -3) as LocalizedFieldName;
-      setLocales((current) =>
-        current[name] === locale ? current : { ...current, [name]: locale },
-      );
-    }
-    pendingFocus.current = field;
-    setFocusRequest((count) => count + 1);
+  /** Expands a card, collapsing the section's open one. */
+  const expand = useCallback((collection: ProjectCollection, id: string) => {
+    setExpanded((current) =>
+      current[collection] === id ? current : { ...current, [collection]: id },
+    );
   }, []);
+
+  const toggle = useCallback((collection: ProjectCollection, id: string) => {
+    setExpanded((current) => ({
+      ...current,
+      [collection]: current[collection] === id ? undefined : id,
+    }));
+  }, []);
+
+  /** A structural edit of a repeatable section, then what to focus. */
+  const edit = useCallback(
+    (change: (form: ProjectForm) => ProjectForm, focus: string | null) => {
+      setForm(change);
+      if (focus !== null) pendingFocus.current = { id: focus };
+    },
+    [],
+  );
+
+  /**
+   * Shows a field (its card, expanded; its locale, if localized) and focuses
+   * it after render.
+   */
+  const reveal = useCallback(
+    (field: FieldId) => {
+      const owner = entryOfField(field);
+      if (owner !== null) expand(owner.collection, owner.id);
+      const locale = localeOf(field);
+      if (locale !== null) {
+        const name = field.slice(0, -3);
+        setLocales((current) =>
+          (current[name] ?? "en") === locale
+            ? current
+            : { ...current, [name]: locale },
+        );
+      }
+      pendingFocus.current = field;
+      setFocusRequest((count) => count + 1);
+    },
+    [expand],
+  );
 
   /** Focuses `target` after the next render, even if nothing else changed. */
   /**
@@ -528,11 +571,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     issues: readonly FieldIssue[],
     base: Confirmed = confirmed,
   ): FieldErrors {
-    const found = groupIssues(issues);
-    const check = groupIssues(projectLiveCheck(tier, formRef.current, base));
-    setAttempt(
-      validationAttempt(nextKey(), tier, found, check, formRef.current),
-    );
+    const current = formRef.current;
+    const found = groupIssues(issues, current);
+    const check = groupIssues(projectLiveCheck(tier, current, base), current);
+    setAttempt(validationAttempt(nextKey(), tier, found, check, current));
     return found;
   }
 
@@ -663,7 +705,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     const outcome = await save("save");
     if (outcome?.kind !== "saved" || outcome.confirmed.id === null) return;
     if (!formsEqual(formRef.current, sentFrom)) return;
-    previewAfterSave.current = previewPath(outcome.confirmed.id);
+    previewAfterSave.current = outcome.confirmed.id;
     setFocusRequest((count) => count + 1);
   }
 
@@ -1074,9 +1116,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       : groupIssues(
           currentIssues(
             attempt,
-            groupIssues(projectLiveCheck(attempt.tier, form, confirmed)),
+            groupIssues(projectLiveCheck(attempt.tier, form, confirmed), form),
             projectEditedSince(attempt, form),
           ),
+          form,
         );
   const fieldErrors = errors?.byField ?? new Map<FieldId, string>();
   const count = errors === null ? 0 : errorCount(errors);
@@ -1134,9 +1177,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             ? { kind: "unavailable", reason: PREVIEW_COPY.published }
             : {
                 kind: "open",
-                href: previewPath(confirmed.id),
+                href: previewPath({ id: confirmed.id, theme }),
                 onClick: (event) =>
-                  guard.onLinkClick(event, previewPath(confirmed.id ?? "")),
+                  guard.onLinkClick(
+                    event,
+                    previewPath({ id: confirmed.id ?? "", theme }),
+                  ),
               };
 
   const publishNow = publishAction({
@@ -1378,7 +1424,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       required
       tier={TIER1}
       hint={hint}
-      locale={locales[field]}
+      locale={locales[field] ?? "en"}
       onLocale={(locale) =>
         setLocales((current) => ({ ...current, [field]: locale }))
       }
@@ -1386,7 +1432,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       errors={fieldErrors}
       onText={onText}
       onRichText={onRichText}
-      onReveal={reveal}
+      onReveal={reveal as (field: string) => void}
     />
   );
 
@@ -1532,6 +1578,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               ref={summaryRef}
               errors={errors}
               count={count}
+              names={
+                Object.fromEntries(
+                  [...errors.byField.keys()].map((field) => [
+                    field,
+                    fieldName(field, form),
+                  ]),
+                ) as Record<FieldId, string>
+              }
               title={
                 attempt.tier === "publish"
                   ? publishSummaryTitle(count)
@@ -1566,6 +1620,23 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         {localized("summary", "Summary", RICH_TEXT_HINT)}
         {localized("role", "Role", RICH_TEXT_HINT)}
         {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
+        <CaseStudyFields
+          form={form}
+          errors={fieldErrors}
+          numbers={confirmed.adrNumbers ?? NO_NUMBERS}
+          locales={locales}
+          onLocale={(field, locale) =>
+            setLocales((current) => ({ ...current, [field]: locale }))
+          }
+          onText={onText}
+          onRichText={onRichText}
+          onValue={update}
+          onEdit={edit}
+          onReveal={reveal as (field: string) => void}
+          expanded={expanded}
+          onToggle={toggle}
+          onExpand={expand}
+        />
         {/* The metadata: two columns once there is room (a container
             query, so the nav column and its hidden state count), else the
             fields stack as above. DOM order is the reading order. */}

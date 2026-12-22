@@ -131,6 +131,19 @@ export async function chooseMonth(
   await expect(popover).toBeHidden();
 }
 
+/**
+ * Whether every match inside an open popover can be pressed: nothing is
+ * painted over its centre (story 14.2, popovers in entity cards).
+ */
+export const uncovered = (items: Locator) =>
+  items.evaluateAll((elements) =>
+    elements.every((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + height / 2);
+      return top !== null && element.contains(top);
+    }),
+  );
+
 /** Chooses an Evidence Label option with the pointer. */
 export async function chooseEvidenceLabel(
   page: Page,

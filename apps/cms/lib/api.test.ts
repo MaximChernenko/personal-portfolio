@@ -154,6 +154,7 @@ describe("apiRequest for the editor (story 8.3)", () => {
     body: {},
     governance: {},
     savedAt: "2026-12-15T10:00:00.000Z",
+    adrNumbers: {},
   };
 
   it("sends PUT with If-Match, the CSRF header and a JSON body, and returns the ETag", async () => {

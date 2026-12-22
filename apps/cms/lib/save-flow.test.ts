@@ -73,7 +73,13 @@ const item = (
   id: string,
   content: ProjectSave,
   savedAt = "2026-12-15T10:00:00.000Z",
-): ProjectItem => ({ id, contentState: "draft", ...content, savedAt });
+): ProjectItem => ({
+  id,
+  contentState: "draft",
+  ...content,
+  savedAt,
+  adrNumbers: {},
+});
 
 const ok = (data: ProjectItem, etag: string): ApiResult<ProjectItem> => ({
   kind: "ok",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entryIdSchema } from "./entry-id.js";
 import { LOCALES, type Locale } from "./locale.js";
 import {
   localized,
@@ -13,7 +14,7 @@ import {
   richTextSchema,
   type RichText,
 } from "./rich-text.js";
-import { hasVisibleText, safeTextSchema } from "./text.js";
+import { hasVisibleText, trimmedText } from "./text.js";
 
 /*
  * The Profile Singleton's content contract (story 13.1; AD-4, AD-6, AD-9).
@@ -57,16 +58,6 @@ export const PROFILE_LIMITS = {
   institutionMaxLength: 160,
   qualificationMaxLength: 160,
 } as const;
-
-/** Safe text with visible content and no leading or trailing whitespace. */
-function trimmedText(max: number, what: string) {
-  return safeTextSchema(1, max)
-    .refine(hasVisibleText, `${what} has visible text.`)
-    .refine(
-      (value) => !/^\s|\s$/u.test(value),
-      `${what} has no leading or trailing whitespace.`,
-    );
-}
 
 const nameSchema = trimmedText(PROFILE_LIMITS.nameMaxLength, "A name");
 
@@ -208,12 +199,7 @@ export const mailtoHref = (email: string) => `mailto:${email}`;
  * kept through every edit and reorder. It keys the entry's NDA flag in
  * governance and is Owner-only: it never reaches a render model.
  */
-export const experienceEntryIdSchema = z
-  .string()
-  .regex(
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u,
-    "An entry id is a lowercase UUID.",
-  );
+export const experienceEntryIdSchema = entryIdSchema;
 
 /** Employer Disclosure (FR-5): whether the public site names the employer. */
 export const EMPLOYER_DISCLOSURES = ["named", "anonymized"] as const;

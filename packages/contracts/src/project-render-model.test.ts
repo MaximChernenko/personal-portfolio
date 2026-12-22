@@ -6,8 +6,11 @@ import { PROJECT_FIELDS, type ProjectFieldName } from "./project.js";
 import {
   EXPORT_SCHEMA_VERSION,
   type Export,
+  type ProjectAdr,
   type ProjectRenderModel,
+  caseStudyDetailSchema,
   exportSchema,
+  projectCaseStudySchema,
   projectRenderLocaleSchema,
   projectRenderModelSchema,
 } from "./project-render-model.js";
@@ -58,12 +61,14 @@ function englishOnly(slug = "portfolio-cms"): ProjectRenderModel {
         fallback: false,
         route: { kind: "project", locale: "en", slug },
         ...english,
+        adrs: [],
       },
       uk: {
         lang: "en",
         fallback: true,
         route: { kind: "project", locale: "uk", slug },
         ...english,
+        adrs: [],
       },
     },
   };
@@ -81,6 +86,7 @@ function bilingual(): ProjectRenderModel {
     summary: doc("Headless CMS для портфоліо."),
     role: doc("Єдиний розробник."),
     keyOutcomes: doc("Перший доступний реліз."),
+    adrs: [],
   };
   return model;
 }
@@ -113,7 +119,7 @@ function validProfile(): ProfileRenderModel {
 
 function validExport(): Export {
   return {
-    exportSchemaVersion: 3,
+    exportSchemaVersion: 4,
     contentVersion: 42,
     commit: "bc3ce28f7269cf67559f74f4b48cb92cc6b8affb",
     profile: validProfile(),
@@ -400,7 +406,7 @@ describe("I/O matrix: fallback and availability", () => {
 });
 
 describe("whole-item English Fallback", () => {
-  it.each(publicFields(true))(
+  it.each(["keyOutcomes", "role", "summary", "title"])(
     "rejects a fallback page whose %s differs from English",
     (field) => {
       const other = field === "title" ? "Another title" : doc("Інше.");
@@ -533,7 +539,7 @@ describe("published content", () => {
 });
 
 describe("I/O matrix: export", () => {
-  it("accepts a valid version-2 export", () => {
+  it("accepts a valid export", () => {
     expect(check(exportSchema, validExport()).success).toBe(true);
   });
 
@@ -543,8 +549,8 @@ describe("I/O matrix: export", () => {
     ).toBe(true);
   });
 
-  it("has export schema version 3 (story 13.3: the Profile's sections)", () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(3);
+  it("has export schema version 4 (story 14.2: case studies and ADRs)", () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(4);
   });
 
   it.each<[string, Edit, string]>([
@@ -559,13 +565,13 @@ describe("I/O matrix: export", () => {
       "exportSchemaVersion",
     ],
     [
-      "export schema version 4",
-      [["exportSchemaVersion"], 4],
+      "export schema version 3",
+      [["exportSchemaVersion"], 3],
       "exportSchemaVersion",
     ],
     [
       "a string export schema version",
-      [["exportSchemaVersion"], "3"],
+      [["exportSchemaVersion"], "4"],
       "exportSchemaVersion",
     ],
     [
@@ -612,11 +618,182 @@ describe("I/O matrix: export", () => {
   });
 });
 
+describe("case study and ADRs (story 14.2)", () => {
+  const adr = (
+    number: number,
+    locale: "en" | "uk",
+    lang: "en" | "uk" = "en",
+  ): ProjectAdr => ({
+    number,
+    lang,
+    route: { kind: "adr", locale, slug: "portfolio-cms", number },
+    title: lang === "en" ? `Decision ${number}` : `Рішення ${number}`,
+    date: "2026-12-21",
+    context: doc("Context."),
+    decision: doc("Decision."),
+    alternatives: doc("Alternatives."),
+    consequences: doc("Consequences."),
+  });
+  const detail = {
+    lang: "en" as const,
+    constraints: doc("Two weeks."),
+    keyDecisions: [{ title: "Static export", rationale: "Simple.", adr: 1 }],
+    evidence: [
+      {
+        type: "repository" as const,
+        label: "Source",
+        url: "https://example.org/repo",
+      },
+    ],
+  };
+
+  /** Bilingual: the Ukrainian page has its own problem, an English detail. */
+  function caseStudy(): ProjectRenderModel {
+    const model = bilingual();
+    model.locales.en.caseStudy = { problem: doc("Problem."), detail };
+    model.locales.uk.caseStudy = { problem: doc("Проблема."), detail };
+    model.locales.en.adrs = [adr(1, "en"), adr(4, "en")];
+    model.locales.uk.adrs = [adr(1, "uk"), adr(4, "uk", "uk")];
+    return model;
+  }
+  const paths = (edits: Edit[]) =>
+    check(projectRenderModelSchema, applyEdits(caseStudy(), edits)).paths;
+
+  it("accepts an English detail and mixed ADR languages on a Ukrainian page", () => {
+    expect(paths([])).toEqual([]);
+  });
+
+  it.each<[string, Edit, string]>([
+    [
+      "a statement on a Personal Project",
+      [["locales", "en", "caseStudy", "statement"], "A statement."],
+      "locales.en.caseStudy.statement",
+    ],
+    [
+      "a detail in only one Locale",
+      [["locales", "uk", "caseStudy", "detail"], DELETE],
+      "locales.uk.caseStudy",
+    ],
+    [
+      "a case study in only one Locale",
+      [["locales", "uk", "caseStudy"], DELETE],
+      "locales.uk.caseStudy",
+    ],
+    [
+      "an empty detail",
+      [
+        ["locales", "en", "caseStudy", "detail"],
+        { lang: "en", keyDecisions: [], evidence: [] },
+      ],
+      "locales.en.caseStudy.detail",
+    ],
+    [
+      "an English detail that is not the English one",
+      [["locales", "uk", "caseStudy", "detail", "constraints"], doc("Other.")],
+      "locales.uk.caseStudy.detail",
+    ],
+    [
+      "a Ukrainian detail on the English page",
+      [["locales", "en", "caseStudy", "detail", "lang"], "uk"],
+      "locales.en.caseStudy.detail.lang",
+    ],
+    [
+      "a decision naming no ADR of the Project",
+      [["locales", "en", "caseStudy", "detail", "keyDecisions", 0, "adr"], 2],
+      "locales.en.caseStudy.detail.keyDecisions.0.adr",
+    ],
+    [
+      "an evidence link that is not https",
+      [
+        ["locales", "en", "caseStudy", "detail", "evidence", 0, "url"],
+        "http://example.org/",
+      ],
+      "locales.en.caseStudy.detail.evidence.0.url",
+    ],
+    [
+      "an entry id",
+      [["locales", "en", "adrs", 0, "id"], "x"],
+      "locales.en.adrs.0",
+    ],
+    [
+      "a duplicate ADR number",
+      [["locales", "en", "adrs", 1, "number"], 1],
+      "locales.en.adrs.1.number",
+    ],
+    [
+      "an ADR route of another number",
+      [["locales", "en", "adrs", 0, "route", "number"], 2],
+      "locales.en.adrs.0.route",
+    ],
+    [
+      "different ADRs per Locale",
+      [["locales", "uk", "adrs", 1], DELETE],
+      "locales.uk.adrs",
+    ],
+    [
+      "an English ADR with other content",
+      [["locales", "uk", "adrs", 0, "title"], "Other"],
+      "locales.uk.adrs.0",
+    ],
+  ])("rejects %s", (_name, edit, path) => {
+    const [at, value] = edit;
+    // A deleted array item is a removed one, never a hole.
+    const model = applyEdits(caseStudy(), value === DELETE ? [] : [edit]);
+    if (value === DELETE) {
+      let target = model as unknown as Record<string | number, unknown>;
+      for (const key of at.slice(0, -1)) {
+        target = target[key] as Record<string | number, unknown>;
+      }
+      const last = at[at.length - 1];
+      if (Array.isArray(target)) target.splice(last as number, 1);
+      else delete target[last];
+    }
+    const result = projectRenderModelSchema.safeParse(model);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain(
+      path,
+    );
+  });
+
+  it("accepts a statement on a Commercial case study", () => {
+    expect(
+      paths([
+        [["evidenceLabel"], "commercial"],
+        [["locales", "en", "caseStudy", "statement"], "A statement."],
+        [["locales", "uk", "caseStudy", "statement"], "Твердження."],
+      ]),
+    ).toEqual([]);
+  });
+
+  it("keeps the case study of an English Fallback page English", () => {
+    const model = englishOnly();
+    for (const page of [model.locales.en, model.locales.uk]) {
+      page.caseStudy = { problem: doc("Problem."), detail };
+      page.adrs = [adr(1, page.route.locale, page.route.locale)];
+    }
+    // The ADR keeps its own Ukrainian, independently of the item.
+    expect(check(projectRenderModelSchema, model).paths).toEqual([]);
+    model.locales.uk.caseStudy = { problem: doc("Проблема."), detail };
+    expect(check(projectRenderModelSchema, model).paths).toEqual([
+      "locales.uk.caseStudy",
+    ]);
+  });
+});
+
 describe("public allowlist contract", () => {
   it("localized page keys are exactly the public localized fields", () => {
-    const keys = Object.keys(projectRenderLocaleSchema.shape).filter(
-      (key) => !["lang", "fallback", "route"].includes(key),
-    );
+    const keys = Object.keys(projectRenderLocaleSchema.shape)
+      .filter((key) => !["lang", "fallback", "route"].includes(key))
+      // The case study's own fields, grouped under one key (story 14.2).
+      .flatMap((key) =>
+        key === "caseStudy"
+          ? [
+              ...Object.keys(projectCaseStudySchema.shape),
+              ...Object.keys(caseStudyDetailSchema.shape),
+            ]
+          : [key],
+      )
+      .filter((key) => key !== "detail" && key !== "lang")
+      .map((key) => (key === "statement" ? "commercialStatement" : key));
     expect(keys.sort()).toEqual(publicFields(true));
   });
 
@@ -669,6 +846,7 @@ describe("public allowlist contract", () => {
       }
     } else if (!(
       schema instanceof z.ZodString ||
+      schema instanceof z.ZodISODate ||
       schema instanceof z.ZodNumber ||
       schema instanceof z.ZodBoolean ||
       schema instanceof z.ZodLiteral ||
@@ -692,6 +870,10 @@ describe("public allowlist contract", () => {
     "savedAt",
     "savedFrom",
     "ndaConfirmation",
+    // Entry ids (story 14.2): a decision names its ADR by number.
+    "id",
+    "adrId",
+    "adrNumbers",
   ];
 
   it.each([

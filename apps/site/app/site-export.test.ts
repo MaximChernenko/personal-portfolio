@@ -46,7 +46,7 @@ function project(data: Record<string, unknown>): Record<string, unknown> {
 describe("readSiteExport", () => {
   it("returns the committed fixture, validated", () => {
     const data = readSiteExport(FIXTURE);
-    expect(data.exportSchemaVersion).toBe(3);
+    expect(data.exportSchemaVersion).toBe(4);
     // The live Profile (story 13.1): today's identity, in both Locales.
     expect(data.profile.availableLocales).toEqual(["en", "uk"]);
     expect(data.profile.locales.en.name).toBe("Maksym Chernenko");
@@ -60,6 +60,7 @@ describe("readSiteExport", () => {
       "fixture-tracer-project",
       "fixture-bilingual-project",
       "fixture-complete-project",
+      "fixture-case-study",
     ]);
     const [tracer, bilingual, complete] = data.projects;
     for (const project of [tracer, complete]) {

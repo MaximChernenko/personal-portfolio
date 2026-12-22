@@ -1,0 +1,279 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// Component-intrinsic (DESIGN.md case-study-rail and mobile-toc): the
+// station squares, the current station's tick, and the shortest viewport the
+// rail sticks in, so a zoomed or landscape window keeps it in the flow.
+$square-rail: 30px;
+$square-row: 26px;
+$tick: 18px;
+$title-stroke: 0.04em;
+$sticky-min-height: 30rem;
+// The row's square is centred in its 44px target.
+$row-inset: calc((var(--space-target) - #{$square-row}) / 2);
+
+// ------------------------------------------------- the row, below bp-wide
+
+.rail {
+  margin-block-start: var(--space-6);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  border-block: var(--border-width-hairline) solid var(--color-line);
+}
+
+.label {
+  display: none;
+}
+
+.stations {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin: 0 0 0 calc(-1 * #{$row-inset});
+  padding: 0;
+  list-style: none;
+}
+
+// The short link between two squares runs in the gap their targets leave.
+.item {
+  position: relative;
+
+  & + &::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(
+      var(--space-target) / 2 - var(--border-width-rule) / 2
+    );
+    inset-inline-start: calc(-1 * #{$row-inset});
+    width: calc(2 * #{$row-inset});
+    height: var(--border-width-rule);
+    background-color: var(--color-line-strong);
+  }
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: var(--space-target);
+  min-height: var(--space-target);
+  padding-block-start: $row-inset;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+}
+
+.square {
+  @include geometry.chamfer-frame(
+    var(--chamfer-sm),
+    var(--color-line-strong),
+    var(--color-surface),
+    $width: var(--border-width-hairline)
+  );
+  @include type.label-mono;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: $square-row;
+  min-height: $square-row;
+  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+// In the row the marker stands under its square; in the rail it continues the
+// title's text.
+.text {
+  display: contents;
+}
+
+// In the row the titles are for assistive tech; the current one shows below.
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.marker {
+  margin-block-start: var(--space-1);
+  padding-inline: var(--space-1);
+}
+
+// The current station: a signal plate (DESIGN.md Signal plate).
+.link[aria-current] .square {
+  color: var(--color-signal-ink);
+
+  &::before {
+    background: var(--color-signal-edge);
+  }
+
+  &::after {
+    inset: var(--border-width-frame);
+    background: var(--color-signal);
+  }
+}
+
+// Its place is kept before scripts name the station, so nothing moves.
+.current {
+  @include type.role(body-sm);
+
+  display: flex;
+  flex: 1 1 8rem;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--space-target);
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+// ------------------------------------------------ the rail, from bp-wide
+
+@media (min-width: breakpoints.$bp-wide) {
+  .rail {
+    margin-block-start: 0;
+  }
+
+  .inner {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .label {
+    @include type.label-mono;
+
+    display: block;
+    margin-block-end: var(--space-3_5);
+    color: var(--color-ink-muted);
+  }
+
+  // The 2px frame spine with minor ticks, through the squares' centres.
+  .stations {
+    display: block;
+    margin-inline-start: calc(
+      #{$square-rail} / 2 - var(--border-width-rule) / 2
+    );
+    padding-block: var(--space-1);
+    background:
+      linear-gradient(var(--color-frame), var(--color-frame)) 0 0 /
+        var(--border-width-rule) 100% no-repeat,
+      repeating-linear-gradient(
+          180deg,
+          var(--color-line) 0 1px,
+          transparent 1px var(--space-tick-minor)
+        )
+        var(--border-width-rule) 0 / var(--space-tick-h-compact) 100% no-repeat;
+  }
+
+  .item + .item::before {
+    content: none;
+  }
+
+  .link {
+    position: relative;
+    flex-direction: row;
+    gap: var(--space-1_5);
+    min-height: 46px;
+    margin-inline-start: calc(
+      -1 * (#{$square-rail} / 2 - var(--border-width-rule) / 2)
+    );
+    padding-block: var(--space-1);
+  }
+
+  .square {
+    min-width: $square-rail;
+    min-height: $square-rail;
+  }
+
+  .text {
+    @include type.role(body);
+
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .marker {
+    margin-block-start: 0;
+    white-space: nowrap;
+  }
+
+  // The current station's 18px tick, between the plate and its title. Every
+  // station keeps its place, so nothing moves when the current one changes.
+  .link::after {
+    content: "";
+    flex: none;
+    order: 1;
+    width: $tick;
+    height: 1px;
+  }
+
+  .text {
+    order: 2;
+  }
+
+  .link[aria-current] {
+    // Weight 600 drawn as an outline on the regular letters: the real one is
+    // wider, so it would move the marker and could wrap the title.
+    .title {
+      color: var(--color-ink);
+      -webkit-text-stroke: $title-stroke currentcolor;
+    }
+
+    &::after {
+      background-color: var(--color-signal-edge);
+    }
+  }
+
+  .current {
+    display: none;
+  }
+}
+
+@media (min-width: breakpoints.$bp-wide) and (min-height: $sticky-min-height) {
+  .inner {
+    position: sticky;
+    inset-block-start: var(--space-5);
+  }
+}
+
+// A pointer, a press or the keyboard underlines the title; the colour alone
+// never marks a state.
+@mixin title-cue {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: var(--space-1);
+}
+
+.link:focus-visible .title,
+.link:active .title {
+  @include title-cue;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover .title {
+    @include title-cue;
+  }
+}

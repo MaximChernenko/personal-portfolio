@@ -3,6 +3,7 @@ import {
   fetchPreview,
   PREVIEW_COPY,
   PREVIEW_REASONS,
+  previewAdr,
   previewLocale,
   previewOpensInNewTab,
   previewPath,
@@ -14,10 +15,23 @@ const ORIGIN = "https://site.example.test";
 
 describe("previewPath and previewLocale", () => {
   it("keeps the id and the Locale in the query of the one static route", () => {
-    expect(previewPath("42")).toBe("/projects/preview/?id=42&locale=en");
-    expect(previewPath("42", { locale: "uk" })).toBe(
+    expect(previewPath({ id: "42" })).toBe(
+      "/projects/preview/?id=42&locale=en",
+    );
+    expect(previewPath({ id: "42", locale: "uk" })).toBe(
       "/projects/preview/?id=42&locale=uk",
     );
+  });
+
+  it("addresses one ADR of the item by its number (story 14.2)", () => {
+    expect(previewPath({ id: "42", locale: "uk", adr: 3 })).toBe(
+      "/projects/preview/?id=42&locale=uk&adr=3",
+    );
+    expect(previewAdr(null)).toBeUndefined();
+    expect(previewAdr("3")).toBe(3);
+    for (const value of ["", "0", "-1", "03", "1.5", "x"]) {
+      expect(previewAdr(value)).toBeNull();
+    }
   });
 
   it("previews English unless Ukrainian is asked for", () => {
@@ -37,15 +51,23 @@ describe("the previewed theme (story 17.1)", () => {
   });
 
   it("is in the address, and kept by the previewed item's own routes only", () => {
-    expect(previewPath("42", { locale: "uk", theme: "light" })).toBe(
+    expect(previewPath({ id: "42", locale: "uk", theme: "light" })).toBe(
       "/projects/preview/?id=42&locale=uk&theme=light",
     );
-    expect(previewPath("42", { theme: "dark" })).toBe(
+    expect(previewPath({ id: "42", theme: "dark" })).toBe(
       "/projects/preview/?id=42&locale=en",
     );
     const href = previewRouteHref("42", "my-project", ORIGIN, "light");
     expect(href({ kind: "project", locale: "uk", slug: "my-project" })).toBe(
       "/projects/preview/?id=42&locale=uk&theme=light",
+    );
+    // An ADR's page keeps both (story 14.2).
+    const adr = { kind: "adr", locale: "uk", number: 2 } as const;
+    expect(href({ ...adr, slug: "my-project" })).toBe(
+      "/projects/preview/?id=42&locale=uk&adr=2&theme=light",
+    );
+    expect(href({ ...adr, slug: "other" })).toBe(
+      `${ORIGIN}/uk/work/other/adr/2/`,
     );
     expect(href({ kind: "home", locale: "uk" })).toBe(`${ORIGIN}/uk/`);
   });
@@ -64,6 +86,9 @@ describe("previewOpensInNewTab", () => {
     expect(leaves({ kind: "project", locale: "uk", slug: "my-project" })).toBe(
       false,
     );
+    const adr = { kind: "adr", locale: "uk", number: 1 } as const;
+    expect(leaves({ ...adr, slug: "my-project" })).toBe(false);
+    expect(leaves({ ...adr, slug: "other" })).toBe(true);
   });
 });
 
@@ -76,6 +101,13 @@ describe("previewRouteHref (AD-24)", () => {
     );
     expect(href({ kind: "project", locale: "en", slug: "my-project" })).toBe(
       "/projects/preview/?id=42&locale=en",
+    );
+    const adr = { kind: "adr", locale: "uk", number: 2 } as const;
+    expect(href({ ...adr, slug: "my-project" })).toBe(
+      "/projects/preview/?id=42&locale=uk&adr=2",
+    );
+    expect(href({ ...adr, slug: "other" })).toBe(
+      `${ORIGIN}/uk/work/other/adr/2/`,
     );
   });
 

@@ -1,0 +1,73 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/type";
+
+.nav {
+  margin-block-start: var(--space-12);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-16);
+  }
+}
+
+.position,
+.key {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+// As written: in capitals the Ukrainian "з" reads as a 3 ("2 З 3").
+.position {
+  text-transform: none;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2) var(--space-12);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+.slot {
+  display: grid;
+  gap: var(--space-1);
+  align-content: center;
+  min-height: var(--space-target);
+  padding-block: var(--space-1_5);
+}
+
+.link {
+  color: var(--color-data);
+  text-decoration: none;
+}
+
+// No such record: plain muted text in the link's place.
+.none {
+  color: var(--color-ink-muted);
+}
+
+.title {
+  @include type.role(heading-item);
+
+  overflow-wrap: anywhere;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-heading-item-font-size-desktop);
+  }
+}
+
+// The title only, not the space before its language tag.
+.name {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}

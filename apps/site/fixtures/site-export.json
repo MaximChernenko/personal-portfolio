@@ -1,5 +1,5 @@
 {
-  "exportSchemaVersion": 3,
+  "exportSchemaVersion": 4,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
   "profile": {
@@ -34,14 +34,22 @@
           {
             "roleTitle": "Fixture Lead Role",
             "employer": "Fixture Synthetic Works",
-            "period": { "start": { "year": 2024, "month": 3 } },
+            "period": {
+              "start": {
+                "year": 2024,
+                "month": 3
+              }
+            },
             "summary": {
               "type": "doc",
               "content": [
                 {
                   "type": "paragraph",
                   "content": [
-                    { "type": "text", "text": "Fixture experience summary" }
+                    {
+                      "type": "text",
+                      "text": "Fixture experience summary"
+                    }
                   ]
                 },
                 {
@@ -78,8 +86,14 @@
             "roleTitle": "Fixture Engineer Role",
             "employer": "A fixture analytics company",
             "period": {
-              "start": { "year": 2019, "month": 1 },
-              "end": { "year": 2024, "month": 2 }
+              "start": {
+                "year": 2019,
+                "month": 1
+              },
+              "end": {
+                "year": 2024,
+                "month": 2
+              }
             },
             "summary": {
               "type": "doc",
@@ -87,7 +101,10 @@
                 {
                   "type": "paragraph",
                   "content": [
-                    { "type": "text", "text": "Fixture anonymized summary" }
+                    {
+                      "type": "text",
+                      "text": "Fixture anonymized summary"
+                    }
                   ]
                 }
               ]
@@ -105,8 +122,14 @@
             "institution": "Fixture University",
             "qualification": "Fixture Degree",
             "period": {
-              "start": { "year": 2010, "month": 9 },
-              "end": { "year": 2014, "month": 6 }
+              "start": {
+                "year": 2010,
+                "month": 9
+              },
+              "end": {
+                "year": 2014,
+                "month": 6
+              }
             }
           }
         ]
@@ -125,14 +148,22 @@
           {
             "roleTitle": "Фікстурна провідна роль",
             "employer": "Fixture Synthetic Works",
-            "period": { "start": { "year": 2024, "month": 3 } },
+            "period": {
+              "start": {
+                "year": 2024,
+                "month": 3
+              }
+            },
             "summary": {
               "type": "doc",
               "content": [
                 {
                   "type": "paragraph",
                   "content": [
-                    { "type": "text", "text": "Фікстурний підсумок досвіду" }
+                    {
+                      "type": "text",
+                      "text": "Фікстурний підсумок досвіду"
+                    }
                   ]
                 },
                 {
@@ -169,8 +200,14 @@
             "roleTitle": "Фікстурна інженерна роль",
             "employer": "Фікстурна аналітична компанія",
             "period": {
-              "start": { "year": 2019, "month": 1 },
-              "end": { "year": 2024, "month": 2 }
+              "start": {
+                "year": 2019,
+                "month": 1
+              },
+              "end": {
+                "year": 2024,
+                "month": 2
+              }
             },
             "summary": {
               "type": "doc",
@@ -199,8 +236,14 @@
             "institution": "Фікстурний університет",
             "qualification": "Фікстурний ступінь",
             "period": {
-              "start": { "year": 2010, "month": 9 },
-              "end": { "year": 2014, "month": 6 }
+              "start": {
+                "year": 2010,
+                "month": 9
+              },
+              "end": {
+                "year": 2014,
+                "month": 6
+              }
             }
           }
         ]
@@ -214,7 +257,12 @@
       "availableLocales": ["en"],
       "evidenceLabel": "personal",
       "technologies": ["Synthetic Tech A", "Synthetic Tech B"],
-      "period": { "start": { "year": 2026, "month": 1 } },
+      "period": {
+        "start": {
+          "year": 2026,
+          "month": 1
+        }
+      },
       "locales": {
         "en": {
           "lang": "en",
@@ -237,7 +285,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -255,7 +305,10 @@
               {
                 "type": "paragraph",
                 "content": [
-                  { "type": "text", "text": "Synthetic role: sole builder." }
+                  {
+                    "type": "text",
+                    "text": "Synthetic role: sole builder."
+                  }
                 ]
               }
             ]
@@ -273,7 +326,8 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
         },
         "uk": {
           "lang": "en",
@@ -296,7 +350,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -314,7 +370,10 @@
               {
                 "type": "paragraph",
                 "content": [
-                  { "type": "text", "text": "Synthetic role: sole builder." }
+                  {
+                    "type": "text",
+                    "text": "Synthetic role: sole builder."
+                  }
                 ]
               }
             ]
@@ -332,7 +391,8 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
         }
       }
     },
@@ -626,7 +686,8 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
         },
         "uk": {
           "lang": "uk",
@@ -887,7 +948,8 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
         }
       }
     },
@@ -902,8 +964,14 @@
         "Synthetic Tech E"
       ],
       "period": {
-        "start": { "year": 2024, "month": 3 },
-        "end": { "year": 2025, "month": 11 }
+        "start": {
+          "year": 2024,
+          "month": 3
+        },
+        "end": {
+          "year": 2025,
+          "month": 11
+        }
       },
       "locales": {
         "en": {
@@ -927,7 +995,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -978,7 +1048,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -1021,7 +1093,8 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
         },
         "uk": {
           "lang": "en",
@@ -1044,7 +1117,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -1095,7 +1170,9 @@
                   }
                 ]
               },
-              { "type": "paragraph" },
+              {
+                "type": "paragraph"
+              },
               {
                 "type": "paragraph",
                 "content": [
@@ -1138,7 +1215,1000 @@
                 ]
               }
             ]
-          }
+          },
+          "adrs": []
+        }
+      }
+    },
+    {
+      "kind": "project",
+      "slug": "fixture-case-study",
+      "availableLocales": ["en", "uk"],
+      "evidenceLabel": "personal",
+      "technologies": ["TypeScript", "PostgreSQL"],
+      "period": {
+        "start": {
+          "year": 2023,
+          "month": 1
+        },
+        "end": {
+          "year": 2024,
+          "month": 2
+        }
+      },
+      "locales": {
+        "en": {
+          "lang": "en",
+          "fallback": false,
+          "route": {
+            "kind": "project",
+            "locale": "en",
+            "slug": "fixture-case-study"
+          },
+          "title": "Fixture Case Study with decisions and records",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic fixture: a case study with every section, for the site build and its tests."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Synthetic sole engineer of an invented product."
+                  }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "First synthetic result."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Second synthetic result."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "caseStudy": {
+            "problem": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "An invented product had no record of why it was built the way it was."
+                    }
+                  ]
+                }
+              ]
+            },
+            "detail": {
+              "lang": "en",
+              "constraints": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "bulletList",
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "One synthetic engineer."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "Twelve synthetic weeks."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "architecture": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Shape"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A static public site built from one export, and one API that owns the content."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "keyDecisions": [
+                {
+                  "title": "Static export instead of a server",
+                  "rationale": "Nothing to run, so nothing to patch at night.",
+                  "adr": 1
+                },
+                {
+                  "title": "One relational database for content and history",
+                  "rationale": "One synthetic transaction covers the revision, the address and the version.",
+                  "adr": 2
+                },
+                {
+                  "title": "Explicit Save; no autosave",
+                  "rationale": "Predictable state beats convenience in a tool used in bursts."
+                }
+              ],
+              "evidence": [
+                {
+                  "type": "repository",
+                  "label": "Synthetic source code",
+                  "url": "https://example.org/fixture/repository"
+                },
+                {
+                  "type": "ci",
+                  "label": "Synthetic pipeline runs on the main branch",
+                  "url": "https://ci.example.org/fixture/runs"
+                },
+                {
+                  "type": "accessibility",
+                  "label": "Synthetic accessibility results",
+                  "url": "https://example.org/fixture/accessibility"
+                },
+                {
+                  "type": "performance",
+                  "label": "Synthetic performance report",
+                  "url": "https://example.org/fixture/performance"
+                },
+                {
+                  "type": "process",
+                  "label": "How the synthetic work was done",
+                  "url": "https://example.org/fixture/process"
+                }
+              ]
+            }
+          },
+          "adrs": [
+            {
+              "number": 1,
+              "lang": "en",
+              "route": {
+                "kind": "adr",
+                "locale": "en",
+                "slug": "fixture-case-study",
+                "number": 1
+              },
+              "title": "Publish a static export",
+              "date": "2023-02-14",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic context: the pages change a few times a month."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Hosting options are in "
+                      },
+                      {
+                        "type": "text",
+                        "text": "a synthetic comparison",
+                        "marks": [
+                          {
+                            "type": "link",
+                            "attrs": {
+                              "href": "https://example.org/fixture/hosting"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "text",
+                        "text": "."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Build every page ahead of time and serve files only."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "bulletList",
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "Server rendering on every request."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "A single-page application."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A publish takes one build; a visit takes none."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "number": 2,
+              "lang": "en",
+              "route": {
+                "kind": "adr",
+                "locale": "en",
+                "slug": "fixture-case-study",
+                "number": 2
+              },
+              "title": "Keep content and revisions in one relational database",
+              "date": "2023-03-02",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic context: a publish touches four tables."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Use one database and one transaction."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "codeBlock",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "BEGIN;\n-- revision, address, version\nCOMMIT;"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A document store with an outbox."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Good"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A publish happens whole or not at all."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bad"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "One more thing to back up."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "number": 4,
+              "lang": "en",
+              "route": {
+                "kind": "adr",
+                "locale": "en",
+                "slug": "fixture-case-study",
+                "number": 4
+              },
+              "title": "Freeze every public address at its first publication",
+              "date": "2023-11-30",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic context: a renamed item must not break a shared link."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Never reuse and never change an address."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Redirects from every old address."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A typing error in a title may live on in its address."
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "uk": {
+          "lang": "uk",
+          "fallback": false,
+          "route": {
+            "kind": "project",
+            "locale": "uk",
+            "slug": "fixture-case-study"
+          },
+          "title": "Тестовий кейс із рішеннями та записами",
+          "summary": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Синтетичний тестовий кейс з усіма розділами: для збірки сайту та її перевірок."
+                  }
+                ]
+              }
+            ]
+          },
+          "role": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Синтетичний єдиний інженер вигаданого продукту."
+                  }
+                ]
+              }
+            ]
+          },
+          "keyOutcomes": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Перший синтетичний результат."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Другий синтетичний результат."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "caseStudy": {
+            "problem": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "У вигаданого продукту не було записів про те, чому його збудовано саме так."
+                    }
+                  ]
+                }
+              ]
+            },
+            "detail": {
+              "lang": "en",
+              "constraints": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "bulletList",
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "One synthetic engineer."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "Twelve synthetic weeks."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "architecture": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Shape"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A static public site built from one export, and one API that owns the content."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "keyDecisions": [
+                {
+                  "title": "Static export instead of a server",
+                  "rationale": "Nothing to run, so nothing to patch at night.",
+                  "adr": 1
+                },
+                {
+                  "title": "One relational database for content and history",
+                  "rationale": "One synthetic transaction covers the revision, the address and the version.",
+                  "adr": 2
+                },
+                {
+                  "title": "Explicit Save; no autosave",
+                  "rationale": "Predictable state beats convenience in a tool used in bursts."
+                }
+              ],
+              "evidence": [
+                {
+                  "type": "repository",
+                  "label": "Synthetic source code",
+                  "url": "https://example.org/fixture/repository"
+                },
+                {
+                  "type": "ci",
+                  "label": "Synthetic pipeline runs on the main branch",
+                  "url": "https://ci.example.org/fixture/runs"
+                },
+                {
+                  "type": "accessibility",
+                  "label": "Synthetic accessibility results",
+                  "url": "https://example.org/fixture/accessibility"
+                },
+                {
+                  "type": "performance",
+                  "label": "Synthetic performance report",
+                  "url": "https://example.org/fixture/performance"
+                },
+                {
+                  "type": "process",
+                  "label": "How the synthetic work was done",
+                  "url": "https://example.org/fixture/process"
+                }
+              ]
+            }
+          },
+          "adrs": [
+            {
+              "number": 1,
+              "lang": "uk",
+              "route": {
+                "kind": "adr",
+                "locale": "uk",
+                "slug": "fixture-case-study",
+                "number": 1
+              },
+              "title": "Публікувати статичний експорт",
+              "date": "2023-02-14",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Синтетичний контекст: сторінки змінюються кілька разів на місяць."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Збирати кожну сторінку заздалегідь і віддавати лише файли."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "bulletList",
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "Рендеринг на сервері на кожен запит."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "Односторінковий застосунок."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Публікація потребує однієї збірки, а відвідування жодної."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "number": 2,
+              "lang": "en",
+              "route": {
+                "kind": "adr",
+                "locale": "uk",
+                "slug": "fixture-case-study",
+                "number": 2
+              },
+              "title": "Keep content and revisions in one relational database",
+              "date": "2023-03-02",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic context: a publish touches four tables."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Use one database and one transaction."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "codeBlock",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "BEGIN;\n-- revision, address, version\nCOMMIT;"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A document store with an outbox."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Good"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A publish happens whole or not at all."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 2
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Bad"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "One more thing to back up."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "number": 4,
+              "lang": "en",
+              "route": {
+                "kind": "adr",
+                "locale": "uk",
+                "slug": "fixture-case-study",
+                "number": 4
+              },
+              "title": "Freeze every public address at its first publication",
+              "date": "2023-11-30",
+              "context": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic context: a renamed item must not break a shared link."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "decision": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Never reuse and never change an address."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "alternatives": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Redirects from every old address."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "consequences": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "A typing error in a title may live on in its address."
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
         }
       }
     }

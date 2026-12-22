@@ -111,8 +111,8 @@ const PROFILE_SPEC: ContentTypeSpec<
     effectiveSensitivity(governance, "profile", body),
   availableLocales: profileAvailableLocales,
   slug: () => Promise.resolve(PROFILE_SLUG),
+  numberSections: null,
   read: readProfile,
-  toRecord,
 };
 
 /**

@@ -95,6 +95,7 @@ describe("projectItemSchema", () => {
     body: { title: { en: "Portfolio CMS", uk: "Портфоліо 🚀" } },
     governance: { evidenceLabel: "commercial", ndaSensitive: true },
     savedAt: "2026-11-19T10:15:30.123Z",
+    adrNumbers: { "11111111-1111-4111-8111-111111111111": 3 },
   } as const;
 
   it("accepts an item and returns it unchanged", () => {
@@ -125,6 +126,15 @@ describe("projectItemSchema", () => {
     ["an unknown member", { ...item, etag: '"x"' }],
     ["an unknown body field", { ...item, body: { slug: "x" } }],
     ["a missing savedAt", { ...item, savedAt: undefined }],
+    ["missing ADR numbers", { ...item, adrNumbers: undefined }],
+    ["an ADR number under no id", { ...item, adrNumbers: { x: 1 } }],
+    [
+      "ADR number 0",
+      {
+        ...item,
+        adrNumbers: { "11111111-1111-4111-8111-111111111111": 0 },
+      },
+    ],
     [
       "a savedAt with an offset",
       { ...item, savedAt: "2026-11-19T12:15:30.123+02:00" },

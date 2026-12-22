@@ -47,9 +47,11 @@ try {
   for (const nextRoute of ["404", "_not-found"]) {
     fs.rmSync(path.join(out, nextRoute), { recursive: true, force: true });
   }
-  // An export with no Project builds one reserved, not-found parameter
-  // (NO_PROJECTS_PARAM in app/[locale]/work/[slug]/page.tsx, story 9.15):
-  // its output goes, and so does the then-empty work/ directory.
+  // An export with no Project, or with no ADR in any of them, builds one
+  // reserved, not-found parameter for that route (NO_PROJECTS_PARAM in
+  // app/[locale]/work/[slug]/page.tsx, story 9.15, and its
+  // adr/[number]/page.tsx, story 14.2): its output goes, and so does a
+  // then-empty work/ directory.
   for (const locale of LOCALES) {
     const work = path.join(out, locale, "work");
     fs.rmSync(path.join(work, NO_PROJECTS_PARAM), {

@@ -450,6 +450,7 @@ describe("discard with the current ETag (AC1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...LIVE,
     });
     expect(response.headers.etag).toBe(`"${epoch}.${next}"`);
@@ -490,6 +491,7 @@ describe("discard with the current ETag (AC1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...LIVE,
     });
     expect(response.headers.etag).toBe(
@@ -671,6 +673,7 @@ describe("after a Discard (AC4)", () => {
     expect(expectItem(await read(id), 200)).toMatchObject({
       contentState: "published",
       savedAt: null,
+      adrNumbers: {},
       ...LIVE,
     });
   });
@@ -933,6 +936,7 @@ describe("check beyond: random Save, Discard, Read and reload in two tabs", () =
                 ? "published_with_pending_changes"
                 : "published",
               savedAt: model.pending ? model.latest.at : null,
+              adrNumbers: {},
               ...model.body,
             });
             expect(response.headers.etag).toBe(etagOf(model.version));
@@ -970,6 +974,7 @@ describe("check beyond: random Save, Discard, Read and reload in two tabs", () =
                 id,
                 contentState: "published",
                 savedAt: null,
+                adrNumbers: {},
                 ...LIVE,
               });
               model.version += 1;

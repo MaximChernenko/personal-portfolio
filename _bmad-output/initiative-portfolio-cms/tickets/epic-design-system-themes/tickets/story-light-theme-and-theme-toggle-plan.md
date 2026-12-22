@@ -3,7 +3,7 @@ title: 'Story 17.1: Light theme and theme toggle'
 type: 'feature'
 ticket: '1'
 created: '2026-12-21'
-status: 'built'
+status: 'done'
 baseline_revision: '6ad77a08f214a606a9741167c62e6cb1685bdf46'
 route: 'full'
 route_source: 'pinned'
@@ -213,6 +213,19 @@ What needs work:
 - A theme is one attribute: components name roles (`surface`, `ink`), and `data-theme` decides which values the roles get. Nothing re-renders except the switch.
 - The first paint is right because a small script in `<head>` runs before the body exists. React would come too late.
 - Contrast ratios prove that text can be read, not that a hover can be seen: two Light surfaces 1.04:1 apart pass every tool and look the same.
+
+## Closure (2026-12-22)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval (2026-12-22). Merged as **2b23756** (PR #65, pinned to head f305bd6; commits f579b5a implementation, f305bd6 story record).
+
+- **PR checks:** CI run 50925186560 and the requested cross-engine run 50925188251 (Firefox and WebKit) passed.
+- **`main` run 50927860138:** every job passed on attempt 1: Staging migrate and deploy (API revision `portfolio-api-staging-00020-99z`), `deploy-site` (content version 10 at 2b23756) and Staging smoke.
+- **Staging:** the automated theme checks on both real hosts and the Owner's manual check passed. Recorded in `docs/staging-checklist.md`, row "Themes on both real origins".
+- **Confirmed by the Owner:** the public site and the CMS keep independent theme preferences.
+
+**Moved to the Story 14.2 integration (Owner, 2026-12-22), not part of 17.1:**
+- **Preview starts in the CMS's theme.** A Project or Profile Preview opened from an editor starts in the CMS's current theme; this replaces "defaults to Dark, whatever the CMS theme is" in the Intent for that case. Inside Preview the theme still switches on its own, never changes the CMS or public preference, and survives a language change and Project and ADR navigation. Every fresh Preview from an editor takes the CMS's current theme again.
+- **Grey-filled secondary buttons in Light:** the `ProjectEditor.module.scss` fix under "Implementation Notes".
 
 ## Plan Change Log
 

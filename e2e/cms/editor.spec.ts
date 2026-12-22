@@ -11,6 +11,7 @@ import {
   EDITOR_STATE,
   expectCentredLoadError,
   pageAlert,
+  publishElsewhere,
   readProject,
   saveElsewhere,
   seedProject,
@@ -24,6 +25,7 @@ import {
   field,
   showLocale,
   typeRichText,
+  uncovered,
 } from "@e2e/support/editor";
 import { reflowProblems } from "@e2e/support/reflow";
 
@@ -877,5 +879,364 @@ test("Projects stays the current nav item across its section: list, new project 
       expect(await drawn(), `${width}px ${url}`).toBe(active);
     }
   }
+  await watch.expectClean();
+});
+
+// ------------------------------------ the case study and ADRs (story 14.2)
+
+const UUID = (n: number) =>
+  `eeeeeeee-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/** One repeatable section, and one of its cards by its toggle's title. */
+const section = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+const card = (page: Page, sectionName: string, title: string) =>
+  section(page, sectionName)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: title, exact: true }) });
+
+/** Fills a localized field of a card in one Locale. */
+async function fillIn(
+  page: Page,
+  scope: ReturnType<typeof card>,
+  name: string,
+  value: string,
+) {
+  const input = scope.getByLabel(`${name} EN`, { exact: true });
+  if ((await input.getAttribute("contenteditable")) === "true") {
+    await typeRichText(page, input, value);
+  } else await input.fill(value);
+}
+
+test("a case study and an ADR: added in the editor, saved, reloaded and published with their number", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const title = uniqueTitle("case study");
+  const { id } = await seedProject(request, {
+    body: {
+      title: { en: title },
+      summary: { en: paragraphs("Summary.") },
+      role: { en: paragraphs("Role.") },
+      keyOutcomes: { en: paragraphs("Outcomes.") },
+    },
+    governance: { evidenceLabel: "personal" },
+  });
+  await openEditor(page, id);
+  await typeRichText(page, field(page, "Problem EN"), "Nobody knew why.");
+  await typeRichText(page, field(page, "Constraints EN"), "Two weeks.");
+
+  // An ADR first: focus goes to its title; its card has no number yet.
+  await page.getByRole("button", { name: "Add ADR" }).click();
+  const untitled = card(page, "Public ADRs", "Untitled ADR");
+  await expect(untitled.getByLabel("Title EN", { exact: true })).toBeFocused();
+  await untitled.getByLabel("Title EN", { exact: true }).fill("Static export");
+  const adr = card(page, "Public ADRs", "Static export");
+  await expect(adr).toContainText("Numbered when published · No date");
+  // A full date from the shared picker: days, then a month, then a year.
+  await adr.getByRole("button", { name: /^Date / }).click();
+  const calendar = page.getByRole("dialog", { name: "Date" });
+  await calendar.getByRole("button", { name: /choose another month$/ }).click();
+  await calendar.getByRole("button", { name: /choose another year$/ }).click();
+  await calendar.getByRole("button", { name: "2026", exact: true }).click();
+  await calendar.getByRole("button", { name: "December 2026" }).click();
+  await calendar.getByRole("button", { name: /^21 December 2026/ }).click();
+  await expect(calendar).toBeHidden();
+  await expect(adr.getByRole("button", { name: /^Date / })).toHaveText(
+    "21 December 2026",
+  );
+  for (const part of [
+    "Context",
+    "Decision",
+    "Alternatives considered",
+    "Consequences",
+  ]) {
+    await fillIn(page, adr, part, `${part} of the export.`);
+  }
+
+  await page.getByRole("button", { name: "Add key decision" }).click();
+  const decision = section(page, "Key decisions").getByRole("listitem").first();
+  await fillIn(page, decision, "Title", "Serve files only");
+  await fillIn(page, decision, "Rationale", "Nothing to run\nat night.");
+  await decision.getByRole("combobox", { name: "ADR" }).click();
+  await page.getByRole("option", { name: "Static export" }).click();
+
+  await page.getByRole("button", { name: "Add evidence" }).click();
+  const evidence = section(page, "Evidence").getByRole("listitem").first();
+  await evidence.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Repository" }).click();
+  await fillIn(page, evidence, "Label", "Source code");
+  await evidence
+    .getByLabel("Link", { exact: true })
+    .fill("https://example.org/source");
+  // One axe pass over the new controls: a card of each kind open.
+  await expectNoBlockingViolations(page);
+
+  await saveButton(page).click();
+  await expect(status(page)).toHaveText(SAVED);
+  const saved = await readProject(request, id);
+  const [savedAdr] = saved.body.adrs as { id: string }[];
+  expect(saved.body).toMatchObject({
+    problem: { en: paragraphs("Nobody knew why.") },
+    constraints: { en: paragraphs("Two weeks.") },
+    keyDecisions: [
+      {
+        title: { en: "Serve files only" },
+        rationale: { en: "Nothing to run at night." },
+        adrId: savedAdr.id,
+      },
+    ],
+    evidence: [
+      {
+        type: "repository",
+        label: { en: "Source code" },
+        url: "https://example.org/source",
+      },
+    ],
+    adrs: [
+      {
+        title: { en: "Static export" },
+        date: "2026-12-21",
+        consequences: { en: paragraphs("Consequences of the export.") },
+      },
+    ],
+  });
+
+  // Published elsewhere (publish.spec.ts owns the button): the number shows.
+  await publishElsewhere(request, id, saved.etag);
+  await openEditor(page, id);
+  await expect(card(page, "Public ADRs", "Static export")).toContainText(
+    "ADR-001 · 2026-12-21",
+  );
+  await expect(card(page, "Key decisions", "Serve files only")).toContainText(
+    "ADR-001",
+  );
+  // Cards load collapsed, their fields not yet mounted.
+  await expect(adr.getByLabel("Title EN", { exact: true })).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Static export", exact: true })
+    .click();
+  await expectBlocks(adr.getByLabel("Context EN", { exact: true }), [
+    "Context of the export.",
+  ]);
+  await expect(status(page)).toHaveText("");
+  await watch.expectClean();
+});
+
+test("Publish names what a listed entry misses, on its card, and removing an ADR clears its decision", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, {
+    body: {
+      title: { en: uniqueTitle("unfinished") },
+      summary: { en: paragraphs("Summary.") },
+      role: { en: paragraphs("Role.") },
+      keyOutcomes: { en: paragraphs("Outcomes.") },
+      keyDecisions: [
+        {
+          id: UUID(1),
+          title: { en: "Decided" },
+          rationale: { en: "Because." },
+          adrId: UUID(3),
+        },
+      ],
+      adrs: [
+        { id: UUID(2), title: { en: "Finished later" } },
+        { id: UUID(3), title: { en: "Removed" }, date: "2026-12-21" },
+      ],
+    },
+    governance: { evidenceLabel: "personal" },
+  });
+  await openEditor(page, id);
+  await page
+    .getByRole("region", { name: "Editor actions" })
+    .getByRole("button", { name: "Publish", exact: true })
+    .click();
+  // The problem, five parts of the first ADR and four of the second.
+  await expect(
+    page.getByRole("heading", { name: "Fix 10 fields before publishing" }),
+  ).toBeVisible();
+  const first = card(page, "Public ADRs", "Finished later");
+  await expect(first).toContainText("5 fields to fix");
+
+  // A summary link opens the collapsed card and focuses the field.
+  await page
+    .getByRole("link", { name: /^ADR entry 1 \(Finished later\): Decision/ })
+    .click();
+  await expect(first.getByLabel("Decision EN", { exact: true })).toBeFocused();
+  await page.keyboard.insertText("Decided.");
+  await expect(first).toContainText("4 fields to fix");
+
+  // The removed ADR takes its errors, and its decision's link, with it.
+  await page
+    .getByRole("button", { name: "Remove ADR entry 2 (Removed)" })
+    .click();
+  await expect(card(page, "Key decisions", "Decided")).toContainText("No ADR");
+  await expect(
+    page.getByRole("heading", { name: "Fix 5 fields before publishing" }),
+  ).toBeVisible();
+  await saveButton(page).click();
+  await expect(status(page)).toHaveText(SAVED);
+  const { body } = await readProject(request, id);
+  expect((body.keyDecisions as object[])[0]).not.toHaveProperty("adrId");
+  expect(body.adrs).toHaveLength(1);
+
+  // Every section at the narrow floor, with a card open.
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await reflowProblems(page)).toEqual([]);
+  await watch.expectClean();
+});
+
+// Owner refinements, 2026-12-22.
+
+/** A publishable Project with three decisions and two ADRs. */
+const withCards = (title: string): ProjectContent => ({
+  body: {
+    title: { en: title },
+    summary: { en: paragraphs("Summary.") },
+    role: { en: paragraphs("Role.") },
+    keyOutcomes: { en: paragraphs("Outcomes.") },
+    problem: { en: paragraphs("Problem.") },
+    keyDecisions: [1, 2, 3].map((n) => ({
+      id: UUID(10 + n),
+      title: { en: `Decision ${n}` },
+      rationale: { en: "Because." },
+    })),
+    adrs: [1, 2].map((n) => ({
+      id: UUID(20 + n),
+      title: { en: `Record ${n}` },
+      date: "2026-03-31",
+      context: { en: paragraphs("Context.") },
+      decision: { en: paragraphs("Decision.") },
+      alternatives: { en: paragraphs("Alternatives.") },
+      consequences: { en: paragraphs("Consequences.") },
+    })),
+  },
+  governance: { evidenceLabel: "personal" },
+});
+
+test("the ADR date picker: keyboard across months, Escape, Clear with a live error, the stored day unchanged by the time zone", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, withCards(uniqueTitle("date")));
+  await openEditor(page, id);
+  await page.getByRole("button", { name: "Record 1", exact: true }).click();
+  const date = card(page, "Public ADRs", "Record 1").getByRole("button", {
+    name: /^Date /,
+  });
+  const calendar = page.getByRole("dialog", { name: "Date" });
+  const day = (name: string) =>
+    calendar.getByRole("button", { name, exact: true });
+  await expect(date).toHaveText("31 March 2026");
+
+  await date.focus();
+  await page.keyboard.press("Enter");
+  await expect(day("31 March 2026, Tuesday")).toBeFocused();
+  await expect(day("31 March 2026, Tuesday")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectNoBlockingViolations(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(day("1 April 2026, Wednesday")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("PageUp");
+  await expect(day("25 February 2026, Wednesday")).toBeFocused();
+  // Escape closes without a change; focus is back on the trigger.
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeHidden();
+  await expect(date).toBeFocused();
+  await expect(date).toHaveText("31 March 2026");
+
+  // The month and year views take the focus with them.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(day("March 2026")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  // February has no 31st.
+  await expect(day("28 February 2026, Saturday")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(date).toHaveText("28 February 2026");
+  await expect(date).toBeFocused();
+
+  // Cleared: Publish asks for it, and choosing one clears the error at once.
+  await date.click();
+  await calendar.getByRole("button", { name: "Clear date" }).click();
+  await expect(date).toHaveText("Choose a date");
+  await saveButton(page).click();
+  await expect(status(page)).toHaveText(SAVED);
+  await page
+    .getByRole("region", { name: "Editor actions" })
+    .getByRole("button", { name: "Publish", exact: true })
+    .click();
+  await expect(date).toHaveAccessibleDescription(
+    /Choose the date to publish\./,
+  );
+  await expect(date).toHaveAttribute("aria-invalid", "true");
+  await date.click();
+  await calendar.getByRole("button", { name: /^1 / }).click();
+  await expect(date).not.toHaveAttribute("aria-invalid", "true");
+  // The narrow floor, with the calendar open.
+  await page.setViewportSize({ width: 320, height: 700 });
+  await date.click();
+  await calendar.getByRole("button", { name: /choose another month$/ }).click();
+  await calendar.getByRole("button", { name: /^October / }).click();
+  await expect(day("Previous month")).toBeInViewport({ ratio: 1 });
+  expect(await reflowProblems(page)).toEqual([]);
+  await calendar.getByRole("button", { name: /^25 October / }).click();
+  await saveButton(page).click();
+  await expect(status(page)).toHaveText(SAVED);
+  const { body } = await readProject(request, id);
+  expect((body.adrs as { date: string }[])[0]!.date).toMatch(/^\d{4}-10-25$/);
+  await watch.expectClean();
+});
+
+test("a dropdown in an entity card opens above the cards after it", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const { id } = await seedProject(request, withCards(uniqueTitle("layers")));
+  await openEditor(page, id);
+  for (const [sectionName, title] of [
+    ["Key decisions", "Decision 1"],
+    ["Key decisions", "Decision 3"],
+  ] as const) {
+    const toggle = page.getByRole("button", { name: title, exact: true });
+    await toggle.click();
+    const select = card(page, sectionName, title).getByRole("combobox", {
+      name: "ADR",
+    });
+    await select.click();
+    const options = page.getByRole("option");
+    await expect(options).toHaveCount(3);
+    expect(await uncovered(options), title).toBe(true);
+    // Dismissal and focus return are unchanged; so is choosing.
+    await page.keyboard.press("Escape");
+    await expect(options).toHaveCount(0);
+    await expect(select).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "Record 2" }).click();
+    await expect(select).toHaveText("Record 2");
+  }
+  // The date picker, over the ADR card below it.
+  await page.getByRole("button", { name: "Record 1", exact: true }).click();
+  await card(page, "Public ADRs", "Record 1")
+    .getByRole("button", { name: /^Date / })
+    .click();
+  const days = page
+    .getByRole("dialog", { name: "Date" })
+    .getByRole("group")
+    .getByRole("button");
+  await expect(days).toHaveCount(31);
+  expect(await uncovered(days)).toBe(true);
   await watch.expectClean();
 });

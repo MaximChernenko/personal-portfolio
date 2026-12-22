@@ -156,9 +156,35 @@ describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () =
   });
 });
 
-describe("build:export with the v3 fixture (story 13.3; rendered, 13.2)", () => {
+describe("build:export with Projects but no ADR on the whole site (story 14.2)", () => {
+  it("builds the Project pages and leaves no trace of the ADR route", () => {
+    const { status, output } = buildWith("no-adrs", (data) => {
+      data.projects = (data.projects as { slug: string }[]).filter(
+        ({ slug }) => slug !== "fixture-case-study",
+      );
+    });
+    expect(status, output).toBe(0);
+    const folders = spawnSync(
+      "find",
+      [path.join(OUT_DIR, "uk", "work"), "-mindepth", "1", "-type", "d"],
+      { encoding: "utf8" },
+    )
+      .stdout.trim()
+      .split("\n")
+      .map((folder) => path.basename(folder));
+    expect(folders.sort()).toEqual([
+      "fixture-bilingual-project",
+      "fixture-complete-project",
+      "fixture-tracer-project",
+    ]);
+    expect(filesWith("_no-projects")).toBe("");
+    rmSync(OUT_DIR, { recursive: true, force: true });
+  });
+});
+
+describe("build:export with the fixture (story 13.3; rendered, 13.2)", () => {
   it("renders the Profile's sections where Design Notes place them, and no Owner-only value", () => {
-    const { status, output } = buildWith("v3", () => undefined);
+    const { status, output } = buildWith("fixture", () => undefined);
     expect(status, output).toBe(0);
     const profile = read("en/profile/index.html");
     // The Profile page: every populated field of the fixture.
@@ -211,6 +237,7 @@ describe("build:export with the v3 fixture (story 13.3; rendered, 13.2)", () => 
       "Fixture Tracer Project",
       "Fixture Bilingual Project",
       "Fixture Complete Project",
+      "Fixture Case Study",
     ].map((title) => work.indexOf(title));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
