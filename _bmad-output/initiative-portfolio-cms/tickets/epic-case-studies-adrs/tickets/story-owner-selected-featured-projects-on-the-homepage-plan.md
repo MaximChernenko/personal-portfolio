@@ -200,7 +200,7 @@ Quick review, 2026-12-22, one reviewer. Five findings: four patched, one rejecte
 | Check | Result |
 |---|---|
 | Full gate, every step | passed: 2951 unit, 661 integration (PostgreSQL 18), 11 build and 505 Chromium tests |
-| `pnpm test:e2e:cross-engine`, local | passed: Firefox 112, WebKit 112; the CI `cross-engine` label run is still to do |
+| `pnpm test:e2e:cross-engine`, local | passed: Firefox 112, WebKit 112. The CI run of the `cross-engine` label is no longer needed: browser tests left CI (Owner Decision 2026-12-22, AD-20) |
 | Homepage and CMS screenshots | every state of the tables above; with nothing featured, identical to the build of `2e03539` |
 | Breadcrumb: short and long titles on Project and ADR pages, 320 to 1440, both locales and themes | no split word or sideways scroll; one line 34px, a two-line title 46px (was 146px on ADR pages) |
 | Owner review | final approval of the implementation, the wording and both refinements, 2026-12-22; the merge needs its own approval |

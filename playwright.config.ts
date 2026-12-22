@@ -1,4 +1,5 @@
-// Browser and accessibility gates (story 1.8, AD-17 NFR-COMPAT-1, AD-20).
+// Browser and accessibility tests (story 1.8, AD-17 NFR-COMPAT-1, AD-20).
+// They run locally only, in no workflow (Owner Decision 2026-12-22).
 // Serves the built site and CMS, then runs the site specs on the Chromium,
 // Firefox and WebKit builds bundled with @playwright/test (Firefox and WebKit
 // grep the `@cross-engine` tag, below) and the CMS specs on Chromium. These
@@ -13,10 +14,9 @@
 // engine plus axe); its real-API suite stays Chromium-only (story 8.1, Owner
 // Decision D3).
 //
-// Engines (CI simplification, 2026-12-16, Owner-approved): E2E_ENGINE
-// selects the projects whose device uses that engine; unset means chromium,
-// the regular gate (ci.yml, and `pnpm test:e2e` locally). Firefox and WebKit
-// run on request: `pnpm test:e2e:cross-engine` locally, browsers.yml in CI.
+// Engines: E2E_ENGINE selects the projects whose device uses that engine;
+// unset means chromium, the regular run (`pnpm test:e2e`). Firefox and WebKit
+// run with `pnpm test:e2e:cross-engine`.
 // Every project has exactly one engine, so the three runs together cover
 // every project once. An empty or unknown value, an engine with no project,
 // or a project on another engine stops the run.
@@ -71,7 +71,7 @@ const SITE_ENGINES = [
   { name: "webkit", device: devices["Desktop Safari"], grep: CROSS_ENGINE },
 ];
 
-// The tested engines: chromium in ci.yml, firefox and webkit in browsers.yml.
+// The tested engines.
 const ENGINES = ["chromium", "firefox", "webkit"];
 const SELECTED_ENGINE = process.env.E2E_ENGINE ?? "chromium";
 if (!ENGINES.includes(SELECTED_ENGINE)) {
@@ -177,17 +177,17 @@ const engineOf = (project: (typeof ALL_PROJECTS)[number]) => {
   return use.browserName ?? use.defaultBrowserType;
 };
 
-// A project on an engine CI has no job for would never run in CI, and a
-// branded `channel` would need a browser the CI jobs do not install.
+// A project on another engine would run in neither command, and a branded
+// `channel` would need a browser `playwright install` does not bring.
 for (const project of ALL_PROJECTS) {
   if (!ENGINES.includes(String(engineOf(project)))) {
     throw new Error(
-      `Project ${project.name} runs on ${String(engineOf(project))}, which has no CI engine job.`,
+      `Project ${project.name} runs on ${String(engineOf(project))}, which is not a tested engine.`,
     );
   }
   if ("channel" in project.use) {
     throw new Error(
-      `Project ${project.name} sets a browser channel, which the CI engine jobs do not install.`,
+      `Project ${project.name} sets a browser channel, which is not a tested engine.`,
     );
   }
 }

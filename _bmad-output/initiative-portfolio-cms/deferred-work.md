@@ -220,6 +220,7 @@ Every Epic 6 deferred finding (F1–F16), with its disposition and owner (Story 
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
   summary: Live CI evidence for the docs-only skip of the Browser and accessibility job (D3) is deferred (Owner Decision D8). No standalone docs-only PR is created to demonstrate it; `tooling/ci-scope.test.mjs` verifies the classifier. The first naturally occurring docs-only PR after 6.9 merges records its CI run ID here: the Browser and accessibility job green with its setup and test steps skipped and the reason in the job summary, and the other six jobs run as usual.
   evidence: Story 6.9 Owner Decision D8 (2026-11-29). This never blocks 6.9 `done`. Run ID: not yet recorded.
+  resolved: 2026-12-22, obsolete: the Browser and accessibility job left CI (Owner Decision 2026-12-22, AD-20).
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/tickets/story-refactor-sweep-plan.md`
   summary: Remove the now-unused `#tokens` subpath import from `packages/public-ui/package.json` and its mention in the CLAUDE.md "Imports" rule, or keep it with a stated reason.
   evidence: Story 6.9 review finding 7. Dropping the root `tokens` re-export from `packages/public-ui/src/index.ts` removed its only importer; `git grep "#tokens"` now finds only `package.json:15`, CLAUDE.md and history. The fix edits CLAUDE.md (agent context), so it is deferred, not patched.

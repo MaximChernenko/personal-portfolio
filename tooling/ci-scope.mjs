@@ -4,11 +4,9 @@
 // second, and, for a narrowed scope, the changed paths as JSON strings:
 //
 // - `docs-only`: only allowlisted Markdown. Format and the always-on jobs run.
-// - `backend`: `apps/api/` (plus docs). No site build checks, no Firefox or
-//   WebKit browser jobs; the Chromium browser job still runs, because the CMS
-//   specs run the built CMS on the API's test server (story 8.1).
+// - `backend`: `apps/api/` (plus docs). No site build checks.
 // - `frontend`: the site, CMS, public UI and e2e. No PostgreSQL integration
-//   suite (the CMS specs bring their own PostgreSQL in the Chromium job).
+//   suite. Browser tests run locally only, whatever the scope.
 // - `full`: everything else, or both backend and frontend paths.
 //
 // It fails closed: no merge commit, a git error, an empty diff, an unknown
@@ -17,7 +15,7 @@
 // the lists below prints `full`. The workflow's `scope` job treats a crash or
 // any other output as `full` too, and a push to `main` never consults it. The lists are path rules, not a dependency graph:
 // a change that makes one unit depend on another at build or test time (for
-// example e2e starting the API, or the API reading a site file) must update
+// example the API reading a site file) must update
 // them in the same PR. The tripwires in ci-scope.test.mjs catch the known
 // patterns only; they do not prove that no other indirect dependency exists.
 import { execFileSync } from "node:child_process";

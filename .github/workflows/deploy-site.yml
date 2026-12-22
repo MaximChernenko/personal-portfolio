@@ -91,9 +91,6 @@ jobs:
       - name: Build contracts
         run: pnpm build:contracts
 
-      - name: Install Chromium for the accessibility gate
-        run: pnpm exec playwright install --with-deps --only-shell chromium
-
       # The credential reaches curl on stdin, never on a command line. Any
       # failure answers a generic problem with no content (9.6); the body is
       # never printed either way, and a failed run deploys nothing.
@@ -157,10 +154,11 @@ jobs:
             --dest "$RUNNER_TEMP/release" --environment staging
           rm -f "$RUNNER_TEMP/export.json"
 
-      - name: Verify gates (links, public-safety scan, accessibility)
+      # The accessibility gate needs a browser and runs locally only (AD-20).
+      - name: Verify gates (links, public-safety scan)
         env:
           SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
-        run: node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release"
+        run: node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --static
 
       - name: Forced build failure (drill)
         if: ${{ inputs.fail_build == true }}

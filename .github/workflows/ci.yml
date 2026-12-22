@@ -18,6 +18,9 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# No browser or automated accessibility tests (Owner Decision 2026-12-22,
+# AD-20): they are local checks (README "Browser and accessibility").
+#
 # No caching anywhere in this workflow (story 1.2): no actions/cache, no
 # setup-node cache, no uploaded artifacts.
 #
@@ -158,6 +161,23 @@ jobs:
         if: env.SKIP_FRONTEND != 'true'
         run: pnpm build
 
+      # The deploy-site release tooling on the fixture export (story 9.15):
+      # the release this commit would deploy gets the internal-link and
+      # public-safety gates a deployment gets. It stays on the runner. The
+      # accessibility gate needs a browser and is a local check (README
+      # "Browser and accessibility").
+      - name: Release dry run
+        if: env.SKIP_FRONTEND != 'true'
+        # The fixture Profile's synthetic Anonymized source name (story
+        # 13.3): the scan must not find it in the built release.
+        env:
+          SITE_SCAN_DENYLIST: Quillfeather Analytics
+        run: |
+          node tooling/site-release/release.mjs --out apps/site/out \
+            --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
+            --dest "$RUNNER_TEMP/release" --environment staging
+          node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --static
+
       # Backend scope only: the API and the packages it depends on.
       - name: Build (API only)
         if: env.SKIP_FRONTEND == 'true' && env.SKIP_CODE != 'true'
@@ -193,85 +213,6 @@ jobs:
       - name: DESIGN.md drift (warning only)
         if: ${{ !cancelled() }}
         run: pnpm tokens:drift
-
-  # Smoke and axe tests on the built site and CMS (story 1.8), on Chromium
-  # only (CI simplification, 2026-12-16, Owner-approved; AD-20). Firefox and
-  # WebKit run the `@cross-engine` tests in the separate, on-demand
-  # cross-engine workflow (browsers.yml), not on every PR or main push.
-  # Installs Chromium as the headless shell the tests use; downloaded on
-  # every run (no cache); failures go to the log and annotations.
-  #
-  # The CMS specs run the built CMS on the API's test server on real
-  # PostgreSQL 18 (story 8.1, Owner Decision D3). Skipped for a docs-only
-  # pull request; a backend one (apps/api/) still runs it, so API changes run
-  # the CMS browser tests.
-  e2e:
-    name: Browser and accessibility (chromium)
-    needs: scope
-    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && needs.scope.result == 'success' && needs.scope.outputs.scope == 'docs-only') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # A throwaway loopback server with trust auth, as in the integration job.
-    services:
-      postgres:
-        image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 127.0.0.1:5432:5432
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-    env:
-      E2E_ENGINE: chromium
-      TEST_DATABASE_ADMIN_URL: postgres://postgres@127.0.0.1:5432/postgres
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - name: Install pnpm
-        run: npm install -g pnpm@12.18.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm --filter "@portfolio/site..." --filter "@portfolio/cms..." build && pnpm --filter @portfolio/api build:e2e
-
-      - name: Install Playwright browser
-        run: pnpm exec playwright install --with-deps --only-shell chromium
-
-      # The deploy-site release tooling on the fixture export (story 9.15):
-      # the release this commit would deploy gets the same Verify gates
-      # (links, public-safety scan, axe, status and CSP on every page). The
-      # release stays on the runner.
-      - name: Release dry run
-        # The fixture Profile's synthetic Anonymized source name (story
-        # 13.3): the scan must not find it in the built release.
-        env:
-          SITE_SCAN_DENYLIST: Quillfeather Analytics
-        run: |
-          node tooling/site-release/release.mjs --out apps/site/out \
-            --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
-            --dest "$RUNNER_TEMP/release" --environment staging
-          node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --browser "$E2E_ENGINE"
-
-      # Includes the permanent SP-7 locale-routing suite (story 6.6,
-      # e2e/site/locale-routing.spec.ts) and the not-found suite, under the
-      # static host's option-B CSP emulation: LOCAL evidence, never host
-      # verification. Their Firefox and WebKit rows run in browsers.yml.
-      - name: Browser and accessibility tests
-        run: pnpm test:e2e
 
   # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,
   # role privileges and the DB type check, on PostgreSQL 18, the staging and
@@ -412,7 +353,7 @@ jobs:
   # an older pending one.
   staging-image:
     name: Staging image
-    needs: [checks, e2e, integration, secret-scan, supply-chain, tokens]
+    needs: [checks, integration, secret-scan, supply-chain, tokens]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
