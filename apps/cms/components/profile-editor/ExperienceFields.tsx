@@ -16,6 +16,7 @@ import { EditorField, inputId } from "@/components/project-editor/EditorField";
 import { LocalizedField } from "@/components/project-editor/LocalizedField";
 import editor from "@/components/project-editor/ProjectEditor.module.scss";
 import { ReorderList } from "@/components/reorder-list/ReorderList";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
@@ -121,8 +122,10 @@ export function ExperienceFields(props: SectionProps) {
   };
 
   return (
-    <section
-      aria-labelledby="profile-experience-heading"
+    <EditorSection
+      id="section-experience"
+      name={EXPERIENCE_COPY.heading}
+      headingId="profile-experience-heading"
       className={styles.section}
     >
       <h2 id="profile-experience-heading" className={styles.sectionHeading}>
@@ -373,6 +376,6 @@ export function ExperienceFields(props: SectionProps) {
       {errors.get("experience") !== undefined && (
         <p className={editor.fieldError}>{errors.get("experience")}</p>
       )}
-    </section>
+    </EditorSection>
   );
 }

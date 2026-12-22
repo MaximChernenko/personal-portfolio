@@ -112,6 +112,8 @@ export {
 } from "#components/technology-list";
 export { ProjectView, type ProjectViewProps } from "#components/project-view";
 export {
+  currentStation,
+  type ReadingPosition,
   SectionRail,
   type SectionRailProps,
   type SectionStation,

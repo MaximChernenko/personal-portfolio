@@ -63,6 +63,7 @@ import {
 import { Select } from "@/components/select/Select";
 import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
 import { TechnologiesInput } from "@/components/technologies-input/TechnologiesInput";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import {
@@ -1616,10 +1617,16 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         noValidate
         onSubmit={(event) => event.preventDefault()}
       >
-        {localized("title", "Title")}
-        {localized("summary", "Summary", RICH_TEXT_HINT)}
-        {localized("role", "Role", RICH_TEXT_HINT)}
-        {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
+        <EditorSection
+          id="section-overview"
+          name="Overview"
+          className={styles.fieldGroup}
+        >
+          {localized("title", "Title")}
+          {localized("summary", "Summary", RICH_TEXT_HINT)}
+          {localized("role", "Role", RICH_TEXT_HINT)}
+          {localized("keyOutcomes", "Key outcomes", RICH_TEXT_HINT)}
+        </EditorSection>
         <CaseStudyFields
           form={form}
           errors={fieldErrors}
@@ -1640,7 +1647,11 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         {/* The metadata: two columns once there is room (a container
             query, so the nav column and its hidden state count), else the
             fields stack as above. DOM order is the reading order. */}
-        <div className={styles.metadata}>
+        <EditorSection
+          id="section-details"
+          name="Details"
+          className={styles.metadata}
+        >
           <div className={styles.metadataColumns}>
             <div className={styles.metadataColumn}>
               <EditorField
@@ -1682,7 +1693,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               <NdaField form={form} update={update} />
             </div>
           </div>
-        </div>
+        </EditorSection>
       </form>
 
       {!wide && actions}

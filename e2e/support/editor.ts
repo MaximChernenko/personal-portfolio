@@ -193,6 +193,7 @@ async function checkActionBarLayout(page: Page): Promise<void> {
       buttons,
       status: {
         text: (status.textContent ?? "").trim(),
+        top: statusBox.top,
         bottom: statusBox.bottom,
         right: statusBox.right,
       },
@@ -229,7 +230,11 @@ async function checkActionBarLayout(page: Page): Promise<void> {
   }
   const first = layout.buttons[0]!;
   if (layout.status.text !== "" && layout.status.bottom > first.top) {
-    // Same row: the status before the buttons.
-    expect(layout.status.right).toBeLessThanOrEqual(first.left);
+    // On a row of buttons: before the first one there (a phone's two rows put
+    // it beside Save).
+    const beside = layout.buttons.find(
+      (button) => button.top + button.height > layout.status.top,
+    )!;
+    expect(layout.status.right).toBeLessThanOrEqual(beside.left);
   }
 }

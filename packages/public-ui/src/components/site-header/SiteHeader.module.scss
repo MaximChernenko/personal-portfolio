@@ -115,8 +115,17 @@ $switch-tracking: 0.08em;
 }
 
 // Page cell: nav type, line dividers, 3px signal-edge bar on the current
-// page, on the header's bottom edge (the cell fills its row).
+// page, on the header's bottom edge (the cell fills its row). In row 2 the
+// bar spans the label: the first cell has no start padding (its label sits on
+// the gutter), so a bar across the cell would start flush with the label and
+// overhang its end. In the one-row header every cell has equal padding and a
+// divider on both sides, and the bar fills the cell.
 .cell {
+  --bar-start: var(--space-3);
+  // The last letter's tracking is not part of the visible label.
+  --bar-end: calc(var(--space-3) + var(--type-nav-letter-spacing));
+
+  position: relative;
   display: flex;
   align-items: center;
   min-height: var(--space-target);
@@ -126,13 +135,19 @@ $switch-tracking: 0.08em;
   text-decoration: none;
   text-transform: uppercase;
 
-  &[aria-current] {
-    box-shadow: inset 0 calc(-1 * var(--border-width-indicator)) 0
-      var(--color-signal-edge);
+  &[aria-current]::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: var(--bar-start) var(--bar-end);
+    height: var(--border-width-indicator);
+    background-color: var(--color-signal-edge);
   }
 }
 
 li:first-child > .cell {
+  --bar-start: 0px;
+
   padding-inline-start: 0;
 }
 
@@ -230,6 +245,9 @@ li + li > .cell {
 
   .cell,
   li:first-child > .cell {
+    --bar-start: 0px;
+    --bar-end: 0px;
+
     padding-inline: var(--space-4);
     font-size: var(--type-nav-font-size-desktop);
     border-inline-start: var(--border-width-hairline) solid var(--color-line);

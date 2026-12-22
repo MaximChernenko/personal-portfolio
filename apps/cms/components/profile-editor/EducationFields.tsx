@@ -10,6 +10,7 @@ import { inputId } from "@/components/project-editor/EditorField";
 import { LocalizedField } from "@/components/project-editor/LocalizedField";
 import editor from "@/components/project-editor/ProjectEditor.module.scss";
 import { ReorderList } from "@/components/reorder-list/ReorderList";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
@@ -86,8 +87,10 @@ export function EducationFields(props: SectionProps) {
   };
 
   return (
-    <section
-      aria-labelledby="profile-education-heading"
+    <EditorSection
+      id="section-education"
+      name={EDUCATION_COPY.heading}
+      headingId="profile-education-heading"
       className={styles.section}
     >
       <h2 id="profile-education-heading" className={styles.sectionHeading}>
@@ -185,6 +188,6 @@ export function EducationFields(props: SectionProps) {
       {errors.get("education") !== undefined && (
         <p className={editor.fieldError}>{errors.get("education")}</p>
       )}
-    </section>
+    </EditorSection>
   );
 }

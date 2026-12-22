@@ -1,3 +1,4 @@
+import { ActionArrow } from "#components/action-arrow";
 import { ContactPlate, type ContactPlateRow } from "#components/contact-plate";
 import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
 import { newTabAttributes } from "#components/level-nav";
@@ -139,9 +140,7 @@ export function HomePage({
               {...newTabAttributes(viewWork.newTab !== undefined)}
             >
               {viewWork.label}
-              <span className={styles.arrow} aria-hidden="true">
-                →
-              </span>
+              <ActionArrow />
               {viewWork.newTab !== undefined && (
                 <span className="visually-hidden"> {viewWork.newTab}</span>
               )}

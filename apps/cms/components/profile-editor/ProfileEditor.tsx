@@ -60,6 +60,7 @@ import { PublishReview } from "@/components/project-editor/PublishReview";
 import { SessionBanner } from "@/components/project-editor/SessionBanner";
 import styles from "@/components/project-editor/ProjectEditor.module.scss";
 import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import {
@@ -1452,19 +1453,31 @@ export function ProfileEditor() {
         noValidate
         onSubmit={(event) => event.preventDefault()}
       >
-        {localized("name", "Name")}
-        {localized("professionalTitle", "Professional title")}
-        {localized("primaryExpertise", "Primary expertise", {
-          hint: PRIMARY_EXPERTISE_HINT,
-          required: false,
-        })}
-        {localized("introduction", "Introduction", {
-          hint: INTRODUCTION_HINT,
-          multiline: true,
-        })}
-        {contact("email", "Email", "email")}
-        {contact("githubUrl", "GitHub", "url")}
-        {contact("linkedinUrl", "LinkedIn", "url")}
+        <EditorSection
+          id="section-overview"
+          name="Overview"
+          className={styles.fieldGroup}
+        >
+          {localized("name", "Name")}
+          {localized("professionalTitle", "Professional title")}
+          {localized("primaryExpertise", "Primary expertise", {
+            hint: PRIMARY_EXPERTISE_HINT,
+            required: false,
+          })}
+          {localized("introduction", "Introduction", {
+            hint: INTRODUCTION_HINT,
+            multiline: true,
+          })}
+        </EditorSection>
+        <EditorSection
+          id="section-contact"
+          name="Contact"
+          className={styles.fieldGroup}
+        >
+          {contact("email", "Email", "email")}
+          {contact("githubUrl", "GitHub", "url")}
+          {contact("linkedinUrl", "LinkedIn", "url")}
+        </EditorSection>
         <ExperienceFields {...sections} />
         <SkillsFields {...sections} />
         <EducationFields {...sections} />

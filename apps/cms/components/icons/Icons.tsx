@@ -47,6 +47,13 @@ export const ChevronRightIcon = () => (
   </Icon>
 );
 
+/** A page's sections: entries along a rail. */
+export const SectionsIcon = () => (
+  <Icon>
+    <path d="M4 4v16M9 6h11M9 12h11M9 18h11" />
+  </Icon>
+);
+
 export const CalendarIcon = () => (
   <Icon>
     <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />

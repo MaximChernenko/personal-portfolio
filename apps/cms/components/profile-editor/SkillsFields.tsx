@@ -18,6 +18,7 @@ import {
   ReorderList,
   useReorderItem,
 } from "@/components/reorder-list/ReorderList";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
@@ -85,8 +86,10 @@ export function SkillsFields(props: SectionProps) {
     inputId(entryKey("skills", id, "reorder"), ID_PREFIX);
 
   return (
-    <section
-      aria-labelledby="profile-skills-heading"
+    <EditorSection
+      id="section-skills"
+      name={SKILLS_COPY.heading}
+      headingId="profile-skills-heading"
       className={styles.section}
     >
       <h2 id="profile-skills-heading" className={styles.sectionHeading}>
@@ -302,7 +305,7 @@ export function SkillsFields(props: SectionProps) {
       {errors.get("skills") !== undefined && (
         <p className={editor.fieldError}>{errors.get("skills")}</p>
       )}
-    </section>
+    </EditorSection>
   );
 }
 

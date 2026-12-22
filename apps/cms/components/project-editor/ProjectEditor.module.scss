@@ -185,6 +185,14 @@
 // gap, which is the single-column layout unchanged.
 $metadata-two-columns: 880px;
 
+// Fields that form a section without a heading of their own.
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
 .metadata {
   container: editor-metadata / inline-size;
   min-width: 0;
@@ -364,9 +372,27 @@ $metadata-two-columns: 880px;
   }
 }
 
-.status {
-  flex: 1 1 10rem;
+// The status and the reason. While [Jump to section] is in the bar they stack
+// beside it, two short lines in the height of a button; without it, each is
+// on the bar's own row.
+.texts {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
   min-width: 0;
+
+  @media (min-width: breakpoints.$bp-max) {
+    display: contents;
+  }
+}
+
+.status {
+  min-width: 0;
+
+  @media (min-width: breakpoints.$bp-max) {
+    flex: 1 1 10rem;
+  }
+
   @include cms.role(body);
   color: var(--color-ink);
 }
@@ -429,7 +455,65 @@ $metadata-two-columns: 880px;
   min-width: 0;
   @include cms.role(body-sm);
   color: var(--color-ink-muted);
-  text-align: end;
+
+  @media (min-width: breakpoints.$bp-max) {
+    text-align: end;
+  }
+}
+
+// A phone's bar in two rows (refinement 2026-12-22): Preview and Publish,
+// then [Jump to section], the status and Save. Whatever the Publish label and
+// the status, no row is added and no button moves. The order is by placement
+// alone; a bar with a reason keeps the flow above. Wider, all fit on one row.
+$bar-one-row: 40rem;
+
+@media not all and (min-width: #{$bar-one-row}) {
+  .actionsPaired {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: var(--space-2);
+
+    .actionButtons {
+      display: contents;
+    }
+
+    .showMessage {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+
+    .previewAction {
+      grid-column: 1 / 3;
+      justify-self: end;
+      order: 1;
+    }
+
+    // At least as wide as Save under it, so Preview stays beside it.
+    .publishAction {
+      grid-column: 3 / 5;
+      order: 1;
+    }
+
+    .jump {
+      grid-column: 1;
+      order: 2;
+    }
+
+    // Two lines at 320px, within the buttons' height.
+    .texts {
+      grid-column: 2 / 4;
+      order: 2;
+    }
+
+    .status {
+      line-height: 1.25;
+    }
+
+    .save {
+      grid-column: 4;
+      order: 3;
+    }
+  }
 }
 
 .primary {

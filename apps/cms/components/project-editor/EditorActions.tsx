@@ -36,6 +36,12 @@
 // edits. It is unavailable, with its reason, for a Project never saved, a
 // Published one with nothing to publish, and while a request runs. One line
 // holds the reasons of every unavailable button, each linked to it.
+//
+// [Jump to section] (refinement 2026-12-22) opens the bar while the nav is
+// not a column: the bar is already sticky, so it needs no chrome of its own.
+// On a phone it is an icon and the bar keeps to two rows, so it stays within
+// the sticky budget: Preview and Publish, then the icon, the status and Save;
+// with a reason, the icon and the reason, then the buttons.
 import { clsx } from "clsx";
 import Link from "next/link";
 import {
@@ -46,6 +52,8 @@ import {
   type MouseEvent,
   type Ref,
 } from "react";
+import { SectionJump } from "@/components/section-nav/SectionNav";
+import { SIDEBAR_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import styles from "./ProjectEditor.module.scss";
 
 /** EXPERIENCE.md copy. */
@@ -142,6 +150,7 @@ export function EditorActions({
   reason,
 }: EditorActionsProps) {
   const { ref, fits } = useStickyBudget(placement);
+  const sidebar = useMediaQuery(SIDEBAR_QUERY);
   const unavailable = saving || !canSave;
   const reasonId = useId();
   const describedBy = reason !== "" ? reasonId : undefined;
@@ -152,17 +161,21 @@ export function EditorActions({
       className={clsx(
         styles.actions,
         placement === "top" ? styles.actionsTop : styles.actionsBottom,
+        reason === "" && styles.actionsPaired,
         fits && styles.sticky,
       )}
     >
-      <p role="status" className={styles.status}>
-        {status}
-      </p>
-      {reason !== "" && (
-        <p id={reasonId} className={styles.previewReason}>
-          {reason}
+      {!sidebar && <SectionJump place="bar" className={styles.jump} />}
+      <div className={styles.texts}>
+        <p role="status" className={styles.status}>
+          {status}
         </p>
-      )}
+        {reason !== "" && (
+          <p id={reasonId} className={styles.previewReason}>
+            {reason}
+          </p>
+        )}
+      </div>
       {onShowMessage !== undefined && (
         <button
           type="button"
