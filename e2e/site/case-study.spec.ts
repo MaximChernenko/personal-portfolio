@@ -232,6 +232,17 @@ test(
     const evidence = nav.getByRole("link", { name: "05 Evidence" });
     await evidence.click();
     await expect(current).toHaveAccessibleName("05 Evidence");
+    // The rail notes the click's jump two frames later, and `hashchange` may
+    // mark the section before that: a scroll to the end in between, which no
+    // reader makes, would be taken for the jump's own place. Nothing on the
+    // page shows that moment (address, `aria-current` and `scrollend` all
+    // come before it), so the test waits the same two frames.
+    await page.evaluate(
+      () =>
+        new Promise((settled) =>
+          requestAnimationFrame(() => requestAnimationFrame(settled)),
+        ),
+    );
     // On to the end and back, with #project-evidence still in the address.
     await scrollTo("top");
     await expect(current).toHaveAccessibleName("01 Summary");
