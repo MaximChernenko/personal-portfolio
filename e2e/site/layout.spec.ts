@@ -50,7 +50,8 @@ test("a short page fills the viewport; its footer rests at the bottom", async ({
     { width: 1024, height: 1366 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto("/en/");
+    // The not-found page: the Homepage is no longer short (story 14.3).
+    await page.goto("/en/work/not-in-fixture/");
     const footer = (await page.getByRole("contentinfo").boundingBox())!;
     expect(
       await page.evaluate(

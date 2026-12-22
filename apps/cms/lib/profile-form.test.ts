@@ -2,15 +2,22 @@
 // paragraphs, contacts, field mapping and the browser-side validation.
 import {
   ANONYMIZED_NAME_MESSAGE,
+  FEATURED_NOT_PUBLISHED_MESSAGE,
+  FEATURED_UNKNOWN_MESSAGE,
   type ProfileSave,
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
   ANONYMIZED_NAME_FIELD_MESSAGE,
   addEntry,
+  addFeatured,
   addSkill,
   entryKey,
   entryOfField,
+  FEATURED,
+  FEATURED_NOT_PUBLISHED_FIELD_MESSAGE,
+  FEATURED_UNKNOWN_FIELD_MESSAGE,
+  featuredKey,
   mergeProfileAfterSave,
   moveEntry,
   profileEntrySummary,
@@ -18,6 +25,7 @@ import {
   profileFieldName,
   profilePublishMessage,
   removeEntry,
+  removeFeatured,
   removeSkill,
   skillKey,
   skillOrderKey,
@@ -131,7 +139,7 @@ describe("validation and field mapping", () => {
 describe("[Copy my changes]", () => {
   it("lists only the changed inputs, labelled", () => {
     const form = { ...loaded.form, "name-uk": "", email: "new@example.org" };
-    expect(profileChangedText(form, loaded.form)).toBe(
+    expect(profileChangedText(form, loaded.form, String)).toBe(
       "Name, Ukrainian: (empty)\n\nEmail: new@example.org",
     );
   });
@@ -475,7 +483,7 @@ describe("the sections (story 13.3)", () => {
       ...sections.form,
       [entryKey("experience", ID_A, "roleTitle-uk")]: "А",
     };
-    const text = profileChangedText(form, sections.form);
+    const text = profileChangedText(form, sections.form, String);
     expect(text).toContain("Experience 1 (A)");
     expect(text).toContain("Role title УКР: А");
     expect(text).not.toContain("Skills group");
@@ -552,5 +560,122 @@ describe("collapsed cards (refinement 2026-12-20)", () => {
       id: "g",
     });
     expect(entryOfField("name-en")).toBeNull();
+  });
+});
+
+// ------------------------------------------------------------ story 14.3
+
+describe("the featured Projects", () => {
+  const withFeatured = (...ids: string[]) => {
+    const content: ProfileSave = {
+      ...STORED,
+      body: { ...STORED.body, featuredProjects: ids },
+    };
+    return { content, form: toProfileForm(content) };
+  };
+  const stored = withFeatured("41", "42", "43");
+  const payloadOf = (form: typeof stored.form, from = stored) =>
+    toProfilePayload(form, from).body.featuredProjects;
+
+  it("are sent as loaded while unchanged, and in the new order once moved", () => {
+    expect(toProfilePayload(stored.form, stored)).toEqual(stored.content);
+    const moved = moveEntry(stored.form, FEATURED, 2, 0);
+    expect(payloadOf(moved)).toEqual(["43", "41", "42"]);
+    expect(profileFormsEqual(moved, stored.form)).toBe(false);
+    // Moved back, nothing is unsaved.
+    expect(
+      profileFormsEqual(moveEntry(moved, FEATURED, 0, 2), stored.form),
+    ).toBe(true);
+  });
+
+  it("are added last, once, and removed by id", () => {
+    const none = { content: STORED, form: toProfileForm(STORED) };
+    const added = addFeatured(addFeatured(none.form, "7"), "9");
+    expect(toProfilePayload(added, none).body.featuredProjects).toEqual([
+      "7",
+      "9",
+    ]);
+    expect(addFeatured(added, "7")).toBe(added);
+    expect(payloadOf(removeFeatured(stored.form, "42"))).toEqual(["41", "43"]);
+  });
+
+  it("leave no key once the last is removed, although one was stored", () => {
+    const one = withFeatured("41");
+    const payload = toProfilePayload(removeFeatured(one.form, "41"), one);
+    expect(payload.body).not.toHaveProperty("featuredProjects");
+    expect(validateProfile(one.form, payload)).toEqual([]);
+    // Nor in a Profile that never had one.
+    expect(toProfilePayload(loaded.form, loaded).body).not.toHaveProperty(
+      "featuredProjects",
+    );
+  });
+
+  it("map an issue by position to its Project's row, which it follows", () => {
+    const issues = profileServerIssues([
+      {
+        path: ["body", "featuredProjects", 1],
+        message: FEATURED_UNKNOWN_MESSAGE,
+      },
+    ]);
+    const errors = groupProfileIssues(issues, stored.form);
+    expect([...errors.byField]).toEqual([
+      [featuredKey("42"), FEATURED_UNKNOWN_FIELD_MESSAGE],
+    ]);
+    // Grouped again on an edited form, as the editor does on every change:
+    // moved, the error stays on its Project; removed, it goes with it.
+    const again = [...errors.byField].map(([field, message]) => ({
+      field,
+      message,
+    }));
+    const moved = moveEntry(stored.form, FEATURED, 1, 0);
+    expect([...groupProfileIssues(again, moved).byField.keys()]).toEqual([
+      featuredKey("42"),
+    ]);
+    expect(profileFieldName(featuredKey("42"), moved)).toBe(
+      "Featured project 1",
+    );
+    expect(
+      groupProfileIssues(again, removeFeatured(stored.form, "42")),
+    ).toEqual({ byField: new Map(), general: [] });
+  });
+
+  it("word the publish refusal and the limit for the Owner", () => {
+    expect(profilePublishMessage(FEATURED_NOT_PUBLISHED_MESSAGE)).toBe(
+      FEATURED_NOT_PUBLISHED_FIELD_MESSAGE,
+    );
+    const four = addFeatured(stored.form, "44");
+    expect(validateProfile(four, toProfilePayload(four, stored))).toEqual([
+      { field: FEATURED, message: "Feature at most 3 projects." },
+    ]);
+  });
+
+  it("are taken whole after a Save: the stored list, or an edit made meanwhile", () => {
+    const sent = moveEntry(stored.form, FEATURED, 0, 1);
+    const answer = withFeatured("42", "41", "43");
+    expect(
+      profileFormsEqual(
+        mergeProfileAfterSave(sent, sent, answer.form),
+        answer.form,
+      ),
+    ).toBe(true);
+    const typed = removeFeatured(sent, "43");
+    expect(mergeProfileAfterSave(typed, sent, answer.form)[FEATURED]).toEqual([
+      "42",
+      "41",
+    ]);
+  });
+
+  it("are copied by name, in order, only when they changed", () => {
+    const names: Record<string, string> = { "41": "Alpha", "42": "Beta" };
+    const name = (id: string) => names[id] ?? "?";
+    expect(profileChangedText(stored.form, stored.form, name)).toBe("");
+    const form = removeFeatured(moveEntry(stored.form, FEATURED, 1, 0), "43");
+    expect(profileChangedText(form, stored.form, name)).toBe(
+      "Featured projects:\n1. Beta\n2. Alpha",
+    );
+    const none = removeFeatured(removeFeatured(form, "41"), "42");
+    expect(profileChangedText(none, stored.form, name)).toBe(
+      "Featured projects: (empty)",
+    );
   });
 });

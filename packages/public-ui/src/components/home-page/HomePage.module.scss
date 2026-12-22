@@ -1,5 +1,4 @@
 @use "../../../tokens/breakpoints";
-@use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/type";
 
@@ -102,8 +101,9 @@ $contact-column: 392px;
   @include layout.content-column;
 }
 
-// "View work" (DESIGN.md Button, primary): a signal plate, nav uppercase,
-// md chamfer, 56px; the Homepage's single primary action.
+// The featured Projects (story 14.3), then "View work": each in the content
+// column, a section's space after what comes before it.
+.featured,
 .actions {
   @include layout.content-column;
 
@@ -111,28 +111,5 @@ $contact-column: 392px;
 
   @media (min-width: breakpoints.$bp-medium) {
     margin-block-start: var(--space-12);
-  }
-}
-
-.primary {
-  @include geometry.chamfer-frame(
-    var(--chamfer-md),
-    var(--color-signal-edge),
-    var(--color-signal)
-  );
-
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3_5);
-  min-height: var(--space-14);
-  padding-block: var(--space-2);
-  padding-inline: var(--space-5);
-  color: var(--color-signal-ink);
-  @include type.role(nav);
-  text-decoration: none;
-  text-transform: uppercase;
-
-  @media (min-width: breakpoints.$bp-medium) {
-    font-size: var(--type-nav-font-size-desktop);
   }
 }

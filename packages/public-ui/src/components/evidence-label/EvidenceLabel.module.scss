@@ -1,11 +1,12 @@
 @use "../../styles/geometry";
 @use "../../styles/type";
 
+// A raised host names its own tone in `--evidence-label-face`.
 .chip {
   @include geometry.chamfer-frame(
     var(--chamfer-sm),
     currentColor,
-    var(--color-surface),
+    var(--evidence-label-face, var(--color-surface)),
     var(--border-width-hairline)
   );
   @include type.label-mono;

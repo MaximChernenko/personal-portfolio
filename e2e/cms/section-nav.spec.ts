@@ -29,7 +29,14 @@ const EDITORS = {
   },
   Profile: {
     first: "Name EN",
-    sections: ["Overview", "Contact", "Experience", "Skills", "Education"],
+    sections: [
+      "Overview",
+      "Contact",
+      "Featured projects",
+      "Experience",
+      "Skills",
+      "Education",
+    ],
   },
 } as const;
 type Editor = keyof typeof EDITORS;

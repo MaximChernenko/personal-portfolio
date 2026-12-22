@@ -621,7 +621,7 @@ describe("readoutProps (D3: no Role cell)", () => {
     ).toBeUndefined();
     const thin = profileModel({ primaryExpertise: undefined, experience: [] });
     expect(readoutProps(thin, "en", path, NOW)).toBeUndefined();
-    expect(homePageProps(thin, "en", path, NOW).readout).toBeUndefined();
+    expect(homePageProps(thin, [], "en", path, NOW).readout).toBeUndefined();
   });
 
   it("is English, with lang, on a Ukrainian fallback; Preview opens the Profile in a new tab", () => {
@@ -650,11 +650,53 @@ describe("readoutProps (D3: no Role cell)", () => {
 
 describe("homePageProps: View work (story 13.2, D1)", () => {
   it("links the single primary action to the Work index", () => {
-    expect(homePageProps(profileModel(), "uk", path, NOW).viewWork).toEqual({
-      href: "/uk/work/",
-      label: "Переглянути роботи",
-      newTab: undefined,
-    });
+    expect(homePageProps(profileModel(), [], "uk", path, NOW).viewWork).toEqual(
+      {
+        href: "/uk/work/",
+        label: "Переглянути роботи",
+        newTab: undefined,
+      },
+    );
+  });
+});
+
+describe("homePageProps: featured Projects (story 14.3)", () => {
+  it("are absent with none, and otherwise the models' own pages in the order given", () => {
+    expect(
+      homePageProps(profileModel(), [], "en", path, NOW).featured,
+    ).toBeUndefined();
+    const featured = homePageProps(
+      profileModel(),
+      [model(), model({ slug: "other", evidenceLabel: "commercial" })],
+      "uk",
+      path,
+      NOW,
+      (ref) => ref.kind === "project",
+    ).featured;
+    expect(featured?.heading).toBe("Обрані проєкти");
+    expect(featured?.projects).toEqual([
+      expect.objectContaining({
+        slug: "portfolio-cms",
+        lang: "en",
+        title: "Portfolio CMS",
+        linkTag: "англійською",
+        adrs: [],
+        // CMS Preview: the live page, in a new tab.
+        action: {
+          href: "/uk/work/portfolio-cms/",
+          label: "Переглянути проєкт",
+          newTab: "(відкривається в новій вкладці)",
+        },
+      }),
+      expect.objectContaining({
+        slug: "other",
+        evidenceLabel: {
+          kind: "commercial",
+          text: "Комерційний",
+          prefix: "Тип доказу:",
+        },
+      }),
+    ]);
   });
 });
 

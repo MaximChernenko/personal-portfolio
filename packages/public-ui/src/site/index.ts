@@ -19,6 +19,7 @@ export {
   adrId,
   adrPageProps,
   currentMonth,
+  FEATURED_PORTS,
   homePageProps,
   otherLocale,
   profilePageProps,

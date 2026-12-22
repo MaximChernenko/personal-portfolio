@@ -276,3 +276,121 @@ $skill-row: 560px;
     border-block-start: 0;
   }
 }
+
+// The featured Projects (story 14.3): one plate per Project on
+// `surface-raised`, as an entity card, with the Skills row's parts: handle,
+// title and Content State, actions; one row once the list is 560px wide,
+// narrower the handle and actions under the text, whose longest state fits
+// a 320px screen.
+.featured {
+  container: profile-featured / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.featuredRow {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised)
+  );
+  --reorder-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "text text"
+    "handle actions";
+  gap: var(--space-2) var(--space-1);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+}
+
+// The frame isolates each plate: the one with an open menu rises above the
+// next (as an entity card does).
+.featuredRow:has([role="menu"]) {
+  z-index: 30;
+}
+
+.featuredInvalid {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    var(--color-surface-raised),
+    var(--border-width-rule)
+  );
+}
+
+.featuredDragging {
+  opacity: 0.45;
+}
+
+.featuredHandle {
+  grid-area: handle;
+}
+
+.featuredText {
+  grid-area: text;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1_5) var(--space-3);
+  min-width: 0;
+  min-height: var(--space-target);
+}
+
+// A line of its own under the title.
+.featuredProblem {
+  flex-basis: 100%;
+}
+
+.featuredTitle {
+  @include cms.field-label;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.featuredActions {
+  grid-area: actions;
+  justify-self: end;
+}
+
+@container profile-featured (min-width: #{$skill-row}) {
+  .featuredRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "handle text actions";
+    column-gap: var(--space-3);
+    padding-inline: var(--space-1) var(--space-4);
+  }
+}
+
+// [Add project] and why it is unavailable, or how many are chosen.
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+// The list scrolls inside the menu's frame.
+.projectMenu {
+  display: flex;
+  flex-direction: column;
+  max-height: min(24rem, 60vh);
+  overflow-y: auto;
+}
+
+.projectName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.listFailed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}

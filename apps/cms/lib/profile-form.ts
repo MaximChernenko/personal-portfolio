@@ -17,6 +17,10 @@
 // `e2`) and fresh ones when added, never sent, and two forms compare them by
 // content in order.
 //
+// The featured Projects (story 14.3) are an ordered id list too, under
+// `featuredProjects`: the ids are the content, so there is no entry behind
+// them, and none is an absent key in the payload, never an empty list.
+//
 // Lossless, like the Project form (Owner Decision D13 of story 8.3): a unit
 // the Owner has not changed (one Locale of a localized field, one contact,
 // one unit of an Experience entry, an unchanged Skills or Education list) is
@@ -24,6 +28,8 @@
 import {
   ANONYMIZED_NAME_MESSAGE,
   anonymizedNameKey,
+  FEATURED_NOT_PUBLISHED_MESSAGE,
+  FEATURED_UNKNOWN_MESSAGE,
   LOCALES,
   PROFILE_LIMITS,
   profilePublishSchema,
@@ -142,6 +148,15 @@ export const skillKey = (group: string, skill: string, locale: Locale) =>
 
 /** The ordered skill ids of a group: `skills.<group>.skills`. */
 export const skillOrderKey = (group: string) => `skills.${group}.skills`;
+
+/** The featured Projects' id list, and the body key it is. */
+export const FEATURED = "featuredProjects";
+
+/**
+ * One featured Project's row, as a field: errors go to it. The `p` keeps a
+ * Project's id apart from a position (`featuredProjects.0`, an issue's path).
+ */
+export const featuredKey = (id: string) => `${FEATURED}.p${id}`;
 
 /** An id list of the form (`experience`, `skills.<g>.skills`), or none. */
 export function idsOf(form: ProfileForm, listKey: string): readonly string[] {
@@ -292,6 +307,7 @@ export function toProfileForm(content: ProfileSave): ProfileForm {
       paragraphs === undefined ? "" : paragraphsText(paragraphs);
   }
   for (const field of CONTACT_FIELDS) values[field] = body[field] ?? "";
+  values[FEATURED] = body.featuredProjects ?? [];
   const flags = governance.experience ?? {};
   const experience = body.experience ?? [];
   values.experience = experience.map((entry) => entry.id);
@@ -395,9 +411,14 @@ export function collectionContent(
   });
 }
 
+/** Two forms feature the same Projects in the same order. */
+const featuredEqual = (a: ProfileForm, b: ProfileForm) =>
+  contentEqual(idsOf(a, FEATURED), idsOf(b, FEATURED));
+
 export function profileFormsEqual(a: ProfileForm, b: ProfileForm): boolean {
   return (
     IDENTITY_KEYS.every((id) => a[id] === b[id]) &&
+    featuredEqual(a, b) &&
     COLLECTIONS.every((collection) =>
       contentEqual(
         collectionContent(a, collection),
@@ -581,6 +602,14 @@ export function toProfilePayload(
           ? undefined
           : textOf(form, field).trim();
   }
+  // Not `listValue`: an empty selection is an absent key, also after one was
+  // stored.
+  const featured = idsOf(form, FEATURED);
+  next.featuredProjects = featuredEqual(form, loaded.form)
+    ? body.featuredProjects
+    : featured.length === 0
+      ? undefined
+      : [...featured];
   const ids = idsOf(form, "experience");
   next.experience = listValue(
     ids.map((id) => experienceEntryOf(form, loaded, id)),
@@ -647,6 +676,9 @@ export function profileFieldOfPath(path: IssuePath): ProfileFieldId | null {
   if ((CONTACT_FIELDS as readonly unknown[]).includes(name)) {
     return name as ContactField;
   }
+  if (name === FEATURED) {
+    return isIndex(rest[0]) ? `${FEATURED}.${rest[0]}` : FEATURED;
+  }
   if (!(COLLECTIONS as readonly unknown[]).includes(name)) return null;
   const collection = name as Collection;
   const [index, unit, ...below] = rest;
@@ -688,6 +720,13 @@ export function resolveProfileField(
   field: ProfileFieldId,
   form: ProfileForm,
 ): ProfileFieldId | null {
+  const row = /^featuredProjects\.(\d+)$/u.exec(field);
+  if (row !== null) {
+    const id = idsOf(form, FEATURED)[Number(row[1])];
+    return id === undefined ? null : featuredKey(id);
+  }
+  // A row's own field, which the form's order drops once the row is gone.
+  if (field.startsWith(`${FEATURED}.p`)) return field;
   const position = /^(experience|skills|education)\.(\d+)\.(.+)$/u.exec(field);
   let resolved = field;
   if (position !== null) {
@@ -911,6 +950,11 @@ export function profileFieldName(
 ): string {
   const identity = IDENTITY_NAMES[field];
   if (identity !== undefined) return identity;
+  if (field === FEATURED) return "Featured projects";
+  if (field.startsWith(`${FEATURED}.p`)) {
+    const id = field.slice(featuredKey("").length);
+    return `Featured project ${idsOf(form, FEATURED).indexOf(id) + 1}`;
+  }
   if (field === "experience") return "Experience";
   if (field === "skills") return "Skills";
   if (field === "education") return "Education";
@@ -936,7 +980,11 @@ export function profileFieldName(
 
 /** Every field of `form` in the editor's order. */
 export function profileFieldOrder(form: ProfileForm): ProfileFieldId[] {
-  const order = [...IDENTITY_KEYS];
+  const order = [
+    ...IDENTITY_KEYS,
+    FEATURED,
+    ...idsOf(form, FEATURED).map(featuredKey),
+  ];
   for (const collection of COLLECTIONS) {
     order.push(collection);
     for (const id of idsOf(form, collection)) {
@@ -981,6 +1029,14 @@ export type ProfileFieldErrors = FieldErrorsOf<ProfileFieldId>;
 export const ANONYMIZED_NAME_FIELD_MESSAGE =
   "Contains the employer name of an Anonymized entry. Remove it to publish.";
 
+/** Draft copy: a featured Project the API does not know. */
+export const FEATURED_UNKNOWN_FIELD_MESSAGE =
+  "This project no longer exists. Remove it.";
+
+/** Draft copy: a featured Project without a published version. */
+export const FEATURED_NOT_PUBLISHED_FIELD_MESSAGE =
+  "Publish this project or remove it.";
+
 /** Draft copy: why a value cannot be saved, by field and message. */
 function profileMessage(
   field: ProfileFieldId | null,
@@ -1008,7 +1064,11 @@ function profileMessage(
   if (field !== null && /\.period(Start|End)$/u.test(field)) {
     return "Choose a month and year from the list.";
   }
+  if (issue.message === FEATURED_UNKNOWN_MESSAGE) {
+    return FEATURED_UNKNOWN_FIELD_MESSAGE;
+  }
   if (issue.code === "too_big" && typeof issue.maximum === "number") {
+    if (field === FEATURED) return `Feature at most ${issue.maximum} projects.`;
     if (field === "experience")
       return `Add at most ${issue.maximum} Experience entries.`;
     if (field === "skills")
@@ -1079,6 +1139,9 @@ export function profilePublishMessage(text: string): string {
     return "Required in English to publish.";
   }
   if (text === ANONYMIZED_NAME_MESSAGE) return ANONYMIZED_NAME_FIELD_MESSAGE;
+  if (text === FEATURED_NOT_PUBLISHED_MESSAGE) {
+    return FEATURED_NOT_PUBLISHED_FIELD_MESSAGE;
+  }
   if (/A period is required for Publish/.test(text)) {
     return "Choose the start month and year to publish.";
   }
@@ -1139,8 +1202,8 @@ function collectionKeys(form: ProfileForm, collection: Collection): string[] {
 /**
  * The form after a confirmed Save of `sent`: an input still holding what was
  * sent shows the stored value; an input changed while the Save was in
- * flight keeps the newer edit, which stays unsaved. A collection is taken
- * whole: the stored one when nothing in it changed in flight, else the
+ * flight keeps the newer edit, which stays unsaved. The featured Projects
+ * and each collection are taken whole: the stored one when nothing in it changed in flight, else the
  * current one.
  */
 export function mergeProfileAfterSave(
@@ -1152,6 +1215,7 @@ export function mergeProfileAfterSave(
   for (const id of IDENTITY_KEYS) {
     if (current[id] === sent[id]) merged[id] = stored[id]!;
   }
+  if (featuredEqual(current, sent)) merged[FEATURED] = stored[FEATURED]!;
   for (const collection of COLLECTIONS) {
     if (
       !contentEqual(
@@ -1266,12 +1330,14 @@ function collectionText(form: ProfileForm, collection: Collection): string {
 /**
  * [Copy my changes] (UX-H9): every identity input of `form` that differs
  * from `base`, and every changed section in full, as plain text labelled by
- * its name, in form order, separated by blank lines. Empty when nothing
- * differs.
+ * its name, in form order, separated by blank lines. A featured Project is
+ * named by `projectName`, since the form holds only its id. Empty when
+ * nothing differs.
  */
 export function profileChangedText(
   form: ProfileForm,
   base: ProfileForm,
+  projectName: (id: string) => string,
 ): string {
   const entries = IDENTITY_KEYS.filter((id) => form[id] !== base[id]).map(
     (id) => {
@@ -1279,6 +1345,16 @@ export function profileChangedText(
       return line(IDENTITY_NAMES[id]!, value);
     },
   );
+  if (!featuredEqual(form, base)) {
+    const names = idsOf(form, FEATURED).map(
+      (id, index) => `${index + 1}. ${projectName(id)}`,
+    );
+    entries.push(
+      names.length === 0
+        ? line("Featured projects", COPY_EMPTY)
+        : `Featured projects:\n${names.join("\n")}`,
+    );
+  }
   for (const collection of COLLECTIONS) {
     if (
       !contentEqual(
@@ -1343,6 +1419,7 @@ export const SECTION_LIMITS = {
   skills: PROFILE_LIMITS.skillGroupsMaxItems,
   education: PROFILE_LIMITS.educationMaxEntries,
   skillsPerGroup: PROFILE_LIMITS.skillsPerGroupMaxItems,
+  featured: PROFILE_LIMITS.featuredProjectsMaxItems,
 } as const;
 
 // -------------------------------------------------------- structural edits
@@ -1379,6 +1456,20 @@ export function removeEntry(
   for (const each of entryKeys(form, collection, id)) delete next[each];
   next[collection] = idsOf(form, collection).filter((each) => each !== id);
   return next;
+}
+
+/** The form featuring one more Project, last. */
+export function addFeatured(form: ProfileForm, id: string): ProfileForm {
+  const ids = idsOf(form, FEATURED);
+  return ids.includes(id) ? form : { ...form, [FEATURED]: [...ids, id] };
+}
+
+/** The form without the featured Project `id`. */
+export function removeFeatured(form: ProfileForm, id: string): ProfileForm {
+  return {
+    ...form,
+    [FEATURED]: idsOf(form, FEATURED).filter((each) => each !== id),
+  };
 }
 
 /** The form with the id at `from` of the list `listKey` moved to `to`. */

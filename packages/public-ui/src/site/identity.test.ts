@@ -104,7 +104,7 @@ const NOW = { year: 2026, month: 12 };
 
 describe("homePageProps", () => {
   it("builds each Locale's Homepage from the Profile's page, with no lang or notice", () => {
-    const ukProps = homePageProps(PROFILE, "uk", href, NOW);
+    const ukProps = homePageProps(PROFILE, [], "uk", href, NOW);
     expect(ukProps).toMatchObject({
       name: "Синтетичний Власник",
       professionalTitle: "Синтетичний інженер",
@@ -113,7 +113,7 @@ describe("homePageProps", () => {
     });
     expect(ukProps.lang).toBeUndefined();
     expect(ukProps.languageNotice).toBeUndefined();
-    expect(homePageProps(PROFILE, "en", href, NOW)).toMatchObject({
+    expect(homePageProps(PROFILE, [], "en", href, NOW)).toMatchObject({
       name: "Synthetic Owner",
       introduction: ["One.", "Two."],
       contact: { heading: "Contact" },
@@ -129,7 +129,7 @@ describe("homePageProps", () => {
         uk: { ...PROFILE.locales.en, fallback: true },
       },
     };
-    expect(homePageProps(fallback, "uk", href, NOW)).toMatchObject({
+    expect(homePageProps(fallback, [], "uk", href, NOW)).toMatchObject({
       name: "Synthetic Owner",
       lang: "en",
       languageNotice: { plate: "EN", text: uk.englishFallbackNotice },

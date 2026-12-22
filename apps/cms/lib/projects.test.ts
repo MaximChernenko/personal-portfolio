@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { fetchList, rowTitle, UNTITLED } from "./projects";
+import {
+  copiedProjectName,
+  fetchList,
+  publishedProjects,
+  rowTitle,
+  UNTITLED,
+} from "./projects";
+import { CONTENT_STATES, type ProjectListItem } from "@portfolio/contracts";
 
 /** A fetch answering once with this status and body. */
 const answering = (status: number, body: string) =>
@@ -61,5 +68,34 @@ describe("rowTitle", () => {
       expect(rowTitle(row(title)), JSON.stringify(title)).toBe(UNTITLED);
     }
     expect(UNTITLED).toBe("Untitled project");
+  });
+});
+
+describe("publishedProjects (story 14.3, D3)", () => {
+  it("keeps the Projects with a published version, in the list's order", () => {
+    const items = CONTENT_STATES.map((contentState, index) => ({
+      ...ITEM,
+      id: String(index + 1),
+      contentState,
+    })) as ProjectListItem[];
+    expect(
+      publishedProjects(items).map(({ contentState }) => contentState),
+    ).toEqual(["published", "published_with_pending_changes"]);
+  });
+});
+
+describe("copiedProjectName (story 14.3)", () => {
+  it("is the title, or the id when the list does not show the Project", () => {
+    const items = [{ ...ITEM, id: "41" }] as ProjectListItem[];
+    expect(copiedProjectName({ kind: "loaded", items }, "41")).toBe("A");
+    for (const list of [
+      { kind: "failed" },
+      { kind: "loading" },
+      { kind: "loaded", items: [] },
+    ] as const) {
+      expect(copiedProjectName(list, "41")).toBe(
+        "Project 41, title not loaded",
+      );
+    }
   });
 });

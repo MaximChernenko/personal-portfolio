@@ -7,14 +7,6 @@
 $lead-share: 5fr;
 $summary-share: 7fr;
 
-// The title link's state cue (hover, keyboard focus, press).
-@mixin title-underline {
-  text-decoration: underline;
-  text-decoration-thickness: var(--border-width-rule);
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-1);
-}
-
 .main {
   @include layout.page-main;
 }
@@ -122,12 +114,12 @@ $summary-share: 7fr;
 // before it and the arrow.
 .link:focus-visible .name,
 .link:active .name {
-  @include title-underline;
+  @include type.title-underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .link:hover .name {
-    @include title-underline;
+    @include type.title-underline;
   }
 }
 

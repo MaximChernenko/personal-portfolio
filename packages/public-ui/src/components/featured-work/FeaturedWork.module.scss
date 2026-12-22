@@ -1,0 +1,362 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// Component-intrinsic (V2 frame 02 `.feat`): the numeral's column, size and
+// stroke, the wire's node, and the least width of the text column, in rem so
+// enlarged text wraps the ports instead of squeezing the text.
+$numeral-column: 112px;
+$numeral-size: 92px;
+$numeral-stroke: 1.5px;
+$node: 8px;
+$text-min: 21rem;
+
+.featured {
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3_5);
+  margin-block-end: var(--space-5);
+}
+
+.heading {
+  min-width: 0;
+  @include type.role(heading-section, var(--type-heading-section-fluid));
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.scale {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-block-end: var(--space-0_5);
+}
+
+.platforms {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    gap: var(--space-6);
+  }
+
+  // The four columns every platform shares, so ports and links line up from
+  // one platform to the next: numeral, text, ports, link.
+  @media (min-width: breakpoints.$bp-max) {
+    grid-template-columns:
+      $numeral-column minmax($text-min, 1fr)
+      minmax(0, auto) auto;
+    column-gap: var(--space-8);
+
+    // Numeral, text, and the ports over the link.
+    &.tagged {
+      grid-template-columns:
+        $numeral-column minmax($text-min, 1fr)
+        minmax(0, auto);
+    }
+  }
+}
+
+.platform {
+  @include geometry.chamfer-frame(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--color-surface-raised)
+  );
+  // On the raised plate the ports are one tone off it, the chip and the
+  // secondary link its own (DESIGN.md adr-port backgroundOnRaised,
+  // evidence-label, button-secondary).
+  --evidence-label-face: var(--color-surface-raised);
+  --adr-port-face: var(--color-surface);
+  --action-link-surface: var(--color-surface-raised);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--space-5) var(--space-4);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: grid;
+    grid-template-columns: $numeral-column minmax(0, 1fr);
+    column-gap: var(--space-8);
+    padding: var(--space-6) var(--space-8) var(--space-6) 0;
+  }
+
+  @media (min-width: breakpoints.$bp-max) {
+    grid-column: 1 / -1;
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+}
+
+// Below bp-medium the numeral opens the meta row; from it, the numeral has
+// the plate's first column to itself.
+.lead {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    display: contents;
+  }
+}
+
+// The outline index numeral (V2 `.no`): stroke only, decorative.
+.numeral {
+  @include type.role(display-numeral, var(--type-display-numeral-fluid));
+
+  color: transparent;
+  -webkit-text-stroke: var(--border-width-hairline) var(--color-line-strong);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-row: 1 / span 5;
+    grid-column: 1;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    border-inline-end: var(--border-width-hairline) solid var(--color-line);
+    font-size: $numeral-size;
+    -webkit-text-stroke-width: $numeral-stroke;
+  }
+
+  @media (min-width: breakpoints.$bp-max) {
+    grid-row: 1 / -1;
+  }
+
+  // The fill is transparent, so forced colours would leave nothing to see.
+  @media (forced-colors: active) {
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+  }
+}
+
+.meta,
+.title,
+.summary,
+.records,
+.action {
+  min-width: 0;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-column: 2;
+  }
+}
+
+.meta {
+  // Beside the numeral while at least this fits, else under it.
+  flex: 1 1 8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3_5);
+}
+
+.availability {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.title {
+  @include type.role(display-plate, var(--type-display-plate-fluid));
+
+  margin-block: var(--space-3) var(--space-2);
+  color: var(--color-ink);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+// The title links to the Project page, as the action does. The ::before band
+// extends the target above and below the text without moving it (44px on one
+// line), and the focus ring keeps to the text, as in the Work index.
+.titleLink {
+  position: relative;
+  display: block;
+  width: fit-content;
+  color: inherit;
+  text-decoration: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--space-2));
+    inset-inline: 0;
+  }
+}
+
+// The Work index's cue: the title alone underlined, not its language tag.
+.titleLink:focus-visible .name,
+.titleLink:active .name {
+  @include type.title-underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .titleLink:hover .name {
+    @include type.title-underline;
+  }
+}
+
+// The whole summary, at the platform's `body` size in ink-muted (DESIGN.md
+// featured-platform); the rich text keeps its own rhythm.
+.summary {
+  :is(p, ul, ol, h4, h5) {
+    color: var(--color-ink-muted);
+  }
+
+  :is(p, ul, ol) {
+    @include type.role(body);
+  }
+
+  // The platforms are a list themselves, so a browser would start one level
+  // in: the same markers as on the Project page.
+  ul {
+    list-style-type: disc;
+  }
+
+  :is(ul, ol) ul {
+    list-style-type: circle;
+  }
+
+  @media (min-width: breakpoints.$bp-max) {
+    align-self: start;
+  }
+}
+
+// The ports and the link: in the plate's own columns, or one under the
+// other in one column.
+.side {
+  display: contents;
+}
+
+@media (min-width: breakpoints.$bp-max) {
+  .tagged .side {
+    grid-row: 1 / -1;
+    grid-column: 3;
+    display: block;
+    min-width: 0;
+  }
+}
+
+.records {
+  margin-block-start: var(--space-5);
+
+  @media (min-width: breakpoints.$bp-max) {
+    grid-row: 1 / -1;
+    grid-column: 3;
+    margin-block-start: 0;
+  }
+}
+
+.recordsLabel {
+  @include type.label-mono;
+
+  color: var(--color-ink-muted);
+}
+
+.ports {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    --port-gap: var(--space-3);
+    --port-drop: var(--space-3);
+    --port-lead: var(--space-4);
+
+    gap: calc(var(--port-drop) + var(--space-3)) var(--port-gap);
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--port-drop);
+    padding-inline-start: var(--port-lead);
+
+    // The node, where the wire starts.
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(#{$node} / -2 + 0.5px);
+      inset-inline-start: calc(#{$node} / -2);
+      width: $node;
+      height: $node;
+      background-color: var(--color-data);
+      transform: rotate(45deg);
+    }
+  }
+}
+
+// The wire (V2 `.ports`): a `data` diamond, a line over the ports and a drop
+// to each. Each port draws its own stretch, so the wire follows any width.
+.port {
+  @media (min-width: breakpoints.$bp-medium) {
+    position: relative;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(-1 * var(--port-drop));
+      background-color: var(--color-line-strong);
+    }
+
+    // The drop, to the middle of the port.
+    &::before {
+      inset-inline-start: 50%;
+      width: var(--border-width-hairline);
+      height: var(--port-drop);
+    }
+
+    // The line, from the port before to this one's middle, and on.
+    &::after {
+      inset-inline: calc(-1 * var(--port-gap)) 0;
+      height: var(--border-width-hairline);
+    }
+
+    &:first-child::after {
+      inset-inline-start: calc(-1 * var(--port-lead));
+    }
+
+    &:last-child::after {
+      inset-inline-end: 50%;
+    }
+  }
+}
+
+.action {
+  margin-block-start: var(--space-5);
+
+  @media (min-width: breakpoints.$bp-max) {
+    grid-row: 1 / -1;
+    grid-column: 4;
+    margin-block-start: 0;
+  }
+}
+
+// One under the other, the link keeps its space after the ports.
+@media (min-width: breakpoints.$bp-max) {
+  .tagged .records + .action {
+    margin-block-start: var(--space-5);
+  }
+}
+
+// Without ports, the text takes their column too.
+@media (min-width: breakpoints.$bp-max) {
+  .platforms:not(.tagged) .platform:not(:has(.records)) {
+    .meta,
+    .title,
+    .summary {
+      grid-column: 2 / 4;
+    }
+  }
+}

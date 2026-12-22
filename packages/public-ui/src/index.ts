@@ -126,6 +126,11 @@ export {
   RoleProblemPairs,
   type RoleProblemPairsProps,
 } from "#components/role-problem-pairs";
+export {
+  FeaturedWork,
+  type FeaturedProject,
+  type FeaturedWorkProps,
+} from "#components/featured-work";
 export { AdrPort, type AdrLink, type AdrPortProps } from "#components/adr-port";
 export {
   DecisionList,

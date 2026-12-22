@@ -183,7 +183,13 @@ describe("DICTIONARIES", () => {
       nav: { work: "Роботи", profile: "Профіль" },
       close: "Закрити",
       work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
-      home: { viewWork: "Переглянути роботи" },
+      // Story 14.3: the featured copy (Owner approval at the visual review).
+      home: {
+        viewWork: "Переглянути роботи",
+        featured: "Обрані проєкти",
+        readCaseStudy: "Читати кейс",
+        viewProject: "Переглянути проєкт",
+      },
       readout: {
         label: "Показники профілю",
         primaryExpertise: "Основна експертиза",
