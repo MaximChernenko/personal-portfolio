@@ -12,3 +12,9 @@
   font-weight: 600;
   vertical-align: middle;
 }
+
+// Added to the word space, not a margin: a tag that wraps starts its line
+// without an indent.
+.gap {
+  word-spacing: var(--space-1_5);
+}

@@ -3,7 +3,17 @@
 
 // The port sits on the page ground, so its face is one tone off it
 // (DESIGN.md adr-port backgroundOnGround). `--adr-port-edge` lets the
-// decision row light the edge with its wire.
+// decision row light the edge with its wire. In Light that edge is as dark as
+// the one at rest, so there the face takes a `data` tint too.
+@mixin lit-face {
+  &::after {
+    background: light-dark(
+      color-mix(in srgb, var(--color-data) 14%, var(--color-surface-raised)),
+      var(--color-surface-raised)
+    );
+  }
+}
+
 .port {
   @include geometry.chamfer-frame(
     var(--chamfer-md),
@@ -21,6 +31,17 @@
   padding: var(--space-2) var(--space-3_5);
   color: var(--color-data);
   text-decoration: none;
+
+  &:focus-visible,
+  &:active {
+    @include lit-face;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @include lit-face;
+    }
+  }
 }
 
 .record {

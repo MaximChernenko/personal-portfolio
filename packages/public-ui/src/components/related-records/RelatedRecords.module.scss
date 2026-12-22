@@ -53,13 +53,17 @@
 
   min-width: 0;
   overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
-  text-underline-offset: var(--space-1);
 
   @media (min-width: breakpoints.$bp-medium) {
     flex: 1 1 0;
     font-size: var(--type-heading-item-font-size-desktop);
   }
+}
+
+// The title only, not the space before its language tag.
+.name {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
 }

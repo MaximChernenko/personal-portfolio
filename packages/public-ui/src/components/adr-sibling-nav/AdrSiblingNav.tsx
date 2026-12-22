@@ -54,12 +54,11 @@ export function AdrSiblingNav({ label, position, links }: AdrSiblingNavProps) {
               >
                 <span className={styles.key}>{key}</span>{" "}
                 <span className={styles.title}>
-                  <span lang={link.lang}>{link.title}</span>
+                  <span className={styles.name} lang={link.lang}>
+                    {link.title}
+                  </span>
                   {link.tag !== undefined && (
-                    <>
-                      {" "}
-                      <LanguageTag text={link.tag} />
-                    </>
+                    <LanguageTag text={link.tag} inline />
                   )}
                   {link.newTab !== undefined && (
                     <span className="visually-hidden"> {link.newTab}</span>

@@ -128,12 +128,11 @@ export function WorkIndex({
                         {...newTabAttributes(row.newTab !== undefined)}
                       >
                         <span className={styles.label}>
-                          <span lang={row.lang}>{row.title}</span>
+                          <span className={styles.name} lang={row.lang}>
+                            {row.title}
+                          </span>
                           {row.linkTag !== undefined && (
-                            <>
-                              {" "}
-                              <LanguageTag text={row.linkTag} />
-                            </>
+                            <LanguageTag text={row.linkTag} inline />
                           )}
                         </span>
                         <span className={styles.arrow} aria-hidden="true">

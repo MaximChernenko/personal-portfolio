@@ -64,7 +64,8 @@
   }
 }
 
-.link .title {
+// The title only, not the space before its language tag.
+.name {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
   text-decoration-thickness: var(--border-width-hairline);

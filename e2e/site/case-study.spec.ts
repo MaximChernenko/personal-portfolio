@@ -4,11 +4,12 @@
 // rail's highlight and stickiness with it; reflow, enlarged text and
 // keyboard on both templates. Smoke, CSP and axe run through PAGES; the
 // language rules themselves are unit-tested (contracts, compose).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { LOCALES, routePath } from "@portfolio/contracts";
 import { tabKey } from "@e2e/support/keyboard";
 import { hydrated } from "@e2e/support/page-health";
 import { reflowProblems } from "@e2e/support/reflow";
+import { expectTheme } from "@e2e/support/theme";
 import {
   adrPath,
   CASE_STUDY,
@@ -264,6 +265,138 @@ test(
     await expect(current).toHaveAccessibleName("02 Key outcomes");
   },
 );
+
+test("a language tag continues its title's line, or starts the next one without an indent", async ({
+  page,
+}) => {
+  // From the end of the title's last line, or from its left edge.
+  const placement = (tag: Locator) =>
+    tag.evaluate((el) => {
+      const title = el.parentElement!.firstElementChild!;
+      const last = [...title.getClientRects()].at(-1)!;
+      const box = el.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const lines = el.getClientRects().length;
+      return middle > last.top && middle < last.bottom
+        ? { lines, sameLine: true, gap: Math.round(box.left - last.right) }
+        : { lines, sameLine: false, gap: Math.round(box.left - last.left) };
+    });
+  const continues = async (tag: Locator) => {
+    const { lines, sameLine, gap } = await placement(tag);
+    expect(lines).toBe(1);
+    if (sameLine) {
+      expect(gap).toBeGreaterThanOrEqual(8);
+      expect(gap).toBeLessThanOrEqual(16);
+    } else {
+      expect(gap).toBe(0);
+    }
+    return sameLine;
+  };
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${TEMPLATES[0][1]}#project-key-decisions`);
+  const station = rail(page, "uk").locator('a[href="#project-key-decisions"]');
+  await expect(station).toHaveAttribute("aria-current", "location");
+  // The tick's place leaves no room for the marker on this title's line.
+  expect(await continues(station.getByText("EN"))).toBe(false);
+  expect(
+    await continues(
+      rail(page, "uk").locator('a[href="#project-context"]').getByText("EN"),
+    ),
+  ).toBe(true);
+
+  await page.goto(adrPath("uk", 2));
+  const tag = page
+    .getByRole("navigation", { name: UI.uk.adrNav })
+    .getByText(UI.uk.linkTag);
+  expect(await continues(tag)).toBe(true);
+  await page.setViewportSize({ width: 800, height: 900 });
+  expect(await continues(tag)).toBe(false);
+
+  // The other titles with a tag; the ADR port's own is a line of its card.
+  for (const [path, list, count] of [
+    [TEMPLATES[0][1], 'section[aria-labelledby="project-records-heading"]', 2],
+    [routePath({ kind: "work_index", locale: "uk" }), "main h2", null],
+  ] as const) {
+    await page.goto(path);
+    const tags = page.locator(list).getByText(UI.uk.linkTag, { exact: true });
+    if (count === null) await expect(tags).not.toHaveCount(0);
+    else await expect(tags).toHaveCount(count);
+    for (const width of [360, 800, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const each of await tags.all()) await continues(each);
+    }
+    // Pointed at too, the underline ends with the title.
+    await tags.first().hover();
+    const lines = await tags.first().evaluate((el) => {
+      const line = (node: Element) => getComputedStyle(node).textDecorationLine;
+      return [
+        line(el.parentElement!),
+        line(el.parentElement!.firstElementChild!),
+      ];
+    });
+    expect(lines).toEqual(["none", "underline"]);
+  }
+});
+
+test("the rail keeps its layout whichever section is current, long titles included", async ({
+  page,
+}) => {
+  await page.goto(TEMPLATES[0][1]);
+  await hydrated(page);
+  const nav = rail(page, "uk");
+  const links = nav.getByRole("link");
+  // Longer than any section's name, on a station with a marker.
+  await links
+    .filter({ hasText: "Докази" })
+    .getByText("Докази")
+    .evaluate((el) => {
+      el.textContent = "Докази, джерела та результати перевірок";
+    });
+  const layout = () =>
+    nav.locator("ol, a, a span").evaluateAll((elements) => {
+      const { left, top } = elements[0].getBoundingClientRect();
+      return elements.map((el) =>
+        [...el.getClientRects()].map((r) => [
+          r.left - left,
+          r.top - top,
+          r.width,
+          r.height,
+        ]),
+      );
+    });
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    const first = await layout();
+    for (const link of await links.all()) {
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "location");
+      expect(await layout()).toEqual(first);
+    }
+  }
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`the ADR link's face changes under the pointer in Light only (${theme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(routePath(CASE_STUDY.locales.en.route));
+    await expectTheme(page, theme);
+    const item = page.locator("#project-key-decisions ol > li").first();
+    const link = item.getByRole("link");
+    const face = () =>
+      link.evaluate((el) => getComputedStyle(el, "::after").backgroundColor);
+    await page.mouse.move(0, 0);
+    const rest = await face();
+    await item.getByRole("heading").hover();
+    expect(await face()).toBe(rest);
+    await link.hover();
+    if (theme === "light") expect(await face()).not.toBe(rest);
+    else expect(await face()).toBe(rest);
+  });
+}
 
 test("only the ADR link of a decision lights up, not the decision's text", async ({
   page,

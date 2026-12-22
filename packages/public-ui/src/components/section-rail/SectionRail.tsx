@@ -147,17 +147,17 @@ export function SectionRail({ label, stations }: SectionRailProps) {
                 <span className={styles.square}>
                   {String(index + 1).padStart(2, "0")}
                 </span>{" "}
-                <span className={styles.title}>{station.title}</span>
-                {station.marker !== undefined && (
-                  <>
-                    {" "}
+                <span className={styles.text}>
+                  <span className={styles.title}>{station.title}</span>
+                  {station.marker !== undefined && (
                     <LanguageTag
                       text={station.marker.text}
                       lang={station.marker.lang}
+                      inline
                       className={styles.marker}
                     />
-                  </>
-                )}
+                  )}
+                </span>
               </a>
             </li>
           ))}

@@ -118,14 +118,15 @@ $summary-share: 7fr;
 
 // Hover (a fine pointer), keyboard focus and a press share one cue, the
 // underlined title; no motion (R7), so nothing changes under reduced motion.
-// The underline is on the label, not the link, so it skips the arrow.
-.link:focus-visible .label,
-.link:active .label {
+// The underline is on the title alone, so it skips its language tag, the space
+// before it and the arrow.
+.link:focus-visible .name,
+.link:active .name {
   @include title-underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .link:hover .label {
+  .link:hover .name {
     @include title-underline;
   }
 }

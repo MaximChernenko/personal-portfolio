@@ -33,13 +33,10 @@ export function RelatedRecords({ heading, adrs }: RelatedRecordsProps) {
             >
               <span className={styles.id}>{adr.id}</span>{" "}
               <span className={styles.title}>
-                <span lang={adr.lang}>{adr.title}</span>
-                {adr.tag !== undefined && (
-                  <>
-                    {" "}
-                    <LanguageTag text={adr.tag} />
-                  </>
-                )}
+                <span className={styles.name} lang={adr.lang}>
+                  {adr.title}
+                </span>
+                {adr.tag !== undefined && <LanguageTag text={adr.tag} inline />}
                 {adr.newTab !== undefined && (
                   <span className="visually-hidden"> {adr.newTab}</span>
                 )}
