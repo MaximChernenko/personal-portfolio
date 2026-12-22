@@ -48,10 +48,7 @@
 .dragging {
   z-index: 1;
   cursor: grabbing;
-
-  &::before {
-    background: var(--color-ink);
-  }
+  @include cms.chamfer-edge(var(--chamfer-sm), cms.$active-edge);
 }
 
 .grip {

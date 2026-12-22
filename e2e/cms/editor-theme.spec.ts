@@ -65,7 +65,19 @@ test("Light: keyboard focus, and hover, press and pressed states that show", asy
   await expect(field(page, "Title EN")).toHaveValue(title);
   await expectTheme(page, "light");
 
-  // The keyboard's ring, and the field's `ink` edge.
+  // A field's edge: a hairline at rest, 2px of the ring's colour after a
+  // click, without the ring (`ink` on a hairline does not show in Light).
+  const EDGE = rgb(tokens.colors["light-focus"]);
+  const frame = field(page, "Title EN").locator("..");
+  const width = (locator: Locator) =>
+    locator.evaluate((el) => getComputedStyle(el, "::after").top);
+  expect(await width(frame)).toBe("1px");
+  await field(page, "Title EN").click();
+  await expect(field(page, "Title EN")).toHaveCSS("outline-style", "none");
+  expect(await background(frame, "::before")).toBe(EDGE);
+  expect(await width(frame)).toBe("2px");
+
+  // The keyboard adds the ring.
   await field(page, "Title EN").focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
@@ -96,10 +108,10 @@ test("Light: keyboard focus, and hover, press and pressed states that show", asy
   await select.hover();
   const hovered = await background(select, "::before");
   expect(hovered).not.toBe(edge);
+  expect(await width(select)).toBe("2px");
   await select.click();
-  expect(await background(select, "::before")).toBe(
-    rgb(tokens.colors["light-ink"]),
-  );
+  expect(await background(select, "::before")).toBe(EDGE);
+  expect(await width(select)).toBe("2px");
 });
 
 /** The previewed page's theme and ground, and the bar's, always Dark. */

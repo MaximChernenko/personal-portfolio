@@ -59,6 +59,35 @@
   }
 }
 
+// The product's name and, at the plate's right edge, the Theme switch.
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  // Its 44px target reaches past the 28px tile into the plate's padding, so
+  // the row stays as low as the text and the tile ends at the fields' edge.
+  .theme {
+    margin-block: calc(-1 * var(--space-3_5));
+    margin-inline-end: calc(-1 * var(--space-2));
+
+    @include cms.hover {
+      &:hover {
+        background: cms.$state-fill;
+      }
+    }
+
+    &:active {
+      background: cms.$state-fill;
+    }
+
+    &:focus-visible {
+      outline-offset: calc(-1 * var(--border-width-focus));
+    }
+  }
+}
+
 .product {
   @include cms.label-mono;
   color: var(--color-ink-muted);

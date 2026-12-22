@@ -90,6 +90,15 @@ $nav-hover-fill: color-mix(in srgb, var(--color-line) 25%, transparent);
 $nav-current-fill: color-mix(in srgb, var(--color-line) 60%, transparent);
 // The edge of a hovered field, checkbox or radio.
 $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
+// The edge of a focused field and an open select or date picker. In Light
+// `ink` is too close to the `line-strong` at rest to be seen on a hairline,
+// so there it is the Focus ring's colour.
+$active-edge: light-dark(var(--color-focus), var(--color-ink));
+// Such an edge's width: Dark's hairline, 2px in Light (from the frame's 1px
+// and 1.5px). Drawn inward, so nothing moves.
+$active-width: calc(
+  2 * var(--border-width-frame) - var(--border-width-hairline)
+);
 
 // Top-left + bottom-right cut.
 @mixin chamfer-plate($size) {
@@ -134,6 +143,18 @@ $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
     $inner: calc(#{$size} - #{$width} * 0.586);
     inset: #{$width};
     @include chamfer-plate($inner);
+  }
+}
+
+// A state of a hairline `chamfer-frame` shown by its edge alone.
+@mixin chamfer-edge($size, $edge) {
+  &::before {
+    background: $edge;
+  }
+
+  &::after {
+    inset: $active-width;
+    @include chamfer-plate(calc(#{$size} - #{$active-width} * 0.586));
   }
 }
 
@@ -246,8 +267,8 @@ $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
 // transparent; its focus ring is never clipped.
 //
 // Focus (refinement 2026-12-19; DESIGN.md "Focus ring"): while anything in
-// the frame has focus, its chamfered edge turns `ink`, as an open Select
-// or date picker trigger does. An invalid field keeps its `error` edge, so
+// the frame has focus, its chamfered edge turns `$active-edge` (`ink`; 2px
+// `focus` in Light), as an open Select or date picker trigger does. An invalid field keeps its `error` edge, so
 // focus never hides the validation state. A pointer or touch press shows
 // only this edge; keyboard focus adds the Focus ring (lib/focus.ts marks
 // a text field focused by a press `data-focus-pointer`, globals.css). An
@@ -258,11 +279,8 @@ $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
   min-height: var(--space-target);
 
   // `aria-invalid` sits on the input inside, or on a control trigger itself.
-  &:focus-within:not(
-      [aria-invalid="true"],
-      :has([aria-invalid="true"])
-    )::before {
-    background: var(--color-ink);
+  &:focus-within:not([aria-invalid="true"], :has([aria-invalid="true"])) {
+    @include chamfer-edge(var(--chamfer-md), $active-edge);
   }
 }
 
@@ -303,8 +321,8 @@ $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
   }
 
   @include hover {
-    &:hover::before {
-      background: $state-edge;
+    &:hover {
+      @include chamfer-edge(var(--chamfer-md), $state-edge);
     }
   }
 
@@ -312,8 +330,8 @@ $state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
     background: var(--color-error);
   }
 
-  &[aria-expanded="true"]::before {
-    background: var(--color-ink);
+  &[aria-expanded="true"] {
+    @include chamfer-edge(var(--chamfer-md), $active-edge);
   }
 }
 

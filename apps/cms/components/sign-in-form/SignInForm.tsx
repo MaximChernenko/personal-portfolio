@@ -16,7 +16,7 @@ import {
   signInResponseSchema,
   verifyResponseSchema,
 } from "@portfolio/contracts";
-import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
+import { MAIN_CONTENT_ID, ThemeSwitch } from "@portfolio/public-ui";
 import { clsx } from "clsx";
 import {
   useEffect,
@@ -29,7 +29,11 @@ import {
 import { EyeIcon, EyeOffIcon } from "@/components/icons/Icons";
 import { apiRequest, type ApiResult } from "@/lib/api";
 import { focusFor } from "@/lib/focus";
-import { PRODUCT_NAME, UNREACHABLE_MESSAGE } from "@/lib/copy";
+import {
+  PRODUCT_NAME,
+  THEME_SWITCH_NAME,
+  UNREACHABLE_MESSAGE,
+} from "@/lib/copy";
 import {
   CODE_INPUT,
   isWellFormedCode,
@@ -219,7 +223,14 @@ export function SignInForm({ focusHeading }: SignInFormProps) {
   return (
     <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.page}>
       <div className={styles.panel}>
-        <p className={styles.product}>{PRODUCT_NAME}</p>
+        <div className={styles.top}>
+          <p className={styles.product}>{PRODUCT_NAME}</p>
+          <ThemeSwitch
+            label={THEME_SWITCH_NAME}
+            appearance="tile"
+            className={styles.theme}
+          />
+        </div>
         <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
           Sign in
         </h1>

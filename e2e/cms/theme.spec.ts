@@ -1,5 +1,5 @@
 // The CMS's themes (story 17.1) on the seeded server with the shared
-// session: the first paint, the Theme switch's three places, and everything
+// session: the first paint, the Theme switch's places, and everything
 // a switch must leave alone. Nothing is ever saved here. The editor's states
 // in Light, and Preview's own theme and first paint, which need a publishable
 // Project, are in editor-theme.spec.ts.
@@ -10,6 +10,7 @@ import {
   useOwnClient,
   watchPage,
 } from "@e2e/support/cms";
+import { reflowProblems } from "@e2e/support/reflow";
 import {
   expectTheme,
   GROUND,
@@ -269,7 +270,7 @@ test("a dirty editor with an open card, scrolled: a switch keeps the edits, the 
   await expect(nav(page), "the column stays hidden").toBeHidden();
 });
 
-test("the sign-in page has the stored theme, or the system's and its changes, and no switch", async ({
+test("the sign-in page has the stored theme, or the system's and its changes, and its own switch, which keeps what is typed and moves nothing", async ({
   browser,
   baseURL,
 }) => {
@@ -283,10 +284,31 @@ test("the sign-in page has the stored theme, or the system's and its changes, an
   await page.goto("/projects/");
   await expectGate(page);
   expect(await grounds()).toEqual([GROUND.light]);
-  await expect(themeSwitch(page)).toHaveCount(0);
   await page.emulateMedia({ colorScheme: "dark" });
   await expectTheme(page, "dark");
-  await page.evaluate(() => localStorage.setItem("theme", "light"));
+  expect(await storedTheme(page), "never written").toBeNull();
+
+  const email = page.getByLabel("Email");
+  await email.fill("synthetic@example.org");
+  for (const [width, theme] of [
+    [1280, "light"],
+    [320, "dark"],
+    [320, "light"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 700 });
+    const before = await layout(page);
+    await press(page);
+    await expectTheme(page, theme);
+    await expect(themeSwitch(page)).toBeFocused();
+    await expect(themeSwitch(page)).toHaveAttribute(
+      "aria-pressed",
+      String(theme === "dark"),
+    );
+    expect(await layout(page)).toEqual(before);
+    await expect(email).toHaveValue("synthetic@example.org");
+  }
+  expect(await reflowProblems(page)).toEqual([]);
+  // The choice, not the system's Dark, after a reload.
   await page.reload();
   await expectGate(page);
   expect(await grounds()).toEqual([GROUND.light]);
