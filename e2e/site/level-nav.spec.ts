@@ -6,6 +6,7 @@
 // text, and the fixture's own titles are short.
 import { expect, test, type Locator } from "@playwright/test";
 import { LOCALES } from "@portfolio/contracts";
+import { hydrated } from "@e2e/support/page-health";
 import { reflowProblems } from "@e2e/support/reflow";
 import { UI } from "./pages";
 
@@ -65,6 +66,9 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await page.goto(path);
+      // Hydration would find a title edited before it and render the page
+      // again, taking the measured breadcrumb away.
+      await hydrated(page);
       await page.evaluate(() => document.fonts.ready);
       const nav = page.getByRole("navigation", { name: UI[locale].breadcrumb });
       const title = nav.locator("li [lang]");
