@@ -1669,7 +1669,7 @@ test("a skill row keeps its labels, inputs and actions aligned whatever feedback
 
 // ---------------------------------------------- refinement 2026-12-21
 
-test("the action bar at 320, 360, 390 and desktop: one-line labels, whole buttons wrapping right-aligned, the status and Show message above", async ({
+test("the action bar at 320, 360, 390 and desktop: one-line labels, two rows on a phone, Show message above", async ({
   page,
   request,
 }) => {

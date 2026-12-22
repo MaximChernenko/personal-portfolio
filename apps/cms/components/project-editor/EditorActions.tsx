@@ -39,9 +39,11 @@
 //
 // [Jump to section] (refinement 2026-12-22) opens the bar while the nav is
 // not a column: the bar is already sticky, so it needs no chrome of its own.
-// On a phone it is an icon and the bar keeps to two rows, so it stays within
-// the sticky budget: Preview and Publish, then the icon, the status and Save;
-// with a reason, the icon and the reason, then the buttons.
+// On a phone it is an icon and the bar is two rows in every state (refinement
+// 2026-12-22): the icon, the status or the reason, and Save; then Preview and
+// Publish across the width. The DOM follows that order there, and the one row's
+// order (Preview, Publish, Save) when wider, so Tab always moves as the eye
+// does; the elements are keyed, so they move and are never made anew.
 import { clsx } from "clsx";
 import Link from "next/link";
 import {
@@ -53,7 +55,11 @@ import {
   type Ref,
 } from "react";
 import { SectionJump } from "@/components/section-nav/SectionNav";
-import { SIDEBAR_QUERY, useMediaQuery } from "@/lib/use-media-query";
+import {
+  BAR_ONE_ROW_QUERY,
+  SIDEBAR_QUERY,
+  useMediaQuery,
+} from "@/lib/use-media-query";
 import styles from "./ProjectEditor.module.scss";
 
 /** EXPERIENCE.md copy. */
@@ -151,9 +157,75 @@ export function EditorActions({
 }: EditorActionsProps) {
   const { ref, fits } = useStickyBudget(placement);
   const sidebar = useMediaQuery(SIDEBAR_QUERY);
+  const twoRows = !useMediaQuery(BAR_ONE_ROW_QUERY);
   const unavailable = saving || !canSave;
   const reasonId = useId();
   const describedBy = reason !== "" ? reasonId : undefined;
+  const message = onShowMessage !== undefined && (
+    <button
+      key="message"
+      type="button"
+      className={styles.showMessage}
+      onClick={onShowMessage}
+    >
+      {SHOW_MESSAGE}
+    </button>
+  );
+  const open = (
+    <div key="open" className={styles.openButtons}>
+      {preview.kind === "open" ? (
+        <Link
+          href={preview.href}
+          className={clsx(styles.previewAction, styles.secondary)}
+          onClick={preview.onClick}
+        >
+          {PREVIEW}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          aria-disabled={preview.kind === "unavailable" ? true : undefined}
+          aria-describedby={
+            preview.kind === "unavailable" ? describedBy : undefined
+          }
+          className={clsx(styles.previewAction, styles.secondary)}
+          onClick={() => {
+            if (preview.kind === "ask") preview.onAsk();
+          }}
+        >
+          {PREVIEW}
+        </button>
+      )}
+      <button
+        type="button"
+        aria-disabled={publish.available ? undefined : true}
+        aria-describedby={publish.available ? undefined : describedBy}
+        className={clsx(
+          styles.publishAction,
+          publish.available && !dirty ? styles.primary : styles.secondary,
+        )}
+        onClick={() => {
+          if (publish.available) publish.onPress();
+        }}
+      >
+        {publish.label}
+      </button>
+    </div>
+  );
+  const save = (
+    <button
+      key="save"
+      ref={saveRef}
+      type="button"
+      aria-disabled={unavailable ? true : undefined}
+      className={clsx(styles.save, dirty ? styles.primary : styles.secondary)}
+      onClick={() => {
+        if (!unavailable) onSave();
+      }}
+    >
+      {saving ? SAVING : "Save"}
+    </button>
+  );
   return (
     <section
       ref={ref}
@@ -161,10 +233,11 @@ export function EditorActions({
       className={clsx(
         styles.actions,
         placement === "top" ? styles.actionsTop : styles.actionsBottom,
-        reason === "" && styles.actionsPaired,
+        twoRows && styles.actionsTwoRows,
         fits && styles.sticky,
       )}
     >
+      {twoRows && message}
       {!sidebar && <SectionJump place="bar" className={styles.jump} />}
       <div className={styles.texts}>
         <p role="status" className={styles.status}>
@@ -176,67 +249,9 @@ export function EditorActions({
           </p>
         )}
       </div>
-      {onShowMessage !== undefined && (
-        <button
-          type="button"
-          className={styles.showMessage}
-          onClick={onShowMessage}
-        >
-          {SHOW_MESSAGE}
-        </button>
-      )}
+      {!twoRows && message}
       <div className={styles.actionButtons}>
-        {preview.kind === "open" ? (
-          <Link
-            href={preview.href}
-            className={clsx(styles.previewAction, styles.secondary)}
-            onClick={preview.onClick}
-          >
-            {PREVIEW}
-          </Link>
-        ) : (
-          <button
-            type="button"
-            aria-disabled={preview.kind === "unavailable" ? true : undefined}
-            aria-describedby={
-              preview.kind === "unavailable" ? describedBy : undefined
-            }
-            className={clsx(styles.previewAction, styles.secondary)}
-            onClick={() => {
-              if (preview.kind === "ask") preview.onAsk();
-            }}
-          >
-            {PREVIEW}
-          </button>
-        )}
-        <button
-          type="button"
-          aria-disabled={publish.available ? undefined : true}
-          aria-describedby={publish.available ? undefined : describedBy}
-          className={clsx(
-            styles.publishAction,
-            publish.available && !dirty ? styles.primary : styles.secondary,
-          )}
-          onClick={() => {
-            if (publish.available) publish.onPress();
-          }}
-        >
-          {publish.label}
-        </button>
-        <button
-          ref={saveRef}
-          type="button"
-          aria-disabled={unavailable ? true : undefined}
-          className={clsx(
-            styles.save,
-            dirty ? styles.primary : styles.secondary,
-          )}
-          onClick={() => {
-            if (!unavailable) onSave();
-          }}
-        >
-          {saving ? SAVING : "Save"}
-        </button>
+        {twoRows ? [save, open] : [open, save]}
       </div>
     </section>
   );

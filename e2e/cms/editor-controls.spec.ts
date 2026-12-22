@@ -900,8 +900,8 @@ test.describe("the compact action bar", () => {
       await page.setViewportSize({ width, height: 800 });
       await expectActionBarLayout(page);
     }
-    // Narrow, two rows (refinement 2026-12-22, replacing the status on a row
-    // of its own): Preview and Publish, then the status beside Save.
+    // Narrow, two rows (refinement 2026-12-22): the status beside Save, then
+    // Preview and Publish.
     await page.setViewportSize({ width: 320, height: 800 });
     await expect(async () => {
       const [statusBox, previewBox, saveBox] = await Promise.all([
@@ -909,14 +909,28 @@ test.describe("the compact action bar", () => {
         actions(page).getByText("Preview", { exact: true }).boundingBox(),
         saveButton(page).boundingBox(),
       ]);
-      expect(saveBox!.y).toBeGreaterThanOrEqual(
-        previewBox!.y + previewBox!.height,
+      expect(previewBox!.y).toBeGreaterThanOrEqual(
+        saveBox!.y + saveBox!.height,
       );
       const middle = statusBox!.y + statusBox!.height / 2;
       expect(middle).toBeGreaterThan(saveBox!.y);
       expect(middle).toBeLessThan(saveBox!.y + saveBox!.height);
       expect(statusBox!.x + statusBox!.width).toBeLessThanOrEqual(saveBox!.x);
     }).toPass({ timeout: 5_000 });
+
+    // Across 640px the order changes around the focused button, which keeps
+    // focus. (From 720px the bar moves to the page's top and is made anew.)
+    for (const button of [
+      saveButton(page),
+      actions(page).getByRole("button", { name: "Preview" }),
+    ]) {
+      await button.focus();
+      for (const width of [667, 390]) {
+        await page.setViewportSize({ width, height: 600 });
+        await expectActionBarLayout(page);
+        await expect(button, `${width}`).toBeFocused();
+      }
+    }
   });
 
   test("touch: not sticky while a text field has focus (the on-screen keyboard)", async ({
