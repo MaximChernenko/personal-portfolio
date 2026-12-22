@@ -29,6 +29,12 @@
 #                                         tooling/site-release/provision.sh
 #                                         cloudflare), each readable by the runtime
 #                                         account only
+#   tooling/staging/provision.sh media    the private media bucket (story 15.1): the
+#                                         storage API, the bucket (uniform access,
+#                                         public access prevention, 7-day soft
+#                                         delete), the runtime account's role on it
+#                                         (create, get and delete objects, nothing
+#                                         else), and the pipeline's MEDIA_BUCKET
 #   tooling/staging/provision.sh admin-role
 #                                         the admin CLI's role portfolio_admin
 #                                         (neon-admin-role.sql) and its URL in
@@ -49,10 +55,14 @@
 # tooling/site-release/provision.sh cloudflare stores the Access pair; it
 # adds a token version only when there is none or with
 # ROTATE_GITHUB_DISPATCH_TOKEN=1 (rotation, README "Secret inventory").
+# `media` runs before the first pipeline run that deploys an API requiring
+# MEDIA_BUCKET (story 15.1); it deletes nothing and can be re-run.
 #
 # Environment:
 #   GCP_PROJECT_ID       all steps
-#   GITHUB_REPOSITORY    owner/repo; neon, github
+#   GITHUB_REPOSITORY    owner/repo; neon, github, media
+#   MEDIA_BUCKET         media: the bucket's name, unique in all of Google
+#                        Cloud, default <GCP_PROJECT_ID>-media-staging
 #   NEON_DIRECT_HOST     neon: the direct (non-pooled) endpoint host,
 #                        ep-<id>.eu-central-1.aws.neon.tech
 #   NEON_OWNER_ROLE      neon: the project's owner role, default neondb_owner
@@ -86,6 +96,8 @@ ADMIN_URL_SECRET="staging-admin-database-url"
 DISPATCH_TOKEN_SECRET="staging-github-dispatch-token"
 ACCESS_ID_SECRET="staging-site-access-client-id"
 ACCESS_SECRET_SECRET="staging-site-access-client-secret"
+# The runtime account's custom role on the media bucket (story 15.1).
+MEDIA_ROLE="portfolioMediaObjects"
 WIF_POOL="github"
 WIF_PROVIDER="github-actions"
 ENVIRONMENT="staging"
@@ -254,8 +266,8 @@ JSON
     --region="$REGION" >/dev/null 2>&1; then
     gcloud run deploy "$SERVICE" "$(project_args)" --region="$REGION" \
       --image="$HELLO_IMAGE" --service-account="$(sa_email api-staging)" \
-      --cpu=1 --memory=512Mi --min-instances=0 --max-instances=1 \
-      --concurrency=80 --timeout=30 --cpu-throttling \
+      --cpu=1 --memory=1Gi --min-instances=0 --max-instances=1 \
+      --concurrency=80 --timeout=120 --cpu-throttling \
       --no-allow-unauthenticated --quiet
   fi
   # The public origin of the static CMS: AD-15's policies, not IAM, guard it.
@@ -521,6 +533,55 @@ provision_publish() {
   echo "== Done. The API reads the new values from its next deploy (a main run)."
 }
 
+provision_media() {
+  need GCP_PROJECT_ID GITHUB_REPOSITORY
+  local bucket="${MEDIA_BUCKET:-$GCP_PROJECT_ID-media-staging}"
+  [[ "$bucket" =~ ^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$ ]] ||
+    die "MEDIA_BUCKET must be 3-63 lowercase letters, digits, '-' or '_'"
+
+  step "Cloud Storage API"
+  gcloud services enable storage.googleapis.com "$(project_args)"
+
+  step "Bucket gs://$bucket in $REGION (private, 7-day soft delete)"
+  # Listed in this project, not described: a bucket of that name in another
+  # project is never touched, and creating it then fails here.
+  local location
+  location="$(gcloud storage buckets list "$(project_args)" \
+    --filter="name=$bucket" --format='value(location)')"
+  if [ -z "$location" ]; then
+    gcloud storage buckets create "gs://$bucket" "$(project_args)" \
+      --location="$REGION" --default-storage-class=STANDARD \
+      --uniform-bucket-level-access --public-access-prevention \
+      --soft-delete-duration=7d
+  else
+    [ "$(tr '[:upper:]' '[:lower:]' <<<"$location")" = "$REGION" ] ||
+      die "gs://$bucket is in $location, not $REGION"
+    gcloud storage buckets update "gs://$bucket" "$(project_args)" \
+      --uniform-bucket-level-access --public-access-prevention \
+      --soft-delete-duration=7d
+  fi
+
+  step "Role $MEDIA_ROLE (create, get and delete objects; no list)"
+  local permissions="storage.objects.create,storage.objects.get,storage.objects.delete"
+  if ! gcloud iam roles describe "$MEDIA_ROLE" "$(project_args)" >/dev/null 2>&1; then
+    gcloud iam roles create "$MEDIA_ROLE" "$(project_args)" \
+      --title="Portfolio media objects" --stage=GA \
+      --permissions="$permissions" >/dev/null
+  else
+    gcloud iam roles update "$MEDIA_ROLE" "$(project_args)" \
+      --permissions="$permissions" >/dev/null
+  fi
+  # On this bucket only, never on the project.
+  gcloud storage buckets add-iam-policy-binding "gs://$bucket" "$(project_args)" \
+    --member="serviceAccount:$(sa_email api-staging)" \
+    --role="projects/$GCP_PROJECT_ID/roles/$MEDIA_ROLE" --condition=None >/dev/null
+
+  step "Environment variable MEDIA_BUCKET"
+  gh variable set MEDIA_BUCKET --repo "$GITHUB_REPOSITORY" \
+    --env "$ENVIRONMENT" --body "$bucket"
+  echo "== Done. The API uses the bucket from its next deploy (a main run)."
+}
+
 provision_admin_role() {
   need GCP_PROJECT_ID NEON_DIRECT_HOST
   check_neon_host
@@ -581,8 +642,9 @@ github) provision_github ;;
 auth) provision_auth ;;
 admin-role) provision_admin_role ;;
 publish) provision_publish ;;
+media) provision_media ;;
 *)
-  echo "usage: $0 gcp | neon | probe | github | auth | admin-role | publish" >&2
+  echo "usage: $0 gcp | neon | probe | github | auth | admin-role | publish | media" >&2
   exit 2
   ;;
 esac

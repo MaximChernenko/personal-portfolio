@@ -36,6 +36,12 @@ RUN pnpm --filter @portfolio/contracts build \
 
 FROM node:26.13.0-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 CMS_STATIC_DIR=/app/cms
+# glibc's allocator, for the image processing (story 15.1): two arenas, and
+# blocks from 128 KiB up given back to the system as soon as they are freed.
+# With the defaults the memory of one image is kept for the next, and grows
+# until the container is killed (22 uploads reached 984 MB of 1 GiB; with these
+# 548 MB, and 76 to 99 MB after each).
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 WORKDIR /app/api
 # Owned by root and read-only to the runtime user. The API (dist/), its
 # production dependencies and migrations/, which the migrate step runs from

@@ -904,11 +904,11 @@ describe("the staging delivery chain (story 4.1)", () => {
     const run = deploy.steps.find((s) => s.name === "Deploy by digest").run;
     for (const flag of [
       '--image "$IMAGE"',
-      "--cpu 1 --memory 512Mi",
+      "--cpu 1 --memory 1Gi",
       "--min-instances 0 --max-instances 1",
-      "--concurrency 80 --timeout 30 --cpu-throttling",
+      "--concurrency 80 --timeout 120 --cpu-throttling",
       '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest"',
-      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY"',
+      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET"',
     ]) {
       expect(run, flag).toContain(flag);
     }
@@ -935,6 +935,10 @@ describe("the staging delivery chain (story 4.1)", () => {
     ).run;
     expect(check).toContain("STAGING_URL SITE_ORIGIN");
     expect(check).toContain('[[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]');
+    // The media bucket (story 15.1): a variable, since the API reaches it as
+    // its own service account.
+    expect(deploy.env.MEDIA_BUCKET).toBe("${{ vars.MEDIA_BUCKET }}");
+    expect(check).toContain("SITE_ORIGIN MEDIA_BUCKET");
     expect(run).not.toContain("allow-unauthenticated");
     const verify = deploy.steps.find((s) => s.id === "verify").run;
     expect(verify).toContain('[ "$image" = "$IMAGE" ]');
