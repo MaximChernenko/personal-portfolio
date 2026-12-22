@@ -5,12 +5,14 @@
 // what the API has saved.
 import {
   type Locale,
+  ownerMediaPath,
   type PreviewUnavailableReason,
   type ProjectPreview,
   projectPreviewSchema,
   routePath,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { MediaHref } from "@portfolio/public-ui";
 import type { Theme } from "@portfolio/public-ui/theme";
 import { apiRequest } from "./api";
 
@@ -97,6 +99,14 @@ export function previewRouteHref(
         })
       : `${publicOrigin}${routePath(ref)}`;
 }
+
+/**
+ * Both Previews' addressing function for media (Owner decision D3): the
+ * private route, which answers the signed-in Owner only. A page on the public
+ * site has its own copies (AD-16).
+ */
+export const previewMediaHref: MediaHref = (ref, width) =>
+  ownerMediaPath(ref.assetId, width);
 
 /**
  * Whether a ref's link leaves Preview for the live site (story 8.8, Owner):

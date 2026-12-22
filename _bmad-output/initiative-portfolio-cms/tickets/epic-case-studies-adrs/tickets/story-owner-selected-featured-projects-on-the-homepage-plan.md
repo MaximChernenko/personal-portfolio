@@ -3,7 +3,7 @@ title: 'Story 14.3: Owner-selected featured Projects on the Homepage'
 type: 'feature'
 ticket: '3'
 created: '2026-12-22'
-status: 'built'
+status: 'done'
 baseline_revision: '2e035395387a2d00b974402fdf3a228065a37480'
 route: 'full'
 route_source: 'auto'
@@ -203,11 +203,21 @@ Quick review, 2026-12-22, one reviewer. Five findings: four patched, one rejecte
 | `pnpm test:e2e:cross-engine`, local | passed: Firefox 112, WebKit 112. The CI run of the `cross-engine` label is no longer needed: browser tests left CI (Owner Decision 2026-12-22, AD-20) |
 | Homepage and CMS screenshots | every state of the tables above; with nothing featured, identical to the build of `2e03539` |
 | Breadcrumb: short and long titles on Project and ADR pages, 320 to 1440, both locales and themes | no split word or sideways scroll; one line 34px, a two-line title 46px (was 146px on ADR pages) |
-| Owner review | final approval of the implementation, the wording and both refinements, 2026-12-22; the merge needs its own approval |
-| Staging | pending |
+| Owner review | final approval of the implementation, the wording and both refinements, 2026-12-22; the merge was approved separately |
+| Staging | passed 2026-12-22, see "Closure" |
 
 An earlier gate run stopped in `migrator.integration.test.ts`, in a file this story does not change: a 60 s test timed out after 284 s, while the machine's power log shows a wake from idle sleep at that moment. It has passed in every run since, with sleep prevented.
 
 ## Owner Learning Summary
 
 (AI-generated.) A list of references is stored twice on purpose: the ids in the document keep the Owner's order and travel with each version, and the rows in `content_reference` let the database answer "who depends on this Project?". They stay true only because every operation writes both in one transaction. Draft and published dependencies need separate slots, or removing a Project from a draft would drop the protection the published page still needs.
+
+## Closure (2026-12-22)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval (2026-12-22). Merged as **7dfd43b** (PR #67, merge commit pinned to head fbdb078; the branch also carried the closure of 14.2, the CMS section navigation and the CI simplification).
+
+- **PR checks:** CI run 51140124149 passed on the final head, attempt 1. The two cross-engine runs before the CI simplification each failed on WebKit in a timing-sensitive test, fixed in 98af164 and afdf64a (tests only); the third was cancelled while the runner installed WebKit. Firefox and WebKit passed locally on afdf64a's code (112 each), and browser tests then left CI (AD-20, Decision 2026-12-22).
+- **`main` run 51140962955:** every job passed on attempt 1: Staging migrate applied `0012_content_reference_writes.sql`, Staging deploy (API revision `portfolio-api-staging-00022-rft`), `deploy-site` (export schema version 5, content version 10 at 7dfd43b) and Staging smoke (7 of 7).
+- **Existing content:** the 11 public staging pages answered 200 in Chromium with no page or CSP error, sideways scroll or item id.
+- **Staging:** the Owner's manual check passed in every acceptance scenario. Recorded in `docs/staging-checklist.md`, row "Featured Projects on the Homepage". A Cloudflare Pages internal error appeared once during it and was gone after a refresh; it did not recur and blocks nothing.
+- **Open for later stories:** 12.1 adds the refusal to Unpublish or Delete a featured Project and must never lock a Project and then the Profile (AD-5); the 200% text limitation is in Story 17.2's notes.

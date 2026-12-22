@@ -11,7 +11,7 @@ import {
   type RouteOpensInNewTab,
 } from "#components/level-nav";
 import type { PeriodPoint } from "#components/period";
-import { RichText } from "#components/rich-text";
+import { RichText, type RichTextMedia } from "#components/rich-text";
 import { SectionHead } from "#components/section-head";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TitleBand } from "#components/title-band";
@@ -48,6 +48,8 @@ export interface AdrPageProps {
   siblings: AdrSiblingNavProps;
   routeHref: RouteHref;
   opensInNewTab?: RouteOpensInNewTab;
+  /** The assets its rich text places, and their addressing (story 15.1). */
+  media: RichTextMedia;
   /** Only when the record is in English on a page that is not. */
   languageNotice?: { plate: string; text: string };
 }
@@ -80,6 +82,7 @@ export function AdrPage({
   siblings,
   routeHref,
   opensInNewTab,
+  media,
   languageNotice,
 }: AdrPageProps) {
   const sections = [
@@ -149,6 +152,7 @@ export function AdrPage({
                 lang={lang}
                 headingLevel={SECTION_LEVEL}
                 newTab={labels.newTab}
+                media={media}
                 className={section.className}
               />
             </section>

@@ -12,6 +12,8 @@ import {
   PROFILE_BODY_SCHEMA_VERSION,
   PROFILE_SLUG,
   profileAvailableLocales,
+  profileRichTexts,
+  type MediaRef,
   type ProfileBody,
   type ProfileGovernance,
   type ProfileSave,
@@ -42,6 +44,7 @@ import {
   type SaveOutcome,
 } from "./content-lifecycle.js";
 import { readLiveProjects } from "./live-projects.js";
+import { WORKING_MEDIA } from "./media.js";
 
 /** The Profile with the two halves of its ETag, read in one snapshot. */
 export type ProfileRecord = ItemRecord<ProfileBody, ProfileGovernance>;
@@ -127,6 +130,7 @@ const PROFILE_SPEC: ContentTypeSpec<
     unknown: FEATURED_UNKNOWN_MESSAGE,
     notLive: FEATURED_NOT_PUBLISHED_MESSAGE,
   },
+  richTexts: profileRichTexts,
   read: readProfile,
 };
 
@@ -188,6 +192,8 @@ export interface ProfilePreviewRead {
     readonly governance: unknown;
     /** RFC 3339 UTC with milliseconds, the database's clock. */
     readonly savedAt: string;
+    /** The assets its images place (story 15.1). */
+    readonly media: readonly MediaRef[];
   } | null;
   /**
    * The Projects that Working Copy features which are live, from their live
@@ -220,6 +226,7 @@ async function readPreview(
       "working_governance",
       "working_schema_version",
       "working_saved_at",
+      WORKING_MEDIA.as("media"),
     ])
     .where("type", "=", "profile")
     .executeTakeFirst();
@@ -235,6 +242,7 @@ async function readPreview(
       body: row.working_body,
       governance: row.working_governance,
       savedAt: toSavedAt(row.working_saved_at),
+      media: row.media,
     },
     featured: await readLiveProjects(
       db,

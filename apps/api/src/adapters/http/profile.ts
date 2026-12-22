@@ -5,7 +5,8 @@
 // guard when state-changing. The same answers as a Project's routes: the
 // item with its Content State and a strong ETag; 428 without a usable
 // `If-Match`, 422 with field errors, 412 with a reason and the current
-// `ETag`, 409 `conflict`, 409 `nda_publish_blocked` (no content), 503
+// `ETag`, 409 `conflict`, 409 `nda_publish_blocked` (no content), 409
+// `media_publish_blocked` (an image, until story 15.2), 503
 // `lock_timeout` (root error handler). The Singleton always exists, so
 // there is no create and no list, and 404 means only that 0010 has not run.
 // After a Publish commits, deploy-site is dispatched once and the attempt
@@ -91,7 +92,8 @@ export function profileHandlers({
             outcome.savedAt,
             outcome.current,
           );
-        // A featured Project that does not exist (story 14.3).
+        // A featured Project that does not exist (story 14.3), or an image
+        // whose asset is not ready (story 15.1).
         case "invalid":
           return sendValidationProblem(reply, outcome.issues);
         case "saved":
@@ -142,6 +144,8 @@ export function profileHandlers({
           return sendValidationProblem(reply, outcome.issues);
         case "nda_blocked":
           return sendProblem(reply, "nda_publish_blocked");
+        case "media_blocked":
+          return sendProblem(reply, "media_publish_blocked");
         case "published":
           // Committed: the dispatch runs outside the transaction, inside
           // the request (Cloud Run throttles the CPU once it is answered).

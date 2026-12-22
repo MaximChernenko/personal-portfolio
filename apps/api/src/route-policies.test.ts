@@ -83,6 +83,11 @@ const PRODUCTION_READS = [
   "HEAD /api/export",
   "GET /api/site/publication",
   "HEAD /api/site/publication",
+  // Story 15.1: one SELECT, and one read of the private bucket.
+  "GET /api/media",
+  "HEAD /api/media",
+  "GET /api/media/:id/:width",
+  "HEAD /api/media/:id/:width",
 ];
 
 /** GET routes registered without a HEAD twin, on purpose. */
@@ -182,10 +187,15 @@ async function assertRoutePolicies(
           ...response.headers,
         };
         delete responseHeaders.date;
-        // Export refusals are uncacheable too (story 9.6, criterion 3);
-        // otherwise every refusal is the same.
+        // Export refusals are uncacheable too (story 9.6, criterion 3), and
+        // so is every media answer (story 15.1); otherwise every refusal is
+        // the same.
         expect(responseHeaders["cache-control"], where).toBe(
-          route.policy === "export" ? "no-store" : undefined,
+          route.policy === "export"
+            ? "no-store"
+            : route.url.startsWith("/api/media")
+              ? "private, no-store"
+              : undefined,
         );
         delete responseHeaders["cache-control"];
         if (route.method === "HEAD") {
@@ -331,12 +341,12 @@ describe("route enumeration (AC6)", () => {
     // The loop above really covered protected routes: the five owner and
     // export probes, the ten production Project routes (Preview and its HEAD
     // twin included), the production export route with its HEAD twin, the
-    // three site publication routes (story 9.12) and the seven production
+    // three site publication routes (story 9.12), the seven production
     // Profile routes (story 13.1: read and Preview with their HEAD twins,
-    // Save, Discard, Publish).
+    // Save, Discard, Publish) and the five media routes (story 15.1).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(27);
+    ).toHaveLength(32);
     await app.close();
   });
 });

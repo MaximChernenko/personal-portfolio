@@ -108,7 +108,10 @@ const ALL_PROJECTS = [
   // server's backup code (e2e/cms/editor.setup.ts), then runs editor.spec.ts,
   // the controls of the UX upgrade (editor-controls.spec.ts), the
   // conflicts and Discard (story 8.5, editor-conflict.spec.ts), the themes
-  // in the editor and Preview (story 17.1, editor-theme.spec.ts), and Preview
+  // in the editor and Preview (story 17.1, editor-theme.spec.ts), images
+  // (story 15.1, editor-images.spec.ts, the only file that uploads: the
+  // server takes one upload at a time), the page behind the modal dialogs
+  // (editor-modal.spec.ts), and Preview
   // with its permanent parity test against the static site (story 8.8,
   // preview.spec.ts and preview-parity.spec.ts).
   {
@@ -125,6 +128,8 @@ const ALL_PROJECTS = [
       "editor-controls.spec.ts",
       "editor-conflict.spec.ts",
       "editor-theme.spec.ts",
+      "editor-images.spec.ts",
+      "editor-modal.spec.ts",
       "preview.spec.ts",
       "preview-parity.spec.ts",
     ],

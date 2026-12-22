@@ -123,6 +123,8 @@ export function FeaturedWork({
               lang={project.lang}
               headingLevel={PLATFORM_LEVEL}
               newTab={newTab}
+              // The Overview's text only (Owner decision D5).
+              media={null}
               className={styles.summary}
             />
             <div className={styles.side}>

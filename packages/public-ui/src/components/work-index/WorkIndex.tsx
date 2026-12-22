@@ -148,6 +148,8 @@ export function WorkIndex({
                     lang={row.lang}
                     headingLevel={ROW_LEVEL}
                     newTab={newTab}
+                    // The Overview's text only (Owner decision D5).
+                    media={null}
                     className={styles.summary}
                   />
                 </li>

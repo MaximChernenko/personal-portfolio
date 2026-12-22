@@ -43,6 +43,7 @@ import {
   previewLocale,
   previewOpensInNewTab,
   previewPath,
+  previewMediaHref,
   previewRouteHref,
   previewTheme,
   type PreviewLoad,
@@ -148,6 +149,7 @@ function PreviewPage({ id, view, adr }: PreviewPageProps) {
       profile,
       locale,
       routeHref: previewRouteHref(id, model.slug, preview.publicOrigin, theme),
+      mediaHref: previewMediaHref,
       opensInNewTab: previewOpensInNewTab(model.slug),
     };
     return (

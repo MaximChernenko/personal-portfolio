@@ -2,9 +2,11 @@ import { z } from "zod";
 import { entryIdSchema } from "./entry-id.js";
 import { LOCALES, type Locale } from "./locale.js";
 import {
+  imagePublishProblem,
   isAllowedLinkHref,
   richTextHasText,
   richTextSchema,
+  type LocatedRichText,
   type RichText,
 } from "./rich-text.js";
 import { hasVisibleText, safeTextSchema, trimmedText } from "./text.js";
@@ -571,6 +573,38 @@ export function adrLocale(adr: AdrSection, locale: Locale): Locale {
   return completeIn(parts, locale) ? locale : "en";
 }
 
+/** One localized rich text as its values, each with its path from the body. */
+export function locatedRichTexts(
+  path: readonly (string | number)[],
+  map: Partial<Record<Locale, RichText>> | undefined,
+): LocatedRichText[] {
+  return LOCALES.flatMap((locale) => {
+    const doc = map?.[locale];
+    return doc === undefined ? [] : [{ path: [...path, locale], doc }];
+  });
+}
+
+/** Every rich-text value of a Project body, in form order (story 15.1). */
+export function projectRichTexts(body: ProjectBody): LocatedRichText[] {
+  return [
+    ...(
+      [
+        "summary",
+        "role",
+        "keyOutcomes",
+        "problem",
+        "constraints",
+        "architecture",
+      ] as const
+    ).flatMap((field) => locatedRichTexts([field], body[field])),
+    ...(body.adrs ?? []).flatMap((adr, index) =>
+      ADR_PARTS.flatMap((part) =>
+        locatedRichTexts(["adrs", index, part], adr[part]),
+      ),
+    ),
+  ];
+}
+
 /** The save tier: a safe, possibly incomplete Draft. */
 export const projectSaveSchema = z.strictObject({
   body: projectBodySchema,
@@ -584,7 +618,9 @@ export type ProjectSave = z.infer<typeof projectSaveSchema>;
  * required Evidence Label and the period order; with a case study, its
  * problem in English; every listed decision, evidence row and ADR complete
  * in English, each `adrId` naming an ADR of the same body, and no new field
- * in Ukrainian only (story 14.2). Other missing Ukrainian values never
+ * in Ukrainian only (story 14.2); in every rich-text value of either Locale,
+ * text beside an image and alt text on a meaningful one (story 15.1). Other
+ * missing Ukrainian values never
  * fail it. The MVP NDA/Commercial Publish block (409) is epic 9's, not this
  * schema's.
  */
@@ -592,8 +628,18 @@ export const projectPublishSchema = projectSaveSchema.superRefine(
   ({ body, governance }, ctx) => {
     const issue = (path: (string | number)[], message: string) =>
       ctx.addIssue({ code: "custom", path: ["body", ...path], message });
-    const required = (path: (string | number)[]) =>
+    // A value with an image has the image's message, and only that one.
+    const reported = new Set<string>();
+    for (const { path, doc } of projectRichTexts(body)) {
+      const problem = imagePublishProblem(doc);
+      if (problem === undefined) continue;
+      reported.add(path.join("."));
+      issue([...path], problem);
+    }
+    const required = (path: (string | number)[]) => {
+      if (reported.has(path.join("."))) return;
       issue(path, "Required in English for Publish.");
+    };
     for (const field of REQUIRED_TIER1_FIELDS) {
       if (!hasText(body[field], "en")) required([field, "en"]);
     }

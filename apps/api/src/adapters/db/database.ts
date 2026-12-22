@@ -62,6 +62,25 @@ export interface ContentReference {
   target_item_id: Int8;
 }
 
+export interface MediaAsset {
+  claimed_at: Generated<Timestamp>;
+  content_hash: string;
+  file_name: string;
+  height: number;
+  id: Generated<string>;
+  ready_at: Timestamp | null;
+  state: Generated<string>;
+  variant_widths: number[];
+  width: number;
+}
+
+export interface MediaReference {
+  asset_id: string;
+  asset_state: Generated<string>;
+  slot: string;
+  source_item_id: Int8;
+}
+
 export interface Project {
   item_id: Int8;
   item_type: Generated<string>;
@@ -168,6 +187,8 @@ export interface DB {
   account: Account;
   content_item: ContentItem;
   content_reference: ContentReference;
+  media_asset: MediaAsset;
+  media_reference: MediaReference;
   project: Project;
   project_adr_number: ProjectAdrNumber;
   published_revision: PublishedRevision;

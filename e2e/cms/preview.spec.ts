@@ -16,7 +16,7 @@ import {
   watchPage,
   type ProjectContent,
 } from "@e2e/support/cms";
-import { field } from "@e2e/support/editor";
+import { field, expectActionBarLayout } from "@e2e/support/editor";
 import {
   FAILED_STATUS,
   previewBar,
@@ -315,6 +315,24 @@ test("Published with nothing new: nothing to preview; in the editor [Preview] is
   await button.click({ force: true });
   await expect(page).toHaveURL(/\/projects\/edit\//);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // The longest text the bar holds: on a phone it still fits two rows and the
+  // sticky budget; at 320px it exceeds it on a short screen and sits in the
+  // flow (accepted, 2026-12-22).
+  const position = () =>
+    actions(page).evaluate((element) => getComputedStyle(element).position);
+  for (const [width, height, sticky] of [
+    [390, 664, true],
+    [375, 553, true],
+    [360, 640, true],
+    [320, 568, false],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectActionBarLayout(page);
+    await expect
+      .poll(position, { message: `${width}x${height}` })
+      .toBe(sticky ? "sticky" : "static");
+  }
 });
 
 test("an unknown or malformed id, or none: not found, with a way back", async ({

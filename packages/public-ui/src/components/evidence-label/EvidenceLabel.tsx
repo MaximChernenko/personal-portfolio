@@ -3,8 +3,11 @@ import { clsx } from "clsx";
 import styles from "./EvidenceLabel.module.scss";
 
 export interface EvidenceLabelProps {
-  /** Which label: its colour; the words carry the meaning (FR-9). */
-  kind: EvidenceLabelKind;
+  /**
+   * Which label: its colour; the words carry the meaning (FR-9). Illustrative
+   * marks an image inside the content, never a Project (story 15.1).
+   */
+  kind: EvidenceLabelKind | "illustrative";
   /** The label in the page's Locale, e.g. "Personal". */
   text: string;
   /** The visually hidden prefix, e.g. "Evidence label:". */
@@ -15,7 +18,8 @@ export interface EvidenceLabelProps {
  * The Evidence Label chip (DESIGN.md `evidence-label`, story 8.8): a 24px
  * `sm`-chamfered chip in label-mono 600 uppercase, its text, 1px outline and
  * 6px square in the label's colour (Personal `label-personal`, Commercial
- * `label-commercial`), read with a hidden prefix. Never colour alone.
+ * `label-commercial`, Illustrative `ink-muted` with a dashed outline), read
+ * with a hidden prefix. Never colour alone.
  */
 export function EvidenceLabel({ kind, text, prefix }: EvidenceLabelProps) {
   return (

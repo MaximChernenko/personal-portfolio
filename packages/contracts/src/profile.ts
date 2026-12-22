@@ -4,15 +4,18 @@ import { entryIdSchema } from "./entry-id.js";
 import { LOCALES, type Locale } from "./locale.js";
 import {
   localized,
+  locatedRichTexts,
   projectPeriodIsOrdered,
   projectPeriodSchema,
   type ProjectPeriod,
 } from "./project.js";
 import {
+  imagePublishProblem,
   richTextBlockTexts,
   richTextHasText,
   richTextLinkHrefs,
   richTextSchema,
+  type LocatedRichText,
   type RichText,
 } from "./rich-text.js";
 import { hasVisibleText, trimmedText } from "./text.js";
@@ -457,6 +460,13 @@ export function profileAvailableLocales(body: ProfileBody): Locale[] {
   );
 }
 
+/** Every rich-text value of a Profile body, in form order (story 15.1). */
+export function profileRichTexts(body: ProfileBody): LocatedRichText[] {
+  return (body.experience ?? []).flatMap((entry, index) =>
+    locatedRichTexts(["experience", index, "summary"], entry.summary),
+  );
+}
+
 /** Every Experience entry's id, in order. */
 const entryIds = (body: ProfileBody) =>
   (body.experience ?? []).map((entry) => entry.id);
@@ -627,19 +637,34 @@ function checkPeriod(
  * public employer (the name when Named, the English descriptor when
  * Anonymized); each Skills group's English name and at least one skill, each
  * with English text; each Education entry's English institution and
- * qualification and, when given, an ordered period; and no public value
- * containing an Anonymized employer name (D5). Ukrainian values, primary
- * expertise (D2: Launch readiness, not Publish) and the contacts are
- * optional.
+ * qualification and, when given, an ordered period; in every rich-text value
+ * text beside an image and alt text on a meaningful one (story 15.1); and no
+ * public value containing an Anonymized employer name (D5; alt text counts).
+ * Ukrainian values, primary expertise (D2: Launch readiness, not Publish) and
+ * the contacts are optional.
  */
 export const profilePublishSchema = profileSaveSchema.superRefine(
   ({ body }, ctx) => {
-    const required = (path: (string | number)[]) =>
+    // A value with an image has the image's message, and only that one.
+    const reported = new Set<string>();
+    for (const { path, doc } of profileRichTexts(body)) {
+      const problem = imagePublishProblem(doc);
+      if (problem === undefined) continue;
+      reported.add(path.join("."));
+      ctx.addIssue({
+        code: "custom",
+        path: ["body", ...path],
+        message: problem,
+      });
+    }
+    const required = (path: (string | number)[]) => {
+      if (reported.has(path.join("."))) return;
       ctx.addIssue({
         code: "custom",
         path: ["body", ...path],
         message: "Required in English for Publish.",
       });
+    };
     for (const field of PROFILE_REQUIRED_FIELDS) {
       if (!fieldHasText(body, field, "en")) required([field, "en"]);
     }

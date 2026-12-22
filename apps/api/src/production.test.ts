@@ -257,6 +257,22 @@ describe("BETTER_AUTH_SECRET, AUTH_ORIGIN (story 7.1) and PUBLIC_SITE_ORIGIN (st
   });
 });
 
+describe("MEDIA_BUCKET (story 15.1)", () => {
+  const format =
+    "MEDIA_BUCKET must be a bucket name: 3 to 63 lowercase letters, digits, '-' or '_'.";
+  it.each([
+    ["unset", undefined, "MEDIA_BUCKET is not set."],
+    ["empty", "", "MEDIA_BUCKET is not set."],
+    ["a URL", "gs://synthetic-media", format],
+    ["a path into another bucket", "a/../other", format],
+    ["upper case", "Synthetic-Media", format],
+    ["too short", "ab", format],
+  ])("%s fails startup naming the variable", async (_name, value, message) => {
+    const error = await startupError({ ...VALID, MEDIA_BUCKET: value }, []);
+    expect((error as Error).message).toBe(message);
+  });
+});
+
 describe("GITHUB_REPOSITORY, GITHUB_DISPATCH_TOKEN and the Access pair (story 9.12)", () => {
   const REPO = "GITHUB_REPOSITORY";
   const TOKEN = "GITHUB_DISPATCH_TOKEN";

@@ -300,11 +300,11 @@ The Owner can add Education entries as part of the Profile. A Visitor sees them 
 **Description:** Case Studies show judgement through outcomes, decisions and evidence. Commercial Case Studies are NDA-safe narratives. Personal Case Studies, including the deep Case Study of this system, link to public evidence. Realizes UJ-2.
 
 #### FR-8: Outcome-first Project and Case Study pages
-A Visitor sees each Case Study lead with its summary, the Owner's role, the problem and key outcomes, followed by key decisions and Evidence Links. Each Project page likewise leads with its summary, the Owner's role and key outcomes, before technologies and images. *Launch · Must.* Realizes UJ-1 and UJ-2.
+A Visitor sees each Case Study lead with its summary, the Owner's role, the problem and key outcomes, followed by key decisions and Evidence Links. Each Project page likewise leads with its summary, the Owner's role and key outcomes, before technologies. *Launch · Must.* Realizes UJ-1 and UJ-2.
 
 **Consequences (testable):**
 - Summary, role, problem and key outcomes appear before the rest of the Case Study.
-- On a Project page, summary, role and key outcomes appear before technology details and Media Assets.
+- On a Project page, summary, role and key outcomes appear before technology details. An image the Owner places inside one of these fields appears where the Owner put it. *[Amended, Owner-approved 2026-12-22, story 15.1 D7; it replaces "and Media Assets".]*
 - A Case Study is shown with its Project and lists the Project's Public ADRs, if it has any. *[Simplification 2, Owner-approved 2026-12-09.]*
 
 #### FR-9: Case Study Class and Evidence Label

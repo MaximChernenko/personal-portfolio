@@ -154,12 +154,14 @@ export async function chooseEvidenceLabel(
 }
 
 /**
- * The shared action bar's layout rules (refinement 2026-12-21), at the
- * current viewport: every button keeps the 44px target and a one-line
- * label; buttons keep their order (Preview, Publish, Save) reading left to
- * right, top to bottom; each row of buttons ends at the bar's right edge;
- * the status is beside the buttons or on a row above them; nothing
- * overflows horizontally.
+ * The shared action bar's layout rules (refinements 2026-12-21 and
+ * 2026-12-22), at the current viewport: every button keeps the 44px target
+ * and a one-line label; the DOM, and so Tab, follows the order the bar reads
+ * in, left to right, top to bottom; each row of buttons ends at the bar's
+ * right edge; the status is beside the buttons or on a row above them;
+ * nothing overflows horizontally. Below 640px: [Jump to section] and Save on
+ * one row, Preview and Publish across the whole next one; wider: Preview,
+ * Publish, Save.
  */
 export async function expectActionBarLayout(page: Page): Promise<void> {
   // After a viewport change the bar may still be moving between its top
@@ -173,9 +175,16 @@ async function checkActionBarLayout(page: Page): Promise<void> {
     const style = getComputedStyle(element);
     const right =
       element.getBoundingClientRect().right - parseFloat(style.paddingRight);
-    const buttons = [
-      ...element.querySelectorAll(":scope > div > a, :scope > div > button"),
-    ].map((button) => {
+    const left =
+      element.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+    // [Show message] and [Jump to section] too, for the order alone.
+    const controls = [...element.querySelectorAll("a, button")]
+      .map((control) => control.getBoundingClientRect())
+      .map(({ top, left, height }) => ({ middle: top + height / 2, left }));
+    const actions = [...element.querySelectorAll("a, button")].filter(
+      (control) => /^(Preview|Publish|Sav)/.test(control.textContent ?? ""),
+    );
+    const buttons = actions.map((button) => {
       const box = button.getBoundingClientRect();
       return {
         label: (button.textContent ?? "").trim(),
@@ -189,7 +198,10 @@ async function checkActionBarLayout(page: Page): Promise<void> {
     const status = element.querySelector("[role=status]")!;
     const statusBox = status.getBoundingClientRect();
     return {
+      twoRows: !window.matchMedia("(min-width: 40rem)").matches,
+      left,
       right,
+      controls,
       buttons,
       status: {
         text: (status.textContent ?? "").trim(),
@@ -203,17 +215,23 @@ async function checkActionBarLayout(page: Page): Promise<void> {
     };
   });
   expect(layout.overflow, "horizontal overflow").toBe(false);
-  expect(layout.buttons.map((button) => button.label)).toEqual([
-    "Preview",
-    expect.stringMatching(/^Publish/),
-    expect.stringMatching(/^Sav/),
-  ]);
-  const reading = [...layout.buttons].sort(
-    (a, b) => Math.round(a.top - b.top) || a.left - b.left,
+  const save: unknown = expect.stringMatching(/^Sav/);
+  const open: unknown[] = ["Preview", expect.stringMatching(/^Publish/)];
+  expect(layout.buttons.map((button) => button.label)).toEqual(
+    layout.twoRows ? [save, ...open] : [...open, save],
   );
-  expect(reading.map((button) => button.label)).toEqual(
-    layout.buttons.map((button) => button.label),
+  // Rows are at least a button apart.
+  const reading = [...layout.controls].sort((a, b) =>
+    Math.abs(a.middle - b.middle) > 22 ? a.middle - b.middle : a.left - b.left,
   );
+  expect(reading, "Tab moves in reading order").toEqual(layout.controls);
+  if (layout.twoRows) {
+    const [first, preview, publish] = layout.buttons;
+    expect(preview!.top).toBeGreaterThanOrEqual(first!.top + first!.height);
+    expect(publish!.top).toBeCloseTo(preview!.top, 0);
+    expect(Math.abs(preview!.left - layout.left)).toBeLessThan(1);
+    expect(publish!.left - preview!.right).toBeLessThan(12);
+  }
   for (const button of layout.buttons) {
     expect(button.height, `${button.label}: one line, 44px`).toBeLessThan(46);
     expect(button.height).toBeGreaterThanOrEqual(44);

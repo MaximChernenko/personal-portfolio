@@ -155,6 +155,7 @@ describe("DICTIONARIES", () => {
         prefix: "Тип доказу:",
         personal: "Особистий",
         commercial: "Комерційний",
+        illustrative: "Ілюстративний",
       },
       period: {
         label: "Період:",

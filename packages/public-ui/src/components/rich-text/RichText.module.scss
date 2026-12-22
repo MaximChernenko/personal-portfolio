@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/image-placement";
 @use "../../styles/type";
 
 // Rich text on public pages (AD-18, story 8.3 D17): body-long at the
@@ -95,6 +96,46 @@ $reading-width: var(--space-reading-max);
   // A paragraph inside an item keeps the item's width, not its own.
   .paragraph {
     max-width: none;
+  }
+}
+
+// An image takes the content column, not the reading width, and is never
+// drawn larger than it is. Its `width` and `height` attributes keep its place
+// while it loads. The alt text a browser shows for a missing image wraps.
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  color: var(--color-ink-muted);
+  @include type.role(body-sm);
+  overflow-wrap: anywhere;
+}
+
+// A placement with its own width or side.
+.placement {
+  @include image-placement.image-placement;
+}
+
+// The gap above it is the flow's, as every block's.
+.figure {
+  margin-inline: 0;
+  margin-block-end: 0;
+
+  &:first-child {
+    margin-block-start: 0;
+  }
+}
+
+.caption {
+  margin-block-start: var(--space-2);
+
+  // Under the image, on its side.
+  [data-align="center"] + & {
+    text-align: center;
+  }
+
+  [data-align="right"] + & {
+    text-align: end;
   }
 }
 

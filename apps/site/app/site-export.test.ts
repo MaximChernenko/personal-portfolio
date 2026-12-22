@@ -100,7 +100,7 @@ describe("readSiteExport", () => {
   it("keeps an empty paragraph (rendering skips it)", () => {
     const { summary } = readSiteExport(FIXTURE).projects[0].locales.en;
     expect(summary.content).toContainEqual({ type: "paragraph" });
-    expect(summary.content.filter((p) => p.content).length).toBe(2);
+    expect(summary.content.filter((p) => "content" in p).length).toBe(2);
   });
 
   it("rejects another export schema version and names the key", () => {

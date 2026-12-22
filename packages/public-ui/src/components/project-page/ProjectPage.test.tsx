@@ -30,6 +30,11 @@ const props: ProjectPageProps = {
   },
   levelNav: { label: "Breadcrumb", levelKey: "Level", ancestors: [] },
   routeHref: () => "/",
+  media: {
+    refs: [],
+    href: () => "/",
+    illustrative: { text: "Illustrative", prefix: "Evidence label:" },
+  },
 };
 
 const caseStudy: ProjectPageProps["caseStudy"] = {

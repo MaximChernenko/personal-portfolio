@@ -33,6 +33,7 @@ import {
   type ProfileRenderModel,
   type ProjectPeriod,
 } from "@portfolio/contracts";
+import { pageMedia } from "./render-media.js";
 import { sanitizeIssue, type RenderModelIssue } from "./render-model-issues.js";
 
 /** A Profile Working Copy as stored: every value untrusted. */
@@ -40,6 +41,11 @@ export interface ProfileWorkingCopySource {
   readonly schemaVersion: unknown;
   readonly body: unknown;
   readonly governance: unknown;
+  /**
+   * The media assets the body's images place (story 15.1). Without it, a body
+   * with an image is refused (`invalid_model`), as for a Project.
+   */
+  readonly media?: unknown;
 }
 
 /** A published Profile revision as stored, with its persisted Locales. */
@@ -123,6 +129,13 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "locales",
   "lang",
   "fallback",
+  "assetId",
+  "alt",
+  "decorative",
+  "illustrative",
+  "width",
+  "align",
+  "media",
 ]);
 
 function refuse(
@@ -208,6 +221,7 @@ function employerOf(entry: ExperienceEntry, from: Locale): string | undefined {
 function buildModel(
   { body }: ProfilePublish,
   available: readonly Locale[],
+  media: unknown,
 ): ProfileRenderModelResult {
   // The publish tier guarantees every entry a period.
   const experience = [...(body.experience ?? [])].sort((a, b) =>
@@ -258,11 +272,14 @@ function buildModel(
       text: contactProfileText(body.linkedinUrl),
     };
   }
+  const locales = { en: page("en"), uk: page("uk") };
+  const placed = pageMedia(locales, media);
   const result = profileRenderModelSchema.safeParse({
     kind: "profile",
     availableLocales: [...available],
     contact,
-    locales: { en: page("en"), uk: page("uk") },
+    locales,
+    ...(placed === undefined ? {} : { media: placed }),
   });
   if (!result.success) {
     return refuse("invalid_model", result.error.issues.map(sanitize));
@@ -286,6 +303,7 @@ export function buildProfileRenderModelFromWorkingCopy(
   return buildModel(
     validated.content,
     profileAvailableLocales(validated.content.body),
+    source.media,
   );
 }
 
@@ -321,5 +339,5 @@ export function buildProfileRenderModelFromRevision(
       { path: ["availableLocales"], code: "custom" },
     ]);
   }
-  return buildModel(validated.content, canonical);
+  return buildModel(validated.content, canonical, source.media);
 }

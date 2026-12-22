@@ -135,6 +135,39 @@ export const LinkIcon = () => (
   </Icon>
 );
 
+/** A framed picture: ground line and sun. */
+export const ImageIcon = () => (
+  <Icon>
+    <path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1" />
+  </Icon>
+);
+
+/** An image at one side of the column, between two lines of text. */
+export const AlignLeftIcon = () => (
+  <Icon>
+    <path d="M3 4h18M3 20h18M3 8.5h10v7H3z" />
+  </Icon>
+);
+
+export const AlignCenterIcon = () => (
+  <Icon>
+    <path d="M3 4h18M3 20h18M7 8.5h10v7H7z" />
+  </Icon>
+);
+
+export const AlignRightIcon = () => (
+  <Icon>
+    <path d="M3 4h18M3 20h18M11 8.5h10v7H11z" />
+  </Icon>
+);
+
+/** An image's three sides, in reading order, each with its icon. */
+export const IMAGE_ALIGNS = [
+  ["left", AlignLeftIcon],
+  ["center", AlignCenterIcon],
+  ["right", AlignRightIcon],
+] as const;
+
 export const ClearFormatIcon = () => (
   <Icon>
     <path d="M6 5h12M12 5l-3 14M4 20L20 4" />

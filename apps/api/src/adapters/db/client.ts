@@ -23,6 +23,13 @@ export function createDatabase(connectionString: string): Database {
   // would crash the process without a listener. The pool drops that client,
   // and the next query reports its own failure.
   pool.on("error", () => undefined);
+  // The pool listens to idle clients only. A client in use that loses its
+  // connection between two statements emits the error itself, which would
+  // crash the process too: the media clean-up holds a transaction open while
+  // it deletes objects (story 15.1). Its next query fails and rolls back.
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
   const db = new Kysely<DB>({ dialect: new PostgresDialect({ pool }) });
   let destroyed: Promise<void> | undefined;
   return {

@@ -841,7 +841,9 @@ describe("public allowlist contract", () => {
 
   it("top-level content keys are exactly the public non-localized fields", () => {
     const keys = Object.keys(projectRenderModelSchema.shape).filter(
-      (key) => !["kind", "slug", "availableLocales", "locales"].includes(key),
+      (key) =>
+        // `media` is no field: it describes the assets the rich text places.
+        !["kind", "slug", "availableLocales", "locales", "media"].includes(key),
     );
     expect(keys.sort()).toEqual(publicFields(false));
   });

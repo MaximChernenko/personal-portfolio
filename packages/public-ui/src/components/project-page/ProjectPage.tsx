@@ -25,7 +25,11 @@ import {
   type RouteOpensInNewTab,
 } from "#components/level-nav";
 import { RelatedRecords } from "#components/related-records";
-import { type HeadingLevel, RichText } from "#components/rich-text";
+import {
+  type HeadingLevel,
+  RichText,
+  type RichTextMedia,
+} from "#components/rich-text";
 import { RoleProblemPairs } from "#components/role-problem-pairs";
 import { Period, type PeriodPoint, type PeriodValue } from "#components/period";
 import { SectionHead } from "#components/section-head";
@@ -128,6 +132,8 @@ export interface ProjectPageProps {
   routeHref: RouteHref;
   /** CMS Preview's links that leave the item open in a new tab (story 8.8). */
   opensInNewTab?: RouteOpensInNewTab;
+  /** The assets its rich text places, and their addressing (story 15.1). */
+  media: RichTextMedia;
   /**
    * The whole-item English Fallback notice, given only when the render model
    * marks the page `fallback`; shown first in the content column.
@@ -188,6 +194,7 @@ export function ProjectPage({
   levelNav,
   routeHref,
   opensInNewTab,
+  media,
   languageNotice,
   caseStudy,
   records,
@@ -201,6 +208,7 @@ export function ProjectPage({
       lang={options.lang ?? lang}
       headingLevel={options.level ?? SECTION_LEVEL}
       newTab={labels.newTab}
+      media={media}
       className={options.className}
     />
   );
@@ -265,6 +273,7 @@ export function ProjectPage({
                     lang={lang}
                     headingLevel={SECTION_LEVEL}
                     newTab={labels.newTab}
+                    media={media}
                   />
                 </div>
               </>

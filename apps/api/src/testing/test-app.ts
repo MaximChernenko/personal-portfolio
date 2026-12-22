@@ -26,6 +26,9 @@
 // calls GitHub or Cloudflare; a test passes its own `SiteStub` to set modes
 // and count dispatches. The status reuses no external read (`siteCacheMs`
 // 0) unless a test asks.
+//
+// Story 15.1: the media bucket is in memory (media-store.ts); image processing
+// is the real one unless a test passes its own.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CSRF_HEADER } from "@portfolio/contracts";
 import type { FastifyPluginAsync } from "fastify";
@@ -43,7 +46,10 @@ import {
   jsonBodiesOnly,
   projectHandlers,
 } from "#api/adapters/http/projects.js";
+import type { ImageProcessor } from "#api/adapters/image-processing.js";
+import type { MediaStorage } from "#api/adapters/media-storage.js";
 import { ownerAuth, productionRoutes } from "#api/production.js";
+import { MemoryMediaStore } from "./media-store.js";
 import {
   SiteStub,
   TEST_GITHUB_REPOSITORY,
@@ -99,6 +105,7 @@ export function productionTestEnv(databaseUrl: string): NodeJS.ProcessEnv {
     GITHUB_DISPATCH_TOKEN: TEST_GITHUB_TOKEN,
     SITE_ACCESS_CLIENT_ID: TEST_SITE_ACCESS.clientId,
     SITE_ACCESS_CLIENT_SECRET: TEST_SITE_ACCESS.clientSecret,
+    MEDIA_BUCKET: "synthetic-media",
   };
 }
 
@@ -155,6 +162,10 @@ export interface TestAppOptions {
   readonly siteStub?: SiteStub;
   /** How long the status reuses external reads; 0 (never) by default. */
   readonly siteCacheMs?: number;
+  /** The media bucket (story 15.1); a new `MemoryMediaStore` by default. */
+  readonly mediaStorage?: MediaStorage;
+  /** Production's image processing by default. */
+  readonly imageProcessor?: ImageProcessor;
 }
 
 /** Valid problems a public probe sends as-is, with an `x-probe` header. */
@@ -502,6 +513,8 @@ export async function buildTestApp(options: TestAppOptions) {
           github: stub.githubPort(),
           siteVersion: stub.siteVersionPort(publicSiteOrigin),
           siteCacheMs: options.siteCacheMs ?? 0,
+          mediaStorage: options.mediaStorage ?? new MemoryMediaStore(),
+          imageProcessor: options.imageProcessor,
           cms: options.cms,
         }),
       );

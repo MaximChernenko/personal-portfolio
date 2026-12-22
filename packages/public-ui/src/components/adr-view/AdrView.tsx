@@ -5,6 +5,7 @@ import type {
 } from "@portfolio/contracts";
 import { AdrPage } from "#components/adr-page";
 import type { RouteHref, RouteOpensInNewTab } from "#components/level-nav";
+import type { MediaHref } from "#components/rich-text";
 import { SiteHeader } from "#components/site-header";
 import { adrPageProps, otherLocale, projectAdr, siteHeaderProps } from "#site";
 
@@ -18,6 +19,8 @@ export interface AdrViewProps {
   /** The page's Locale. */
   locale: Locale;
   routeHref: RouteHref;
+  /** The app's addressing function for media (story 15.1). */
+  mediaHref: MediaHref;
   /** CMS Preview only: the refs whose links leave the previewed item. */
   opensInNewTab?: RouteOpensInNewTab;
 }
@@ -34,6 +37,7 @@ export function AdrView({
   profile,
   locale,
   routeHref,
+  mediaHref,
   opensInNewTab,
 }: AdrViewProps) {
   const switchTo = projectAdr(model, otherLocale(locale), number).route;
@@ -49,7 +53,14 @@ export function AdrView({
         )}
       />
       <AdrPage
-        {...adrPageProps(model, locale, number, routeHref, opensInNewTab)}
+        {...adrPageProps(
+          model,
+          locale,
+          number,
+          routeHref,
+          mediaHref,
+          opensInNewTab,
+        )}
       />
     </>
   );

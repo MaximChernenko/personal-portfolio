@@ -1,10 +1,11 @@
 import {
+  type MediaRef,
   type RichText as RichTextDoc,
   richTextSchema,
 } from "@portfolio/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { type HeadingLevel, RichText } from "./RichText";
+import { type HeadingLevel, RichText, type RichTextMedia } from "./RichText";
 
 const t = (text: string, ...marks: unknown[]) =>
   marks.length === 0 ? { type: "text", text } : { type: "text", text, marks };
@@ -23,6 +24,7 @@ function render(
   value: RichTextDoc,
   headingLevel: HeadingLevel = 2,
   lang = "en",
+  media: RichTextMedia | null = null,
 ): string {
   return renderToStaticMarkup(
     <RichText
@@ -30,6 +32,7 @@ function render(
       lang={lang}
       headingLevel={headingLevel}
       newTab="(opens in a new tab)"
+      media={media}
     />,
   );
 }
@@ -225,5 +228,108 @@ describe("RichText", () => {
       '<div><p lang="en">before <strong>click</strong></p></div>',
     );
     expect(html).not.toContain("href");
+  });
+});
+
+describe("images (story 15.1)", () => {
+  const ref = (width: number, variantWidths: number[]): MediaRef => ({
+    assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
+    sha256: "a".repeat(64),
+    width,
+    height: width / 2,
+    variantWidths,
+  });
+  const media = (...refs: MediaRef[]): RichTextMedia => ({
+    refs,
+    href: (asset, width) => `/m/${asset.assetId.slice(0, 4)}/${width}`,
+    illustrative: { text: "Illustrative", prefix: "Evidence label:" },
+  });
+  const image = (attrs: Record<string, unknown> = {}) => ({
+    type: "image",
+    attrs: {
+      assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
+      alt: "A <synthetic> diagram",
+      decorative: false,
+      illustrative: false,
+      ...attrs,
+    },
+  });
+  const SMALL = media(ref(700, [320, 640, 700]));
+
+  it("shows every variant at its place, with its size, never larger than it is", () => {
+    const html = structure(
+      render(
+        valid(doc(p(t("Before")), image(), p(t("After")))),
+        2,
+        "uk",
+        SMALL,
+      ),
+    );
+    expect(html).toBe(
+      '<div><p lang="uk">Before</p>' +
+        '<img src="/m/0b9f/700" srcSet="/m/0b9f/320 320w, /m/0b9f/640 640w, /m/0b9f/700 700w" sizes="(min-width: 700px) 700px, 100vw" width="700" height="350" alt="A &lt;synthetic&gt; diagram" lang="uk" loading="lazy" decoding="async"/>' +
+        '<p lang="uk">After</p></div>',
+    );
+    const wide = render(
+      valid(doc(p(t("a")), image())),
+      2,
+      "en",
+      media(ref(2560, [320, 640, 960, 1280, 1920])),
+    );
+    expect(wide).toContain('sizes="(min-width: 1344px) 1344px, 100vw"');
+    expect(wide).toContain('src="/m/0b9f/1920"');
+  });
+
+  it("gives a decorative image an empty alt, and an Illustrative one its label", () => {
+    const decorative = render(
+      valid(doc(p(t("a")), image({ alt: "", decorative: true }))),
+      2,
+      "en",
+      SMALL,
+    );
+    expect(decorative).toContain('alt=""');
+    expect(decorative).not.toContain("<figure");
+    const illustrative = structure(
+      render(
+        valid(doc(p(t("a")), image({ illustrative: true }))),
+        2,
+        "en",
+        SMALL,
+      ),
+    );
+    expect(illustrative).toMatch(
+      /<figure><img [^>]*\/><figcaption><span><span>Evidence label: <\/span><span aria-hidden="true"><\/span>Illustrative<\/span><\/figcaption><\/figure>/,
+    );
+  });
+
+  it("stands in a box of its own only with a width or a side, and asks for the size it is drawn at", () => {
+    const one = (attrs: Record<string, unknown>, asset = SMALL) =>
+      structure(render(valid(doc(p(t("a")), image(attrs))), 2, "en", asset));
+    expect(one({ width: 45, align: "center" })).toMatch(
+      /<div data-width="45" data-align="center"><img [^>]*sizes="\(min-width: 1345px\) 605px, 45vw"[^>]*\/><\/div>/,
+    );
+    expect(one({ align: "right" })).toMatch(
+      /<div data-align="right"><img [^>]*sizes="\(min-width: 700px\) 700px, 100vw"[^>]*\/><\/div>/,
+    );
+    // Its own size stays the limit.
+    expect(one({ width: 95 })).toContain(
+      'sizes="(min-width: 737px) 700px, 95vw"',
+    );
+    // The label stays under it, on its side.
+    expect(one({ width: 45, align: "right", illustrative: true })).toMatch(
+      /<figure><div data-width="45" data-align="right"><img [^>]*\/><\/div><figcaption>/,
+    );
+    // No inline style: the CSP allows none.
+    expect(one({ width: 45, align: "center" })).not.toContain("style=");
+  });
+
+  it("leaves images out where the page asks for text only, or knows no such asset", () => {
+    const value = valid(doc(p(t("a")), image({ illustrative: true })));
+    for (const html of [
+      render(value, 2, "en", null),
+      render(value, 2, "en", media()),
+    ]) {
+      expect(structure(html)).toBe('<div><p lang="en">a</p></div>');
+    }
   });
 });

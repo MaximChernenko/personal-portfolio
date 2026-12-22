@@ -402,6 +402,133 @@ $active-width: calc(
   }
 }
 
+// Radios drawn with the Checkbox tokens, as the classes `.radioRow` (a label
+// around the rest), `.radioInput`, `.radioBox` and `.radioLabel` of the module
+// that includes this: checked is an `ink` square inside the box, not a check;
+// each row is a 44px target with its focus ring.
+@mixin radio-rows {
+  .radioRow {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--space-target);
+    padding-inline-end: var(--space-2);
+    cursor: pointer;
+    isolation: isolate;
+  }
+
+  .radioInput {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .radioBox {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: var(--border-width-rule) solid var(--color-line-strong);
+    background: var(--color-surface-sunken);
+  }
+
+  .radioBox::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+
+  @include hover {
+    .radioRow:hover .radioBox {
+      border-color: $state-edge;
+    }
+  }
+
+  .radioInput:checked + .radioBox {
+    border-color: var(--color-ink);
+
+    &::after {
+      background: var(--color-ink);
+    }
+  }
+
+  .radioRow:has(.radioInput:focus-visible) {
+    outline: var(--border-width-focus) solid var(--color-focus);
+    outline-offset: var(--border-width-focus-offset-compact);
+  }
+
+  .radioLabel {
+    @include field-label;
+  }
+}
+
+// A modal `<dialog>`: on surface-raised, frame edge; backdrop surface at 80%.
+// Height is capped to the viewport with a scrolling body; no close icon.
+@mixin dialog($width: 32rem) {
+  width: min(#{$width}, calc(100% - 2 * var(--space-gutter-mobile)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-6);
+  overflow: auto;
+  // Its end does not pass the scroll on to the page (lib/modal-dialog.ts).
+  overscroll-behavior: contain;
+  border: var(--border-width-frame) solid var(--color-frame);
+  background-color: var(--color-surface-raised);
+  color: var(--color-ink);
+  @include role(body);
+
+  // A press on its text focuses the dialog itself, never a stop of the Tab
+  // key: a ring around it would name no control.
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::backdrop {
+    background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+// A dialog as a full-screen sheet; its user limits it to below bp-medium.
+@mixin dialog-sheet {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-4) var(--space-gutter-mobile);
+  border-inline: 0;
+}
+
+// A refusal inside a dialog: raised, with the error edge of a banner.
+@mixin dialog-notice {
+  @include chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    linear-gradient(
+      to right,
+      var(--color-error) var(--border-width-indicator),
+      var(--color-surface-raised) 0
+    )
+  );
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+  @include role(body);
+  font-weight: 600;
+}
+
 // Visually hidden, still read.
 @mixin visually-hidden {
   position: absolute;

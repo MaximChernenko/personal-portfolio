@@ -33,6 +33,7 @@ import type {
   RouteHref,
   RouteOpensInNewTab,
 } from "#components/level-nav";
+import type { MediaHref, RichTextMedia } from "#components/rich-text";
 import type { PeriodPoint, PeriodValue } from "#components/period";
 import type { ProfilePageProps } from "#components/profile-page";
 import type {
@@ -385,6 +386,7 @@ export function projectPageProps(
   model: ProjectRenderModel,
   locale: Locale,
   routeHref: RouteHref,
+  mediaHref: MediaHref,
   opensInNewTab?: RouteOpensInNewTab,
 ): ProjectPageProps {
   const page = model.locales[locale];
@@ -421,6 +423,7 @@ export function projectPageProps(
     },
     routeHref,
     opensInNewTab,
+    media: mediaProps(model, locale, mediaHref),
     languageNotice: languageNotice(locale, model.slug, page),
     caseStudy: caseStudyProps(model, locale, routeHref, opensInNewTab),
     records:
@@ -433,6 +436,16 @@ export function projectPageProps(
             ),
           },
   };
+}
+
+/** What a page of `model` needs to show its images (story 15.1). */
+function mediaProps(
+  model: ProjectRenderModel | ProfileRenderModel,
+  locale: Locale,
+  href: MediaHref,
+): RichTextMedia {
+  const { illustrative: text, prefix } = dictionary(locale).evidenceLabel;
+  return { refs: model.media ?? [], href, illustrative: { text, prefix } };
 }
 
 /** A calendar day in `locale`, from the dictionary: "21 December 2026". */
@@ -458,6 +471,7 @@ export function adrPageProps(
   locale: Locale,
   number: number,
   routeHref: RouteHref,
+  mediaHref: MediaHref,
   opensInNewTab?: RouteOpensInNewTab,
 ): AdrPageProps {
   const dict = dictionary(locale);
@@ -522,6 +536,7 @@ export function adrPageProps(
     },
     routeHref,
     opensInNewTab,
+    media: mediaProps(model, locale, mediaHref),
     languageNotice: boundaryNotice(locale, adr.lang, adrId(number)),
   };
 }
@@ -822,6 +837,7 @@ export function profilePageProps(
   profile: ProfileRenderModel,
   locale: Locale,
   routeHref: RouteHref,
+  mediaHref: MediaHref,
   opensInNewTab?: RouteOpensInNewTab,
 ): ProfilePageProps {
   const dict = dictionary(locale);
@@ -883,5 +899,6 @@ export function profilePageProps(
     },
     routeHref,
     opensInNewTab,
+    media: mediaProps(profile, locale, mediaHref),
   };
 }

@@ -4,16 +4,27 @@ import {
   type RichText,
 } from "@portfolio/contracts";
 import { getSchema } from "@tiptap/core";
+import { history, redo, undo } from "@tiptap/pm/history";
 import { Node as PmNode } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
-import { AllSelection, EditorState, TextSelection } from "@tiptap/pm/state";
 import {
+  AllSelection,
+  EditorState,
+  NodeSelection,
+  TextSelection,
+} from "@tiptap/pm/state";
+import {
+  checkImageAttrs,
   codeBlockFromLines,
+  insertImage,
   listDepth,
   richTextExtensions,
   sanitizePastedHtml,
+  setImage,
+  storedRichText,
   strayLineBreaks,
   stripForbidden,
+  widthFromPixels,
 } from "./rich-text-extensions";
 
 const schema = getSchema(richTextExtensions());
@@ -22,7 +33,7 @@ const schema = getSchema(richTextExtensions());
 const roundTrip = (doc: unknown) => {
   const node = PmNode.fromJSON(schema, doc);
   node.check();
-  return node.toJSON() as unknown;
+  return storedRichText(node.toJSON());
 };
 
 const t = (text: string, ...marks: unknown[]) =>
@@ -32,7 +43,30 @@ const p = (...content: unknown[]) =>
 const item = (...content: unknown[]) => ({ type: "listItem", content });
 const link = (href: string) => ({ type: "link", attrs: { href } });
 
+const ATTRS = {
+  assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
+  alt: "A synthetic diagram",
+  decorative: false,
+  illustrative: true,
+};
+const image = (attrs: object = {}) => ({
+  type: "image",
+  attrs: { ...ATTRS, ...attrs },
+});
+
 const DOCS: Record<string, unknown> = {
+  "images between, before and after text, each with its own settings": {
+    type: "doc",
+    content: [
+      image({ alt: "" }),
+      p(t("Between")),
+      image(),
+      image({ alt: "", decorative: true, illustrative: false }),
+      image({ width: 45 }),
+      image({ align: "right" }),
+      image({ width: 10, align: "center" }),
+    ],
+  },
   "the canonical empty body": { type: "doc", content: [p()] },
   "empty paragraphs around text, non-BMP and RTL": {
     type: "doc",
@@ -110,6 +144,7 @@ describe("the editor schema is the stored canonical form (D13, D17)", () => {
         "codeBlock",
         "doc",
         "heading",
+        "image",
         "listItem",
         "orderedList",
         "paragraph",
@@ -340,5 +375,163 @@ describe("codeBlockFromLines", () => {
       content: [{ type: "listItem", content: [p("item")] }],
     };
     expect(codeBlockFromLines(stateOf([p("a"), list], 1, 8))).toBeNull();
+  });
+});
+
+describe("images (story 15.1)", () => {
+  const state = (...content: unknown[]) =>
+    EditorState.create({
+      doc: PmNode.fromJSON(schema, { type: "doc", content }),
+    });
+  /** The caret at `pos`. */
+  const caret = (from: EditorState, pos: number) =>
+    from.apply(from.tr.setSelection(TextSelection.create(from.doc, pos)));
+  const insertInto = (from: EditorState) => {
+    const next = from.apply(insertImage(from, ATTRS));
+    next.doc.check();
+    const json = storedRichText(next.doc.toJSON());
+    // What it reports is always storable.
+    expect(richTextSchema.safeParse(json).success).toBe(true);
+    // The caret waits in text, so typing never replaces the image.
+    expect(next.selection).toBeInstanceOf(TextSelection);
+    expect(next.selection.empty).toBe(true);
+    return { json, next };
+  };
+
+  it("goes below the caret's paragraph, which stays whole", () => {
+    const from = caret(state(p(t("First")), p(t("Second"))), 3);
+    const { json, next } = insertInto(from);
+    expect(json.content).toEqual([p(t("First")), image(), p(t("Second"))]);
+    expect(next.selection.$from.parent.textContent).toBe("Second");
+  });
+
+  it("takes an empty paragraph's place, and leaves text to go on in", () => {
+    const { json } = insertInto(state(p()));
+    expect(json.content).toEqual([image(), p()]);
+    const last = insertInto(caret(state(p(t("Only"))), 2));
+    expect(last.json.content).toEqual([p(t("Only")), image(), p()]);
+  });
+
+  it("goes below a whole list, never into it", () => {
+    const list = {
+      type: "bulletList",
+      content: [item(p(t("One"))), item(p(t("Two")))],
+    };
+    const { json } = insertInto(caret(state(list, p(t("After"))), 4));
+    expect(json.content).toEqual([list, image(), p(t("After"))]);
+  });
+
+  it("goes below a selected image, and below everything selected", () => {
+    const start = state(image({ alt: "Old" }), p(t("After")));
+    const selected = start.apply(
+      start.tr.setSelection(NodeSelection.create(start.doc, 0)),
+    );
+    expect(insertInto(selected).json.content).toEqual([
+      image({ alt: "Old" }),
+      image(),
+      p(t("After")),
+    ]);
+    const text = state(p(t("a")), p(t("b")));
+    const all = text.apply(text.tr.setSelection(new AllSelection(text.doc)));
+    expect(insertInto(all).json.content).toEqual([
+      p(t("a")),
+      p(t("b")),
+      image(),
+      p(),
+    ]);
+  });
+
+  it("is refused in a list by the editor's schema too", () => {
+    expect(() =>
+      roundTrip({
+        type: "doc",
+        content: [{ type: "bulletList", content: [item(p(t("a")), image())] }],
+      }),
+    ).toThrow();
+  });
+
+  it("checks one placement's settings by the contract", () => {
+    expect(checkImageAttrs(ATTRS)).toBeNull();
+    expect(checkImageAttrs({ ...ATTRS, alt: "" })).toBeNull();
+    expect(checkImageAttrs({ ...ATTRS, decorative: true })).toMatch(/R10/);
+    expect(checkImageAttrs({ ...ATTRS, alt: "a\u0000" })).toMatch(/U\+0000/);
+    expect(checkImageAttrs({ ...ATTRS, assetId: "/a.png" })).not.toBeNull();
+  });
+
+  it("changes one placement's settings as an undo step of its own", () => {
+    const start = EditorState.create({
+      doc: PmNode.fromJSON(schema, {
+        type: "doc",
+        content: [p(t("a")), image(), image()],
+      }),
+      plugins: [history()],
+    });
+    const stored = (from: EditorState) =>
+      storedRichText(from.doc.toJSON()).content;
+    // Typed just before, and two changes in a row: three steps.
+    let now = start.apply(start.tr.insertText("b", 2));
+    now = now.apply(setImage(now, 4, { ...ATTRS, width: 50 }));
+    expect(now.selection).toBeInstanceOf(NodeSelection);
+    expect(now.selection.from).toBe(4);
+    now = now.apply(setImage(now, 4, { ...ATTRS, width: 50, align: "right" }));
+    expect(stored(now)).toEqual([
+      p(t("ab")),
+      image({ width: 50, align: "right" }),
+      image(),
+    ]);
+    const back = (from: EditorState) => {
+      let next = from;
+      undo(from, (tr) => (next = from.apply(tr)));
+      return next;
+    };
+    now = back(now);
+    expect(stored(now)[1]).toEqual(image({ width: 50 }));
+    now = back(now);
+    expect(stored(now)).toEqual([p(t("ab")), image(), image()]);
+    redo(now, (tr) => (now = now.apply(tr)));
+    expect(stored(now)[1]).toEqual(image({ width: 50 }));
+  });
+
+  it("stores a dragged width as the nearest step, and full size as the default", () => {
+    // [pixels, column, natural width]
+    expect(widthFromPixels(350, 700, 2400)).toBe(50);
+    expect(widthFromPixels(361, 700, 2400)).toBe(50);
+    expect(widthFromPixels(370, 700, 2400)).toBe(55);
+    // Never under the least, whatever the drag.
+    expect(widthFromPixels(3, 700, 2400)).toBe(10);
+    expect(widthFromPixels(-200, 700, 2400)).toBe(10);
+    // The whole column, or the image's own size.
+    expect(widthFromPixels(700, 700, 2400)).toBeUndefined();
+    expect(widthFromPixels(690, 700, 2400)).toBeUndefined();
+    expect(widthFromPixels(900, 700, 2400)).toBeUndefined();
+    expect(widthFromPixels(300, 700, 300)).toBeUndefined();
+    expect(widthFromPixels(280, 700, 300)).toBe(40);
+    // 45% would be 315 pixels, more than the image has: nothing to store.
+    expect(widthFromPixels(299, 700, 300)).toBeUndefined();
+  });
+
+  it("copies the width and side with the image", () => {
+    const attrsOf = (attrs: object) => {
+      const [, markup] = schema.nodes.image!.spec.toDOM!(
+        schema.nodes.image!.create({ ...ATTRS, ...attrs }),
+      ) as unknown as [string, Record<string, string>];
+      return markup;
+    };
+    expect(attrsOf({ width: 45, align: "center" })).toMatchObject({
+      "data-width": "45",
+      "data-align": "center",
+    });
+    expect(Object.keys(attrsOf({}))).not.toContain("data-width");
+    expect(Object.keys(attrsOf({}))).not.toContain("data-align");
+  });
+
+  it("a pasted picture is dropped, the editor's own markup is not an address", () => {
+    expect(
+      sanitizePastedHtml('<p>a</p><img src="https://example.org/x.png">'),
+    ).toBe("<p>a</p>");
+    const node = schema.nodes.image!.create(ATTRS);
+    const markup = JSON.stringify(schema.nodes.image!.spec.toDOM!(node));
+    expect(markup).toContain(ATTRS.assetId);
+    expect(markup).not.toMatch(/src|https?:|\/api\//);
   });
 });

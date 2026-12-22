@@ -521,6 +521,8 @@ jobs:
       STAGING_URL: ${{ vars.STAGING_URL }}
       # The staging public site's origin, for Preview's links (story 8.8).
       SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      # The private media bucket (story 15.1).
+      MEDIA_BUCKET: ${{ vars.MEDIA_BUCKET }}
       TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
       EXPORT_CREDENTIAL_SHA256: ${{ vars.EXPORT_CREDENTIAL_SHA256 }}
     steps:
@@ -541,7 +543,7 @@ jobs:
         if: steps.head.outputs.current == 'true'
         run: |
           missing=""
-          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL SITE_ORIGIN TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
+          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL SITE_ORIGIN MEDIA_BUCKET TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -552,6 +554,7 @@ jobs:
           [[ "$EXPORT_CREDENTIAL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::EXPORT_CREDENTIAL_SHA256 must be 64 lowercase hex."; exit 1; }
           [[ "$STAGING_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::STAGING_URL must be an https:// origin."; exit 1; }
           [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::SITE_ORIGIN must be an https:// origin."; exit 1; }
+          [[ "$MEDIA_BUCKET" =~ ^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$ ]] || { echo "::error::MEDIA_BUCKET must be a bucket name."; exit 1; }
 
       - name: Authenticate to Google Cloud (deploy)
         if: steps.head.outputs.current == 'true'
@@ -575,7 +578,11 @@ jobs:
       # names the deploy-site workflow the API dispatches; its fine-grained
       # dispatch token and its Access service token pair (the staging
       # version.json only) come from Secret Manager (`provision.sh publish`,
-      # tooling/site-release/provision.sh cloudflare). Anything not passed here (ingress,
+      # tooling/site-release/provision.sh cloudflare). Story 15.1:
+      # MEDIA_BUCKET (`provision.sh media`) is reached as the runtime service
+      # account, so it needs no secret; 1 GiB holds one image of 40 megapixels
+      # while it is processed, and 120 s one 10 MiB upload over a slow line
+      # (README "Staging > Cost"). Anything not passed here (ingress,
       # startup CPU boost, execution environment, ...) keeps the provisioned
       # value, and the allUsers invoker binding is set once, at provisioning.
       - name: Deploy by digest
@@ -585,10 +592,10 @@ jobs:
             --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
             --image "$IMAGE" \
             --service-account "api-staging@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
-            --port 8080 --cpu 1 --memory 512Mi \
+            --port 8080 --cpu 1 --memory 1Gi \
             --min-instances 0 --max-instances 1 \
-            --concurrency 80 --timeout 30 --cpu-throttling \
-            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY" \
+            --concurrency 80 --timeout 120 --cpu-throttling \
+            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET" \
             --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest" \
             --quiet
 

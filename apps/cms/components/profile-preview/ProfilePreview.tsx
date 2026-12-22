@@ -45,6 +45,7 @@ import { clock } from "@/lib/conflict-flow";
 import {
   PREVIEW_COPY,
   previewLocale,
+  previewMediaHref,
   previewTheme,
   type PreviewView,
 } from "@/lib/preview";
@@ -152,6 +153,7 @@ function ProfilePreview({
                 model,
                 locale,
                 routeHref,
+                previewMediaHref,
                 profilePreviewOpensInNewTab,
               )}
             />

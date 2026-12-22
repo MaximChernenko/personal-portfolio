@@ -1,13 +1,17 @@
 import {
+  IMAGE_WIDTH,
   isAllowedLinkHref,
+  type MediaRef,
   type RichText as RichTextDoc,
   type RichTextBlock,
+  type RichTextImage,
   type RichTextListItem,
   type RichTextNestedListItem,
   type RichTextText,
 } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { Fragment, type ReactNode } from "react";
+import { EvidenceLabel } from "#components/evidence-label";
 import { ExternalLink } from "#components/external-link";
 import styles from "./RichText.module.scss";
 
@@ -17,11 +21,27 @@ import styles from "./RichText.module.scss";
  * paragraphs, subheadings and code blocks render nothing. A link becomes an
  * `<a>` only when its href passes the render-time recheck
  * (`isAllowedLinkHref`): anything else renders as its text, whatever the
- * stored value claims to be.
+ * stored value claims to be. An image (story 15.1) names its asset by id;
+ * its address comes only from the app's `MediaHref`.
  */
 
 /** A heading level an HTML document can render. */
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * The app's addressing function for media (AD-24), beside `RouteHref`: the
+ * href of the variant of this width.
+ */
+export type MediaHref = (ref: MediaRef, width: number) => string;
+
+/** What a page needs to show the images of its rich text. */
+export interface RichTextMedia {
+  /** The render model's assets; an image without one is left out. */
+  readonly refs: readonly MediaRef[];
+  readonly href: MediaHref;
+  /** The Illustrative Evidence Label in the page's Locale. */
+  readonly illustrative: { readonly text: string; readonly prefix: string };
+}
 
 export interface RichTextProps {
   readonly doc: RichTextDoc;
@@ -40,6 +60,11 @@ export interface RichTextProps {
    * in the page's Locale, e.g. "(opens in a new tab)".
    */
   readonly newTab: string;
+  /**
+   * `null` leaves images out: the Work index and the Homepage show the
+   * Overview's text only (Owner decision D5, 2026-12-22).
+   */
+  readonly media: RichTextMedia | null;
   readonly className?: string;
 }
 
@@ -110,6 +135,74 @@ interface BlockContext {
   readonly lang: string;
   readonly headingLevel: HeadingLevel;
   readonly newTab: string;
+  readonly media: RichTextMedia | null;
+}
+
+/** The content column's widest: `page-max` less the desktop gutters. */
+const COLUMN_WIDTH = 1344;
+
+/**
+ * One placement of an image, where the Owner put it (D7): its own size up to
+ * the column's width, with its size known before it loads. A placement with
+ * its own width or side stands in a box that takes them
+ * (`_image-placement.scss`). A decorative image has an empty `alt`; an
+ * Illustrative one carries its label in a caption.
+ */
+function image(
+  { attrs }: RichTextImage,
+  key: number,
+  { lang, media }: BlockContext,
+): ReactNode {
+  const ref = media?.refs.find(({ assetId }) => assetId === attrs.assetId);
+  if (media === null || ref === undefined) return null;
+  const { width: share = IMAGE_WIDTH.max, align } = attrs;
+  const shown = Math.min(
+    ref.width,
+    Math.round((COLUMN_WIDTH * share) / IMAGE_WIDTH.max),
+  );
+  // The viewport from which the image is at its widest.
+  const from = Math.ceil((shown * IMAGE_WIDTH.max) / share);
+  const widest = ref.variantWidths[ref.variantWidths.length - 1]!;
+  const element = (
+    // eslint-disable-next-line @next/next/no-img-element -- the variants are ours, already sized; no image service
+    <img
+      key={key}
+      className={styles.image}
+      src={media.href(ref, widest)}
+      srcSet={ref.variantWidths
+        .map((width) => `${media.href(ref, width)} ${width}w`)
+        .join(", ")}
+      sizes={`(min-width: ${from}px) ${shown}px, ${share}vw`}
+      width={ref.width}
+      height={ref.height}
+      alt={attrs.decorative ? "" : attrs.alt}
+      lang={lang}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+  const placed =
+    attrs.width === undefined && align === undefined ? (
+      element
+    ) : (
+      <div
+        key={key}
+        className={styles.placement}
+        data-width={attrs.width}
+        data-align={align}
+      >
+        {element}
+      </div>
+    );
+  if (!attrs.illustrative) return placed;
+  return (
+    <figure key={key} className={styles.figure}>
+      {placed}
+      <figcaption className={styles.caption}>
+        <EvidenceLabel kind="illustrative" {...media.illustrative} />
+      </figcaption>
+    </figure>
+  );
 }
 
 function listItem(
@@ -175,6 +268,8 @@ function block(
           <code>{node.content[0].text}</code>
         </pre>
       ) : null;
+    case "image":
+      return image(node, key, context);
   }
 }
 
@@ -183,12 +278,13 @@ export function RichText({
   lang,
   headingLevel,
   newTab,
+  media,
   className,
 }: RichTextProps) {
   return (
     <div className={clsx(styles.flow, className)}>
       {doc.content.map((node, index) =>
-        block(node, index, { lang, headingLevel, newTab }),
+        block(node, index, { lang, headingLevel, newTab, media }),
       )}
     </div>
   );
