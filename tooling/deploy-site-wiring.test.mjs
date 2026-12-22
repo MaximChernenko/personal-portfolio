@@ -121,7 +121,7 @@ describe("the build job", () => {
       "Check the export schema version",
       "Build the site",
       "Prepare the release",
-      "Verify gates (links, public-safety scan, accessibility)",
+      "Verify gates (links, public-safety scan)",
       "Forced build failure (drill)",
       "Encrypt the release",
       "Upload the encrypted release",

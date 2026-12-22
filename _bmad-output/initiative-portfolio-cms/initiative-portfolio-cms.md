@@ -90,14 +90,14 @@ Each line carries its milestone and MoSCoW from the PRD. "VALIDATE" marks a targ
 - R56 (NFR-OPS-1): Launch Must: an external availability check emails an alert when the Public Site fails; no observability platform required
 - R57 (NFR-COMPAT-1): MVP Must: current and previous major Chrome, Edge, Firefox and Safari, incl. iOS Safari and Android Chrome, are supported
 - R58 (NFR-A11Y-1): MVP baseline, Launch full, Must: the Public Site meets WCAG 2.2 AA in both Themes and Locales and the CMS in the Themes and languages it offers; MVP baseline is semantic HTML, keyboard operation, visible focus, accessible forms and error feedback
-- R59 (NFR-A11Y-2): MVP Must: every CI build runs automated accessibility checks; serious and critical violations block deployment
+- R59 (NFR-A11Y-2): MVP Must: automated accessibility checks run locally for every change that can affect a served page, and in full before Launch; serious and critical violations block the merge and Launch (Owner Decision 2026-12-22; before it, every CI build ran them)
 - R60 (NFR-A11Y-3): Launch: UJ-1..UJ-5 are verified manually with keyboard only, VoiceOver and NVDA across relevant Themes and Locales; findings resolved or recorded as known issues
 - R61 (NFR-SEC-1): MVP Must: every environment is HTTPS-only with HSTS and appropriate security headers
 - R62 (NFR-SEC-2): MVP Must: every input and rendering path (rich text, metadata, structured data, media attributes) is protected against XSS; sanitization is one protection, not the only one
 - R63 (NFR-SEC-3): MVP Must: no secret is stored in the repository or delivered to the client
 - R64 (NFR-SEC-4): MVP Must: dependency and security scanning runs in CI; critical applicable findings block deployment, low-confidence or non-exploitable ones go to review
 - R65 (NFR-SEC-5): Launch Must: verification against OWASP ASVS 5.0 Level 1 is documented before Launch
-- R66 (NFR-CI-1): MVP Must: every deployment passes build, type checks, lint, tests of critical functionality, the accessibility baseline and critical security checks; a failed gate blocks deployment
+- R66 (NFR-CI-1): MVP Must: every deployment passes build, type checks, lint, tests of critical functionality and critical security checks; a failed gate blocks deployment (accessibility checks are local, R59)
 - R67 (NFR-CI-2): Launch Must: gates add validation of internal, contact and Evidence Links and multi-run performance-regression checks against R46
 - R68 (NFR-PRIV-1..4): Launch: no third-party behavioural trackers or unnecessary analytics; public client storage only Locale and Theme preferences plus Owner auth; no consent banner unless required; any analytics only after a documented evaluation
 - R69 (LR-1): Launch gate: all initial launch content has complete Tier-1 content in English and Ukrainian with no English Fallback

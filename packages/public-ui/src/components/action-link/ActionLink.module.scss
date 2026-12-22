@@ -1,0 +1,47 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/geometry";
+@use "../../styles/type";
+
+// The public action link (DESIGN.md Button): nav uppercase, md chamfer, 56px,
+// one shape for both variants so actions beside each other line up. Labels
+// wrap under zoom rather than overflow.
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3_5);
+  min-height: var(--space-14);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-5);
+  @include type.role(nav);
+  text-decoration: none;
+  text-transform: uppercase;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    font-size: var(--type-nav-font-size-desktop);
+  }
+}
+
+// The signal plate.
+.primary {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-signal-edge),
+    var(--color-signal)
+  );
+
+  color: var(--color-signal-ink);
+}
+
+// Shows the surface it sits on, which the host names in
+// `--action-link-surface` (the page ground by default).
+.secondary {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--action-link-surface, var(--color-surface)),
+    var(--border-width-hairline)
+  );
+
+  color: var(--color-ink);
+}

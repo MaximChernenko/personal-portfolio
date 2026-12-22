@@ -50,7 +50,7 @@ import {
   savedStatus,
   STATUS_UNSAVED,
 } from "@/components/project-editor/EditorActions";
-import { EditorField } from "@/components/project-editor/EditorField";
+import { EditorField, inputId } from "@/components/project-editor/EditorField";
 import {
   ErrorSummary,
   focusField,
@@ -60,6 +60,7 @@ import { PublishReview } from "@/components/project-editor/PublishReview";
 import { SessionBanner } from "@/components/project-editor/SessionBanner";
 import styles from "@/components/project-editor/ProjectEditor.module.scss";
 import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { PRODUCT_NAME } from "@/lib/copy";
 import { CONTENT_STATE_TEXT } from "@/lib/content-states";
 import {
@@ -82,6 +83,7 @@ import {
 } from "@/lib/profile";
 import {
   EMPTY_PROFILE,
+  FEATURED,
   groupProfileIssues,
   mergeProfileAfterSave,
   profileChangedText,
@@ -102,6 +104,7 @@ import {
   entryOfField,
   type Collection,
 } from "@/lib/profile-form";
+import { copiedProjectName, fetchList } from "@/lib/projects";
 import {
   currentIssues,
   editedSinceFor,
@@ -131,6 +134,7 @@ import { usePublication } from "@/lib/use-publication";
 import { EducationFields } from "./EducationFields";
 import type { SectionProps } from "./EntryActions";
 import { ExperienceFields } from "./ExperienceFields";
+import { FeaturedFields, type FeaturedProjects } from "./FeaturedFields";
 import { SkillsFields } from "./SkillsFields";
 
 type Confirmed = ConfirmedOf<ProfileSave, ProfileForm>;
@@ -226,6 +230,8 @@ const NOT_LOADED: Confirmed = {
   form: toProfileForm(EMPTY_PROFILE),
 };
 
+const FAILED: FeaturedProjects = { kind: "failed" };
+
 type Load =
   | { readonly kind: "loading" }
   | { readonly kind: "ready" }
@@ -300,6 +306,11 @@ export function ProfileEditor() {
   const formRef = useRef(form);
   useLayoutEffect(() => {
     formRef.current = form;
+  });
+  // The Projects the Homepage may feature (story 14.3): read beside the
+  // Profile, so a failure leaves the rest of the editor as it is.
+  const [projects, setProjects] = useState<FeaturedProjects>({
+    kind: "loading",
   });
   const [busy, setBusy] = useState<Busy | null>(null);
   const inFlight = useRef(false);
@@ -413,6 +424,43 @@ export function ProfileEditor() {
       active = false;
     };
   }, [api, confirmedFrom, loadAttempt, signedOut]);
+
+  // The Project list, on arrival. An expired session is the Profile's own
+  // read's to answer.
+  useEffect(() => {
+    let active = true;
+    void fetchList().then((result) => {
+      if (active) setProjects(result === "expired" ? FAILED : result);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /**
+   * The Project list again: after its failure ([Try again]), or quietly when
+   * the rows may be out of date (a refused Publish, another version loaded),
+   * keeping the last answer meanwhile and when this one fails.
+   */
+  async function readProjects(quiet: boolean) {
+    if (!quiet) {
+      setProjects({ kind: "loading" });
+      // [Try again] goes with the failure: focus moves to [Add project],
+      // which stays, whatever the answer.
+      pendingFocus.current = { element: inputId(FEATURED, ID_PREFIX) };
+      setFocusRequest((count) => count + 1);
+    }
+    const result = await fetchList();
+    if (result !== "expired" && result.kind === "loaded") setProjects(result);
+    else if (!quiet) {
+      setProjects(FAILED);
+      if (result === "expired") {
+        // Never the sign-in gate: the page may hold unsaved edits.
+        setExpired((count) => count + 1);
+        focusNext(bannerRef);
+      }
+    }
+  }
 
   useEffect(() => {
     const target = pendingFocus.current;
@@ -676,6 +724,7 @@ export function ProfileEditor() {
     setAttempt(null);
     setUnknown(null);
     setSavedTime(null);
+    void readProjects(true);
     if (why === "reload") {
       showConflict({ ...stale, etag: next.etag }, "reloaded", next.form);
     } else {
@@ -882,6 +931,7 @@ export function ProfileEditor() {
       case "invalid":
         setDialog(null);
         showPublishErrors(outcome.issues);
+        void readProjects(true);
         return;
       case "stale":
         setDialog(null);
@@ -941,7 +991,9 @@ export function ProfileEditor() {
     const copied = form;
     try {
       await navigator.clipboard.writeText(
-        profileChangedText(copied, conflict?.base ?? confirmed.form),
+        profileChangedText(copied, conflict?.base ?? confirmed.form, (id) =>
+          copiedProjectName(projects, id),
+        ),
       );
     } catch {
       showNotice(CONFLICT_COPY.copyFailed);
@@ -1452,19 +1504,38 @@ export function ProfileEditor() {
         noValidate
         onSubmit={(event) => event.preventDefault()}
       >
-        {localized("name", "Name")}
-        {localized("professionalTitle", "Professional title")}
-        {localized("primaryExpertise", "Primary expertise", {
-          hint: PRIMARY_EXPERTISE_HINT,
-          required: false,
-        })}
-        {localized("introduction", "Introduction", {
-          hint: INTRODUCTION_HINT,
-          multiline: true,
-        })}
-        {contact("email", "Email", "email")}
-        {contact("githubUrl", "GitHub", "url")}
-        {contact("linkedinUrl", "LinkedIn", "url")}
+        <EditorSection
+          id="section-overview"
+          name="Overview"
+          className={styles.fieldGroup}
+        >
+          {localized("name", "Name")}
+          {localized("professionalTitle", "Professional title")}
+          {localized("primaryExpertise", "Primary expertise", {
+            hint: PRIMARY_EXPERTISE_HINT,
+            required: false,
+          })}
+          {localized("introduction", "Introduction", {
+            hint: INTRODUCTION_HINT,
+            multiline: true,
+          })}
+        </EditorSection>
+        <EditorSection
+          id="section-contact"
+          name="Contact"
+          className={styles.fieldGroup}
+        >
+          {contact("email", "Email", "email")}
+          {contact("githubUrl", "GitHub", "url")}
+          {contact("linkedinUrl", "LinkedIn", "url")}
+        </EditorSection>
+        <FeaturedFields
+          form={form}
+          errors={fieldErrors}
+          onEdit={edit}
+          projects={projects}
+          onRetry={() => void readProjects(false)}
+        />
         <ExperienceFields {...sections} />
         <SkillsFields {...sections} />
         <EducationFields {...sections} />

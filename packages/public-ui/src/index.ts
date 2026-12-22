@@ -112,6 +112,8 @@ export {
 } from "#components/technology-list";
 export { ProjectView, type ProjectViewProps } from "#components/project-view";
 export {
+  currentStation,
+  type ReadingPosition,
   SectionRail,
   type SectionRailProps,
   type SectionStation,
@@ -124,6 +126,11 @@ export {
   RoleProblemPairs,
   type RoleProblemPairsProps,
 } from "#components/role-problem-pairs";
+export {
+  FeaturedWork,
+  type FeaturedProject,
+  type FeaturedWorkProps,
+} from "#components/featured-work";
 export { AdrPort, type AdrLink, type AdrPortProps } from "#components/adr-port";
 export {
   DecisionList,

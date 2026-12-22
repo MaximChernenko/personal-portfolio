@@ -1,7 +1,7 @@
 // The export fold (story 9.6, criteria 5 and 7–10): every failure reason,
 // both NDA directions, the slug order, the empty live set, the safe-integer
 // and version bounds, and that a failure never carries content; the live
-// Profile of export v2 (story 13.1).
+// Profile of export v2 (story 13.1); the featured Projects of v5 (story 14.3).
 import {
   EXPORT_SCHEMA_VERSION,
   exportSchema,
@@ -296,6 +296,7 @@ describe("a well-formed live set", () => {
         commit: COMMIT,
         profile: expect.objectContaining({ kind: "profile" }),
         projects: [],
+        featured: [],
       },
     });
     // The live Profile is at version 1 or later (story 13.1).
@@ -518,6 +519,7 @@ describe("failures (criterion 10)", () => {
       "invalid_model",
       "version_out_of_range",
       "duplicate_slug",
+      "featured_project_missing",
       "invalid_envelope",
     ]);
   });
@@ -546,7 +548,7 @@ describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
     const result = fold([row("a")]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.export.exportSchemaVersion).toBe(4);
+    expect(result.export.exportSchemaVersion).toBe(5);
     expect(result.export.profile).toEqual({
       kind: "profile",
       availableLocales: ["en"],
@@ -737,5 +739,53 @@ describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
     expect(
       fold([sensitiveProject], "5", COMMIT, profileRow({ slug: "x" })),
     ).toMatchObject({ failure: { reason: "invalid_source", itemId: "900" } });
+  });
+});
+
+describe("the featured Projects (story 14.3, export v5)", () => {
+  /** The live Profile featuring these items, in this order. */
+  const featuring = (...ids: string[]) =>
+    profileRow({
+      body: { ...(profileRow().body as object), featuredProjects: ids },
+    });
+
+  it("are the live Projects' slugs in the Owner's order, which is not the Work order; ids never leave", () => {
+    const rows = [
+      row("a", { itemId: "7000001" }),
+      row("b", { itemId: "7000002" }),
+      row("c", { itemId: "7000003" }),
+    ];
+    const result = fold(
+      rows,
+      "5",
+      COMMIT,
+      featuring("7000003", "7000001", "7000002"),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.export.featured).toEqual(["c", "a", "b"]);
+    expect(result.export.projects.map(({ slug }) => slug)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(JSON.stringify(result.export)).not.toMatch(
+      /700000|featuredProjects/,
+    );
+  });
+
+  it("are empty when the Profile features none", () => {
+    const result = fold([row("a")]);
+    expect(result.ok && result.export.featured).toEqual([]);
+  });
+
+  it("a dangling reference fails the whole export, naming ids only", () => {
+    const live = row("a");
+    expectFailure(fold([live], "5", COMMIT, featuring(live.itemId, "424242")), {
+      reason: "featured_project_missing",
+      itemId: "900",
+      revisionId: "901",
+      targetItemId: "424242",
+    });
   });
 });

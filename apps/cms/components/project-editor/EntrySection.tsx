@@ -13,6 +13,7 @@ import { useState, type ReactNode } from "react";
 import { EntityCard } from "@/components/entity-card/EntityCard";
 import { EntryActions } from "@/components/profile-editor/EntryActions";
 import { ReorderList } from "@/components/reorder-list/ReorderList";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import { errorsWithin } from "@/lib/live-errors";
 import {
   addEntry,
@@ -92,7 +93,12 @@ export function EntrySection({
     listError !== undefined && `${addId}-error`,
   ].filter(Boolean);
   return (
-    <section aria-labelledby={headingId} className={styles.section}>
+    <EditorSection
+      id={`section-${collection}`}
+      name={copy.heading}
+      headingId={headingId}
+      className={styles.section}
+    >
       <h2 id={headingId} className={styles.heading}>
         {copy.heading}
       </h2>
@@ -179,7 +185,7 @@ export function EntrySection({
           {listError}
         </p>
       )}
-    </section>
+    </EditorSection>
   );
 }
 

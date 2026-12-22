@@ -78,9 +78,8 @@ for (const locale of LOCALES) {
         } else {
           await expect(availability).toHaveText(ui.availability);
         }
-        // The persistent "→" inside the one link, hidden from the name.
-        const arrow = link.locator('[aria-hidden="true"]');
-        await expect(arrow).toHaveText("→");
+        // The persistent arrow inside the one link, hidden from the name.
+        const arrow = link.locator('svg[aria-hidden="true"]');
         await expect(arrow).toBeVisible();
       }
       // No ranking numbers and no sorting controls.

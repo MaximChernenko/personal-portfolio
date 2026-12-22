@@ -4,7 +4,11 @@
 // writes no page. Nothing is read at view time: the pages are static HTML.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Export, exportSchema } from "@portfolio/contracts";
+import {
+  type Export,
+  exportSchema,
+  type ProjectRenderModel,
+} from "@portfolio/contracts";
 
 /**
  * The one Project-route parameter built when the export has no Project
@@ -80,6 +84,14 @@ let cached: Export | undefined;
 export function siteExport(): Export {
   cached ??= readSiteExport(siteExportFile());
   return cached;
+}
+
+/** The Homepage's featured Projects, in the export's order (story 14.3). */
+export function featuredModels(data: Export): ProjectRenderModel[] {
+  // `exportSchema` refuses a slug that is not one of `projects`.
+  return data.featured.flatMap(
+    (slug) => data.projects.find((project) => project.slug === slug) ?? [],
+  );
 }
 
 function reason(error: unknown): string {

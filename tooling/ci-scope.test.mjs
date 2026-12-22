@@ -451,30 +451,11 @@ describe("dependency tripwires", () => {
       .filter((file) => existsSync(path.join(root, file)));
   const read = (file) => readFileSync(path.join(root, file), "utf8");
 
-  it("runs the CMS browser tests for backend changes: they start the API on PostgreSQL (story 8.1)", () => {
-    // The CMS specs start apps/api's test server (e2e-server.ts) on a real
-    // PostgreSQL, so a backend-only change must still run them: the e2e job
-    // skips only docs-only, its Chromium job gets the database, and only the
-    // Firefox and WebKit jobs skip their steps on a backend pull request
-    // (tooling/ci-workflow-wiring.test.mjs evaluates those conditions).
-    const config = read("playwright.config.ts");
-    expect(config).toContain("apps/api/e2e-dist/testing/e2e-server.js");
-    expect(config).toContain("TEST_DATABASE_ADMIN_URL");
-    expect(areaOf("apps/api/src/testing/e2e-server.ts")).toBe("backend");
-    const ci = read(".github/workflows/ci.yml");
-    const job = ci
-      .slice(ci.indexOf("\n  e2e:\n"), ci.indexOf("\n  integration:\n"))
-      .split("\n")
-      .filter((line) => !/^\s*#/.test(line))
-      .join("\n");
-    expect(job).toContain("pnpm test:e2e");
-    expect(job).toContain("pnpm --filter @portfolio/api build:e2e");
-    expect(job).toContain("needs.scope.outputs.scope == 'docs-only'");
-    expect(job, "the e2e job never skips on a backend verdict").not.toMatch(
-      /needs\.scope\.outputs\.scope == 'backend'\)\) }}/,
-    );
-    // The site specs stay off the API and PostgreSQL: only the CMS specs and
-    // their helper reach it.
+  it("keeps the site's browser specs off the API and PostgreSQL", () => {
+    // Browser tests run locally only. The CMS specs start apps/api's test
+    // server on PostgreSQL (story 8.1).
+    // Only they and their helper reach it, so Firefox and WebKit need no
+    // database.
     const siteFiles = tracked("e2e/site").filter((file) =>
       /\.(c|m)?[jt]sx?$/.test(file),
     );
@@ -483,10 +464,6 @@ describe("dependency tripwires", () => {
     for (const file of siteFiles) {
       expect(read(file), file).not.toMatch(api);
     }
-    const scripts = JSON.parse(read("package.json")).scripts;
-    expect(scripts["test:e2e"]).toBe(
-      "pnpm --filter @portfolio/api build:e2e && playwright test",
-    );
   });
 
   it("keeps each test suite in the area that runs it", () => {

@@ -11,6 +11,7 @@ import { EVIDENCE_TYPES, type RichText } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { DatePicker } from "@/components/month-year-picker/DatePicker";
 import { Select } from "@/components/select/Select";
+import { EditorSection } from "@/components/section-nav/EditorSection";
 import {
   adrNumberText,
   ENTRY_LIMITS,
@@ -240,8 +241,10 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
 
   return (
     <>
-      <section
-        aria-labelledby="project-case-study-heading"
+      <EditorSection
+        id="section-case-study"
+        name={CASE_STUDY_COPY.heading}
+        headingId="project-case-study-heading"
         className={styles.section}
       >
         <h2 id="project-case-study-heading" className={styles.heading}>
@@ -273,7 +276,7 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
             tier: TIER2,
           })}
         </div>
-      </section>
+      </EditorSection>
       <EntrySection
         {...props}
         collection="keyDecisions"

@@ -885,7 +885,7 @@ test.describe("the compact action bar", () => {
     await watch.expectClean();
   });
 
-  test("narrow and desktop: standard buttons with one-line labels, whole buttons wrapping right-aligned, the status above them", async ({
+  test("narrow and desktop: standard buttons with one-line labels, right-aligned, a phone's two rows with the status beside Save", async ({
     page,
     request,
   }) => {
@@ -900,7 +900,8 @@ test.describe("the compact action bar", () => {
       await page.setViewportSize({ width, height: 800 });
       await expectActionBarLayout(page);
     }
-    // Narrow, the status takes its own row and the buttons wrap whole.
+    // Narrow, two rows (refinement 2026-12-22, replacing the status on a row
+    // of its own): Preview and Publish, then the status beside Save.
     await page.setViewportSize({ width: 320, height: 800 });
     await expect(async () => {
       const [statusBox, previewBox, saveBox] = await Promise.all([
@@ -908,10 +909,13 @@ test.describe("the compact action bar", () => {
         actions(page).getByText("Preview", { exact: true }).boundingBox(),
         saveButton(page).boundingBox(),
       ]);
-      expect(statusBox!.y + statusBox!.height).toBeLessThanOrEqual(
-        previewBox!.y,
+      expect(saveBox!.y).toBeGreaterThanOrEqual(
+        previewBox!.y + previewBox!.height,
       );
-      expect(saveBox!.y).toBeGreaterThan(previewBox!.y);
+      const middle = statusBox!.y + statusBox!.height / 2;
+      expect(middle).toBeGreaterThan(saveBox!.y);
+      expect(middle).toBeLessThan(saveBox!.y + saveBox!.height);
+      expect(statusBox!.x + statusBox!.width).toBeLessThanOrEqual(saveBox!.x);
     }).toPass({ timeout: 5_000 });
   });
 

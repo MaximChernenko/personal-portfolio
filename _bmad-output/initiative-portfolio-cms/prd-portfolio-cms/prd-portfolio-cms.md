@@ -718,7 +718,7 @@ These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implemen
 
 ### 5.5 Accessibility
 - **NFR-A11Y-1:** The Public Site conforms to WCAG 2.2 AA in both Themes and both Locales. The CMS conforms to WCAG 2.2 AA in whatever Themes and interface languages it offers. Those are a UX decision (OQ-9); this PRD does not require the CMS to offer two Themes or two Locales. This includes keyboard operation, visible focus that is not obscured, focus management, accessible forms, error identification and feedback, target sizes, and correct screen-reader semantics. *Baseline in MVP (semantic HTML, keyboard operation, visible focus, accessible forms, error feedback) · Full at Launch · Must.*
-- **NFR-A11Y-2:** Every CI build runs automated accessibility checks from the Technical MVP onward. Serious and critical violations block deployment. Automated checks do not by themselves establish WCAG conformance.
+- **NFR-A11Y-2:** Automated accessibility checks run locally for every change that can affect a served page, during Build and Review, and on the whole product before Launch (Owner Decision 2026-12-22; until then every CI build ran them). Serious and critical violations block the merge and Launch. Automated checks do not by themselves establish WCAG conformance.
 - **NFR-A11Y-3:** Before Professional Launch, UJ-1 to UJ-5 are verified manually using only the keyboard, using VoiceOver, and using NVDA, across the relevant Themes and Locales. Findings are resolved or recorded as known issues. Known issues are published in the accessibility statement (FR-43) when it exists, and otherwise kept in the project record.
 
 ### 5.6 Security
@@ -730,7 +730,7 @@ These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implemen
 - Authentication, authorization, session and logging requirements are in FR-19 to FR-23.
 
 ### 5.7 CI/CD Quality Gates
-- **NFR-CI-1:** From the Technical MVP onward, every deployment passes build and type checks, linting, automated tests of critical functionality, baseline automated accessibility checks (NFR-A11Y-2) and applicable critical security checks (NFR-SEC-4). A failed gate blocks deployment.
+- **NFR-CI-1:** From the Technical MVP onward, every deployment passes build and type checks, linting, automated tests of critical functionality and applicable critical security checks (NFR-SEC-4). A failed gate blocks deployment. Accessibility checks are not a deployment gate (NFR-A11Y-2, Owner Decision 2026-12-22).
 - **NFR-CI-2:** By Professional Launch, the gates also include validation of internal, contact and Evidence Links, and controlled performance-regression checks against NFR-PERF-1. Gates are not based on isolated single-run performance measurements.
 
 ### 5.8 Privacy

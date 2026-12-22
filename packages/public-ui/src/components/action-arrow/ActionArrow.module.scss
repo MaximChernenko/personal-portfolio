@@ -1,0 +1,11 @@
+// Drawn on a 15-unit em, 17 units long: the two extra units reach back into
+// the gap before it, so it takes one em of the line and its host keeps its
+// size. The height follows the drawing.
+$unit: calc(1em / 15);
+
+.arrow {
+  flex: none;
+  width: calc(17 * #{$unit});
+  height: calc(10 * #{$unit});
+  margin-inline-start: calc(-2 * #{$unit});
+}

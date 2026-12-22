@@ -29,6 +29,10 @@
 // equal to the published static pages for a Working Copy equal to the
 // fixture's whole Profile (R29); the Profile cell and "Full profile →"
 // staying in Preview; an English-Fallback Profile page view with axe.
+// Story 14.3: the featured Projects chosen, reordered by keyboard and by
+// drag, removed, saved, previewed and published; the refusals for a Project
+// that is not published; the Project list failing beside a working Save; the
+// Preview's Homepage equal to the published one with its three platforms.
 import {
   expect,
   test,
@@ -37,7 +41,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { LOCALES } from "@portfolio/contracts";
-import { SITE_EXPORT } from "@e2e/site/pages";
+import { SITE_EXPORT, UI } from "@e2e/site/pages";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   CMS_EDITOR_URL,
@@ -53,11 +57,14 @@ import {
 } from "@e2e/support/editor";
 import {
   compositionTree,
+  FAILED_STATUS,
+  liveFeaturedIds,
   previewBar,
   previewView,
   PUBLIC_SITE_URL,
   SAVED_STATUS,
 } from "@e2e/support/preview";
+import { reflowProblems } from "@e2e/support/reflow";
 import {
   expectTheme,
   GROUND,
@@ -100,7 +107,7 @@ const ANONYMIZED_SOURCE = "Quillfeather Analytics";
  * Experience (a Named entry and an Anonymized one, with cleared flags),
  * Skills and Education, so Preview and the static site render one Profile.
  */
-function fixtureWorkingCopy() {
+function fixtureWorkingCopy(featuredProjects?: readonly string[]) {
   const { en, uk } = SEEDED.locales;
   const ids = en.experience.map(
     (_, index) =>
@@ -109,6 +116,7 @@ function fixtureWorkingCopy() {
   return {
     body: {
       ...SEEDED_BODY,
+      ...(featuredProjects === undefined ? {} : { featuredProjects }),
       primaryExpertise: { en: en.primaryExpertise!, uk: uk.primaryExpertise! },
       experience: en.experience.map((entry, index) => {
         const other = uk.experience[index]!;
@@ -539,7 +547,7 @@ for (const locale of LOCALES) {
       // the same.
       const saved = await request.put(PROFILE_API, {
         headers: { "if-match": await profileEtag(request) },
-        data: fixtureWorkingCopy(),
+        data: fixtureWorkingCopy(await liveFeaturedIds(request)),
       });
       expect(saved.ok()).toBe(true);
       const watch = await watchPage(page);
@@ -556,6 +564,9 @@ for (const locale of LOCALES) {
         await expect(main).toContainText(
           SEEDED.locales[locale].primaryExpertise!,
         );
+        await expect(
+          main.getByRole("region", { name: UI[locale].featured }).locator("h3"),
+        ).toHaveCount(3);
       } else {
         await expect(
           main.getByRole("heading", { level: 3 }).first(),
@@ -1767,4 +1778,276 @@ test("card headers on narrow screens: actions on their own row, right-aligned, 1
   await page.setViewportSize({ width: 1280, height: 800 });
   expect((await measure(cards(page, "Experience").nth(0))).sameRow).toBe(true);
   expect((await measure(long)).sameRow).toBe(true);
+});
+
+// ------------------------------------------------------------ story 14.3
+
+const featured = (page: Page) =>
+  page.getByRole("region", { name: "Featured projects", exact: true });
+const featuredRows = (page: Page) => featured(page).getByRole("listitem");
+const addProject = (page: Page) =>
+  featured(page).getByRole("button", { name: "Add project" });
+
+const FEATURED_TITLES = SITE_EXPORT.featured.map(
+  (slug) =>
+    SITE_EXPORT.projects.find((project) => project.slug === slug)!.locales.en
+      .title,
+);
+
+/** The rows' titles, in order. */
+const chosen = (page: Page) =>
+  featuredRows(page).getByRole("group").locator("p:first-child");
+
+async function storedFeatured(request: APIRequestContext) {
+  const item = (await (await request.get(PROFILE_API)).json()) as {
+    body: { featuredProjects?: string[] };
+  };
+  return item.body.featuredProjects;
+}
+
+async function saveFeatured(
+  request: APIRequestContext,
+  featuredProjects: readonly string[],
+) {
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: { body: { ...SEEDED_BODY, featuredProjects }, governance: {} },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+test("Featured projects: added from the menu, moved by keyboard and by drag, removed, saved, previewed and published", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const [first, second, third] = await liveFeaturedIds(request);
+  const [caseStudy, bilingual, tracer] = FEATURED_TITLES as [
+    string,
+    string,
+    string,
+  ];
+  await openEditor(page);
+  await expect(featured(page)).toContainText("No featured projects.");
+
+  // By keyboard: the menu offers the published Projects not chosen yet, and
+  // focus comes back to [Add project].
+  for (const title of [tracer, caseStudy, bilingual]) {
+    await addProject(page).focus();
+    await page.keyboard.press("Enter");
+    const item = featured(page).getByRole("menuitem", {
+      name: title,
+      exact: true,
+    });
+    await item.focus();
+    await page.keyboard.press("Enter");
+    await expect(featured(page).getByRole("menu")).toHaveCount(0);
+    await expect(addProject(page)).toBeFocused();
+  }
+  await expect(chosen(page)).toHaveText([tracer, caseStudy, bilingual]);
+  await expect(featuredRows(page).first()).toContainText("Published");
+
+  // Full: visibly unavailable, with its reason, and it opens nothing.
+  await expect(addProject(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(addProject(page)).toHaveAccessibleDescription(
+    "The Homepage features at most 3 projects. Remove one to add another.",
+  );
+  await addProject(page).click({ force: true });
+  await expect(featured(page).getByRole("menu")).toHaveCount(0);
+
+  // The reorder menu, by keyboard: focus stays on the moved row's button,
+  // whose name gives its new place.
+  const move = async (title: string, item: string, place: number) => {
+    await featured(page)
+      .getByRole("button", { name: new RegExp(`^${title}, .*Reorder$`) })
+      .focus();
+    await page.keyboard.press("Enter");
+    await featured(page).getByRole("menuitem", { name: item }).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      featured(page).getByRole("button", {
+        name: `${title}, ${place} of 3. Reorder`,
+        exact: true,
+      }),
+    ).toBeFocused();
+  };
+  await move(tracer, "Move later", 2);
+  await move(tracer, "Move to end", 3);
+  await move(tracer, "Move earlier", 2);
+  await move(tracer, "Move to start", 1);
+  await expect(chosen(page)).toHaveText([tracer, caseStudy, bilingual]);
+
+  // By dragging the handle: the first row under the last.
+  await dragTo(
+    page,
+    featuredRows(page).nth(0).locator(HANDLE),
+    featuredRows(page).nth(2),
+  );
+  await expect(chosen(page)).toHaveText([caseStudy, bilingual, tracer]);
+  await expectNoBlockingViolations(page);
+
+  await save(page);
+  expect(await storedFeatured(request)).toEqual([first, second, third]);
+  await page.reload();
+  await expect(chosen(page)).toHaveText([caseStudy, bilingual, tracer]);
+
+  // Preview: the platforms in that order, each leading to its live page.
+  await actions(page).getByRole("link", { name: "Preview" }).click();
+  const platforms = previewView(page)
+    .getByRole("main")
+    .getByRole("region", { name: "Featured work" });
+  // Each title links to its live page, in a new tab as the action does.
+  const titles = platforms.getByRole("heading", { level: 3 }).getByRole("link");
+  await expect(titles).toHaveText(
+    [caseStudy, bilingual, tracer].map((title) => `${title} ${UI.en.newTab}`),
+  );
+  for (const [index, slug] of SITE_EXPORT.featured.entries()) {
+    await expect(titles.nth(index)).toHaveAttribute(
+      "href",
+      `${PUBLIC_SITE_URL}/en/work/${slug}/`,
+    );
+    await expect(titles.nth(index)).toHaveAttribute("target", "_blank");
+  }
+  const cta = platforms.getByRole("link", { name: /^Read case study/ });
+  await expect(cta).toHaveAttribute(
+    "href",
+    `${PUBLIC_SITE_URL}/en/work/fixture-case-study/`,
+  );
+  await expect(cta).toHaveAttribute("target", "_blank");
+  await previewBar(page).getByRole("link", { name: "Back to editor" }).click();
+
+  // A removal focuses the neighbour, the last one [Add project].
+  const remove = (title: string) =>
+    featured(page).getByRole("button", {
+      name: `Remove ${title}`,
+      exact: true,
+    });
+  await remove(bilingual).click();
+  await expect(
+    featured(page).getByRole("group", { name: tracer, exact: true }),
+  ).toBeFocused();
+  await expect(chosen(page)).toHaveText([caseStudy, tracer]);
+
+  await actions(page)
+    .getByRole("button", { name: /^Publish( changes)?$/ })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Save before publishing?" })
+    .getByRole("button", { name: "Save and review publish" })
+    .click();
+  const review = page.getByRole("dialog", { name: /^Publish changes: / });
+  await review.getByRole("button", { name: "Publish changes" }).click();
+  await expect(review).toBeHidden();
+  await expect(stateBlock(page)).not.toContainText("Pending Changes");
+  expect(await storedFeatured(request)).toEqual([first, third]);
+
+  await remove(caseStudy).click();
+  await remove(tracer).click();
+  await expect(addProject(page)).toBeFocused();
+  await save(page);
+  // None is an absent key, never an empty list.
+  expect(await storedFeatured(request)).toBeUndefined();
+  await watch.expectClean();
+});
+
+test("a featured project that is not published: the row says so, Preview is refused with its reason, Publish names the row and changes nothing", async ({
+  page,
+  request,
+}) => {
+  const [live] = await liveFeaturedIds(request);
+  const created = await request.post(`${CMS_EDITOR_URL}/__test/api/projects`, {
+    data: {
+      body: { title: { en: "Synthetic Unfinished Project" } },
+      governance: {},
+    },
+  });
+  const { id: draft } = (await created.json()) as { id: string };
+  await saveFeatured(request, [live!, draft]);
+
+  await openEditor(page);
+  const row = featuredRows(page).nth(1);
+  await expect(row).toContainText("Synthetic Unfinished Project");
+  await expect(row).toContainText("Draft");
+  await expect(row).toContainText("Publish this project or remove it.");
+  // The warning; below, the refused Publish's error.
+  await expectNoBlockingViolations(page);
+
+  await actions(page).getByRole("link", { name: "Preview" }).click();
+  await expect(previewBar(page)).toContainText(FAILED_STATUS);
+  await expect(
+    page.getByRole("heading", { name: /a featured project is not published/ }),
+  ).toBeFocused();
+  await previewBar(page).getByRole("link", { name: "Back to editor" }).click();
+
+  await actions(page).getByRole("button", { name: "Publish changes" }).click();
+  await page
+    .getByRole("dialog", { name: /^Publish changes: / })
+    .getByRole("button", { name: "Publish changes" })
+    .click();
+  const summary = page.getByRole("group", {
+    name: "Fix 1 field before publishing",
+  });
+  await expect(summary).toBeFocused();
+  await summary
+    .getByRole("link", {
+      name: "Featured project 2: Publish this project or remove it.",
+    })
+    .click();
+  await expect(
+    row.getByRole("group", { name: "Synthetic Unfinished Project" }),
+  ).toBeFocused();
+  await expect(stateBlock(page)).toContainText("Pending Changes");
+  await expectNoBlockingViolations(page);
+
+  // The error goes with its row.
+  await row.getByRole("button", { name: /^Remove / }).click();
+  await expect(summary).toBeHidden();
+  await expect(chosen(page)).toHaveText([FEATURED_TITLES[0]!]);
+});
+
+test("the Project list fails: Save still works, the selection is kept, and Try again brings the titles back", async ({
+  page,
+  request,
+}) => {
+  const ids = (await liveFeaturedIds(request)).slice(0, 2);
+  await saveFeatured(request, ids);
+  await page.route("**/api/projects", (route) => route.abort());
+  await openEditor(page);
+  await expect(featured(page).getByRole("alert")).toHaveText(
+    "Could not load projects. Your selection is kept.",
+  );
+  await expect(chosen(page)).toHaveText([
+    "Featured project 1",
+    "Featured project 2",
+  ]);
+  await expect(addProject(page)).toHaveAttribute("aria-disabled", "true");
+  await expectNoBlockingViolations(page);
+  await field(page, "Name EN").fill("Synthetic Kept Selection");
+  await save(page);
+  expect(await storedFeatured(request)).toEqual(ids);
+
+  // By keyboard: [Try again] leaves with the failure, so focus goes to
+  // [Add project] and stays there, after a second failure and a success.
+  const retry = featured(page).getByRole("button", { name: "Try again" });
+  const failedAgain = page.waitForEvent("requestfailed", (each) =>
+    each.url().endsWith("/api/projects"),
+  );
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await failedAgain;
+  await expect(featured(page).getByRole("alert")).toBeVisible();
+  await expect(addProject(page)).toBeFocused();
+
+  await page.unroute("**/api/projects");
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(chosen(page)).toHaveText(FEATURED_TITLES.slice(0, 2));
+  await expect(featured(page).getByRole("alert")).toHaveCount(0);
+  await expect(addProject(page)).toBeFocused();
+
+  // At the narrow floor nothing is lost (a text input scrolls its own text).
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(
+    (await reflowProblems(page)).filter((each) => !each.startsWith("input")),
+  ).toEqual([]);
 });

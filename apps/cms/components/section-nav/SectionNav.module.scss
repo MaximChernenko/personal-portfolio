@@ -1,0 +1,132 @@
+@use "@portfolio/public-ui/breakpoints.scss";
+@use "../../styles/cms";
+
+// The editors' section navigation (refinement 2026-12-22; DESIGN.md
+// "Section navigation"). Beside the CMS nav's rows it reads as secondary:
+// `body-sm` in ink-muted on a thin rail, the current section's stretch of the
+// rail in `ink`. Role tokens only; no motion (M0).
+
+// ------------------------------------------------------------- a section
+
+// A jump leaves air above it, on top of the page's scroll padding. Its focus
+// ring clears the fields and stays inside the form's gaps and gutters.
+.section {
+  scroll-margin-block-start: var(--space-4);
+
+  &:focus-visible {
+    outline-offset: var(--space-2);
+  }
+}
+
+// -------------------------------------------------------------- the list
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: var(--space-target);
+  padding: var(--space-1) var(--space-3);
+  border-inline-start: var(--border-width-rule) solid var(--color-line);
+  color: var(--color-ink-muted);
+  @include cms.role(body-sm);
+  text-decoration: none;
+
+  @include cms.hover {
+    &:hover {
+      background-color: cms.$nav-hover-fill;
+      color: var(--color-ink);
+    }
+  }
+
+  &:active {
+    background-color: cms.$nav-hover-fill;
+  }
+
+  &[aria-current] {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+// -------------------------------------------------------- the nav column
+
+// Under Sign out, past a hairline: the CMS's own items never move for it.
+// The rail lines up with their text.
+.nav {
+  margin-inline: calc(var(--space-5) + var(--border-width-indicator))
+    var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}
+
+.label {
+  margin-block-end: var(--space-2);
+  @include cms.label-mono;
+  color: var(--color-ink-muted);
+}
+
+// ------------------------------------------------------------ the button
+
+// In the action bar: a quiet button at its start, apart from the framed
+// actions at its end. Its icon sits on the bar's edge.
+.trigger {
+  @include cms.button-base;
+  flex: none;
+  gap: var(--space-2);
+  min-width: var(--space-target);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  color: var(--color-ink);
+  @include cms.role(body);
+  font-weight: 600;
+  white-space: nowrap;
+
+  @include cms.hover {
+    &:hover {
+      background: cms.$state-fill;
+    }
+  }
+
+  &:active,
+  &[aria-expanded="true"] {
+    background: cms.$state-fill;
+  }
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+}
+
+@media not all and (min-width: breakpoints.$bp-medium) {
+  .trigger {
+    // The 18px icon, centred in its target, starts at the page's gutter.
+    margin-inline-start: calc((18px - var(--space-target)) / 2);
+  }
+}
+
+// On a phone the icon alone, so the bar stays within two rows; the text is
+// still its name.
+.triggerText {
+  @media not all and (min-width: breakpoints.$bp-medium) {
+    @include cms.visually-hidden;
+  }
+}
+
+.popover {
+  @include cms.popover-surface;
+  min-width: 14rem;
+  // Taller than a short window's room: it scrolls on its own.
+  max-height: var(--popover-available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

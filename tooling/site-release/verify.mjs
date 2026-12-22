@@ -1,5 +1,7 @@
-// The Verify gates of a deploy-site release (story 9.15; AD-12, AD-20,
-// AD-24), run in the build job before the release is encrypted and uploaded:
+// The Verify gates of a site release (story 9.15; AD-12, AD-20, AD-24). The
+// build job runs gates 1 and 2 (--static) before the release is encrypted and
+// uploaded; gate 3 needs a browser and runs locally only (Owner Decision
+// 2026-12-22):
 // 1. internal links: every root-relative or relative href/src in every HTML
 //    file resolves to a file of the release (AD-8 trailing-slash routes to
 //    <dir>/index.html);
@@ -11,11 +13,11 @@
 //    system and again, colours only, on a light one (story 17.1); a wrong
 //    status, theme, a CSP violation or a page error blocks too.
 //
-//   node tooling/site-release/verify.mjs --dir <release> [--browser <engine>]
-//     [--show-paths]
+//   node tooling/site-release/verify.mjs --dir <release>
+//     [--static | --browser <engine>] [--show-paths]
 //
-// --browser is chromium (default), firefox or webkit: CI's e2e jobs run this
-// dry run on the fixture release with their own engine.
+// --static runs gates 1 and 2 only, without a browser: CI's form. --browser
+// is chromium (default), firefox or webkit, for gate 3.
 //
 // The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
 // entry per line (the build environment's secret; it may be absent until
@@ -269,6 +271,7 @@ async function main() {
     options: {
       dir: { type: "string" },
       browser: { type: "string", default: "chromium" },
+      static: { type: "boolean", default: false },
       "show-paths": { type: "boolean", default: false },
     },
   });
@@ -290,17 +293,23 @@ async function main() {
   );
   lines.push(...report("scan", scan.findings, files, show));
 
-  const pages = await checkPages(dir, values.browser);
-  console.log(
-    `pages: ${pages.pages} pages checked on ${values.browser} (axe in both themes, status, CSP)`,
-  );
-  lines.push(...report("pages", pages.findings, files, show));
+  if (values.static) {
+    console.log("pages: not checked (--static)");
+  } else {
+    const pages = await checkPages(dir, values.browser);
+    console.log(
+      `pages: ${pages.pages} pages checked on ${values.browser} (axe in both themes, status, CSP)`,
+    );
+    lines.push(...report("pages", pages.findings, files, show));
+  }
 
   if (lines.length > 0) {
     for (const line of lines) console.error(line);
     throw new Error(`${lines.length} finding(s): the release is not uploaded`);
   }
-  console.log("verify: all gates passed");
+  console.log(
+    `verify: ${values.static ? "links and public-safety gates" : "all gates"} passed`,
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

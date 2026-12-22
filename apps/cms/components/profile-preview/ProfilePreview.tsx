@@ -112,7 +112,7 @@ function ProfilePreview({
 
   if (load.kind === "loaded" && load.preview.result.status === "ready") {
     const { preview } = load;
-    const { model } = preview.result as Extract<
+    const { model, featured } = preview.result as Extract<
       typeof preview.result,
       { status: "ready" }
     >;
@@ -139,6 +139,7 @@ function ProfilePreview({
             <HomePage
               {...homePageProps(
                 model,
+                featured,
                 locale,
                 routeHref,
                 currentMonth(),

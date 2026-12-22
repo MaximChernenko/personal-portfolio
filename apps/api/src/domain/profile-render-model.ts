@@ -13,6 +13,11 @@
 // reason and sanitized `{ path, code }` issues, never a source value, a raw
 // validation message, an unknown key's name or a partial model. Bad data
 // never throws.
+//
+// The featured Projects (story 14.3) leave the builder beside the model, as
+// the item ids the content holds: Owner-only, for the export and Preview to
+// resolve against the live Projects of the same snapshot. The model has no
+// key for them.
 import {
   LOCALES,
   PROFILE_BODY_SCHEMA_VERSION,
@@ -50,7 +55,12 @@ export type ProfileRenderModelRefusalReason =
   | "invalid_model";
 
 export type ProfileRenderModelResult =
-  | { readonly ok: true; readonly model: ProfileRenderModel }
+  | {
+      readonly ok: true;
+      readonly model: ProfileRenderModel;
+      /** The featured Projects' item ids, in the Owner's order. */
+      readonly featured: readonly string[];
+    }
   | {
       readonly ok: false;
       readonly reason: ProfileRenderModelRefusalReason;
@@ -98,6 +108,7 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "institution",
   "qualification",
   "ndaSensitive",
+  "featuredProjects",
   "type",
   "content",
   "marks",
@@ -256,7 +267,11 @@ function buildModel(
   if (!result.success) {
     return refuse("invalid_model", result.error.issues.map(sanitize));
   }
-  return { ok: true, model: result.data };
+  return {
+    ok: true,
+    model: result.data,
+    featured: body.featuredProjects ?? [],
+  };
 }
 
 /**

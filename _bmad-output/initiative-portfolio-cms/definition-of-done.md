@@ -2,11 +2,12 @@
 
 Every story's plan lists only what this file does not cover. Rewritten 2026-12-09 for Simplification 2 (`simplification-proposal-2026-12-09.md`, Owner approval section); the earlier Owner decisions of 2026-11-07 and 2026-11-09 are kept where they still apply. The workflow itself is in CLAUDE.md, "Delivery workflow".
 
-## Three kinds of verification
+## Four kinds of verification
 
 Every acceptance criterion belongs to exactly one class, and the plan says which when it is not CI:
 
-- **CI-verifiable.** An automated check in CI proves it: unit, integration on real PostgreSQL, Playwright, axe, lint or a build check. This is the default.
+- **CI-verifiable.** An automated check in CI proves it: unit, integration on real PostgreSQL, lint or a build check. This is the default.
+- **Local automated check.** Playwright or axe proves it, run locally during Build and Review; CI has no browser or accessibility tests (Owner Decision 2026-12-22, CLAUDE.md "CI Philosophy"). The plan and the PR record the command and the result on the final tree.
 - **Documented manual check.** A person checks it, for example an Owner visual approval, a wording judgement or a screen-reader pass. The plan records who checked it, when and what was observed.
 - **External real-provider gate.** Only evidence from real infrastructure proves it: access protection, served headers, proxy behaviour, removal, restore, a drill. The result goes into `docs/staging-checklist.md` with the environment, date and observations.
 
@@ -14,9 +15,9 @@ Passing CI never proves a hosting, recovery or security property that needs real
 
 ## Every story
 
-1. Every CI-verifiable criterion passes as an automated check in CI. Every manual check and external gate the story names has its record, or the story says it stays *implemented, not verified* and the check is listed in `docs/staging-checklist.md`.
-2. Tests sit at the lowest level that proves the property (CLAUDE.md "CI scalability"): unit first; real PostgreSQL for SQL, constraints, transactions, concurrency and the auth invariants; Playwright on Chromium for real-browser behaviour, with `@cross-engine` only where engine-sensitive. Security and data-integrity changes get a focused test per failure path in the criteria. Prefer deterministic tests over repeated experiments, and focused regression tests after a localized fix.
-3. The CI gates in force pass: types, lint and import boundaries, tests, accessibility (no new serious or critical axe violation), secret scan, dependency audit, public-bundle composition, tokens.
+1. Every CI-verifiable criterion passes as an automated check in CI, and every local automated check passes on the final tree with its result recorded. Every manual check and external gate the story names has its record, or the story says it stays *implemented, not verified* and the check is listed in `docs/staging-checklist.md`.
+2. Tests sit at the lowest level that proves the property (CLAUDE.md "CI scalability"): unit first; real PostgreSQL for SQL, constraints, transactions, concurrency and the auth invariants; Playwright on Chromium for real-browser behaviour, run locally, with `@cross-engine` only where engine-sensitive. Security and data-integrity changes get a focused test per failure path in the criteria. Prefer deterministic tests over repeated experiments, and focused regression tests after a localized fix.
+3. The CI gates in force pass: types, lint and import boundaries, unit and integration tests, build, secret scan, dependency audit, public-bundle composition, tokens. A change that can reach a served page also passes the local browser suite, with no new serious or critical axe violation.
 4. Nothing sensitive is committed or logged: no secret, token, credential or private content in the repository, images, CI logs, artifacts or caches.
 5. One focused review of the change (`bmad-build`, quick by default), with material findings fixed. An additional or independent review only when a concrete significant risk warrants it, for example a change to authentication, a migration that touches existing data, deployment credentials or backup and restore. A high-risk label alone does not trigger it.
 6. A change to behaviour covered by the ops runbook, the secret inventory or CLAUDE.md updates it in the same change.

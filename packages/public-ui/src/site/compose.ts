@@ -23,6 +23,10 @@ import {
 import type { AdrPageProps } from "#components/adr-page";
 import type { AdrLink } from "#components/adr-port";
 import type { AdrSiblingLink } from "#components/adr-sibling-nav";
+import type {
+  FeaturedProject,
+  FeaturedWorkProps,
+} from "#components/featured-work";
 import type { HomePageProps } from "#components/home-page";
 import type {
   LevelNavAncestor,
@@ -644,15 +648,70 @@ export function readoutProps(
   };
 }
 
+/** A featured platform shows at most this many ADR ports (story 14.3, D4). */
+export const FEATURED_PORTS = 3;
+
+/**
+ * The Homepage's featured platforms (story 14.3), one per model in the order
+ * given, or `undefined` without any (LR-3). Each is its own Project's page in
+ * the Locale, so an English-only one is in English with the link tag whatever
+ * the Profile's own Locales. The ports are the first ADRs by number; the
+ * total is in the availability line.
+ */
+function featuredProps(
+  featured: readonly ProjectRenderModel[],
+  locale: Locale,
+  routeHref: RouteHref,
+  opensInNewTab: RouteOpensInNewTab | undefined,
+): FeaturedWorkProps | undefined {
+  if (featured.length === 0) return undefined;
+  const dict = dictionary(locale);
+  return {
+    heading: dict.home.featured,
+    recordsLabel: dict.adr.siblings,
+    portLabels: dict.caseStudy.port,
+    newTab: dict.newTab,
+    projects: featured.map((model): FeaturedProject => {
+      const page = model.locales[locale];
+      return {
+        slug: model.slug,
+        lang: page.lang,
+        title: page.title,
+        summary: page.summary,
+        evidenceLabel: {
+          kind: model.evidenceLabel,
+          text: dict.evidenceLabel[model.evidenceLabel],
+          prefix: dict.evidenceLabel.prefix,
+        },
+        availability: availability(page, dict),
+        linkTag: englishTag(locale, page.lang, `Project "${model.slug}"`),
+        adrs: page.adrs
+          .slice(0, FEATURED_PORTS)
+          .map((adr) => adrLink(adr, locale, routeHref, opensInNewTab)),
+        action: {
+          href: routeHref(page.route),
+          label:
+            page.caseStudy === undefined
+              ? dict.home.viewProject
+              : dict.home.readCaseStudy,
+          newTab: newTabNote(page.route, dict, opensInNewTab),
+        },
+      };
+    }),
+  };
+}
+
 /**
  * The Homepage of one Locale (story 6.4; the Profile, story 13.1; the
  * Launch composition, story 13.2), as `HomePage` props: the Profile's
- * pre-resolved page for the Locale, its readout bay and contacts, and
- * "View work". On an English Fallback the identity carries `lang="en"`
+ * pre-resolved page for the Locale, its readout bay and contacts, the
+ * `featured` Projects in the Owner's order (story 14.3) and "View work". On
+ * an English Fallback the identity carries `lang="en"`
  * under the notice.
  */
 export function homePageProps(
   profile: ProfileRenderModel,
+  featured: readonly ProjectRenderModel[],
   locale: Locale,
   routeHref: RouteHref,
   now: { year: number; month: number },
@@ -670,6 +729,7 @@ export function homePageProps(
     languageNotice: fallbackNotice(locale, page.lang, page.fallback),
     readout: readoutProps(profile, locale, routeHref, now, opensInNewTab),
     contact: { heading: dict.contact, rows: contactRows, newTab: dict.newTab },
+    featured: featuredProps(featured, locale, routeHref, opensInNewTab),
     viewWork: {
       href: routeHref(workRef),
       label: dict.home.viewWork,

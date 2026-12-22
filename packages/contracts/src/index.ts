@@ -13,15 +13,14 @@ export {
   totpVerifyRequestSchema,
   verifyResponseSchema,
 } from "./auth.js";
+export { CONTENT_ITEM_ID_MAX, contentItemIdSchema } from "./content-item-id.js";
 export {
-  CONTENT_ITEM_ID_MAX,
   CONTENT_STATES,
   type ContentState,
   type ProfileItem,
   type ProjectItem,
   type ProjectList,
   type ProjectListItem,
-  contentItemIdSchema,
   contentStateSchema,
   profileItemSchema,
   projectItemSchema,
@@ -94,6 +93,8 @@ export {
   type EducationEntry,
   type EmployerDisclosure,
   type ExperienceEntry,
+  FEATURED_NOT_PUBLISHED_MESSAGE,
+  FEATURED_UNKNOWN_MESSAGE,
   PROFILE_BODY_SCHEMA_VERSION,
   PROFILE_LIMITS,
   PROFILE_OWNER_ONLY_KEYS,
@@ -104,6 +105,7 @@ export {
   educationEntrySchema,
   experienceEntryIdSchema,
   experienceEntrySchema,
+  featuredProjectsSchema,
   skillGroupSchema,
   type ProfileBody,
   type ProfileGovernance,
@@ -151,6 +153,8 @@ export {
 export {
   PREVIEW_UNAVAILABLE_REASONS,
   type PreviewUnavailableReason,
+  PROFILE_PREVIEW_UNAVAILABLE_REASONS,
+  type ProfilePreviewUnavailableReason,
   type ProfilePreview,
   type ProfilePreviewResult,
   type ProjectPreview,

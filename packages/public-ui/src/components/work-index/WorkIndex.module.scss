@@ -7,14 +7,6 @@
 $lead-share: 5fr;
 $summary-share: 7fr;
 
-// The title link's state cue (hover, keyboard focus, press).
-@mixin title-underline {
-  text-decoration: underline;
-  text-decoration-thickness: var(--border-width-rule);
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-1);
-}
-
 .main {
   @include layout.page-main;
 }
@@ -81,7 +73,7 @@ $summary-share: 7fr;
 }
 
 // The title in display-plate, uppercase, ink: standalone navigation, so no
-// underline at rest (DESIGN.md Colors). A persistent "→" at the lead's right
+// underline at rest (DESIGN.md Colors). A persistent arrow at the lead's right
 // edge marks it as a link without hover, on touch too (refinement
 // 2026-12-21); the focus ring marks it for the keyboard.
 .title {
@@ -122,21 +114,19 @@ $summary-share: 7fr;
 // before it and the arrow.
 .link:focus-visible .name,
 .link:active .name {
-  @include title-underline;
+  @include type.title-underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .link:hover .name {
-    @include title-underline;
+    @include type.title-underline;
   }
 }
 
-// Signal as a mark off-band uses signal-text (DESIGN.md Colors), in the
-// body face like the Homepage's "View work →".
+// Signal as a mark off-band uses signal-text (DESIGN.md Colors); the same
+// drawn arrow as the Homepage's "View work" (action-arrow).
 .arrow {
   color: var(--color-signal-text);
-  font-family: var(--type-body-font-family);
-  font-weight: 600;
 }
 
 // Case study and ADR availability (DESIGN.md work-row, story 14.2):

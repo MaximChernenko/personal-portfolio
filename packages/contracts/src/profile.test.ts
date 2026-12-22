@@ -5,6 +5,7 @@ import {
   isContactProfileUrl,
   mailtoHref,
   PROFILE_LIMITS,
+  PROFILE_OWNER_ONLY_KEYS,
   profileAvailableLocales,
   profileBodySchema,
   profilePublishSchema,
@@ -778,5 +779,55 @@ describe("the Anonymized-name Publish check (D5)", () => {
     expect(ANONYMIZED_NAME_MESSAGE).toBe(
       "Contains an Anonymized employer name",
     );
+  });
+});
+
+describe("featured Projects (story 14.3)", () => {
+  const save = (featuredProjects: unknown) =>
+    profileSaveSchema.safeParse({ body: { featuredProjects }, governance: {} });
+  const paths = (value: unknown) => {
+    const parsed = save(value);
+    return parsed.success
+      ? []
+      : parsed.error.issues.map((issue) => issue.path.join("."));
+  };
+
+  it("keeps one to three item ids in the Owner's order", () => {
+    for (const ids of [["7"], ["9", "7"], ["9", "7", "12"]]) {
+      const parsed = save(ids);
+      expect(parsed.data?.body.featuredProjects).toEqual(ids);
+    }
+  });
+
+  it("is absent for none: an empty list is refused", () => {
+    expect(
+      profileSaveSchema.safeParse({ body: {}, governance: {} }).success,
+    ).toBe(true);
+    expect(paths([])).toEqual(["body.featuredProjects"]);
+  });
+
+  it.each<[string, unknown, string]>([
+    ["a fourth id", ["1", "2", "3", "4"], "body.featuredProjects"],
+    ["a duplicate id", ["7", "8", "7"], "body.featuredProjects.2"],
+    ["a number", [7], "body.featuredProjects.0"],
+    ["a slug", ["portfolio-cms"], "body.featuredProjects.0"],
+    ["a leading zero", ["07"], "body.featuredProjects.0"],
+    ["an id out of range", ["9223372036854775808"], "body.featuredProjects.0"],
+    ["a string", "7", "body.featuredProjects"],
+    ["null", null, "body.featuredProjects"],
+  ])("refuses %s, naming it", (_name, value, path) => {
+    expect(paths(value)).toEqual([path]);
+  });
+
+  it("changes neither what Publish requires nor the available Locales", () => {
+    const save = clone(FULL_SAVE);
+    const locales = profileAvailableLocales(save.body);
+    save.body.featuredProjects = ["7"];
+    expect(profilePublishSchema.safeParse(save).success).toBe(true);
+    expect(profileAvailableLocales(save.body)).toEqual(locales);
+  });
+
+  it("is an Owner-only key, a marker of the build scan", () => {
+    expect(PROFILE_OWNER_ONLY_KEYS).toContain("featuredProjects");
   });
 });

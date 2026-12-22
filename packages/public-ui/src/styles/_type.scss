@@ -21,6 +21,15 @@
   overflow-wrap: anywhere;
 }
 
+// A display title link's state cue (hover, keyboard focus, press): no
+// underline at rest (DESIGN.md Colors, standalone navigation).
+@mixin title-underline {
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width-rule);
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: var(--space-1);
+}
+
 // label-mono: Martian Mono at 87.5% width, uppercase (DESIGN.md typography).
 @mixin label-mono {
   @include role(label-mono);

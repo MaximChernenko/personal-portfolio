@@ -35,6 +35,34 @@ export function rowTitle(item: ProjectListItem): string {
   return title !== undefined && title.trim() !== "" ? title : UNTITLED;
 }
 
+/**
+ * Draft copy: a Project's name in copied text ([Copy my changes]): its title,
+ * or its id when the list does not show it, so the text still names it.
+ */
+export function copiedProjectName(list: ListState, id: string): string {
+  const item =
+    list.kind === "loaded"
+      ? list.items.find((each) => each.id === id)
+      : undefined;
+  return item === undefined
+    ? `Project ${id}, title not loaded`
+    : rowTitle(item);
+}
+
+/**
+ * The Projects the Homepage may feature (story 14.3, D3): those with a
+ * published version, Pending Changes or not, in the list's order.
+ */
+export function publishedProjects(
+  items: readonly ProjectListItem[],
+): ProjectListItem[] {
+  return items.filter(
+    ({ contentState }) =>
+      contentState === "published" ||
+      contentState === "published_with_pending_changes",
+  );
+}
+
 /** The editor's address for a Project, or for a new one (story 8.3, D1). */
 export function editorPath(id: string | null): string {
   return id === null ? "/projects/edit/" : `/projects/edit/?id=${id}`;

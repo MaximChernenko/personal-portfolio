@@ -3,7 +3,7 @@ title: 'Story 14.2: Case-study sections and Public ADR pages on Project'
 type: 'feature'
 ticket: '2'
 created: '2026-12-21'
-status: 'built'
+status: 'done'
 baseline_revision: '8683424a65a7d081c2ff1de11c85ee8bcec6147b'
 route: 'full'
 route_source: 'pinned'
@@ -177,11 +177,21 @@ Routine choices made during the build (no Owner decision needed):
 - **On the combined tree with 17.1:** the full gate in CI order passed (unit 2,888, integration 650, build regression 11, Chromium 472), then the 106 `@cross-engine` tests on Firefox and on WebKit. A first run found that the suggested button fix showed Publish Review's phone-only [Cancel] on desktop; it now changes the fill only.
 - **After the Owner's last refinements (final tree, 2026-12-22):** every step of the full gate passed: unit 2,888, integration 650, build regression 11, Chromium 476; then the 106 `@cross-engine` tests on Firefox and on WebKit. In a first run one integration test of `owner-admin` (untouched here) got a 401; the suite passed when run again by itself. The cause is not confirmed (`deferred-work.md`).
 - **Owner's final visual approval:** 2026-12-22, the integration, every refinement and the sign-in Theme switch included.
-- **Pending:** PR CI with the `cross-engine` label, the merge approval and staging.
+- **PR CI, merge and staging:** see "Closure".
 
 ## Owner Learning Summary
 
 (AI-generated.) A number that is part of a public address belongs outside the editable content: a separate append-only table lets the database itself guarantee "unique and never reused", and a Save has nowhere to put a number. Preview can still show the right number, because it runs the same rule without storing the result.
+
+## Closure (2026-12-22)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval (2026-12-22). Merged as **60d20dc** (PR #66, merge commit pinned to head c491f5d; the branch also carried the closures of 14.1 and 17.1).
+
+- **PR checks:** CI run 50941328321 and the requested cross-engine run 50941329736 (Firefox and WebKit) passed on attempt 1.
+- **`main` run 50942563367:** every job passed on attempt 1: Staging migrate applied `0011_project_adr_number.sql`, Staging deploy (API revision `portfolio-api-staging-00021-p7p`, 100% of traffic), `deploy-site` (export schema version 4, content version 10 at 60d20dc) and Staging smoke (7 of 7).
+- **Existing content:** the 11 public staging pages answered the same before and after; the four Project pages gained only the section navigation.
+- **Staging:** the Owner's manual check passed. Recorded in `docs/staging-checklist.md`, row "Case study and Public ADRs".
+- **Follow-ups** in `deferred-work.md`: the `owner-admin` test's 401 (cause not confirmed), and in-page section navigation for the CMS editors.
 
 ## Plan Change Log
 

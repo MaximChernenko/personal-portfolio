@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -238,7 +239,6 @@ const STAGING_JOBS = [
 // Every job that checks the commit; the image job needs them all.
 const CHECK_JOBS = [
   "checks",
-  "e2e",
   "integration",
   "secret-scan",
   "supply-chain",
@@ -325,7 +325,6 @@ describe("the jobs", () => {
     expect(Object.keys(ci.jobs).sort()).toEqual(
       [
         "checks",
-        "e2e",
         "integration",
         "scope",
         "secret-scan",
@@ -349,7 +348,7 @@ describe("the jobs", () => {
   });
 
   it("makes every other job depend on scope, guarded by !cancelled()", () => {
-    for (const jobId of ["checks", "e2e", "integration"]) {
+    for (const jobId of ["checks", "integration"]) {
       expect(ci.jobs[jobId].needs, jobId).toBe("scope");
       expect(unwrap(ci.jobs[jobId].if).trim(), jobId).toMatch(
         /^!cancelled\(\)( && |$)/,
@@ -363,9 +362,6 @@ describe("job conditions", () => {
   // Which scope verdicts each job may skip on a pull request.
   const SKIPS = {
     checks: [],
-    // Backend runs too: the Chromium job runs the CMS specs on the API
-    // (story 8.1); its Firefox and WebKit jobs skip their steps.
-    e2e: ["docs-only"],
     integration: ["docs-only", "frontend"],
   };
 
@@ -436,7 +432,9 @@ describe("job conditions", () => {
   it("treats a case variant of a verdict as that verdict (GitHub compares strings case-insensitively)", () => {
     // So the scope step must write only the four lowercase verdicts; the
     // shell tests below check that it does.
-    expect(runs("e2e", jobContext({ output: "DOCS-ONLY" }))).toBe(false);
+    expect(runs("integration", jobContext({ output: "DOCS-ONLY" }))).toBe(
+      false,
+    );
   });
 });
 
@@ -453,7 +451,7 @@ describe("Checks steps", () => {
   ];
   const FULL = ALL.filter((name) => name !== "Build (API only)");
   const BACKEND = ALL.filter(
-    (name) => !["Build regression", "Build"].includes(name),
+    (name) => !["Build regression", "Build", "Release dry run"].includes(name),
   );
 
   it("runs format and the always-on checks only for docs-only", () => {
@@ -484,7 +482,12 @@ describe("Checks steps", () => {
       expect(stepsRun("checks", ctx)).toEqual(FULL);
     }
     expect(FULL).toEqual(
-      expect.arrayContaining(["Build regression", "Build", "Test"]),
+      expect.arrayContaining([
+        "Build regression",
+        "Build",
+        "Release dry run",
+        "Test",
+      ]),
     );
   });
 });
@@ -527,57 +530,6 @@ describe("Checks step gates", () => {
   });
 });
 
-describe("the e2e job (Chromium only, CI simplification 2026-12-16)", () => {
-  const job = ci.jobs.e2e;
-  const PG18 = /^postgres:18\.[0-9.]+@sha256:[0-9a-f]{64}$/;
-
-  it("runs Chromium only, with no engine matrix", () => {
-    expect(job.strategy).toBeUndefined();
-    expect(job.name).toBe("Browser and accessibility (chromium)");
-    expect(job.env.E2E_ENGINE).toBe("chromium");
-    const install = job.steps.find(
-      (s) => s.name === "Install Playwright browser",
-    ).run;
-    expect(install).toBe(
-      "pnpm exec playwright install --with-deps --only-shell chromium",
-    );
-  });
-
-  it("builds the site, the CMS and the API's test server", () => {
-    const build = job.steps.find((s) => s.name === "Build").run;
-    expect(build).toContain('--filter "@portfolio/site..."');
-    expect(build).toContain('--filter "@portfolio/cms..."');
-    expect(build).toContain("pnpm --filter @portfolio/api build:e2e");
-  });
-
-  it("starts the integration job's PostgreSQL 18 on loopback with trust auth", () => {
-    const image = ci.jobs.integration.services.postgres.image;
-    expect(image).toMatch(PG18);
-    expect(job.services.postgres.image).toBe(image);
-    expect(job.services.postgres.ports).toEqual(["127.0.0.1:5432:5432"]);
-    expect(job.services.postgres.env).toEqual({
-      POSTGRES_HOST_AUTH_METHOD: "trust",
-    });
-    expect(job.env.TEST_DATABASE_ADMIN_URL).toBe(
-      "postgres://postgres@127.0.0.1:5432/postgres",
-    );
-  });
-
-  it("runs every step whenever the job runs, backend pull requests included", () => {
-    const ALL = job.steps.map((step) => step.name);
-    expect(job.steps.at(-1).run).toBe("pnpm test:e2e");
-    for (const ctx of [
-      jobContext({ output: "backend" }),
-      jobContext({ output: "frontend" }),
-      jobContext({ output: "full" }),
-      jobContext({ output: undefined }),
-      jobContext({ event: "push", output: "backend" }),
-    ]) {
-      expect(stepsRun("e2e", ctx)).toEqual(ALL);
-    }
-  });
-});
-
 describe("the integration job (PostgreSQL 18 only, AD-3 Decision 2026-12-16)", () => {
   it("has no version matrix and runs on PostgreSQL 18", () => {
     const job = ci.jobs.integration;
@@ -587,50 +539,42 @@ describe("the integration job (PostgreSQL 18 only, AD-3 Decision 2026-12-16)", (
   });
 });
 
-describe("the cross-engine workflow (browsers.yml)", () => {
-  const browsers = parse(
-    readFileSync(
-      new URL("../.github/workflows/browsers.yml", import.meta.url),
-      "utf8",
+describe("browser and accessibility tests (Owner Decision 2026-12-22, AD-20)", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  const commands = readdirSync(dir).flatMap((file) =>
+    Object.values(parse(readFileSync(new URL(file, dir), "utf8")).jobs).flatMap(
+      (job) => (job.steps ?? []).map((step) => ({ file, run: step.run ?? "" })),
     ),
   );
-  const job = browsers.jobs.e2e;
 
-  it("runs on request only: dispatch, or a labelled pull request", () => {
-    expect(Object.keys(browsers.on).sort()).toEqual(
-      ["pull_request", "workflow_dispatch"].sort(),
-    );
-    expect(browsers.on.pull_request.types).toEqual([
-      "labeled",
-      "synchronize",
-      "reopened",
+  it("run in no workflow", () => {
+    expect(commands.length).toBeGreaterThan(20);
+    for (const { file, run } of commands) {
+      expect(run, file).not.toMatch(/playwright|test:e2e|\baxe\b|--browser/i);
+    }
+  });
+
+  it("leave the release's link and public-safety gates in CI and in the deployment", () => {
+    const verify = commands.filter(({ run }) => run.includes("verify.mjs"));
+    expect(verify.map(({ file }) => file).sort()).toEqual([
+      "ci.yml",
+      "deploy-site.yml",
     ]);
-    expect(unwrap(job.if).trim()).toBe(
-      "github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'cross-engine')",
-    );
+    for (const { file, run } of verify) {
+      expect(run, file).toMatch(/verify\.mjs --dir "[^"]+" --static$/m);
+    }
   });
 
-  it("covers Firefox and WebKit, the engines ci.yml does not run", () => {
-    expect(job.strategy.matrix.engine).toEqual(["firefox", "webkit"]);
-    expect(job.strategy["fail-fast"]).toBe(false);
-    expect(job.env.E2E_ENGINE).toBe("${{ matrix.engine }}");
-    const config = readFileSync(
-      new URL("../playwright.config.ts", import.meta.url),
-      "utf8",
+  it("keep their local commands", () => {
+    const { scripts } = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     );
-    const match = /const ENGINES = (\[[^\]]*\]);/.exec(config);
-    expect(match).not.toBeNull();
-    expect(["chromium", ...job.strategy.matrix.engine]).toEqual(
-      JSON.parse(match[1]),
+    expect(scripts["test:e2e"]).toBe(
+      "pnpm --filter @portfolio/api build:e2e && playwright test",
     );
-    expect(job.steps.at(-1).run).toBe("pnpm test:e2e");
-  });
-
-  it("reads the repository only and deploys nothing", () => {
-    expect(browsers.permissions).toEqual({ contents: "read" });
-    expect(job.permissions).toBeUndefined();
-    expect(job.environment).toBeUndefined();
-    expect(JSON.stringify(browsers)).not.toMatch(/secrets\./);
+    expect(scripts["test:e2e:cross-engine"]).toBe(
+      "E2E_ENGINE=firefox playwright test && E2E_ENGINE=webkit playwright test",
+    );
   });
 });
 

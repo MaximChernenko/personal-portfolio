@@ -199,6 +199,10 @@ export const UI = {
     close: "Close",
     workEmpty: "No projects are published yet.",
     viewWork: "View work",
+    // Story 14.3: the featured Projects.
+    featured: "Featured work",
+    readCaseStudy: "Read case study",
+    viewProject: "View project",
     readout: "Profile readout",
     readoutKeys: ["Primary expertise", "Experience"],
     // The link's name; a decorative "→" follows it, hidden.
@@ -279,6 +283,9 @@ export const UI = {
     close: "Закрити",
     workEmpty: "Ще немає опублікованих проєктів.",
     viewWork: "Переглянути роботи",
+    featured: "Обрані проєкти",
+    readCaseStudy: "Читати кейс",
+    viewProject: "Переглянути проєкт",
     readout: "Показники профілю",
     readoutKeys: ["Основна експертиза", "Досвід"],
     fullProfile: "Повний профіль",

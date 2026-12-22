@@ -1,6 +1,10 @@
+import { ActionLink } from "#components/action-link";
 import { ContactPlate, type ContactPlateRow } from "#components/contact-plate";
+import {
+  FeaturedWork,
+  type FeaturedWorkProps,
+} from "#components/featured-work";
 import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
-import { newTabAttributes } from "#components/level-nav";
 import { ReadoutBay, type ReadoutBayProps } from "#components/readout-bay";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TickScale } from "#components/tick-scale";
@@ -19,7 +23,7 @@ export interface HomeContact {
   newTab: string;
 }
 
-/** The Homepage's single primary action (story 13.2, D1). */
+/** "View work" (story 13.2, D1). */
 export interface HomeAction {
   href: string;
   label: string;
@@ -51,7 +55,12 @@ export interface HomePageProps {
    */
   readout?: ReadoutBayProps;
   contact?: HomeContact;
-  /** "View work": the Homepage's single primary action (story 13.2, D1). */
+  /** The featured Projects (story 14.3); absent when nothing is featured. */
+  featured?: FeaturedWorkProps;
+  /**
+   * "View work" (story 13.2, D1): the Homepage's single primary action, or a
+   * secondary one when the first featured platform has it (story 14.3, D2).
+   */
   viewWork?: HomeAction;
 }
 
@@ -60,9 +69,10 @@ export interface HomePageProps {
  * frames 02 and 05a, no Launch effects): tick rule › H1 name › full-bleed
  * title band with the professional title › the readout bay docked under it
  * › the English Fallback notice › the introduction beside the Contact plate
- * › "View work", the single primary action (no featured platform until
- * 14.3). Signal plates: the monogram, the bay tab and the action (DESIGN.md
- * Signal plate, the Homepage exception). The app renders the persistent
+ * › the featured platforms (story 14.3) › "View work". Signal plates: the
+ * monogram, the bay tab and the one primary action, the first platform's link
+ * or, with nothing featured, "View work" (DESIGN.md Signal plate, the
+ * Homepage exception). The app renders the persistent
  * header before it and the footer after it.
  */
 export function HomePage({
@@ -73,10 +83,12 @@ export function HomePage({
   languageNotice,
   readout,
   contact,
+  featured,
   viewWork,
 }: HomePageProps) {
   const paragraphs = introduction.filter((text) => text.trim() !== "");
   const words = name.trim().split(/\s+/);
+  const hasFeatured = featured !== undefined && featured.projects.length > 0;
   const hasContact = contact !== undefined && contact.rows.length > 0;
 
   return (
@@ -131,21 +143,17 @@ export function HomePage({
             )}
           </div>
         )}
+        {hasFeatured && (
+          <div className={styles.featured}>
+            <FeaturedWork {...featured} />
+          </div>
+        )}
         {viewWork !== undefined && (
           <p className={styles.actions}>
-            <a
-              className={styles.primary}
-              href={viewWork.href}
-              {...newTabAttributes(viewWork.newTab !== undefined)}
-            >
-              {viewWork.label}
-              <span className={styles.arrow} aria-hidden="true">
-                →
-              </span>
-              {viewWork.newTab !== undefined && (
-                <span className="visually-hidden"> {viewWork.newTab}</span>
-              )}
-            </a>
+            <ActionLink
+              {...viewWork}
+              variant={hasFeatured ? "secondary" : "primary"}
+            />
           </p>
         )}
       </main>

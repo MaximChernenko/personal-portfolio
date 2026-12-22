@@ -131,6 +131,10 @@ describe("projectPreviewSchema", () => {
   it.each([
     ["an unknown reason", { status: "unavailable", reason: "invalid_source" }],
     [
+      "the Profile's own reason",
+      { status: "unavailable", reason: "featured_not_published" },
+    ],
+    [
       "issues on a refusal",
       { status: "unavailable", reason: "not_publishable", issues: [] },
     ],
@@ -178,27 +182,55 @@ describe("profilePreviewSchema", () => {
     const preview = {
       savedAt: SAVED_AT,
       publicOrigin: ORIGIN,
-      result: { status: "ready", model: PROFILE },
+      result: { status: "ready", model: PROFILE, featured: [] },
     };
     expect(profilePreviewSchema.parse(preview)).toEqual(preview);
   });
 
-  it("accepts an unavailable preview with a reason", () => {
+  it("carries the featured Projects' render models (story 14.3)", () => {
     const preview = {
       savedAt: SAVED_AT,
       publicOrigin: ORIGIN,
-      result: { status: "unavailable", reason: "not_publishable" },
+      result: { status: "ready", model: PROFILE, featured: [MODEL] },
     };
     expect(profilePreviewSchema.parse(preview)).toEqual(preview);
   });
 
+  it.each(["not_publishable", "unrenderable", "featured_not_published"])(
+    "accepts an unavailable preview with the reason %s",
+    (reason) => {
+      const preview = {
+        savedAt: SAVED_AT,
+        publicOrigin: ORIGIN,
+        result: { status: "unavailable", reason },
+      };
+      expect(profilePreviewSchema.parse(preview)).toEqual(preview);
+    },
+  );
+
   it.each([
-    ["a Project model", { status: "ready", model: MODEL }],
+    ["a Project model", { status: "ready", model: MODEL, featured: [] }],
+    ["a ready result without featured", { status: "ready", model: PROFILE }],
+    [
+      "featured slugs in place of models",
+      { status: "ready", model: PROFILE, featured: ["portfolio-cms"] },
+    ],
+    [
+      "more than three featured Projects",
+      {
+        status: "ready",
+        model: PROFILE,
+        featured: [MODEL, MODEL, MODEL, MODEL],
+      },
+    ],
     [
       "a model on a refusal",
       { status: "unavailable", reason: "unrenderable", model: PROFILE },
     ],
-    ["an extra key", { status: "ready", model: PROFILE, profile: PROFILE }],
+    [
+      "an extra key",
+      { status: "ready", model: PROFILE, featured: [], profile: PROFILE },
+    ],
   ])("refuses %s", (_name, result) => {
     expect(
       profilePreviewSchema.safeParse({

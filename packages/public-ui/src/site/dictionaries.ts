@@ -95,8 +95,16 @@ export interface Dictionary {
   close: string;
   /** The Work index (story 13.2): its H1 and the line with no Project. */
   work: { heading: string; empty: string };
-  /** The Homepage's single primary action (story 13.2, D1). */
-  home: { viewWork: string };
+  /**
+   * The Homepage: "View work" (story 13.2, D1), the heading of the featured
+   * Projects and the two links of a platform (story 14.3).
+   */
+  home: {
+    viewWork: string;
+    featured: string;
+    readCaseStudy: string;
+    viewProject: string;
+  };
   /**
    * The Homepage readout bay (story 13.2, D3): the bay's name (its tab),
    * its keys and the link to the Profile page (the bay adds its "→",
@@ -243,7 +251,12 @@ export const DICTIONARIES = {
     nav: { work: "Work", profile: "Profile" },
     close: "Close",
     work: { heading: "Work", empty: "No projects are published yet." },
-    home: { viewWork: "View work" },
+    home: {
+      viewWork: "View work",
+      featured: "Featured work",
+      readCaseStudy: "Read case study",
+      viewProject: "View project",
+    },
     readout: {
       label: "Profile readout",
       primaryExpertise: "Primary expertise",
@@ -369,7 +382,12 @@ export const DICTIONARIES = {
     nav: { work: "Роботи", profile: "Профіль" },
     close: "Закрити",
     work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
-    home: { viewWork: "Переглянути роботи" },
+    home: {
+      viewWork: "Переглянути роботи",
+      featured: "Обрані проєкти",
+      readCaseStudy: "Читати кейс",
+      viewProject: "Переглянути проєкт",
+    },
     readout: {
       label: "Показники профілю",
       primaryExpertise: "Основна експертиза",

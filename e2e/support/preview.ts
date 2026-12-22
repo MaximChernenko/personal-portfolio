@@ -13,6 +13,7 @@ import {
   type Locale,
   type ProjectRenderModel,
 } from "@portfolio/contracts";
+import { SITE_EXPORT, UI } from "@e2e/site/pages";
 import { CMS_EDITOR_URL, type ProjectContent } from "@e2e/support/cms";
 
 /**
@@ -142,6 +143,43 @@ export function fixtureContent(project: ProjectRenderModel): ProjectContent & {
   return structuredClone({ body, governance, adrNumbers });
 }
 
+/**
+ * The fixture's featured Projects, live on the editor server, as their item
+ * ids in the export's order (story 14.3). A slug can be registered once per
+ * server, so a Project the parity test already seeded is reused, found by its
+ * unique title; the tracer, a Draft there, is published.
+ */
+export async function liveFeaturedIds(
+  request: APIRequestContext,
+): Promise<string[]> {
+  const url = `${CMS_EDITOR_URL}/__test/api/projects`;
+  const listed = (await (await request.get(url)).json()) as {
+    items: { id: string; contentState: string; title?: { en?: string } }[];
+  };
+  const ids: string[] = [];
+  for (const slug of SITE_EXPORT.featured) {
+    const project = SITE_EXPORT.projects.find((each) => each.slug === slug)!;
+    const existing = listed.items.find(
+      ({ title }) => title?.en === project.locales.en.title,
+    );
+    if (existing === undefined) {
+      ids.push(
+        await seedInState(request, "published", slug, fixtureContent(project)),
+      );
+      continue;
+    }
+    if (existing.contentState === "draft") {
+      const { etag } = (await request.get(`${url}/${existing.id}`)).headers();
+      const published = await request.post(`${url}/${existing.id}/publish`, {
+        headers: { "if-match": etag! },
+      });
+      expect(published.ok(), `publishing ${slug}`).toBe(true);
+    }
+    ids.push(existing.id);
+  }
+  return ids;
+}
+
 /** How one page's addresses are written for comparison. */
 export interface HrefMap {
   /** The previewed item's id, the slug it was built with, and the CMS origin. */
@@ -169,14 +207,15 @@ export interface HrefMap {
  * every deployed CMS origin is `https:`); and, in Preview, the links that
  * leave it for the live site (`target`, `rel`, hidden note), which open in a
  * new tab there and never on the site (story 8.8; preview.spec.ts asserts
- * that markup).
+ * that markup). Only the note is left out of such a link: its other hidden
+ * text (an ADR's title, a featured Project's) is compared.
  */
 export async function compositionTree(
   root: Locator,
   map: HrefMap = {},
 ): Promise<unknown> {
   return root.evaluate(
-    (element, { map, site }) => {
+    (element, { map, site, notes }) => {
       const href = (value: string): string => {
         let out = value.startsWith(site) ? value.slice(site.length) : value;
         if (map.id !== undefined && map.slug !== undefined) {
@@ -204,10 +243,16 @@ export async function compositionTree(
       };
       const SKIP = new Set(["SCRIPT", "NOSCRIPT", "TEMPLATE", "LINK", "STYLE"]);
       const ADMIN = "https://cms.example.test/";
-      const tree = (node: Node, inAdmin = false): unknown => {
+      const tree = (node: Node, inNewTab = false): unknown => {
         if (node.nodeType === Node.TEXT_NODE) return node.textContent;
         if (!(node instanceof Element) || SKIP.has(node.tagName)) return null;
-        if (inAdmin && node.classList.contains("visually-hidden")) return null;
+        if (
+          inNewTab &&
+          node.classList.contains("visually-hidden") &&
+          notes.includes((node.textContent ?? "").trim())
+        ) {
+          return null;
+        }
         const raw = node.getAttribute("href") ?? "";
         const isLink = node.tagName === "A";
         const admin = isLink && href(raw) === ADMIN;
@@ -222,7 +267,7 @@ export async function compositionTree(
           .map((a) => [a.name, a.name === "href" ? href(a.value) : a.value])
           .sort(([a], [b]) => String(a).localeCompare(String(b)));
         const children = [...node.childNodes]
-          .map((child) => tree(child, inAdmin || admin || leaving))
+          .map((child) => tree(child, inNewTab || admin || leaving))
           .filter((child) => child !== null && child !== "");
         return [node.tagName.toLowerCase(), attributes, children];
       };
@@ -230,6 +275,10 @@ export async function compositionTree(
         .filter((child) => /^(HEADER|NAV|MAIN|FOOTER)$/.test(child.tagName))
         .map((child) => tree(child));
     },
-    { map, site: PUBLIC_SITE_URL },
+    {
+      map,
+      site: PUBLIC_SITE_URL,
+      notes: LOCALES.map((locale) => UI[locale].newTab as string),
+    },
   );
 }

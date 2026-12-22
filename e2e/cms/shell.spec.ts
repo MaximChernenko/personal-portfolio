@@ -177,7 +177,9 @@ test("from 1280px the nav column stays in view while a long page scrolls, shown 
       .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(300);
     const column = (await nav(page).boundingBox())!;
-    expect(column.y, `${width}`).toBe(0);
+    // At the very end of the page the sticky column ends with its container,
+    // whose height may be a fraction of a pixel short of the scroll.
+    expect(Math.abs(column.y), `${width}`).toBeLessThan(1);
     expect(column.height).toBe(600);
     await expect(nav(page).getByText("Portfolio CMS")).toBeInViewport();
     await expect(signOut()).toBeInViewport();
@@ -199,7 +201,7 @@ test("from 1280px the nav column stays in view while a long page scrolls, shown 
   ).toBeInViewport();
   await page.getByRole("button", { name: "Show navigation" }).click();
   await expect(signOut()).toBeInViewport();
-  expect((await nav(page).boundingBox())!.y).toBe(0);
+  expect(Math.abs((await nav(page).boundingBox())!.y)).toBeLessThan(1);
   // A window shorter than the nav: the nav scrolls on its own, and focus
   // brings Sign out into view.
   await page.setViewportSize({ width: 1440, height: 200 });

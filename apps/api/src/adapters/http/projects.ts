@@ -209,6 +209,9 @@ export function projectHandlers({
             outcome.savedAt,
             outcome.current,
           );
+        // A Project refers to no item, so its Save never answers this.
+        case "invalid":
+          return sendValidationProblem(reply, outcome.issues);
         case "saved":
           return sendProject(reply, 200, outcome.record);
       }

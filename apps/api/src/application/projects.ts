@@ -8,7 +8,8 @@
 // first_published_at, live_content_version, site_state.content_version and
 // the numbers of new ADRs), within the column grants of migrations 0006 and
 // 0011; nothing ever updates or deletes a revision, a slug row or an ADR
-// number, and content_reference is never written.
+// number, and a Project never writes content_reference: it refers to no other
+// item.
 //
 // Save, Discard and Publish run the lifecycle shared with the Profile
 // (./content-lifecycle.ts, story 13.1) with the Project spec below: the
@@ -348,6 +349,7 @@ const PROJECT_SPEC: ContentTypeSpec<
   availableLocales: projectAvailableLocales,
   slug: itemSlug,
   numberSections: numberAdrs,
+  references: null,
   read: findProject,
 };
 

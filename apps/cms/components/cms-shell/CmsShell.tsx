@@ -21,9 +21,10 @@
 // the stored choice applies on the first render with no expanded flash.
 // Hidden, the nav is `inert` (out of the tab order and the accessibility
 // tree); a fixed [Show navigation] button in the left gutter brings it
-// back, with a Theme switch of its own under it. Focus moves to the control
-// that replaces the one pressed. Only classes and attributes change: the
-// page below is never remounted.
+// back, with a Theme switch of its own under it and, in an editor, the
+// section navigation, which the column shows under its items. Focus moves to
+// the control that replaces the one pressed. Only classes and attributes
+// change: the page below is never remounted.
 import { MAIN_CONTENT_ID, ThemeSwitch } from "@portfolio/public-ui";
 import { clsx } from "clsx";
 import Link from "next/link";
@@ -33,12 +34,13 @@ import {
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
 } from "@/components/icons/Icons";
+import { SectionJump, SectionNav } from "@/components/section-nav/SectionNav";
 import { PRODUCT_NAME, THEME_SWITCH_NAME } from "@/lib/copy";
 import { focusFor } from "@/lib/focus";
 import { navCurrent } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
-import { useMediaQuery } from "@/lib/use-media-query";
+import { SIDEBAR_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import styles from "./CmsShell.module.scss";
 
 export interface CmsShellProps {
@@ -50,8 +52,6 @@ const PROFILE_HREF = "/profile/";
 /** The Projects section: the list and every route under it. */
 const PROJECTS_HREF = "/projects/";
 
-/** Where the column layout starts: `bp-max` (tokens). */
-const SIDEBAR_QUERY = "(min-width: 1280px)";
 /** localStorage key and value for a hidden desktop nav. */
 export const NAV_STORAGE_KEY = "cms-nav";
 const HIDDEN = "hidden";
@@ -174,6 +174,7 @@ export function CmsShell({ children }: CmsShellProps) {
             </button>
           </li>
         </ul>
+        {sidebar && <SectionNav />}
       </nav>
       {navHidden && (
         <div className={styles.gutter}>
@@ -191,6 +192,7 @@ export function CmsShell({ children }: CmsShellProps) {
             appearance="tile"
             className={styles.toggle}
           />
+          <SectionJump place="gutter" className={styles.toggle} />
         </div>
       )}
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>

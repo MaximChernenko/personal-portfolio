@@ -6,9 +6,10 @@
 // rolls back on every rejection. A `ContentTypeSpec` supplies what differs
 // by type: the schema version, the publish tier, effective NDA sensitivity,
 // the available Locales, the slug a revision snapshots, the section numbers a
-// Publish assigns (story 14.2) and how the item is read; nothing else is
-// parameterized. Queries run as portfolio_api, within
-// the column grants of migrations 0003, 0005 and 0006.
+// Publish assigns (story 14.2), the items its body refers to (story 14.3) and
+// how the item is read; nothing else is parameterized. Queries run as
+// portfolio_api, within the column grants of migrations 0003, 0005, 0006 and
+// 0012.
 import type { ContentState, Locale } from "@portfolio/contracts";
 import { contentStateSchema } from "@portfolio/contracts";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -193,6 +194,9 @@ export interface StaleOutcome {
 export type SaveOutcome<R> =
   | { readonly kind: "saved"; readonly record: R }
   | { readonly kind: "not_found" }
+  // The body refers to an item that does not exist or has another type
+  // (story 14.3); only a type with `references` can answer it.
+  | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
   | StaleOutcome;
 
 export type DiscardOutcome<R> =
@@ -207,7 +211,8 @@ export type PublishOutcome<R> =
   | { readonly kind: "not_found" }
   // The item has no Working Copy: nothing saved to publish (Owner D2).
   | { readonly kind: "conflict" }
-  // The Working Copy fails the publish tier.
+  // The Working Copy fails the publish tier, or refers to an item that is
+  // not live.
   | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
   // The Working Copy or the live revision is Commercial or NDA-sensitive.
   | { readonly kind: "nda_blocked" }
@@ -238,11 +243,10 @@ class RejectedWrite extends Error {
 
 /**
  * Raised by a Discard or a Publish on an item whose working slot holds
- * content references. A v1 Project or Profile body cannot produce one, and
- * removing or promoting them belongs to the first story that adds internal
- * references (deferred-work.md, Story 5.7; story 9.5 Owner D6), so both fail
- * closed: a 500, with the transaction rolled back and nothing changed. The
- * message names no content.
+ * content references although its type has none (`references: null`, a
+ * Project): its body cannot produce one, so both fail closed: a 500, with the
+ * transaction rolled back and nothing changed (deferred-work.md, Story 5.7;
+ * story 9.5 Owner D6). The message names no content.
  */
 export class WorkingReferencesError extends Error {
   constructor(
@@ -262,6 +266,25 @@ export type ContentType = "project" | "profile";
 export interface WorkingCopy<Body, Governance> {
   readonly body: Body;
   readonly governance: Governance;
+}
+
+/**
+ * The items a type's body refers to by id (AD-7, story 14.3): one ordered
+ * list of ids, all of one type. The lifecycle keeps `content_reference` equal
+ * to the bodies it writes and checks the targets; the body stays the only
+ * place with the order.
+ */
+export interface ReferencesSpec<Body> {
+  /** The type every referenced item must have. */
+  readonly target: ContentType;
+  /** The referenced item ids, unique, in the body's order. */
+  readonly ids: (body: Body) => readonly string[];
+  /** Where the list is, from the request body's root; an issue adds the index. */
+  readonly path: readonly string[];
+  /** The 422 message of a Save naming no item of the target type. */
+  readonly unknown: string;
+  /** The 422 message of a Publish naming an item that is not live. */
+  readonly notLive: string;
 }
 
 /**
@@ -307,6 +330,8 @@ export interface ContentTypeSpec<Body, Governance, R> {
    */
   readonly numberSections:
     ((trx: Transaction<DB>, id: string, body: Body) => Promise<void>) | null;
+  /** The items the body refers to; `null` for a type without references. */
+  readonly references: ReferencesSpec<Body> | null;
   /** The item as Read returns it, inside the write transaction. */
   readonly read: (db: Kysely<DB>, id: string) => Promise<R | undefined>;
 }
@@ -445,7 +470,10 @@ async function latestChange(
  * 0006's grants). One READ COMMITTED transaction: `lockForWrite`, then the
  * UPDATE, raising `edit_version` by exactly 1 (the 0003 trigger refuses
  * anything else) and stamping `working_saved_at` with the database clock at
- * that statement, after the lock was granted.
+ * that statement, after the lock was granted. For a type with references,
+ * every referenced item must exist with the target type (422 otherwise), and
+ * the item's working slot is rebuilt from the saved body; its live slot is
+ * not touched.
  *
  * The comparison and the write happen under the same row lock, so there is
  * no gap between check and write. A lock timeout (55P03) or a deadlock
@@ -465,6 +493,18 @@ export async function saveItem<Body, Governance, R>(
       .transaction()
       .execute(async (trx): Promise<SaveOutcome<R>> => {
         await lockForWrite(trx, spec, id, expected);
+        if (spec.references !== null) {
+          const targets = spec.references.ids(save.body);
+          const found = await lockTargets(trx, spec.references, targets, "key");
+          rejectTargets(
+            spec.references,
+            targets,
+            spec.references.unknown,
+            (t) => found.has(t),
+          );
+          await clearReferences(trx, id, ["working"]);
+          await insertReferences(trx, id, "working", targets);
+        }
         await trx
           .updateTable("content_item")
           .set({
@@ -488,10 +528,12 @@ export async function saveItem<Body, Governance, R>(
         return { kind: "saved", record };
       });
   } catch (error) {
-    // lockForWrite rejects only with these two; anything else is rethrown.
+    // A Save rejects only with these three; anything else is rethrown.
     if (
       error instanceof RejectedWrite &&
-      (error.outcome.kind === "not_found" || error.outcome.kind === "stale")
+      (error.outcome.kind === "not_found" ||
+        error.outcome.kind === "stale" ||
+        error.outcome.kind === "invalid")
     ) {
       return error.outcome;
     }
@@ -499,7 +541,92 @@ export async function saveItem<Body, Governance, R>(
   }
 }
 
-/** Fails closed on working-slot references (`WorkingReferencesError`). */
+/**
+ * Locks the referenced items in ascending id order and returns those that
+ * exist with the target type, each with whether it is live. Called only while
+ * the source item is locked, so a source is always locked before its targets,
+ * and nothing may lock them the other way round (AD-5, story 14.3).
+ *
+ * `key` (Save) is FOR KEY SHARE, the lock the foreign key takes anyway: the
+ * item cannot disappear before the row is written. `share` (Publish) is FOR
+ * SHARE, so no transaction can change the item's live pointer until this one
+ * ends. A concurrent write of the item is waited for (`lock_timeout`, 503),
+ * and its committed row is the one read here.
+ */
+async function lockTargets(
+  trx: Transaction<DB>,
+  references: Pick<ReferencesSpec<never>, "target">,
+  targets: readonly string[],
+  strength: "key" | "share",
+): Promise<ReadonlyMap<string, { readonly live: boolean }>> {
+  if (targets.length === 0) return new Map();
+  const rows = await trx
+    .selectFrom("content_item")
+    .select(["id", "live_revision_id"])
+    .where("id", "in", [...targets])
+    .where("type", "=", references.target)
+    // Rows are locked in this order; an id never changes.
+    .orderBy("id")
+    .$if(strength === "key", (query) => query.forKeyShare())
+    .$if(strength === "share", (query) => query.forShare())
+    .execute();
+  return new Map(
+    rows.map((row) => [row.id, { live: row.live_revision_id !== null }]),
+  );
+}
+
+/** Rejects (422) every target that fails `accepts`, each on its own entry. */
+function rejectTargets(
+  references: Pick<ReferencesSpec<never>, "path">,
+  targets: readonly string[],
+  message: string,
+  accepts: (target: string) => boolean,
+): void {
+  const issues = targets.flatMap((target, index) =>
+    accepts(target) ? [] : [{ path: [...references.path, index], message }],
+  );
+  if (issues.length > 0) throw new RejectedWrite({ kind: "invalid", issues });
+}
+
+type ReferenceSlot = "working" | "live";
+
+/** Deletes the item's own references in `slots`. */
+async function clearReferences(
+  trx: Transaction<DB>,
+  id: string,
+  slots: readonly ReferenceSlot[],
+): Promise<void> {
+  await trx
+    .deleteFrom("content_reference")
+    .where("source_item_id", "=", id)
+    .where("slot", "in", [...slots])
+    .execute();
+}
+
+/** Writes one row per target into an empty slot. */
+async function insertReferences(
+  trx: Transaction<DB>,
+  id: string,
+  slot: ReferenceSlot,
+  targets: readonly string[],
+): Promise<void> {
+  if (targets.length === 0) return;
+  await trx
+    .insertInto("content_reference")
+    .values(
+      targets.map((target) => ({
+        source_item_id: id,
+        slot,
+        target_item_id: target,
+      })),
+    )
+    .execute();
+}
+
+/**
+ * Fails closed on working-slot references of a type that has none
+ * (`WorkingReferencesError`).
+ */
 async function refuseWorkingReferences(
   trx: Transaction<DB>,
   id: string,
@@ -522,13 +649,14 @@ async function refuseWorkingReferences(
  * has the expected version and is Published with Pending Changes. One READ
  * COMMITTED transaction: `lockForWrite` (404, then 412 `restored`, then 412
  * for any other stale version), then the Content State of the locked row (409
- * `conflict` unless Published with Pending Changes), then a fail-closed check
- * that the item's working slot holds no content reference
- * (`WorkingReferencesError`, a 500), then one UPDATE that clears the four
+ * `conflict` unless Published with Pending Changes), then the working slot:
+ * emptied for a type with references, and for any other a fail-closed check
+ * that it is empty (`WorkingReferencesError`, a 500), then one UPDATE that
+ * clears the four
  * Working Copy columns, stamps `discarded_at` with the database clock at that
  * statement and raises `edit_version` by exactly 1. The live revision, the
- * live pointer, `first_published_at`, references, slugs and `site_state` are
- * never written (only Publish writes live state, under 0006's grants);
+ * live pointer, `first_published_at`, live references, slugs and `site_state`
+ * are never written (only Publish writes live state, under 0006's grants);
  * clearing the Working Copy of a live item makes the generated Content State
  * Published.
  *
@@ -551,7 +679,11 @@ export async function discardItem<Body, Governance, R>(
         if (contentState !== "published_with_pending_changes") {
           throw new RejectedWrite({ kind: "conflict" });
         }
-        await refuseWorkingReferences(trx, id, "Discard", spec.type);
+        if (spec.references === null) {
+          await refuseWorkingReferences(trx, id, "Discard", spec.type);
+        } else {
+          await clearReferences(trx, id, ["working"]);
+        }
         await trx
           .updateTable("content_item")
           .set({
@@ -600,7 +732,10 @@ export async function discardItem<Body, Governance, R>(
  * 4. the type's effective NDA sensitivity on the Working Copy's governance,
  *    and on the live revision's when there is one: 409
  *    `nda_publish_blocked` (Owner D7);
- * 5. a working-slot content reference throws `WorkingReferencesError`
+ * 5. the references: a type with them locks its Working Copy's targets `FOR
+ *    SHARE` and refuses one that is not live (422, on its entry), then empties
+ *    both slots and rebuilds the live one from that same Working Copy; for any
+ *    other type a working-slot reference throws `WorkingReferencesError`
  *    (500; Owner D6);
  * 6. the slug, from the spec (Project: its registry row or a reservation;
  *    Profile: the fixed `profile`), then the numbers of its new sections
@@ -615,9 +750,9 @@ export async function discardItem<Body, Governance, R>(
  *    cleared, `edit_version` + 1;
  * 10. the item as Read returns it, in the same transaction.
  *
- * Lock order: item row, slug registry and ADR numbers (Project), site_state. A lock timeout
- * (55P03) or deadlock (40P01) is thrown, rolling everything back. Nothing is
- * retried. `discarded_at` is never written: the Working Copy Publish starts
+ * Lock order: item row, referenced items by ascending id (Profile), slug
+ * registry and ADR numbers (Project), site_state. A lock timeout (55P03) or
+ * deadlock (40P01) is thrown, rolling everything back. Nothing is retried. `discarded_at` is never written: the Working Copy Publish starts
  * from already holds a NULL marker. `id` must be a valid decimal `bigint`.
  */
 export async function publishItem<Body, Governance, R>(
@@ -686,7 +821,25 @@ export async function publishItem<Body, Governance, R>(
           throw new RejectedWrite({ kind: "nda_blocked" });
         }
 
-        await refuseWorkingReferences(trx, id, "Publish", spec.type);
+        if (spec.references === null) {
+          await refuseWorkingReferences(trx, id, "Publish", spec.type);
+        } else {
+          const targets = spec.references.ids(workingCopy.body);
+          const found = await lockTargets(
+            trx,
+            spec.references,
+            targets,
+            "share",
+          );
+          rejectTargets(
+            spec.references,
+            targets,
+            spec.references.notLive,
+            (target) => found.get(target)?.live === true,
+          );
+          await clearReferences(trx, id, ["working", "live"]);
+          await insertReferences(trx, id, "live", targets);
+        }
 
         const slug = await spec.slug(trx, id, workingCopy.body);
         await spec.numberSections?.(trx, id, workingCopy.body);

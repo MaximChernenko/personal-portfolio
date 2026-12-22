@@ -2,14 +2,17 @@
 @use "../../styles/type";
 
 // The port sits on the page ground, so its face is one tone off it
-// (DESIGN.md adr-port backgroundOnGround). `--adr-port-edge` lets the
+// (DESIGN.md adr-port backgroundOnGround); a raised host names the other tone
+// in `--adr-port-face` (backgroundOnRaised). `--adr-port-edge` lets the
 // decision row light the edge with its wire. In Light that edge is as dark as
 // the one at rest, so there the face takes a `data` tint too.
+$face: var(--adr-port-face, var(--color-surface-raised));
+
 @mixin lit-face {
   &::after {
     background: light-dark(
-      color-mix(in srgb, var(--color-data) 14%, var(--color-surface-raised)),
-      var(--color-surface-raised)
+      color-mix(in srgb, var(--color-data) 14%, #{$face}),
+      #{$face}
     );
   }
 }
@@ -18,7 +21,7 @@
   @include geometry.chamfer-frame(
     var(--chamfer-md),
     var(--adr-port-edge, var(--color-line-strong)),
-    var(--color-surface-raised),
+    $face,
     $width: var(--border-width-hairline)
   );
 

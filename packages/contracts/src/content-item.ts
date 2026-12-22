@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contentItemIdSchema } from "./content-item-id.js";
 import { entryIdSchema } from "./entry-id.js";
 import { profileBodySchema, profileGovernanceSchema } from "./profile.js";
 import { projectBodySchema, projectGovernanceSchema } from "./project.js";
@@ -21,25 +22,6 @@ export const CONTENT_STATES = [
 export type ContentState = (typeof CONTENT_STATES)[number];
 
 export const contentStateSchema = z.enum(CONTENT_STATES);
-
-/**
- * A content item id: a PostgreSQL `bigint` identity, carried as its decimal
- * string because it can exceed JavaScript's safe-integer range. Positive, no
- * leading zero, at most the `bigint` maximum.
- */
-export const CONTENT_ITEM_ID_MAX = "9223372036854775807";
-
-export const contentItemIdSchema = z
-  .string()
-  .regex(/^[1-9][0-9]{0,18}$/)
-  // Digit strings of equal length compare like their numbers; the check is
-  // safe on any string, since Zod runs it even when the pattern fails.
-  .refine(
-    (id) =>
-      id.length < CONTENT_ITEM_ID_MAX.length ||
-      (id.length === CONTENT_ITEM_ID_MAX.length && id <= CONTENT_ITEM_ID_MAX),
-    "Out of range.",
-  );
 
 /**
  * A database timestamp as the API sends it (story 5.3): RFC 3339 in UTC with
