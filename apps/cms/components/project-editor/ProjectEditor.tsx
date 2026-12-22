@@ -35,6 +35,7 @@ import {
   type RichText,
 } from "@portfolio/contracts";
 import { ExternalLink } from "@portfolio/public-ui";
+import { useTheme } from "@portfolio/public-ui/theme";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -366,8 +367,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const nextKey = () => (keys.current += 1);
   const [expired, setExpired] = useState(0);
   const [savedTime, setSavedTime] = useState<string | null>(null);
-  // Preview's address after a confirmed [Save and preview], until it opens.
+  // The item to preview after a confirmed [Save and preview], until it opens.
   const previewAfterSave = useRef<string | null>(null);
+  // Every Preview starts in the CMS's theme (story 14.2), read as it opens.
+  const { theme } = useTheme();
   // Which locale each localized field shows (its own switch; not saved).
   const [locales, setLocales] = useState<Readonly<Record<string, Locale>>>({});
   // The one expanded card of each repeatable section (story 14.2), by its
@@ -426,10 +429,10 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   // unsaved: it is never bypassed. One chance only: an edit that is still
   // unsaved by then cancels it.
   useEffect(() => {
-    const href = previewAfterSave.current;
-    if (href === null) return;
+    const saved = previewAfterSave.current;
+    if (saved === null) return;
     previewAfterSave.current = null;
-    if (!dirty) guard.go(href);
+    if (!dirty) guard.go(previewPath({ id: saved, theme }));
   });
 
   // D8: the title is "Portfolio CMS", marked "• " only while unsaved.
@@ -702,7 +705,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     const outcome = await save("save");
     if (outcome?.kind !== "saved" || outcome.confirmed.id === null) return;
     if (!formsEqual(formRef.current, sentFrom)) return;
-    previewAfterSave.current = previewPath({ id: outcome.confirmed.id });
+    previewAfterSave.current = outcome.confirmed.id;
     setFocusRequest((count) => count + 1);
   }
 
@@ -1174,11 +1177,11 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             ? { kind: "unavailable", reason: PREVIEW_COPY.published }
             : {
                 kind: "open",
-                href: previewPath({ id: confirmed.id }),
+                href: previewPath({ id: confirmed.id, theme }),
                 onClick: (event) =>
                   guard.onLinkClick(
                     event,
-                    previewPath({ id: confirmed.id ?? "" }),
+                    previewPath({ id: confirmed.id ?? "", theme }),
                   ),
               };
 

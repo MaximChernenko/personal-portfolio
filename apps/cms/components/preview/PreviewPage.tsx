@@ -16,8 +16,9 @@
 // focus moves to its heading. The document title stays "Portfolio CMS"
 // (story 8.3 D8, kept by 8.8 D3).
 //
-// The previewed theme (story 17.1) is the `theme` parameter, Dark by
-// default, set by the bar or by the previewed header's own Theme switch. It
+// The previewed theme (story 17.1) is the `theme` parameter, Dark without
+// one. An editor opens Preview in the CMS's theme at that moment (story
+// 14.2); from there it changes on its own, set by the bar or by the previewed header's own Theme switch. It
 // applies to the previewed page only; the CMS's own theme, which loading and
 // failure messages follow, is never read or written here.
 import Link from "next/link";

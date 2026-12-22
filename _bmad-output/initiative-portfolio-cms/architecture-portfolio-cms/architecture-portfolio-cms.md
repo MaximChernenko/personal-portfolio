@@ -275,7 +275,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - `apps/cms` supplies AD-24's addressing context: the public origin for links and the Owner-only, no-store API media route.
   - Preview renders client-side with the `public-ui` built into the deployed CMS. FR-28 parity is defined and tested at one commit; no cross-commit parity claim and no commit-mismatch notice (Simplification 2).
   - Draft and unpublished media resolve only through `owner`-policy, no-store API routes. Draft content has no path into `apps/site`.
-  - Launch: theme and locale toggles as Preview query parameters (story 17.1: `theme=light`, Dark otherwise, independent of the CMS theme).
+  - Launch: theme and locale toggles as Preview query parameters (story 17.1: `theme=light`, Dark otherwise; an editor opens Preview with the CMS's current theme, story 14.2, after which the two are independent).
   - FR-28 proof is a CI test (story 8.8): normalized DOM equality with the static page (excluding the Preview bar) plus one visual snapshot per page type; theme and locale variants are added by the stories that add them. Static-export routing and client-rendering compatibility of `public-ui` are resolved in 8.1 and 8.8 without lowering the public site's rendering or visual quality.
 
 ### AD-14 — Authentication and sessions

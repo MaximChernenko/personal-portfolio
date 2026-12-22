@@ -14,19 +14,30 @@ $columns: 10.5rem minmax(0, 1fr) 14rem;
   );
 
   max-width: var(--space-module-max);
-  padding: var(--border-width-frame);
+  // The same 1px in both themes, so a theme switch moves nothing (story
+  // 17.1); the Light frame is 1.5px.
+  padding: var(--border-width-hairline);
   padding-block-end: var(--space-2);
 }
 
 // The header strip on `band`, following the plate's top-left cut. Nothing
-// focusable sits on it.
+// focusable sits on it. Its inset is the hairline's, so it draws the rest of
+// a wider frame along its own top and sides, and its cut leaves the diagonal
+// as thick as the straight edges: chamfer + frame × √2 − 2 × inset.
 .strip {
   @include type.role(nav);
 
-  $cut: calc(var(--chamfer-lg) - var(--border-width-frame) * 0.586);
+  $cut: calc(
+    var(--chamfer-lg) + var(--border-width-frame) *
+      1.414 - var(--border-width-hairline) * 2
+  );
+  $rest: calc(var(--border-width-frame) - var(--border-width-hairline));
   clip-path: polygon(#{$cut} 0, 100% 0, 100% 100%, 0 100%, 0 #{$cut});
   padding: var(--space-3) var(--space-6);
   background-color: var(--color-band);
+  box-shadow:
+    inset #{$rest} #{$rest} 0 0 var(--color-frame),
+    inset calc(-1 * #{$rest}) 0 0 0 var(--color-frame);
   color: var(--color-band-ink);
   text-transform: uppercase;
 

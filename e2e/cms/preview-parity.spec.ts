@@ -254,15 +254,26 @@ test("fixture-case-study ADR 2 (uk): the Preview's DOM equals the static page's"
   expect(preview).toEqual(published);
 });
 
-for (const theme of ["dark", "light"] as const) {
-  test(`fixture-bilingual-project (en, ${theme}) at 1280×800: the Preview's pixels equal the static page's`, async ({
+// One page per template (story 14.2: the case study and an ADR, in Light).
+for (const { slug, locale, adr, theme } of [
+  { slug: "fixture-bilingual-project", locale: "en", theme: "dark" },
+  { slug: "fixture-bilingual-project", locale: "en", theme: "light" },
+  { slug: "fixture-case-study", locale: "uk", theme: "light" },
+  { slug: "fixture-case-study", locale: "uk", adr: 2, theme: "light" },
+] as const satisfies readonly {
+  slug: string;
+  locale: "en" | "uk";
+  adr?: number;
+  theme: "dark" | "light";
+}[]) {
+  const what = adr === undefined ? slug : `${slug} ADR ${adr}`;
+  test(`${what} (${locale}, ${theme}) at 1280×800: the Preview's pixels equal the static page's`, async ({
     page,
     context,
   }) => {
-    const slug = "fixture-bilingual-project";
     await page.setViewportSize({ width: 1280, height: 800 });
     const id = ids.get(slug) ?? "";
-    await openPreview(page, id, "en", { theme });
+    await openPreview(page, id, locale, { adr, theme });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const map = { id, slug, cmsOrigin: CMS_EDITOR_URL };
     const tree = await compositionTree(previewView(page), map);
@@ -275,7 +286,7 @@ for (const theme of ["dark", "light"] as const) {
     const site = await context.newPage();
     await site.setViewportSize({ width: 1280, height: 800 });
     await site.emulateMedia({ colorScheme: theme });
-    await openStatic(site, slug, "en");
+    await openStatic(site, slug, locale, adr);
     await expect(site.locator("html")).toHaveAttribute("data-theme", theme);
     expect(tree).toEqual(await compositionTree(site.locator("body")));
     const height = await site.evaluate(

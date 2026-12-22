@@ -135,7 +135,7 @@ for (const cms of ["dark", "light"] as const) {
       if (new URL(r.url()).pathname.startsWith("/api/projects/"))
         loads.push(r.url());
     });
-    // Dark is the default, whatever the CMS's theme is.
+    // An address that names no theme is Dark, whatever the CMS's is.
     await page.goto(previewUrl(id));
     const heading = previewView(page).getByRole("heading", { level: 1 });
     await expect(heading).toHaveText(title);
@@ -185,6 +185,122 @@ for (const cms of ["dark", "light"] as const) {
     await expectTheme(page, cms);
   });
 }
+
+for (const cms of ["light", "dark"] as const) {
+  test(`every Preview opened from an editor starts in the ${cms} CMS's theme, whatever the last one showed (story 14.2)`, async ({
+    page,
+    request,
+  }) => {
+    const other = otherTheme(cms);
+    const name = { dark: "Dark", light: "Light" };
+    const { id } = await seedProject(request, {
+      body: {
+        title: { en: "Synthetic start", uk: "Синтетичний початок" },
+        summary: { en: doc("Summary."), uk: doc("Огляд.") },
+        role: { en: doc("Role."), uk: doc("Роль.") },
+        keyOutcomes: { en: doc("Outcome."), uk: doc("Результат.") },
+        adrs: [
+          {
+            id: "cccccccc-0000-4000-8000-000000000001",
+            title: { en: "Synthetic record" },
+            date: "2026-12-22",
+            context: { en: doc("Context.") },
+            decision: { en: doc("Decision.") },
+            alternatives: { en: doc("Alternatives.") },
+            consequences: { en: doc("Consequences.") },
+          },
+        ],
+      },
+      governance: { evidenceLabel: "personal" },
+    });
+    await storeTheme(page, cms);
+    await page.goto(`/projects/edit/?id=${id}`);
+    const open = page.getByRole("link", { name: "Preview", exact: true });
+    await open.click();
+    await expectPreview(page, cms, cms);
+
+    // Another theme for this Preview, kept through the Locale and an ADR.
+    await option(page, "Theme", name[other]).click();
+    await option(page, "Language", "УКР").click();
+    await previewView(page)
+      .getByRole("link", { name: /^ADR-001 Synthetic record/ })
+      .click();
+    const heading = previewView(page).getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText("Synthetic record");
+    await expectPreview(page, other, cms);
+    // On the ADR too, the bar changes the view and not the page.
+    await option(page, "Language", "EN").click();
+    await expect(heading).toHaveText("Synthetic record");
+    await expect(page).toHaveURL(
+      other === "light" ? /&locale=en&adr=1&theme=light$/ : /&locale=en&adr=1$/,
+    );
+    await previewView(page)
+      .getByRole("navigation", { name: "Decision records" })
+      .getByRole("link", { name: /^Back to project/ })
+      .click();
+    await expect(heading).toHaveText("Synthetic start");
+    await expectPreview(page, other, cms);
+
+    // Back in the editor: the CMS's theme again, by [Save and preview] too.
+    const back = previewBar(page).getByRole("link", { name: "Back to editor" });
+    await back.click();
+    await expectTheme(page, cms);
+    await open.click();
+    await expectPreview(page, cms, cms);
+    await option(page, "Theme", name[other]).click();
+    await back.click();
+    await field(page, "Title EN").fill("Synthetic start, edited");
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page.getByRole("button", { name: "Save and preview" }).click();
+    await expect(heading).toHaveText("Synthetic start, edited");
+    await expectPreview(page, cms, cms);
+    expect(await storedTheme(page)).toBe(cms);
+  });
+}
+
+test("[Save and preview] opens in the CMS's theme of that moment, not of the press (story 14.2)", async ({
+  page,
+  request,
+}) => {
+  const { id } = await seed(request);
+  await storeTheme(page, "dark");
+  await page.goto(`/projects/edit/?id=${id}`);
+  await field(page, "Title EN").fill("Synthetic held save");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/projects/*", async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("button", { name: "Save and preview" }).click();
+  await page.getByRole("button", { name: "Dark theme", exact: true }).click();
+  await expectTheme(page, "light");
+  release();
+  await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
+    "Synthetic held save",
+  );
+  await expectPreview(page, "light", "light");
+});
+
+test("in both themes a secondary button on a raised plate shows the plate, not the page ground (story 14.2)", async ({
+  page,
+  request,
+}) => {
+  const { id } = await seed(request);
+  await page.goto(`/projects/edit/?id=${id}`);
+  await field(page, "Title EN").fill("Synthetic unsaved");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save before previewing?" });
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  for (const theme of ["dark", "light"] as const) {
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute("data-theme", value),
+      theme,
+    );
+    expect(await background(cancel, "::after")).toBe(await background(dialog));
+  }
+});
 
 test("first paint of a Preview in the other theme: only the CMS's ground on the document, through loading, to the shown page", async ({
   page,

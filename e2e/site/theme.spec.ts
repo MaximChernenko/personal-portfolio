@@ -16,6 +16,8 @@ import {
   storeTheme,
 } from "@e2e/support/theme";
 import {
+  adrPath,
+  CASE_STUDY,
   COMPLETE_PROJECT,
   CROSS_ENGINE,
   LANGUAGE_SWITCH,
@@ -133,27 +135,32 @@ test(
   },
 );
 
-test("on the Homepage no element moves or changes size: the frame is wider in Light, its content's inset is not", async ({
-  page,
-}) => {
-  await page.goto("/en/");
-  await hydrated(page);
-  const boxes = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("body *")].map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return `${element.tagName}.${element.getAttribute("class")} ${x} ${y} ${width} ${height}`;
-      }),
-    );
-  for (const width of [1280, 360]) {
-    await page.setViewportSize({ width, height: 800 });
-    const before = await boxes();
-    const theme = await page.locator("html").getAttribute("data-theme");
-    await themeSwitch(page, "en").click();
-    await expectTheme(page, theme === "dark" ? "light" : "dark");
-    expect(await boxes()).toEqual(before);
-  }
-});
+for (const [name, path] of [
+  ["Homepage", "/en/"],
+  ["case study", routePath(CASE_STUDY.locales.en.route)],
+  ["ADR page", adrPath("en", 1)],
+] as const)
+  test(`on the ${name} no element moves or changes size: the frame is wider in Light, its content's inset is not`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await hydrated(page);
+    const boxes = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("body *")].map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return `${element.tagName}.${element.getAttribute("class")} ${x} ${y} ${width} ${height}`;
+        }),
+      );
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const before = await boxes();
+      const theme = await page.locator("html").getAttribute("data-theme");
+      await themeSwitch(page, "en").click();
+      await expectTheme(page, theme === "dark" ? "light" : "dark");
+      expect(await boxes()).toEqual(before);
+    }
+  });
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });

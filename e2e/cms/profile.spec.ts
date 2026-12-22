@@ -58,6 +58,14 @@ import {
   PUBLIC_SITE_URL,
   SAVED_STATUS,
 } from "@e2e/support/preview";
+import {
+  expectTheme,
+  GROUND,
+  otherTheme,
+  storedTheme,
+  storeTheme,
+  type Theme,
+} from "@e2e/support/theme";
 
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: EDITOR_STATE });
@@ -374,6 +382,60 @@ test("Save makes Pending Changes; Preview shows the saved version in both Locale
   await expect(stateBlock(page)).not.toContainText("Pending Changes");
   await expect(field(page, "Name EN")).toHaveValue(SEEDED.locales.en.name);
 });
+
+// Story 14.2 (Owner, 2026-12-22); the Project's are in editor-theme.spec.ts.
+for (const cms of ["light", "dark"] as const) {
+  test(`every Profile Preview opened from the editor starts in the ${cms} CMS's theme, whatever the last one showed`, async ({
+    page,
+  }) => {
+    const other = otherTheme(cms);
+    const shows = async (theme: Theme) => {
+      await expect(previewView(page)).toHaveAttribute("data-theme", theme);
+      await expect(previewView(page)).toHaveCSS(
+        "background-color",
+        GROUND[theme],
+      );
+    };
+    const switchTheme = () =>
+      previewBar(page)
+        .getByRole("group", { name: "Theme" })
+        .getByRole("button", { name: other === "dark" ? "Dark" : "Light" })
+        .click();
+    const back = previewBar(page).getByRole("link", { name: "Back to editor" });
+    await storeTheme(page, cms);
+    await openEditor(page);
+
+    // By [Save and preview], then by the link.
+    await field(page, "Name EN").fill("Synthetic Themed Name");
+    await actions(page).getByRole("button", { name: "Preview" }).click();
+    await page.getByRole("button", { name: "Save and preview" }).click();
+    await shows(cms);
+    await switchTheme();
+    await shows(other);
+    // The Profile page view keeps the Preview's theme.
+    await previewView(page)
+      .getByRole("banner")
+      .getByRole("link", { name: "Profile", exact: true })
+      .click();
+    await expect(page).toHaveURL(/&view=profile/);
+    await shows(other);
+    await back.click();
+    await expectTheme(page, cms);
+    await actions(page).getByRole("link", { name: "Preview" }).click();
+    await shows(cms);
+    expect(await storedTheme(page)).toBe(cms);
+
+    await back.click();
+    await stateBlock(page)
+      .getByRole("button", { name: "Discard changes" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Discard Pending Changes: Profile" })
+      .getByRole("button", { name: "Discard changes" })
+      .click();
+    await expect(field(page, "Name EN")).toHaveValue(SEEDED.locales.en.name);
+  });
+}
 
 test("Publish goes through Publish Review and leaves the Profile Published", async ({
   page,
