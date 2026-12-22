@@ -175,7 +175,8 @@ context:
 - *One click or tap* on the image opens the dialog; Enter does by keyboard, and Shift+Enter starts a paragraph beside the image, as Enter did.
 - *Scroll lock:* `apps/cms/lib/modal-dialog.ts` opens both dialog components, so every CMS modal has it.
 - *Second round (2026-12-23):* a press outside a modal dialog cancels it as Escape does (the pop-ups already closed that way; Preview's View options keeps story 17.1's rule); three alignment buttons in the image's top right corner, by keyboard reached with Tab from the selected image (the one exception to "Tab leaves the field"); no ring around a dialog whose text was clicked. Escape is handled by the shared dialog hook itself, because the browser's own handling does nothing when anything else has claimed the key (the Owner reported a dialog that stayed open; not reproduced otherwise, and confirmed fixed by the Owner).
-- *Owner approval, 2026-12-23:* the implementation and every refinement reviewed by hand and accepted. Still before the merge: `provision.sh media`.
+- *Owner approval, 2026-12-23:* the implementation and every refinement reviewed by hand and accepted.
+- *Provisioned, 2026-12-23, with the Owner's approval:* `provision.sh media` on staging. Verified: the bucket in `europe-west3`, public access prevention and uniform access on, 7-day soft delete; `api-staging` with create, get and delete on this bucket only and no project role; no public binding, no service account key; `MEDIA_BUCKET` set; nothing else in the project changed. The first run stopped at the role binding, because the new role had not propagated; the same command, run again, finished. Deferred: the default compute service account's Editor role (`deferred-work.md`).
 
 **Results on the final tree, after the Owner refinements (2026-12-23):**
 - *Gate:* every command passed: 3,091 unit, 697 integration and 11 build-regression tests, and 530 Chromium browser tests with axe in both themes.
@@ -184,7 +185,7 @@ context:
 - *Memory over HTTP* (2026-12-22; the refinements touch no API code but the names of two render-model fields), built image, 1 CPU, 1 GiB, arm64 Mac, stand-ins for Google's two services: a 40 MP 16-bit interlaced PNG (5.3 MiB) 20 times in a row: peak 496 MB, 94 to 109 MB after an upload, 1.6 to 1.7 s each; two at once: one 200, one 429; a disconnect during processing: 429 until it ended, then free after about 0.7 s; 12 uploads cancelled within 30 ms: the next one succeeded; no kill; 767 health checks, none failed, slowest 85 ms.
 - *Races:* three guards were removed one at a time (new id, claim lifetime at the finish, check before each write), and each removal failed a test.
 - *Quality:* 13 px text in a 1,400 px diagram is as legible in its own-width variant as in the source.
-- *Setup command:* run only against stubbed `gcloud` and `gh`; flags checked against the installed CLI's help. Never run for real.
+- *Setup command:* run only against stubbed `gcloud` and `gh`; flags checked against the installed CLI's help. Run for real on 2026-12-23 (above).
 - *Not run:* the staging checks (after merge), a screen-reader pass, and touch scrolling behind a dialog on a real phone.
 
 ## Plan Change Log
