@@ -1,8 +1,11 @@
-// Public components and compositions. Server Components, except two client
-// leaves, the header's Contact disclosure (story 13.2) and the case study's
-// rail (story 14.2), which take strings and hrefs only. Every component takes its labels as props; the public site's
-// copy and identity, shared with CMS Preview, are in ./site
-// (`@portfolio/public-ui/site`, story 8.8).
+// Public components and compositions. Server Components, except three client
+// leaves: in the header the Contact disclosure (story 13.2) and the Theme
+// switch (story 17.1; its store is in ./theme,
+// `@portfolio/public-ui/theme`), and the Project page's section rail (story
+// 14.2). The disclosure and the rail take strings and hrefs only. Every
+// component takes its labels as props; the public site's copy and identity,
+// shared with CMS Preview, are in ./site (`@portfolio/public-ui/site`,
+// story 8.8).
 export {
   MAIN_CONTENT_ID,
   SkipLink,
@@ -14,6 +17,7 @@ export {
   type SiteHeaderNavItem,
   type SiteHeaderProps,
 } from "#components/site-header";
+export { ThemeSwitch, type ThemeSwitchProps } from "#components/theme-switch";
 export {
   LevelNav,
   type LevelNavAncestor,

@@ -3,29 +3,26 @@
 
 // The Preview bar (DESIGN.md `preview-bar`): a full-width bar in normal flow
 // above the public header, never overlaying it, always in CMS Dark values
-// whatever theme is previewed. The role tokens are pinned to their Dark
-// values here, so the bar and its button stay Dark once the previewed page
-// can be Light (story 17.1). Below bp-medium the status line sits above the
-// control row.
+// whatever theme is previewed or the CMS has: its own `data-theme="dark"`
+// maps every role (story 17.1). Below bp-medium the status line sits above
+// the control row, and the options the row shows sit under it.
 .bar {
-  --color-ink: var(--color-dark-ink);
-  --color-line-strong: var(--color-dark-line-strong);
-  --color-focus: var(--color-dark-focus);
-  --color-surface: var(--color-dark-band);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
   min-height: var(--space-12);
   padding: var(--space-2) var(--space-gutter-mobile);
-  background-color: var(--color-dark-band);
-  color: var(--color-dark-band-ink);
+  background-color: var(--color-band);
+  color: var(--color-band-ink);
 
+  // Whole controls wrap onto a second row when they do not fit beside the
+  // status.
   @media (min-width: breakpoints.$bp-medium) {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-6);
     padding-inline: var(--space-gutter-desktop);
   }
 }
@@ -33,17 +30,65 @@
 .status {
   @include cms.label-mono;
   font-weight: 600;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-inline-end: auto;
+  }
 }
 
 .back {
-  @include cms.button-secondary(var(--color-dark-band));
+  @include cms.button-secondary(var(--color-band));
   text-decoration: none;
 }
 
+.controls,
+.options,
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.options {
+  gap: var(--space-2) var(--space-6);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.groupLabel {
+  @include cms.label-mono;
+  font-weight: 600;
+}
+
+// A view option, or [View options]: pressed and expanded invert.
+.option {
+  @include cms.button-secondary(var(--color-band));
+  padding-inline: var(--space-4);
+
+  &[aria-pressed="true"],
+  &[aria-expanded="true"] {
+    color: var(--color-surface);
+
+    &::before,
+    &::after {
+      background: var(--color-ink);
+    }
+  }
+}
+
 // The previewed page: its header, main and footer lay out exactly as on the
-// public site, as children of the body (the wrapper only carries `lang`).
+// public site, where they are children of the body (base.css): the same
+// column, filling what the bar leaves. It has its own theme, so it paints
+// the ground and sets the text colour the body gives a public page.
 .view {
-  display: contents;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 
 // Loading, failure, nothing to preview and not found: the message centred

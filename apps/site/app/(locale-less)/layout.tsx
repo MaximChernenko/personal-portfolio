@@ -2,7 +2,7 @@
 // 10). `/` is the English Homepage in place, with `/en/` as its canonical
 // URL and no redirect, unless a valid stored `uk` preference replaces it with
 // `/uk/` from <head>, before any <body> content is parsed
-// (./locale-head-script). Only this document carries the script; any other
+// (./locale-head-script). Only this document carries that script; any other
 // locale-less path gets the root English 404.
 import type { Metadata } from "next";
 import { siteTitle } from "@portfolio/public-ui/site";

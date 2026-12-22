@@ -500,10 +500,11 @@ for (const locale of LOCALES) {
         ).toHaveText(SEEDED.locales[locale].experience[0]!.roleTitle);
       }
       await expect(main).not.toContainText(ANONYMIZED_SOURCE);
-      // Hydrated: the header's Contact is the disclosure on both sides.
+      // Hydrated: the header's Contact is the disclosure on both sides,
+      // beside the Theme switch (story 17.1).
       await expect(
         previewView(page).getByRole("banner").getByRole("button"),
-      ).toHaveCount(1);
+      ).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
       const preview = await compositionTree(previewView(page), {
         cmsOrigin: CMS_EDITOR_URL,
@@ -514,7 +515,7 @@ for (const locale of LOCALES) {
       const site = await context.newPage();
       await site.goto(`${PUBLIC_SITE_URL}${sitePath}`);
       await expect(site.getByRole("main")).toBeVisible();
-      await expect(site.getByRole("banner").getByRole("button")).toHaveCount(1);
+      await expect(site.getByRole("banner").getByRole("button")).toHaveCount(2);
       const published = await compositionTree(site.locator("body"));
       await site.close();
 
@@ -563,6 +564,20 @@ test("the Profile's own pages stay in Preview: the Profile cell, Full profile â†
   await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
     SEEDED.locales.uk.name,
   );
+  // The previewed theme (story 17.1): the bar and the page's own header set
+  // it, its own pages keep it, and the CMS stays Dark.
+  await previewBar(page)
+    .getByRole("group", { name: "Theme" })
+    .getByRole("button", { name: "Light" })
+    .click();
+  await expect(page).toHaveURL(/\?locale=uk&view=profile&theme=light$/);
+  await view.getByRole("banner").getByRole("link", { name: /^EN/ }).click();
+  await expect(page).toHaveURL(/\?locale=en&view=profile&theme=light$/);
+  await expect(view).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await view.getByRole("button", { name: "Dark theme" }).click();
+  await expect(page).toHaveURL(/\?locale=en&view=profile$/);
+  await expect(view).toHaveAttribute("data-theme", "dark");
 });
 
 test("without a Ukrainian skill, the Ukrainian Profile page view is a whole-item English Fallback, with no axe violation", async ({

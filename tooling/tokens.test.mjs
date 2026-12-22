@@ -38,6 +38,7 @@ function designData() {
       "dark-surface": "#0b0d10",
       "dark-ink": "#ebece8",
       "light-surface": "#e4e6e5",
+      "light-ink": "#121417",
       "dark-lit-glow": "#ffc21a6b",
     },
     typography: {
@@ -71,19 +72,31 @@ const EFFECT_DIVERGENCE = {
   reason: "Launch effect colour, out of MVP scope",
 };
 
+// Every role in both themes.
+const COLORS = {
+  "dark-surface": "#0b0d10",
+  "dark-ink": "#ebece8",
+  "light-surface": "#e4e6e5",
+  "light-ink": "#121417",
+};
+
 // A valid tokens.json reconciled with designText(); overrides replace sections.
 function tokensObject(overrides = {}) {
   return {
     reconciledWith: { source: SOURCE, sections: sectionHashes(designText()) },
     divergences: [EFFECT_DIVERGENCE],
     fontStacks: { text: "'Fira Sans', system-ui, sans-serif" },
-    colors: { "dark-surface": "#0b0d10", "dark-ink": "#ebece8" },
+    colors: COLORS,
     typography: {
       body: { fontFamily: "Fira Sans", fontWeight: "400", fontSize: "16px" },
     },
     rounded: { none: "0px" },
     chamfer: { sm: "6px" },
-    borderWidth: { hairline: "1px", "dark-frame": "1px" },
+    borderWidth: {
+      hairline: "1px",
+      "dark-frame": "1px",
+      "light-frame": "1.5px",
+    },
     spacing: { 0.5: "2px", 4: "16px", "bp-medium": "720px" },
     ...overrides,
   };
@@ -156,7 +169,7 @@ describe("generated files", () => {
       root,
       TOKENS_FILE,
       tokensText({
-        colors: { "dark-surface": "#000000", "dark-ink": "#ebece8" },
+        colors: { ...COLORS, "dark-surface": "#000000" },
       }),
     );
     rmSync(path.join(root, OUTPUTS.ts));
@@ -195,6 +208,21 @@ describe("generated files", () => {
     }
   });
 
+  it("maps the same roles to Light under data-theme, and for a document without one that prefers light", () => {
+    const css = generate(tokens())[OUTPUTS.css];
+    const roles =
+      "color-scheme: light; --color-surface: var(--color-light-surface); --color-ink: var(--color-light-ink); --border-width-frame: var(--border-width-light-frame); }";
+    const flat = css.replace(/\s+/g, " ");
+    expect(flat).toContain(`} [data-theme="light"] { ${roles}`);
+    expect(flat).toContain(
+      `@media (prefers-color-scheme: light) { :root:not([data-theme]) { ${roles} }`,
+    );
+    // After the Dark default, which has the same specificity.
+    expect(css.indexOf('[data-theme="light"]')).toBeGreaterThan(
+      css.indexOf('[data-theme="dark"]'),
+    );
+  });
+
   it("maps a family to a stack that starts with a var() whose fallback names it", () => {
     const css = generate(
       tokens({
@@ -224,25 +252,26 @@ describe("committed tokens", () => {
   const committed = loadTokens(path.join(REPO, TOKENS_FILE));
   const css = readFileSync(path.join(REPO, OUTPUTS.css), "utf8");
 
-  it('maps every Dark colour role under :root, [data-theme="dark"]', () => {
-    const block = css.slice(css.indexOf(':root, [data-theme="dark"] {'));
-    const darkKeys = [...committed.get("colors").keys()].filter((k) =>
-      k.startsWith("dark-"),
+  it.each([
+    ["dark", ':root, [data-theme="dark"] {'],
+    ["light", '[data-theme="light"] {'],
+    ["light", ":root:not([data-theme]) {"],
+  ])("maps every %s role under %s", (theme, selector) => {
+    const start = css.indexOf(selector);
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf("}", start));
+    const keys = [...committed.get("colors").keys()].filter((k) =>
+      k.startsWith(`${theme}-`),
     );
-    expect(darkKeys).toHaveLength(21);
-    for (const key of darkKeys) {
-      const role = key.slice("dark-".length);
+    expect(keys).toHaveLength(22);
+    for (const key of keys) {
+      const role = key.slice(theme.length + 1);
       expect(block).toContain(`--color-${role}: var(--color-${key});`);
     }
     expect(block).toContain(
-      "--border-width-frame: var(--border-width-dark-frame);",
+      `--border-width-frame: var(--border-width-${theme}-frame);`,
     );
-  });
-
-  it("has no Light output", () => {
-    for (const content of Object.values(generate(committed))) {
-      expect(content).not.toMatch(/light/i);
-    }
+    expect(block).toContain(`color-scheme: ${theme};`);
   });
 });
 
@@ -250,7 +279,7 @@ describe("invalid source", () => {
   it("refuses a bad hex colour", () => {
     expect(
       generationErrors({
-        colors: { "dark-surface": "#0b0d1", "dark-ink": "#ebece8" },
+        colors: { ...COLORS, "dark-surface": "#0b0d1" },
       }),
     ).toEqual(['colors.dark-surface: "#0b0d1" is not a hex colour']);
   });
@@ -282,15 +311,17 @@ describe("invalid source", () => {
     );
   });
 
-  it("refuses Light values and unknown sections", () => {
+  it("refuses a role with a value in one theme only, and unknown sections", () => {
     expect(
       generationErrors({
         effects: {},
+        colors: { ...COLORS, "dark-band": "#1c2128" },
         borderWidth: { "light-frame": "1.5px" },
       }),
     ).toEqual([
       "effects: unknown section",
-      "borderWidth.light-frame: only the dark theme is in scope",
+      "colors.dark-band: no light-band for the light theme",
+      "borderWidth.light-frame: no dark-frame for the dark theme",
     ]);
   });
 
@@ -452,10 +483,18 @@ describe("DESIGN.md drift", () => {
     expect(designDrift(after, text)).toEqual([only]);
   });
 
-  it("DESIGN.md-only path: light-*, typography note and a reasoned divergence are silent", () => {
+  it("DESIGN.md-only path: a Light value warns like a Dark one", () => {
     const data = designData();
+    data.colors["light-ink"] = "#000000";
     data.colors["light-rail"] = "#123456";
-    data.borderWidth["light-rule"] = "2px";
+    const warnings = designDrift(tokens(), designText(data));
+    expect(warnings).toHaveLength(3); // plus the changed section
+    expect(warnings[1]).toMatch(/^colors\.light-ink: DESIGN\.md has "#000000"/);
+    expect(warnings[2]).toMatch(/^colors\.light-rail: .*no value/);
+  });
+
+  it("DESIGN.md-only path: a typography note and a reasoned divergence are silent", () => {
+    const data = designData();
     data.typography.body.note = "changed note";
     const text = designText(data);
     const reconciled = (divergences) =>

@@ -47,7 +47,7 @@
   @include cms.hover {
     &:hover {
       color: var(--color-ink);
-      background: var(--color-surface-raised);
+      background: cms.$state-fill;
     }
   }
 

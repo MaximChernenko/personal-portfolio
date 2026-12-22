@@ -33,17 +33,27 @@ import {
   siteFooterProps,
   siteHeaderProps,
 } from "@portfolio/public-ui/site";
-import type { Locale } from "@portfolio/contracts";
 import { PageLoading } from "@/components/delayed-loading/DelayedLoading";
-import { PreviewBar, PreviewMessage } from "@/components/preview/PreviewPage";
+import {
+  PreviewBar,
+  PreviewedPage,
+  PreviewMessage,
+  showPreview,
+} from "@/components/preview/PreviewPage";
 import styles from "@/components/preview/Preview.module.scss";
 import { clock } from "@/lib/conflict-flow";
-import { PREVIEW_COPY, previewLocale } from "@/lib/preview";
+import {
+  PREVIEW_COPY,
+  previewLocale,
+  previewTheme,
+  type PreviewView,
+} from "@/lib/preview";
 import {
   fetchProfilePreview,
   PROFILE_EDITOR_PATH,
   PROFILE_PREVIEW_REASONS,
   profilePreviewOpensInNewTab,
+  profilePreviewPath,
   profilePreviewRouteHref,
   profilePreviewView,
   type ProfilePreviewLoad,
@@ -53,21 +63,27 @@ import { useSession } from "@/lib/session";
 
 export function ProfilePreviewRoute() {
   const params = useSearchParams();
-  const locale = previewLocale(params.get("locale"));
-  const view = profilePreviewView(params.get("view"));
-  // A new Locale or view is a new Preview.
+  // The model holds both Locales and both pages: one Preview for all.
   return (
-    <ProfilePreview key={`${locale}-${view}`} locale={locale} view={view} />
+    <ProfilePreview
+      shown={{
+        locale: previewLocale(params.get("locale")),
+        theme: previewTheme(params.get("theme")),
+      }}
+      view={profilePreviewView(params.get("view"))}
+    />
   );
 }
 
 function ProfilePreview({
-  locale,
+  shown,
   view,
 }: {
-  readonly locale: Locale;
+  /** The Locale and theme, as in Project Preview (story 17.1). */
+  readonly shown: PreviewView;
   readonly view: ProfilePreviewView;
 }) {
+  const { locale, theme } = shown;
   const { signedOut } = useSession();
   const [load, setLoad] = useState<ProfilePreviewLoad>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -90,6 +106,9 @@ function ProfilePreview({
   };
   const back = PROFILE_EDITOR_PATH;
   const backLabel = PREVIEW_COPY.backToEditor;
+  const show = (next: PreviewView) =>
+    showPreview(profilePreviewPath(next.locale, view, next.theme));
+  const options = { view: shown, onChange: show };
 
   if (load.kind === "loaded" && load.preview.result.status === "ready") {
     const { preview } = load;
@@ -97,15 +116,16 @@ function ProfilePreview({
       typeof preview.result,
       { status: "ready" }
     >;
-    const routeHref = profilePreviewRouteHref(preview.publicOrigin);
+    const routeHref = profilePreviewRouteHref(preview.publicOrigin, theme);
     return (
       <>
         <PreviewBar
           status={PREVIEW_COPY.savedStatus(clock(preview.savedAt))}
           back={back}
           backLabel={backLabel}
+          options={options}
         />
-        <div lang={locale} className={styles.view} data-preview-view="">
+        <PreviewedPage {...options}>
           <SiteHeader
             {...siteHeaderProps(
               model,
@@ -139,7 +159,7 @@ function ProfilePreview({
           <SiteFooter
             {...siteFooterProps(model, locale, `${window.location.origin}/`)}
           />
-        </div>
+        </PreviewedPage>
       </>
     );
   }
@@ -151,6 +171,7 @@ function ProfilePreview({
           status={PREVIEW_COPY.status}
           back={back}
           backLabel={backLabel}
+          options={options}
         />
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.message}>
           <PageLoading label={PREVIEW_COPY.loading} />

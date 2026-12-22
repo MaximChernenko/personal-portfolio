@@ -4,7 +4,7 @@
 id = 1
 type = "story"
 title = "Light theme and theme toggle"
-description = "The Light theme with its own contrast concept, the no-flash theme toggle on the SP-F3 head-script pattern, and Preview theme and locale parameters (AD-13)."
+description = "The Light theme with its own contrast concept on the public site and in the CMS (Owner, 2026-12-21), the no-flash theme toggle on the SP-F3 head-script pattern in both, and Preview theme and locale parameters (AD-13). Light shadows, engraved lines and sheen, and the matching Dark effects, are in 17.2."
 verify = "Playwright for no wrong-theme first paint and the toggle on three engines; axe in both themes; WCAG 2.2 AA contrast checked per theme."
 covers = []
 after = ["13.2"]
@@ -16,7 +16,7 @@ refine = false
 id = 2
 type = "story"
 title = "Final visual refinement: Homepage, responsive and motion"
-description = "The planned final Homepage visual refinement against V2 (production typography, mobile composition, 320 px reflow) and a responsive and motion pass over every page type at 320, 360 and desktop, with reduced motion honoured and DESIGN.md drift resolved or listed. Also the Launch compact sticky header (mobile 52 px: surname, Contact, Menu; desktop 56 px with direct nav) and the mobile Header menu sheet (DESIGN.md Header compact sticky, Header menu; V2 frames 06b, 06c), deferred from 13.2 (Owner decision 2026-12-20, Q2 A); 13.2 ships the full header with the Work and Profile cells and the mobile row 2 fix. Also the two-row mobile header's keyboard order: one DOM serves both layouts, so below bp-medium Tab goes name, Work, Profile, Contact (row 1), Language Switch (13.2 review, 2026-12-21). The Owner reviews screenshots of the shipped build."
+description = "The planned final Homepage visual refinement against V2 (production typography, mobile composition, 320 px reflow) and a responsive and motion pass over every page type at 320, 360 and desktop, with reduced motion honoured and DESIGN.md drift resolved or listed. Also the effect colours of both themes (Light slabs, engraved lines and sheen; Dark slabs, lit edge and wash), moved from 17.1 (Owner decision D1, 2026-12-21). Also the Launch compact sticky header (mobile 52 px: surname, Contact, Menu; desktop 56 px with direct nav) and the mobile Header menu sheet (DESIGN.md Header compact sticky, Header menu; V2 frames 06b, 06c), deferred from 13.2 (Owner decision 2026-12-20, Q2 A); 13.2 ships the full header with the Work and Profile cells and the mobile row 2 fix. Also the two-row mobile header's keyboard order: one DOM serves both layouts, so below bp-medium Tab goes name, Work, Profile, Contact (row 1), Language Switch (13.2 review, 2026-12-21). The Owner reviews screenshots of the shipped build."
 verify = "Playwright layout and reflow checks at 320, 360 and desktop, reduced-motion behaviour, the compact sticky header and Header menu (keyboard, focus, sticky-chrome budget at 320 and 400% zoom), the Owner's dated visual approval in the plan."
 covers = []
 after = [1, "14.2", "14.3"]

@@ -8,6 +8,7 @@ import {
   previewOpensInNewTab,
   previewPath,
   previewRouteHref,
+  previewTheme,
 } from "./preview";
 
 const ORIGIN = "https://site.example.test";
@@ -38,6 +39,37 @@ describe("previewPath and previewLocale", () => {
     for (const value of [null, "", "en", "UK", "fr", "uk "]) {
       expect(previewLocale(value)).toBe("en");
     }
+  });
+});
+
+describe("the previewed theme (story 17.1)", () => {
+  it("is Dark unless Light is asked for", () => {
+    expect(previewTheme("light")).toBe("light");
+    for (const value of [null, "", "dark", "Light", "blue"]) {
+      expect(previewTheme(value)).toBe("dark");
+    }
+  });
+
+  it("is in the address, and kept by the previewed item's own routes only", () => {
+    expect(previewPath({ id: "42", locale: "uk", theme: "light" })).toBe(
+      "/projects/preview/?id=42&locale=uk&theme=light",
+    );
+    expect(previewPath({ id: "42", theme: "dark" })).toBe(
+      "/projects/preview/?id=42&locale=en",
+    );
+    const href = previewRouteHref("42", "my-project", ORIGIN, "light");
+    expect(href({ kind: "project", locale: "uk", slug: "my-project" })).toBe(
+      "/projects/preview/?id=42&locale=uk&theme=light",
+    );
+    // An ADR's page keeps both (story 14.2).
+    const adr = { kind: "adr", locale: "uk", number: 2 } as const;
+    expect(href({ ...adr, slug: "my-project" })).toBe(
+      "/projects/preview/?id=42&locale=uk&adr=2&theme=light",
+    );
+    expect(href({ ...adr, slug: "other" })).toBe(
+      `${ORIGIN}/uk/work/other/adr/2/`,
+    );
+    expect(href({ kind: "home", locale: "uk" })).toBe(`${ORIGIN}/uk/`);
   });
 });
 

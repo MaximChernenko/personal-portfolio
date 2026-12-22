@@ -11,7 +11,14 @@ import {
   routePath,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { Theme } from "@portfolio/public-ui/theme";
 import { apiRequest } from "./api";
+
+/** What a Preview shows the page in: its address holds both. */
+export interface PreviewView {
+  readonly locale: Locale;
+  readonly theme: Theme;
+}
 
 export interface PreviewAddress {
   readonly id: string;
@@ -19,19 +26,27 @@ export interface PreviewAddress {
   readonly locale?: Locale;
   /** One of the item's ADRs, by number (story 14.2); else the Project page. */
   readonly adr?: number;
+  /** Dark by default (story 17.1). */
+  readonly theme?: Theme;
 }
 
+/** The `theme` parameter; Dark, the default, is left out. */
+export const themeParam = (theme: Theme | undefined): string =>
+  theme === "light" ? "&theme=light" : "";
+
 /**
- * The Preview's address: one static route, with the id, the Locale and an
- * ADR's number in the query.
+ * The Preview's address: one static route, with the id, the Locale, an ADR's
+ * number and the theme in the query.
  */
 export function previewPath({
   id,
   locale = "en",
   adr,
+  theme,
 }: PreviewAddress): string {
   const query = `id=${encodeURIComponent(id)}&locale=${locale}`;
-  return `/projects/preview/?${query}${adr === undefined ? "" : `&adr=${adr}`}`;
+  const record = adr === undefined ? "" : `&adr=${adr}`;
+  return `/projects/preview/?${query}${record}${themeParam(theme)}`;
 }
 
 /**
@@ -41,6 +56,11 @@ export function previewPath({
 export function previewAdr(value: string | null): number | null | undefined {
   if (value === null) return undefined;
   return /^[1-9][0-9]{0,8}$/.test(value) ? Number(value) : null;
+}
+
+/** The previewed theme (story 17.1): Dark unless Light is asked for. */
+export function previewTheme(value: string | null): Theme {
+  return value === "light" ? "light" : "dark";
 }
 
 /** The previewed Locale: `uk` when asked for, otherwise English. */
@@ -58,12 +78,14 @@ const isOwnRoute = (ref: RouteRef, slug: string) =>
  * other internal ref goes to the live public page, on the public origin the
  * API is configured with. The slug is the one the model was built with,
  * provisional for a never-published item: it never leads to a public page,
- * which may belong to another item with the same slug.
+ * which may belong to another item with the same slug. `theme` is the
+ * previewed theme, which its own routes keep (story 17.1).
  */
 export function previewRouteHref(
   id: string,
   slug: string,
   publicOrigin: string,
+  theme?: Theme,
 ): (ref: RouteRef) => string {
   return (ref) =>
     isOwnRoute(ref, slug)
@@ -71,6 +93,7 @@ export function previewRouteHref(
           id,
           locale: ref.locale,
           adr: ref.kind === "adr" ? ref.number : undefined,
+          theme,
         })
       : `${publicOrigin}${routePath(ref)}`;
 }
@@ -132,6 +155,11 @@ export const PREVIEW_COPY = {
   savedStatus: (time: string) => `PREVIEW · Not live · Saved ${time}`,
   failedStatus: "PREVIEW · Not live · Could not render",
   backToEditor: "Back to editor",
+  /** The bar's view options (story 17.1); the disclosure below bp-medium. */
+  viewOptions: "View options",
+  theme: "Theme",
+  themes: { dark: "Dark", light: "Light" },
+  language: "Language",
   loading: "Loading preview…",
   /** EXPERIENCE.md verbatim: the message is the heading that takes focus. */
   failed: (reason: string) =>

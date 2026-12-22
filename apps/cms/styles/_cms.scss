@@ -76,6 +76,21 @@ $ground-quiet: shared-ground.$quiet;
   }
 }
 
+// Neighbouring surfaces are 1.04:1 apart in Light (1.06 to 1.13 in Dark), so
+// a state shown only by moving to the next surface, or by a slightly
+// stronger edge, cannot be seen there (story 17.1). These two mix existing
+// roles so that Dark keeps its approved colours (within a few steps of
+// `surface-raised` and `ink-muted`) and Light gets a difference that shows.
+//
+// The fill of a hovered or pressed plain control, on any surface.
+$state-fill: color-mix(in srgb, var(--color-line) 40%, transparent);
+// The navigation's rows, on `surface-chrome`: a hovered or pressed one, and
+// the current one, clearly stronger, beside its `ink` bar.
+$nav-hover-fill: color-mix(in srgb, var(--color-line) 25%, transparent);
+$nav-current-fill: color-mix(in srgb, var(--color-line) 60%, transparent);
+// The edge of a hovered field, checkbox or radio.
+$state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
+
 // Top-left + bottom-right cut.
 @mixin chamfer-plate($size) {
   clip-path: polygon(
@@ -289,7 +304,7 @@ $ground-quiet: shared-ground.$quiet;
 
   @include hover {
     &:hover::before {
-      background: var(--color-ink-muted);
+      background: $state-edge;
     }
   }
 
@@ -319,8 +334,9 @@ $ground-quiet: shared-ground.$quiet;
 }
 
 // One option or menu row: 44px, text left; hover and the active
-// (keyboard) item on surface-sunken with a 3px ink edge; the selected one
-// marked in text weight and a check.
+// (keyboard) item on the page ground (`surface`, as in the month picker;
+// surface-sunken does not show in Light) with a 3px ink edge; the selected
+// one marked in text weight and a check.
 @mixin option-row {
   display: flex;
   align-items: center;
@@ -340,7 +356,7 @@ $ground-quiet: shared-ground.$quiet;
       background: linear-gradient(
         to right,
         var(--color-ink) var(--border-width-indicator),
-        var(--color-surface-sunken) 0
+        var(--color-surface) 0
       );
     }
   }
@@ -349,7 +365,7 @@ $ground-quiet: shared-ground.$quiet;
     background: linear-gradient(
       to right,
       var(--color-ink) var(--border-width-indicator),
-      var(--color-surface-sunken) 0
+      var(--color-surface) 0
     );
   }
 

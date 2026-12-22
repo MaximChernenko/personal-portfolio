@@ -16,6 +16,7 @@ import {
   LANGUAGE_SWITCH,
   PAGES,
   contactButton,
+  themeSwitch,
   PROJECTS,
   REPRESENTATIVE_NOT_FOUND,
   type SitePage,
@@ -151,19 +152,28 @@ test.describe("placement (Decision 3)", () => {
     },
   );
 
-  test("at 320px: the end of header row 2", CROSS_ENGINE, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
-    await page.goto("/uk/");
-    const header = (await page.getByRole("banner").boundingBox())!;
-    const contact = (await contactButton(page, "uk").boundingBox())!;
-    const link = (await languageSwitch(page, "en").boundingBox())!;
-    // Below row 1, at the inline end of the same content edge as Contact.
-    expect(link.y).toBeGreaterThanOrEqual(contact.y + contact.height);
-    expect(Math.round(link.x + link.width)).toBe(
-      Math.round(contact.x + contact.width),
-    );
-    expect(link.y + link.height).toBeLessThanOrEqual(header.y + header.height);
-    expect(Math.round(link.width)).toBeGreaterThanOrEqual(48);
-    expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
-  });
+  test(
+    "at 320px: header row 2, before the Theme switch that ends it",
+    CROSS_ENGINE,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto("/uk/");
+      const header = (await page.getByRole("banner").boundingBox())!;
+      const contact = (await contactButton(page, "uk").boundingBox())!;
+      const link = (await languageSwitch(page, "en").boundingBox())!;
+      const theme = (await themeSwitch(page, "uk").boundingBox())!;
+      // Below row 1; the Theme switch (story 17.1) 8px after it, at the inline
+      // end of the same content edge as Contact.
+      expect(link.y).toBeGreaterThanOrEqual(contact.y + contact.height);
+      expect(Math.round(theme.x - (link.x + link.width))).toBe(8);
+      expect(Math.round(theme.x + theme.width)).toBe(
+        Math.round(contact.x + contact.width),
+      );
+      expect(link.y + link.height).toBeLessThanOrEqual(
+        header.y + header.height,
+      );
+      expect(Math.round(link.width)).toBeGreaterThanOrEqual(48);
+      expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
+    },
+  );
 });

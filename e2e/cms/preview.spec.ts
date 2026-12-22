@@ -145,7 +145,10 @@ test("a publish-ready Draft: the bar, then the public page with its provisional 
   ).toHaveAttribute("aria-expanded", "false");
   // The Language Switch and [Back to editor] stay here.
   const own = previewView(page).getByRole("link", { name: /^УКР/ });
-  await expect(own).toHaveAttribute("href", previewUrl(draft.id, "uk"));
+  await expect(own).toHaveAttribute(
+    "href",
+    previewUrl(draft.id, { locale: "uk" }),
+  );
   for (const link of [
     own,
     previewBar(page).getByRole("link", { name: "Back to editor" }),
@@ -181,7 +184,9 @@ test("the Language Switch keeps the Project and stays on the protected Preview r
   await page.goto(previewUrl(id));
   await expectReady(page, title);
   await previewView(page).getByRole("link", { name: /^УКР/ }).click();
-  await expect(page).toHaveURL(`${CMS_EDITOR_URL}${previewUrl(id, "uk")}`);
+  await expect(page).toHaveURL(
+    `${CMS_EDITOR_URL}${previewUrl(id, { locale: "uk" })}`,
+  );
   await expectReady(page, "Синтетичний двомовний");
   await expect(previewView(page)).toHaveAttribute("lang", "uk");
   await previewView(page).getByRole("link", { name: /^EN/ }).click();
@@ -199,7 +204,7 @@ test("an English-only Pending Changes item in Ukrainian: the English Fallback wi
     slug,
     ready(title),
   );
-  await page.goto(previewUrl(id, "uk"));
+  await page.goto(previewUrl(id, { locale: "uk" }));
   await expectReady(page, title);
   await expect(
     previewView(page).getByText(
@@ -558,7 +563,7 @@ test("a Commercial case study previews with its statement under the title; its A
   expect(refused.status()).toBe(409);
 
   // An ADR the saved version does not have.
-  await page.goto(previewUrl(draft.id, "en", 9));
+  await page.goto(previewUrl(draft.id, { adr: 9 }));
   await expect(
     page.getByRole("heading", { name: "The saved version has no such ADR." }),
   ).toBeFocused();

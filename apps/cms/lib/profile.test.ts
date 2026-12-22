@@ -48,6 +48,19 @@ describe("profilePreviewRouteHref", () => {
     );
   });
 
+  it("keeps the previewed theme on the Profile's own pages (story 17.1)", () => {
+    const light = profilePreviewRouteHref(ORIGIN, "light");
+    expect(light({ kind: "home", locale: "uk" })).toBe(
+      "/profile/preview/?locale=uk&theme=light",
+    );
+    expect(light({ kind: "profile", locale: "en" })).toBe(
+      "/profile/preview/?locale=en&view=profile&theme=light",
+    );
+    expect(light({ kind: "work_index", locale: "en" })).toBe(
+      `${ORIGIN}/en/work/`,
+    );
+  });
+
   it("sends the Work index and Projects to the live site, in a new tab", () => {
     expect(href({ kind: "work_index", locale: "en" })).toBe(
       `${ORIGIN}/en/work/`,

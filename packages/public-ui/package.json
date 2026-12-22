@@ -10,12 +10,14 @@
     "./base.css": "./src/styles/base.css",
     "./breakpoints.scss": "./tokens/_breakpoints.scss",
     "./ground.scss": "./src/styles/_ground.scss",
-    "./site": "./src/site/index.ts"
+    "./site": "./src/site/index.ts",
+    "./theme": "./src/theme/index.ts"
   },
   "imports": {
     "#components/*": "./src/components/*/index.ts",
     "#tokens": "./tokens/tokens.ts",
-    "#site": "./src/site/index.ts"
+    "#site": "./src/site/index.ts",
+    "#theme": "./src/theme/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

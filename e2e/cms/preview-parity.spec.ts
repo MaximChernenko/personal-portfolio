@@ -13,7 +13,8 @@
 // - Pixels: one page at 1280×800, the static page and the Preview (its bar
 //   hidden, so the page is drawn at the same offsets: AD-13 compares without
 //   the bar) screenshotted in the same run and browser, byte for byte. No
-//   committed baseline.
+//   committed baseline. Once in each theme (story 17.1): the Light Preview is
+//   shown by a Dark CMS, so nothing of the CMS's theme reaches the page.
 //
 // Serial, and seeded once per server: a fixture slug can be registered only
 // once, so a second run on the same server (a new worker, --repeat-each)
@@ -87,9 +88,11 @@ async function openPreview(
   page: Page,
   id: string,
   locale: string,
-  adr?: number,
+  options: { adr?: number; theme?: "dark" | "light" } = {},
 ) {
-  await page.goto(previewUrl(id, locale as "en" | "uk", adr));
+  await page.goto(
+    previewUrl(id, { locale: locale as "en" | "uk", ...options }),
+  );
   await expect(previewBar(page).getByText(SAVED_STATUS)).toBeVisible();
   await expect(previewView(page).getByRole("main")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -224,7 +227,7 @@ test("fixture-case-study ADR 2 (uk): the Preview's DOM equals the static page's"
   const slug = "fixture-case-study";
   const watch = await watchPage(page);
   const id = ids.get(slug) ?? "";
-  await openPreview(page, id, "uk", 2);
+  await openPreview(page, id, "uk", { adr: 2 });
   await expect(previewView(page).getByRole("heading", { level: 1 })).toHaveText(
     "Keep content and revisions in one relational database",
   );
@@ -251,41 +254,50 @@ test("fixture-case-study ADR 2 (uk): the Preview's DOM equals the static page's"
   expect(preview).toEqual(published);
 });
 
-test("fixture-bilingual-project (en) at 1280×800: the Preview's pixels equal the static page's", async ({
-  page,
-  context,
-}) => {
-  const slug = "fixture-bilingual-project";
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openPreview(page, ids.get(slug) ?? "", "en");
-  // Drawn 60px lower, gradients anti-alias differently (±1 in a channel), so
-  // the bar is taken out of the flow rather than the comparison loosened.
-  await previewBar(page).evaluate((bar) => {
-    (bar as HTMLElement).style.display = "none";
-  });
+for (const theme of ["dark", "light"] as const) {
+  test(`fixture-bilingual-project (en, ${theme}) at 1280×800: the Preview's pixels equal the static page's`, async ({
+    page,
+    context,
+  }) => {
+    const slug = "fixture-bilingual-project";
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const id = ids.get(slug) ?? "";
+    await openPreview(page, id, "en", { theme });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const map = { id, slug, cmsOrigin: CMS_EDITOR_URL };
+    const tree = await compositionTree(previewView(page), map);
+    // Drawn 60px lower, gradients anti-alias differently (±1 in a channel), so
+    // the bar is taken out of the flow rather than the comparison loosened.
+    await previewBar(page).evaluate((bar) => {
+      (bar as HTMLElement).style.display = "none";
+    });
 
-  const site = await context.newPage();
-  await site.setViewportSize({ width: 1280, height: 800 });
-  await openStatic(site, slug, "en");
-  const height = await site.evaluate(
-    () => document.documentElement.scrollHeight,
-  );
-  // Taller than the viewport on both, so the bar only shifts the page.
-  expect(height).toBeGreaterThan(800);
-  const published = await site.screenshot({
-    fullPage: true,
-    animations: "disabled",
-    caret: "hide",
-  });
-  await site.close();
+    const site = await context.newPage();
+    await site.setViewportSize({ width: 1280, height: 800 });
+    await site.emulateMedia({ colorScheme: theme });
+    await openStatic(site, slug, "en");
+    await expect(site.locator("html")).toHaveAttribute("data-theme", theme);
+    expect(tree).toEqual(await compositionTree(site.locator("body")));
+    const height = await site.evaluate(
+      () => document.documentElement.scrollHeight,
+    );
+    // Taller than the viewport on both, so the bar only shifts the page.
+    expect(height).toBeGreaterThan(800);
+    const published = await site.screenshot({
+      fullPage: true,
+      animations: "disabled",
+      caret: "hide",
+    });
+    await site.close();
 
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
-    height,
-  );
-  const previewed = await page.screenshot({
-    fullPage: true,
-    animations: "disabled",
-    caret: "hide",
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight),
+    ).toBe(height);
+    const previewed = await page.screenshot({
+      fullPage: true,
+      animations: "disabled",
+      caret: "hide",
+    });
+    expect(previewed.equals(published), "identical PNG bytes").toBe(true);
   });
-  expect(previewed.equals(published), "identical PNG bytes").toBe(true);
-});
+}

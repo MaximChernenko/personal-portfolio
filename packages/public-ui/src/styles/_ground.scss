@@ -3,14 +3,16 @@
 // and the CMS share. It goes on the page ground only: headers, footers,
 // plates, bands, inputs, editors, action bars and dialogs keep their solid
 // fills and cover it. Its colours mix from role tokens at the element that
-// uses it, so a theme that redefines `line` and `data` (Light, story 17.1)
-// restyles it with no new tokens; only the weights may need tuning.
+// uses it, so each theme restyles it. The lines have their own decorative
+// role, `grid-line` (story 17.1): the same as `line` in Dark, fainter in
+// Light, so the grid can change without touching borders and separators.
 // Dropped under forced colours and a request for more contrast. No motion,
 // no script, no asset. Exported as `@portfolio/public-ui/ground.scss`
 // (the CMS's `cms.ground`).
 
-// The share of `line` in each 1px grid line. `structural` matches V2's Dark
-// grid (#13171c on `surface`): the public pages and the CMS sign-in.
+// The share of `grid-line` in each 1px line. `structural` matches V2's grid
+// (on `surface`, #13171c in Dark and #d8dbdb in Light): the public pages and
+// the CMS sign-in.
 // `quiet`: the CMS working screens.
 $structural: 35%;
 $quiet: 20%;
@@ -22,7 +24,7 @@ $glow-peak: 8%;
 // $glow: true adds the glow under the grid, centred at `--ground-glow-at`
 // (a background position; the host sets it to sit behind its card).
 @mixin ground($weight, $glow: false) {
-  $line: color-mix(in srgb, var(--color-line) #{$weight}, transparent);
+  $line: color-mix(in srgb, var(--color-grid-line) #{$weight}, transparent);
   $tile: var(--space-tick-major) var(--space-tick-major);
   $grid:
     linear-gradient($line 1px, transparent 1px),

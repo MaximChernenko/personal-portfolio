@@ -2,7 +2,7 @@
 
 // The signed-in frame (story 8.1; DESIGN.md CMS nav): the skip link (in the
 // layout) moves past a `nav` labelled "CMS" holding Profile (story 13.1),
-// Projects and Sign out.
+// Projects, the Theme switch (story 17.1) and Sign out.
 // The current item follows the route by section (lib/nav.ts, story 8.5):
 // `aria-current="page"` on its own page, `"true"` on every route nested
 // under it (the editor, a new Project), drawn the same in the column and
@@ -21,28 +21,24 @@
 // the stored choice applies on the first render with no expanded flash.
 // Hidden, the nav is `inert` (out of the tab order and the accessibility
 // tree); a fixed [Show navigation] button in the left gutter brings it
-// back. Focus moves to the control that replaces the one pressed. Only
-// classes and attributes change: the page below is never remounted.
-import { MAIN_CONTENT_ID } from "@portfolio/public-ui";
+// back, with a Theme switch of its own under it. Focus moves to the control
+// that replaces the one pressed. Only classes and attributes change: the
+// page below is never remounted.
+import { MAIN_CONTENT_ID, ThemeSwitch } from "@portfolio/public-ui";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
 } from "@/components/icons/Icons";
-import { PRODUCT_NAME } from "@/lib/copy";
+import { PRODUCT_NAME, THEME_SWITCH_NAME } from "@/lib/copy";
 import { focusFor } from "@/lib/focus";
 import { navCurrent } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
+import { useMediaQuery } from "@/lib/use-media-query";
 import styles from "./CmsShell.module.scss";
 
 export interface CmsShellProps {
@@ -59,13 +55,6 @@ const SIDEBAR_QUERY = "(min-width: 1280px)";
 /** localStorage key and value for a hidden desktop nav. */
 export const NAV_STORAGE_KEY = "cms-nav";
 const HIDDEN = "hidden";
-
-function subscribeSidebar(onChange: () => void) {
-  const query = window.matchMedia(SIDEBAR_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const hasSidebar = () => window.matchMedia(SIDEBAR_QUERY).matches;
 
 function storedHidden(): boolean {
   try {
@@ -90,11 +79,7 @@ export function CmsShell({ children }: CmsShellProps) {
   const guard = useLeaveGuard();
   const [failed, setFailed] = useState(0);
   const busy = useRef(false);
-  const sidebar = useSyncExternalStore(
-    subscribeSidebar,
-    hasSidebar,
-    () => false,
-  );
+  const sidebar = useMediaQuery(SIDEBAR_QUERY);
   const [hidden, setHidden] = useState(storedHidden);
   const navHidden = sidebar && hidden;
   // The toggle that should take focus after the next render, if any.
@@ -171,7 +156,15 @@ export function CmsShell({ children }: CmsShellProps) {
               Projects
             </Link>
           </li>
-          <li className={styles.signOut}>
+          <li>
+            <ThemeSwitch
+              label={THEME_SWITCH_NAME}
+              appearance="tile"
+              className={styles.theme}
+              labelClassName={styles.themeName}
+            />
+          </li>
+          <li>
             <button
               type="button"
               className={styles.item}
@@ -183,15 +176,22 @@ export function CmsShell({ children }: CmsShellProps) {
         </ul>
       </nav>
       {navHidden && (
-        <button
-          ref={openRef}
-          type="button"
-          className={clsx(styles.toggle, styles.reopen)}
-          aria-label="Show navigation"
-          onClick={() => setNavHidden(false)}
-        >
-          <PanelLeftOpenIcon />
-        </button>
+        <div className={styles.gutter}>
+          <button
+            ref={openRef}
+            type="button"
+            className={styles.toggle}
+            aria-label="Show navigation"
+            onClick={() => setNavHidden(false)}
+          >
+            <PanelLeftOpenIcon />
+          </button>
+          <ThemeSwitch
+            label={THEME_SWITCH_NAME}
+            appearance="tile"
+            className={styles.toggle}
+          />
+        </div>
       )}
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
         <div className={styles.content}>

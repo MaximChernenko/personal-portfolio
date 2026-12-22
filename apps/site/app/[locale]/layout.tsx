@@ -1,6 +1,6 @@
 // The root layout of every locale-prefixed page (story 6.6, AD-19): one
-// static tree per Locale, each document with its own `lang`. No head script:
-// an explicit locale URL never redirects.
+// static tree per Locale, each document with its own `lang`. No locale
+// script: an explicit locale URL never redirects.
 import type { Metadata } from "next";
 import { siteTitle } from "@portfolio/public-ui/site";
 import { localeParams, routeLocale } from "@/app/route-locale";

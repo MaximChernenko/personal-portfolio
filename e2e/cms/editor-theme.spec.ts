@@ -1,0 +1,267 @@
+// The editor's states in Light, and Preview's own theme (story 17.1), on the
+// editor server with the shared session. Each test seeds its own Project.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tokens } from "@portfolio/public-ui/tokens";
+import { expectNoBlockingViolations } from "@e2e/support/axe";
+import {
+  EDITOR_STATE,
+  seedProject,
+  useOwnClient,
+  watchPage,
+} from "@e2e/support/cms";
+import { field } from "@e2e/support/editor";
+import { previewBar, previewUrl, previewView } from "@e2e/support/preview";
+import { reflowProblems } from "@e2e/support/reflow";
+import {
+  expectTheme,
+  GROUND,
+  otherTheme,
+  rgb,
+  sampleGround,
+  storedTheme,
+  storeTheme,
+  type Theme,
+} from "@e2e/support/theme";
+
+test.use({ storageState: EDITOR_STATE });
+
+test.beforeEach(async ({ page }, testInfo) => {
+  await useOwnClient(page, testInfo.workerIndex);
+});
+
+const doc = (text: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+});
+
+let count = 0;
+async function seed(request: Parameters<typeof seedProject>[0]) {
+  const title = `Synthetic theme ${Date.now().toString(36)} ${(count += 1)}`;
+  const { id } = await seedProject(request, {
+    body: {
+      title: { en: title, uk: "Синтетична тема" },
+      summary: { en: doc("Synthetic summary."), uk: doc("Огляд.") },
+      role: { en: doc("Synthetic role."), uk: doc("Роль.") },
+      keyOutcomes: { en: doc("Synthetic outcome."), uk: doc("Результат.") },
+    },
+    governance: { evidenceLabel: "personal" },
+  });
+  return { id, title };
+}
+
+const background = (locator: Locator, pseudo?: string) =>
+  locator.evaluate(
+    (element, p) => getComputedStyle(element, p).backgroundColor,
+    pseudo,
+  );
+
+test("Light: keyboard focus, and hover, press and pressed states that show", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await seed(request);
+  await storeTheme(page, "light");
+  await page.goto(`/projects/edit/?id=${id}`);
+  await expect(field(page, "Title EN")).toHaveValue(title);
+  await expectTheme(page, "light");
+
+  // The keyboard's ring, and the field's `ink` edge.
+  await field(page, "Title EN").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(field(page, "Title EN")).toBeFocused();
+  await expect(field(page, "Title EN")).toHaveCSS(
+    "outline",
+    `${rgb(tokens.colors["light-focus"])} solid 2px`,
+  );
+
+  // A toolbar tool: at rest, hovered, then pressed (an ink fill).
+  await field(page, "Summary EN").click();
+  const bold = page.getByRole("button", { name: /^Bold/ }).first();
+  const rest = await background(bold);
+  await bold.hover();
+  const hover = await background(bold);
+  expect(hover).not.toBe(rest);
+  await bold.click();
+  await page.mouse.move(0, 0);
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await expect(bold).toHaveCSS(
+    "background-color",
+    rgb(tokens.colors["light-ink"]),
+  );
+
+  // A select: its edge at rest, hovered, then open.
+  const select = page.getByRole("combobox", { name: "Evidence label" });
+  const edge = await background(select, "::before");
+  await select.hover();
+  const hovered = await background(select, "::before");
+  expect(hovered).not.toBe(edge);
+  await select.click();
+  expect(await background(select, "::before")).toBe(
+    rgb(tokens.colors["light-ink"]),
+  );
+});
+
+/** The previewed page's theme and ground, and the bar's, always Dark. */
+async function expectPreview(page: Page, theme: Theme, cms: Theme) {
+  await expect(previewView(page)).toHaveAttribute("data-theme", theme);
+  await expect(previewView(page)).toHaveCSS("background-color", GROUND[theme]);
+  await expect(previewBar(page)).toHaveCSS(
+    "background-color",
+    rgb(tokens.colors["dark-band"]),
+  );
+  await expectTheme(page, cms);
+  await expect(
+    previewView(page).getByRole("banner").locator("button[aria-pressed]"),
+  ).toHaveAttribute("aria-pressed", String(theme === "dark"));
+}
+
+const option = (page: Page, group: "Theme" | "Language", name: string) =>
+  previewBar(page)
+    .getByRole("group", { name: group })
+    .getByRole("button", { name, exact: true });
+
+for (const cms of ["dark", "light"] as const) {
+  const theme = cms === "dark" ? "light" : "dark";
+  test(`Preview shows the ${theme} page in a ${cms} CMS: chosen in the bar or the page's own header, kept by every Language Switch, never stored`, async ({
+    page,
+    request,
+  }) => {
+    const watch = await watchPage(page);
+    const { id, title } = await seed(request);
+    await storeTheme(page, cms);
+    const loads: string[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname.startsWith("/api/projects/"))
+        loads.push(r.url());
+    });
+    // Dark is the default, whatever the CMS's theme is.
+    await page.goto(previewUrl(id));
+    const heading = previewView(page).getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(title);
+    await expectPreview(page, "dark", cms);
+
+    // The bar's Theme group, by keyboard: in place, focus kept.
+    await option(page, "Theme", "Light").focus();
+    await page.keyboard.press("Enter");
+    await expectPreview(page, "light", cms);
+    await expect(page).toHaveURL(/&theme=light$/);
+    await expect(option(page, "Theme", "Light")).toBeFocused();
+    await expect(option(page, "Theme", "Light")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(option(page, "Theme", "Dark")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    // The bar's Language group.
+    await option(page, "Language", "УКР").click();
+    await expect(heading).toHaveText("Синтетична тема");
+    await expect(option(page, "Language", "УКР")).toBeFocused();
+    await expect(previewView(page)).toHaveAttribute("lang", "uk");
+    await expect(page).toHaveURL(/&locale=uk&theme=light$/);
+    expect(loads, "one load for every view").toHaveLength(1);
+
+    // The previewed header's own two switches.
+    const banner = previewView(page).getByRole("banner");
+    await banner.getByRole("link", { name: /^EN/ }).click();
+    await expect(heading).toHaveText(title);
+    await expectPreview(page, "light", cms);
+    if (theme === "dark") {
+      await banner.getByRole("button", { name: "Dark theme" }).click();
+      await expect(page).toHaveURL(/&locale=en$/);
+    }
+    await expectPreview(page, theme, cms);
+    await expectNoBlockingViolations(page);
+    expect(await storedTheme(page)).toBe(cms);
+    await watch.expectClean();
+
+    // Back in the CMS, its own theme.
+    await previewBar(page)
+      .getByRole("link", { name: "Back to editor" })
+      .click();
+    await expect(field(page, "Title EN")).toHaveValue(title);
+    await expectTheme(page, cms);
+  });
+}
+
+test("first paint of a Preview in the other theme: only the CMS's ground on the document, through loading, to the shown page", async ({
+  page,
+  request,
+}) => {
+  const { id } = await seed(request);
+  const grounds = await sampleGround(page);
+  for (const cms of ["light", "dark"] as const) {
+    const previewed = otherTheme(cms);
+    // Held, so the loading state is painted too.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/projects/*/preview", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.emulateMedia({ colorScheme: cms });
+    await page.goto(previewUrl(id, { theme: previewed }));
+    await expect(page.locator("[data-page-loading]")).toHaveAttribute(
+      "data-page-loading",
+      "revealed",
+    );
+    expect(await grounds(), `${cms} CMS, loading`).toEqual([GROUND[cms]]);
+    release();
+    await expect(previewView(page)).toHaveCSS(
+      "background-color",
+      GROUND[previewed],
+    );
+    expect(await grounds(), `${cms} CMS, shown`).toEqual([GROUND[cms]]);
+    await page.unroute("**/api/projects/*/preview");
+  }
+});
+
+test("an unknown theme previews Dark", async ({ page, request }) => {
+  const { id } = await seed(request);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(`${previewUrl(id)}&theme=blue`);
+  await expectPreview(page, "dark", "light");
+});
+
+test("on a phone the options sit under [View options], in the flow; Escape closes them", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await seed(request);
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto(previewUrl(id));
+    await expect(
+      previewView(page).getByRole("heading", { level: 1 }),
+    ).toHaveText(title);
+    const trigger = previewBar(page).getByRole("button", {
+      name: "View options",
+    });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(option(page, "Theme", "Light")).toHaveCount(0);
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    for (const [group, name] of [
+      ["Theme", "Dark"],
+      ["Theme", "Light"],
+      ["Language", "EN"],
+      ["Language", "УКР"],
+    ] as const) {
+      const box = (await option(page, group, name).boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    const bar = (await previewBar(page).boundingBox())!;
+    const header = (await previewView(page).getByRole("banner").boundingBox())!;
+    expect(header.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(await reflowProblems(page)).toEqual([]);
+    await option(page, "Theme", "Light").click();
+    await expectPreview(page, "light", "dark");
+    await expect(option(page, "Theme", "Light")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toBeFocused();
+  }
+});
