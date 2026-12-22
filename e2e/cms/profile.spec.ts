@@ -55,6 +55,7 @@ import {
   field,
   showLocale,
 } from "@e2e/support/editor";
+import { pngFile } from "@e2e/support/images";
 import {
   compositionTree,
   FAILED_STATUS,
@@ -1061,6 +1062,66 @@ test("an NDA-sensitive entry: Publish is refused with the Profile wording and no
   await expect(
     section(page, "Experience").getByText("No Experience entries yet."),
   ).toBeVisible();
+});
+
+test("an image in an Experience summary: kept by Save, shown on the Profile page view, refused by Publish (story 15.1)", async ({
+  page,
+  request,
+}) => {
+  await openEditor(page);
+  await section(page, "Experience")
+    .getByRole("button", { name: "Add Experience entry" })
+    .click();
+  await page.keyboard.insertText("Synthetic Image Role");
+  const one = entry(page, "Synthetic Image Role");
+  await chooseMonth(page, "Start date", 2021, 4, one);
+  await one
+    .getByRole("group", { name: "Employer disclosure" })
+    .getByLabel("Named")
+    .check();
+  await one.getByLabel("Employer name").fill("Synthetic Works");
+  await one.getByLabel("Summary EN", { exact: true }).click();
+  await page.keyboard.type("Synthetic summary.");
+  await one.getByRole("button", { name: "Image", exact: true }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Add an image" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a file" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "Experience.png",
+    mimeType: "image/png",
+    buffer: pngFile(640, 320, 200),
+  });
+  await dialog.getByLabel(/^Alt text/).fill("Synthetic team");
+  await dialog.getByRole("button", { name: "Add image" }).click();
+  await save(page);
+
+  await page.goto("/profile/preview/?locale=en&view=profile");
+  const shown = previewView(page).getByRole("img", { name: "Synthetic team" });
+  await shown.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await openEditor(page);
+  const before = await stored(request);
+  await actions(page)
+    .getByRole("button", { name: /^Publish( changes)?$/ })
+    .click();
+  const review = page.getByRole("dialog", { name: /^Publish changes: / });
+  await review.getByRole("button", { name: "Publish changes" }).click();
+  await expect(review).toContainText("The public site cannot show images yet");
+  await review.getByRole("button", { name: "Cancel" }).click();
+  expect(await stored(request)).toEqual(before);
+  await stateBlock(page)
+    .getByRole("button", { name: "Discard changes" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Discard Pending Changes: Profile" })
+    .getByRole("button", { name: "Discard changes" })
+    .click();
+  await expect(stateBlock(page)).not.toContainText("Pending Changes");
 });
 
 test("a published English-Fallback Profile leaves a Ukrainian Project Preview in Ukrainian, with the header name in English", async ({

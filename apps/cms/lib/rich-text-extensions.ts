@@ -19,15 +19,32 @@
 //   schema has no place for (underline, tables, images, HTML) is dropped by
 //   ProseMirror's schema-driven parser;
 // - Tab and Shift+Tab always leave the field (EXPERIENCE.md Field): lists
-//   nest with Mod-] and Mod-[ or the toolbar.
+//   nest with Mod-] and Mod-[ or the toolbar. From a selected image Tab
+//   goes to its alignment buttons first (RichTextEditor);
+// - an image (story 15.1) is a block of the doc itself that names an asset.
+//   It comes from the image dialog only: a pasted `<img>`, file or address
+//   never becomes one. Cut and paste within the editors moves it, as markup
+//   that holds its attrs and no address. Its width and side are attrs too,
+//   null for the defaults, which the stored form leaves out
+//   (`storedRichText`).
 //
 // No React here, so the schema is testable in Node (rich-text-extensions.test.ts).
 import {
   FORBIDDEN_CODE_POINT_RANGES,
+  IMAGE_WIDTH,
   isAllowedLinkHref,
+  type Locale,
   RICH_TEXT_LIMITS,
+  type RichText,
+  type RichTextImage,
+  richTextSchema,
 } from "@portfolio/contracts";
-import { Extension, type AnyExtension } from "@tiptap/core";
+import {
+  Extension,
+  Node as TiptapNode,
+  type AnyExtension,
+  type NodeViewRenderer,
+} from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Code from "@tiptap/extension-code";
 import CodeBlock from "@tiptap/extension-code-block";
@@ -50,11 +67,15 @@ import {
   type Node as PmNode,
   type Schema,
 } from "@tiptap/pm/model";
+import { closeHistory } from "@tiptap/pm/history";
 import {
+  NodeSelection,
   Plugin,
   PluginKey,
+  Selection,
   TextSelection,
   type EditorState,
+  type Transaction,
 } from "@tiptap/pm/state";
 
 const LIST_TYPES = new Set(["bulletList", "orderedList"]);
@@ -373,8 +394,186 @@ const NoHardBreak = Extension.create({
   },
 });
 
+/** One placement's settings: the image node's attrs (R10). */
+export type ImageAttrs = RichTextImage["attrs"];
+
+/** The settings when the contract allows them, or the message why not. */
+export function checkImageAttrs(attrs: ImageAttrs): string | null {
+  const parsed = richTextSchema.safeParse({
+    type: "doc",
+    content: [{ type: "image", attrs }],
+  });
+  return parsed.success ? null : (parsed.error.issues[0]?.message ?? "");
+}
+
+/** A placement's side of the column; left is the default, never stored. */
+export type ImageAlign = "left" | "center" | "right";
+
+/** An image node's settings in the stored form, without the defaults. */
+export function imageAttrs(node: { readonly attrs: object }): ImageAttrs {
+  const { width, align, ...attrs } = node.attrs as ImageAttrs & {
+    readonly width?: number | null;
+    readonly align?: ImageAttrs["align"] | null;
+  };
+  return {
+    ...attrs,
+    ...(width == null ? {} : { width }),
+    ...(align == null ? {} : { align }),
+  };
+}
+
+/** The editor's JSON as the contract stores it. */
+export function storedRichText(json: unknown): RichText {
+  const doc = json as RichText;
+  return {
+    ...doc,
+    content: doc.content.map((block) =>
+      block.type === "image" ? { ...block, attrs: imageAttrs(block) } : block,
+    ),
+  };
+}
+
+/**
+ * The stored width for an image drawn `pixels` wide in a column: the nearest
+ * step, or `undefined`, the default, from the point where it fills the column
+ * or reaches its own size, since it is never drawn larger.
+ */
+export function widthFromPixels(
+  pixels: number,
+  column: number,
+  natural: number,
+): number | undefined {
+  if (pixels >= Math.min(column, natural)) return undefined;
+  const { min, max, step } = IMAGE_WIDTH;
+  const share = Math.round((pixels / column) * (max / step)) * step;
+  // Rounded up to where the image is at its own size again: the default.
+  if (share >= max || (share / max) * column >= natural) return undefined;
+  return Math.max(min, share);
+}
+
+/** The attribute that marks an image in the editor's own clipboard. */
+const IMAGE_MARKUP = "data-media-asset";
+
+/** The attrs of the editor's own image markup, or `false` for anything else. */
+function parsedImageAttrs(element: HTMLElement): ImageAttrs | false {
+  const attrs: ImageAttrs = {
+    assetId: element.getAttribute(IMAGE_MARKUP) ?? "",
+    alt: element.getAttribute("data-alt") ?? "",
+    decorative: element.getAttribute("data-decorative") === "true",
+    illustrative: element.getAttribute("data-illustrative") === "true",
+    ...(element.hasAttribute("data-width") && {
+      width: Number(element.getAttribute("data-width")),
+    }),
+    ...(element.hasAttribute("data-align") && {
+      align: element.getAttribute("data-align") as ImageAttrs["align"],
+    }),
+  };
+  return checkImageAttrs(attrs) === null && attrs;
+}
+
+/** What draws an image, and the Locale of its Illustrative label. */
+export interface ImageOptions {
+  readonly view: NodeViewRenderer | null;
+  readonly locale: Locale;
+}
+
+/**
+ * The image node: a selectable block without content. `renderHTML` is what
+ * the clipboard gets; the editor draws it with its node view.
+ */
+const CmsImage = TiptapNode.create<ImageOptions>({
+  name: "image",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: false,
+  addOptions: () => ({ view: null, locale: "en" }),
+  addAttributes: () => ({
+    assetId: { default: "" },
+    alt: { default: "" },
+    decorative: { default: false },
+    illustrative: { default: false },
+    width: { default: null },
+    align: { default: null },
+  }),
+  parseHTML: () => [
+    { tag: `figure[${IMAGE_MARKUP}]`, getAttrs: parsedImageAttrs },
+  ],
+  renderHTML: ({ node }) => {
+    const { assetId, alt, decorative, illustrative, width, align } =
+      imageAttrs(node);
+    return [
+      "figure",
+      {
+        [IMAGE_MARKUP]: assetId,
+        "data-alt": alt,
+        "data-decorative": String(decorative),
+        "data-illustrative": String(illustrative),
+        ...(width !== undefined && { "data-width": String(width) }),
+        ...(align !== undefined && { "data-align": align }),
+      },
+    ];
+  },
+  addNodeView() {
+    return this.options.view;
+  },
+});
+
+/**
+ * Adds an image below the block that holds the end of the selection (below
+ * the whole list, for a list), or in place of an empty paragraph. The caret
+ * goes to the text after it, which is made when there is none, so the Owner
+ * types on and never over the image.
+ */
+export function insertImage(
+  state: EditorState,
+  attrs: ImageAttrs,
+): Transaction {
+  const { schema, selection, doc } = state;
+  const { $to } = selection;
+  const image = schema.nodes.image!.create(attrs);
+  const block = $to.depth === 0 ? null : $to.node(1);
+  const after = block === null ? selection.to : $to.after(1);
+  const from =
+    block?.type.name === "paragraph" && block.content.size === 0
+      ? after - block.nodeSize
+      : after;
+  const next = doc.nodeAt(after);
+  const nodes =
+    next === null || next.type.name === "image"
+      ? [image, schema.nodes.paragraph!.create()]
+      : [image];
+  const tr = state.tr.replaceWith(from, after, nodes);
+  return tr
+    .setSelection(Selection.near(tr.doc.resolve(from + image.nodeSize)))
+    .scrollIntoView();
+}
+
+/**
+ * Gives the image at `pos` other settings and leaves it selected. One undo
+ * step of its own, whatever was typed just before.
+ */
+export function setImage(
+  state: EditorState,
+  pos: number,
+  attrs: ImageAttrs,
+): Transaction {
+  const tr = closeHistory(state.tr).setNodeMarkup(pos, null, attrs);
+  return tr.setSelection(NodeSelection.create(tr.doc, pos));
+}
+
+/** What a caller may add to the schema: how an image is drawn. */
+export interface RichTextExtensionOptions {
+  readonly imageView?: NodeViewRenderer;
+  /** The field's language. */
+  readonly locale?: Locale;
+}
+
 /** Every extension of the CMS rich-text editor, in schema order. */
-export function richTextExtensions(): AnyExtension[] {
+export function richTextExtensions({
+  imageView,
+  locale = "en",
+}: RichTextExtensionOptions = {}): AnyExtension[] {
   return [
     Document,
     Paragraph,
@@ -435,6 +634,7 @@ export function richTextExtensions(): AnyExtension[] {
     }),
     BulletList,
     OrderedList.extend({ addAttributes: () => ({}) }),
+    CmsImage.configure({ view: imageView ?? null, locale }),
     CmsListItem,
     CmsListKeymap,
     NoHardBreak,

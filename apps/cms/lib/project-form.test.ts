@@ -1,5 +1,8 @@
 import {
+  IMAGE_ALT_MESSAGE,
+  IMAGE_TEXT_MESSAGE,
   jsonBodyBytes,
+  MEDIA_UNKNOWN_MESSAGE,
   PROJECT_LIMITS,
   REQUEST_BODY_LIMIT_BYTES,
   RICH_TEXT_LIMITS,
@@ -31,6 +34,7 @@ import {
   LINK_MESSAGE,
   localeOf,
   mergeAfterSave,
+  messageFromText,
   PERIOD_END_MESSAGE,
   PERIOD_START_MESSAGE,
   richTextIsBlank,
@@ -42,6 +46,7 @@ import {
   validateForm,
   type ProjectForm,
 } from "./project-form";
+import { profilePublishMessage } from "./profile-form";
 
 const doc = (...lines: string[]): RichText => ({
   type: "doc",
@@ -69,6 +74,22 @@ const saveWith = (content: ProjectSave, changes: Partial<ProjectForm>) => {
 /** `form` with some inputs changed. */
 const changedForm = (form: ProjectForm, changes: Partial<ProjectForm>) =>
   ({ ...form, ...changes }) as ProjectForm;
+
+/** A field that holds one image, its alt text still missing. */
+const IMAGE_ONLY: RichText = {
+  type: "doc",
+  content: [
+    {
+      type: "image",
+      attrs: {
+        assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
+        alt: "",
+        decorative: false,
+        illustrative: false,
+      },
+    },
+  ],
+};
 
 /** Every D17 node type and mark, canonical. */
 const FORMATTED = {
@@ -232,6 +253,8 @@ describe("edited values", () => {
       }),
     ).toBe(true);
     expect(richTextIsBlank(FORMATTED)).toBe(false);
+    // An image is content, with or without alt text (story 15.1).
+    expect(richTextIsBlank(IMAGE_ONLY)).toBe(false);
     // Invisible characters are content the Owner typed: kept.
     expect(richTextIsBlank(doc("​"))).toBe(false);
   });
@@ -370,7 +393,8 @@ describe("validateForm (the contracts save schema, browser-side)", () => {
     ).toEqual([
       {
         field: "summary-en",
-        message: "Use at most 200 paragraphs, subheadings and code blocks.",
+        message:
+          "Use at most 200 paragraphs, subheadings, code blocks and images.",
       },
     ]);
     // The text node and the doc both report it: one message on the field.
@@ -515,7 +539,7 @@ describe("issues and field ids", () => {
         {
           path: ["body", "role", "uk", "content"],
           message:
-            "A doc has at most 200 paragraphs, subheadings and code blocks.",
+            "A doc has at most 200 paragraphs, subheadings, code blocks and images.",
         },
       ]),
     ).toEqual([
@@ -527,7 +551,8 @@ describe("issues and field ids", () => {
       { field: "role-en", message: LINK_MESSAGE },
       {
         field: "role-uk",
-        message: "Use at most 200 paragraphs, subheadings and code blocks.",
+        message:
+          "Use at most 200 paragraphs, subheadings, code blocks and images.",
       },
     ]);
     expect(serverIssues([])).toHaveLength(1);
@@ -1012,5 +1037,53 @@ describe("the case study and ADR sections (story 14.2)", () => {
     expect(jsonBodyBytes({ body, governance: {} })).toBeLessThan(
       REQUEST_BODY_LIMIT_BYTES,
     );
+  });
+});
+
+describe("images (story 15.1)", () => {
+  it("keeps a field that holds only an image on Save", () => {
+    const payload = saveWith(EMPTY_CONTENT, {
+      "summary-en": IMAGE_ONLY,
+      "summary-uk": EMPTY_DOC,
+    });
+    expect(payload.body).toEqual({ summary: { en: IMAGE_ONLY } });
+  });
+
+  it("copies an image in words, with its own settings", () => {
+    const image = (attrs: object) => ({
+      ...IMAGE_ONLY.content[0]!,
+      attrs: {
+        ...(IMAGE_ONLY.content[0] as { attrs: object }).attrs,
+        ...attrs,
+      },
+    });
+    expect(
+      richTextPlain({
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Before" }] },
+          image({ alt: "A diagram", illustrative: true }),
+          image({ decorative: true }),
+          image({}),
+          image({ alt: "Small", width: 45, align: "right" }),
+        ],
+      } as RichText),
+    ).toBe(
+      "Before\n[Image: A diagram] (Illustrative)\n[Decorative image]\n[Image: no alt text]\n[Image: Small] (width 45%, right)",
+    );
+  });
+
+  it("puts an image's error on its field", () => {
+    expect(
+      fieldOfPath(["body", "summary", "uk", "content", 3, "attrs", "alt"]),
+    ).toBe("summary-uk");
+  });
+
+  it("says what is wrong in the CMS's words", () => {
+    expect(messageFromText(MEDIA_UNKNOWN_MESSAGE)).toMatch(
+      /no longer available/,
+    );
+    expect(publishMessage(IMAGE_ALT_MESSAGE)).toBe(IMAGE_ALT_MESSAGE);
+    expect(profilePublishMessage(IMAGE_TEXT_MESSAGE)).toBe(IMAGE_TEXT_MESSAGE);
   });
 });

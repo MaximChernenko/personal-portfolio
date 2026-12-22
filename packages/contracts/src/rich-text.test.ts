@@ -445,6 +445,7 @@ describe("limits", () => {
     expect(RICH_TEXT_LIMITS).toEqual({
       maxBlocks: 200,
       maxCharacters: 20_000,
+      maxAltLength: 500,
       maxListDepth: 2,
       maxLinkLength: 2_048,
     });

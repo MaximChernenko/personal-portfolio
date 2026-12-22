@@ -12,7 +12,7 @@ import {
   profilePageProps,
 } from "@portfolio/public-ui/site";
 import { routeLocale } from "@/app/route-locale";
-import { siteRouteHref } from "@/app/site-addressing";
+import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { siteExport } from "@/app/site-export";
 import { SitePageHeader } from "@/app/site-header";
 
@@ -39,7 +39,12 @@ export default async function Profile({
         switchTo={{ kind: "profile", locale: otherLocale(locale) }}
       />
       <ProfilePage
-        {...profilePageProps(siteExport().profile, locale, siteRouteHref)}
+        {...profilePageProps(
+          siteExport().profile,
+          locale,
+          siteRouteHref,
+          siteMediaHref,
+        )}
       />
     </>
   );

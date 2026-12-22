@@ -6,15 +6,24 @@
 // rolls back on every rejection. A `ContentTypeSpec` supplies what differs
 // by type: the schema version, the publish tier, effective NDA sensitivity,
 // the available Locales, the slug a revision snapshots, the section numbers a
-// Publish assigns (story 14.2), the items its body refers to (story 14.3) and
-// how the item is read; nothing else is parameterized. Queries run as
-// portfolio_api, within the column grants of migrations 0003, 0005, 0006 and
-// 0012.
-import type { ContentState, Locale } from "@portfolio/contracts";
-import { contentStateSchema } from "@portfolio/contracts";
+// Publish assigns (story 14.2), the items its body refers to (story 14.3), the
+// rich text that may place media assets (story 15.1) and how the item is read;
+// nothing else is parameterized. Queries run as portfolio_api, within the
+// column grants of migrations 0003, 0005, 0006, 0012 and 0013.
+import type {
+  ContentState,
+  LocatedRichText,
+  Locale,
+} from "@portfolio/contracts";
+import { contentStateSchema, placedAssetIds } from "@portfolio/contracts";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB, Json } from "#api/adapters/db/database.js";
 import type { ReadinessIssue } from "#api/domain/publish-readiness.js";
+import {
+  clearWorkingAssets,
+  insertWorkingAssets,
+  unknownAssetIssues,
+} from "./media-references.js";
 
 /** An item with the two halves of its ETag, read in one snapshot. */
 export interface ItemRecord<Body, Governance> {
@@ -195,7 +204,7 @@ export type SaveOutcome<R> =
   | { readonly kind: "saved"; readonly record: R }
   | { readonly kind: "not_found" }
   // The body refers to an item that does not exist or has another type
-  // (story 14.3); only a type with `references` can answer it.
+  // (story 14.3), or places an asset that is not ready (story 15.1).
   | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
   | StaleOutcome;
 
@@ -216,6 +225,8 @@ export type PublishOutcome<R> =
   | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
   // The Working Copy or the live revision is Commercial or NDA-sensitive.
   | { readonly kind: "nda_blocked" }
+  // The Working Copy places an image, which the public site cannot show yet.
+  | { readonly kind: "media_blocked" }
   | StaleOutcome;
 
 type RejectedOutcome = Exclude<PublishOutcome<never>, { kind: "published" }>;
@@ -332,6 +343,8 @@ export interface ContentTypeSpec<Body, Governance, R> {
     ((trx: Transaction<DB>, id: string, body: Body) => Promise<void>) | null;
   /** The items the body refers to; `null` for a type without references. */
   readonly references: ReferencesSpec<Body> | null;
+  /** Every rich-text value of the body, whose images place media assets. */
+  readonly richTexts: (body: Body) => readonly LocatedRichText[];
   /** The item as Read returns it, inside the write transaction. */
   readonly read: (db: Kysely<DB>, id: string) => Promise<R | undefined>;
 }
@@ -473,7 +486,9 @@ async function latestChange(
  * that statement, after the lock was granted. For a type with references,
  * every referenced item must exist with the target type (422 otherwise), and
  * the item's working slot is rebuilt from the saved body; its live slot is
- * not touched.
+ * not touched. The media assets its images place are treated the same way
+ * (story 15.1): each must be ready, and the working slot of
+ * `media_reference` is rebuilt.
  *
  * The comparison and the write happen under the same row lock, so there is
  * no gap between check and write. A lock timeout (55P03) or a deadlock
@@ -505,6 +520,13 @@ export async function saveItem<Body, Governance, R>(
           await clearReferences(trx, id, ["working"]);
           await insertReferences(trx, id, "working", targets);
         }
+        const values = spec.richTexts(save.body);
+        const issues = await unknownAssetIssues(trx, values);
+        if (issues.length > 0) {
+          throw new RejectedWrite({ kind: "invalid", issues });
+        }
+        await clearWorkingAssets(trx, id);
+        await insertWorkingAssets(trx, id, values);
         await trx
           .updateTable("content_item")
           .set({
@@ -651,8 +673,8 @@ async function refuseWorkingReferences(
  * for any other stale version), then the Content State of the locked row (409
  * `conflict` unless Published with Pending Changes), then the working slot:
  * emptied for a type with references, and for any other a fail-closed check
- * that it is empty (`WorkingReferencesError`, a 500), then one UPDATE that
- * clears the four
+ * that it is empty (`WorkingReferencesError`, a 500), and the working media
+ * references are emptied, then one UPDATE that clears the four
  * Working Copy columns, stamps `discarded_at` with the database clock at that
  * statement and raises `edit_version` by exactly 1. The live revision, the
  * live pointer, `first_published_at`, live references, slugs and `site_state`
@@ -684,6 +706,7 @@ export async function discardItem<Body, Governance, R>(
         } else {
           await clearReferences(trx, id, ["working"]);
         }
+        await clearWorkingAssets(trx, id);
         await trx
           .updateTable("content_item")
           .set({
@@ -736,7 +759,9 @@ export async function discardItem<Body, Governance, R>(
  *    SHARE` and refuses one that is not live (422, on its entry), then empties
  *    both slots and rebuilds the live one from that same Working Copy; for any
  *    other type a working-slot reference throws `WorkingReferencesError`
- *    (500; Owner D6);
+ *    (500; Owner D6); then, after every 422, an image in the Working Copy is
+ *    409 `media_publish_blocked` (story 15.1), until 15.2 delivers images to
+ *    the public site and writes their live references here;
  * 6. the slug, from the spec (Project: its registry row or a reservation;
  *    Profile: the fixed `profile`), then the numbers of its new sections
  *    (Project: its ADRs, story 14.2);
@@ -840,6 +865,11 @@ export async function publishItem<Body, Governance, R>(
           await clearReferences(trx, id, ["working", "live"]);
           await insertReferences(trx, id, "live", targets);
         }
+
+        if (placedAssetIds(spec.richTexts(workingCopy.body)).length > 0) {
+          throw new RejectedWrite({ kind: "media_blocked" });
+        }
+        await clearWorkingAssets(trx, id);
 
         const slug = await spec.slug(trx, id, workingCopy.body);
         await spec.numberSections?.(trx, id, workingCopy.body);

@@ -19,8 +19,10 @@ import {
   PROJECT_BODY_SCHEMA_VERSION,
   contentStateSchema,
   projectAvailableLocales,
+  projectRichTexts,
   slugCandidate,
   slugify,
+  type MediaRef,
   type ProjectBody,
   type ProjectListItem,
   type ProjectGovernance,
@@ -34,7 +36,10 @@ import {
   type AdrNumbers,
 } from "#api/domain/adr-numbers.js";
 import { effectiveSensitivity } from "#api/domain/nda.js";
-import { checkProjectPublishReadiness } from "#api/domain/publish-readiness.js";
+import {
+  checkProjectPublishReadiness,
+  type ReadinessIssue,
+} from "#api/domain/publish-readiness.js";
 import {
   discardItem,
   ITEM_COLUMNS,
@@ -51,6 +56,8 @@ import {
   type PublishOutcome as ItemPublishOutcome,
   type SaveOutcome as ItemSaveOutcome,
 } from "./content-lifecycle.js";
+import { insertWorkingAssets, unknownAssetIssues } from "./media-references.js";
+import { WORKING_MEDIA } from "./media.js";
 
 export {
   WRITE_LOCK_TIMEOUT,
@@ -115,17 +122,27 @@ function toRecord(
   };
 }
 
+export type CreateOutcome =
+  | { readonly kind: "created"; readonly record: ProjectRecord }
+  // The body places an asset that is not ready (story 15.1).
+  | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] };
+
 /**
  * Creates a Draft Project in one transaction: the `content_item` row with its
  * Working Copy (saved at the database's `now()`, edit_version 1) and the
- * `db_epoch`, read in the same statement, then its `project` row. Either both
- * rows exist or neither does. `save` must already have passed `projectSaveSchema`.
+ * `db_epoch`, read in the same statement, then its `project` row and the
+ * media assets its images place. All of it exists or none does. `save` must
+ * already have passed `projectSaveSchema`.
  */
 export function createDraftProject(
   db: Kysely<DB>,
   save: ProjectSave,
-): Promise<ProjectRecord> {
-  return db.transaction().execute(async (trx) => {
+): Promise<CreateOutcome> {
+  return db.transaction().execute(async (trx): Promise<CreateOutcome> => {
+    const values = projectRichTexts(save.body);
+    // Before any write, so there is nothing to roll back.
+    const issues = await unknownAssetIssues(trx, values);
+    if (issues.length > 0) return { kind: "invalid", issues };
     const item = await trx
       .insertInto("content_item")
       .values({
@@ -148,8 +165,9 @@ export function createDraftProject(
       ])
       .executeTakeFirstOrThrow();
     await trx.insertInto("project").values({ item_id: item.id }).execute();
+    await insertWorkingAssets(trx, item.id, values);
     // Only a Publish numbers ADRs.
-    return toRecord(item, {});
+    return { kind: "created", record: toRecord(item, {}) };
   });
 }
 
@@ -200,6 +218,8 @@ export interface ProjectPreviewRead {
     readonly governance: unknown;
     /** RFC 3339 UTC with milliseconds, the database's clock. */
     readonly savedAt: string;
+    /** The assets its images place (story 15.1). */
+    readonly media: readonly MediaRef[];
   } | null;
   /** The item's `slug_registry` slug; `null` when it was never published. */
   readonly registrySlug: string | null;
@@ -220,6 +240,7 @@ export async function readProjectPreview(
       "content_item.working_schema_version",
       "content_item.working_saved_at",
       ADR_NUMBERS.as("adr_numbers"),
+      WORKING_MEDIA.as("media"),
     ])
     // A scalar subquery: an item holding two slugs (which Publish never
     // writes) fails the statement rather than choosing one.
@@ -249,6 +270,7 @@ export async function readProjectPreview(
       body: row.working_body,
       governance: row.working_governance,
       savedAt: toSavedAt(row.working_saved_at),
+      media: row.media,
     },
     registrySlug,
     registeredAdrNumbers,
@@ -350,6 +372,7 @@ const PROJECT_SPEC: ContentTypeSpec<
   slug: itemSlug,
   numberSections: numberAdrs,
   references: null,
+  richTexts: projectRichTexts,
   read: findProject,
 };
 

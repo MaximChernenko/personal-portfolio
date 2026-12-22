@@ -322,6 +322,7 @@ describe("profileRenderModelSchema", () => {
       "contact",
       "kind",
       "locales",
+      "media",
     ]);
     expect(Object.keys(profileRenderLocaleSchema.shape).sort()).toEqual([
       "education",

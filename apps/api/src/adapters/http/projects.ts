@@ -99,7 +99,8 @@ export interface ProjectHandlers {
    * 412 with a reason and the current `ETag` when the item changed, 409
    * `conflict` when it has no Working Copy, 422 with the publish tier's field
    * errors, 409 `nda_publish_blocked` (no content) when it or its live
-   * revision is Commercial or NDA-sensitive, 500 when its working slot holds
+   * revision is Commercial or NDA-sensitive, 409 `media_publish_blocked` when
+   * it holds an image (until story 15.2), 500 when its working slot holds
    * references, or 503 `lock_timeout` (root error handler). The 200 comes
    * after the one dispatch attempt that follows the commit (story 9.12),
    * whatever its outcome.
@@ -164,7 +165,11 @@ export function projectHandlers({
       if (!parsed.success) {
         return sendValidationProblem(reply, parsed.error.issues);
       }
-      const record = await createDraftProject(database.db, parsed.data);
+      const outcome = await createDraftProject(database.db, parsed.data);
+      if (outcome.kind === "invalid") {
+        return sendValidationProblem(reply, outcome.issues);
+      }
+      const { record } = outcome;
       reply.header("location", `${request.routeOptions.url}/${record.id}`);
       return sendProject(reply, 201, record);
     },
@@ -209,7 +214,7 @@ export function projectHandlers({
             outcome.savedAt,
             outcome.current,
           );
-        // A Project refers to no item, so its Save never answers this.
+        // An image whose asset is not ready (story 15.1).
         case "invalid":
           return sendValidationProblem(reply, outcome.issues);
         case "saved":
@@ -273,6 +278,8 @@ export function projectHandlers({
           return sendValidationProblem(reply, outcome.issues);
         case "nda_blocked":
           return sendProblem(reply, "nda_publish_blocked");
+        case "media_blocked":
+          return sendProblem(reply, "media_publish_blocked");
         case "published":
           // Committed: the dispatch runs outside the transaction, inside
           // the request (Cloud Run throttles the CPU once it is answered).

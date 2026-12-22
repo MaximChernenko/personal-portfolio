@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LOCALES, type Locale, localeSchema } from "./locale.js";
 import {
+  ADR_PARTS,
   PROJECT_LIMITS,
   adrDateSchema,
   evidenceLabelSchema,
@@ -11,8 +12,17 @@ import {
   projectTechnologiesSchema,
 } from "./project.js";
 import { PROFILE_LIMITS } from "./profile.js";
-import { profileRenderModelSchema } from "./profile-render-model.js";
-import { richTextHasText, richTextSchema } from "./rich-text.js";
+import {
+  profileRenderDocs,
+  profileRenderModelSchema,
+} from "./profile-render-model.js";
+import { checkRenderMedia, renderMediaSchema } from "./render-media.js";
+import {
+  richTextHasText,
+  richTextImages,
+  richTextSchema,
+  type RichText,
+} from "./rich-text.js";
 import { routeRefSchema, slugSchema } from "./routes.js";
 import { hasVisibleText, safeTextSchema, trimmedText } from "./text.js";
 
@@ -227,6 +237,24 @@ const renderLocalesShape = {
   uk: projectRenderLocaleSchema,
 } satisfies Record<Locale, z.ZodType>;
 
+/** Every rich text one Locale's page of a Project shows. */
+function pageDocs(page: ProjectRenderLocale): RichText[] {
+  const { problem, detail } = page.caseStudy ?? {};
+  return [
+    page.summary,
+    page.role,
+    page.keyOutcomes,
+    problem,
+    detail?.constraints,
+    detail?.architecture,
+    ...page.adrs.flatMap((adr) => ADR_PARTS.map((part) => adr[part])),
+  ].filter((doc) => doc !== undefined);
+}
+
+/** Every rich text of a Project's render model, in both Locales. */
+const projectRenderDocs = (locales: Record<Locale, ProjectRenderLocale>) =>
+  LOCALES.flatMap((locale) => pageDocs(locales[locale]));
+
 /** Project render-model v1: one per live Project. */
 export const projectRenderModelSchema = z
   .strictObject({
@@ -238,8 +266,13 @@ export const projectRenderModelSchema = z
     technologies: projectTechnologiesSchema,
     period: projectPeriodSchema.optional(),
     locales: z.strictObject(renderLocalesShape),
+    /** The assets the pages' images name (story 15.1); absent without any. */
+    media: renderMediaSchema.optional(),
   })
   .superRefine((model, ctx) => {
+    checkRenderMedia(projectRenderDocs(model.locales), model.media, (message) =>
+      ctx.addIssue({ code: "custom", path: ["media"], message }),
+    );
     const available = model.availableLocales;
     if (new Set(available).size !== available.length) {
       ctx.addIssue({
@@ -337,6 +370,13 @@ export const EXPORT_SCHEMA_VERSION = 5;
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
 
+/**
+ * Whether a model holds an image or media data. Export v5 has no way to
+ * deliver either: the site that builds from it copies no media (15.2).
+ */
+const holdsMedia = (docs: readonly RichText[], media: unknown) =>
+  media !== undefined || docs.some((doc) => richTextImages(doc).length > 0);
+
 /** The public export: the live set through the public allowlist (AD-24). */
 export const exportSchema = z
   .strictObject({
@@ -356,6 +396,23 @@ export const exportSchema = z
     featured: z.array(slugSchema).max(PROFILE_LIMITS.featuredProjectsMaxItems),
   })
   .superRefine((data, ctx) => {
+    // Until 15.2, whatever let an image be published, the old site keeps
+    // serving rather than a page with a missing image.
+    const refuseMedia = (path: (string | number)[]) =>
+      ctx.addIssue({
+        code: "custom",
+        path,
+        message: "The export carries no images.",
+      });
+    const { profile } = data;
+    if (holdsMedia(profileRenderDocs(profile.locales), profile.media)) {
+      refuseMedia(["profile"]);
+    }
+    data.projects.forEach((project, index) => {
+      if (holdsMedia(projectRenderDocs(project.locales), project.media)) {
+        refuseMedia(["projects", index]);
+      }
+    });
     const seen = new Set<string>();
     data.projects.forEach((project, index) => {
       if (seen.has(project.slug)) {

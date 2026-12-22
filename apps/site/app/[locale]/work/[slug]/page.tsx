@@ -15,7 +15,7 @@ import { type Locale, routePath } from "@portfolio/contracts";
 import { ProjectView } from "@portfolio/public-ui";
 import { documentTitle } from "@portfolio/public-ui/site";
 import { routeLocale } from "@/app/route-locale";
-import { siteRouteHref } from "@/app/site-addressing";
+import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { NO_PROJECTS_PARAM, siteExport } from "@/app/site-export";
 
 export const dynamicParams = false;
@@ -70,6 +70,7 @@ export default async function Page({
       profile={siteExport().profile}
       locale={locale}
       routeHref={siteRouteHref}
+      mediaHref={siteMediaHref}
     />
   );
 }

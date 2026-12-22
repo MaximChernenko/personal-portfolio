@@ -58,7 +58,13 @@ export interface Dictionary {
    * The Evidence Label chip (story 8.8, EXPERIENCE.md Draft copy): the
    * visually hidden prefix and each label's text.
    */
-  evidenceLabel: { prefix: string; personal: string; commercial: string };
+  evidenceLabel: {
+    prefix: string;
+    personal: string;
+    commercial: string;
+    /** On an image inside the content only (story 15.1). */
+    illustrative: string;
+  };
   /**
    * The Project period (story 8.8, Draft copy): its visually hidden key, the
    * word for an ongoing period's end, and the month names, January first.
@@ -241,6 +247,7 @@ export const DICTIONARIES = {
       prefix: "Evidence label:",
       personal: "Personal",
       commercial: "Commercial",
+      illustrative: "Illustrative",
     },
     period: {
       label: "Period:",
@@ -355,6 +362,7 @@ export const DICTIONARIES = {
       prefix: "Тип доказу:",
       personal: "Особистий",
       commercial: "Комерційний",
+      illustrative: "Ілюстративний",
     },
     period: {
       label: "Період:",

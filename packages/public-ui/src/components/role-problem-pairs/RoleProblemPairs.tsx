@@ -1,5 +1,9 @@
 import type { RichText as RichTextDoc } from "@portfolio/contracts";
-import { RichText, type HeadingLevel } from "#components/rich-text";
+import {
+  RichText,
+  type HeadingLevel,
+  type RichTextMedia,
+} from "#components/rich-text";
 import styles from "./RoleProblemPairs.module.scss";
 
 export interface RoleProblemPairsProps {
@@ -10,6 +14,7 @@ export interface RoleProblemPairsProps {
   /** The level of the heading the pairs render under. */
   headingLevel: HeadingLevel;
   newTab: string;
+  media: RichTextMedia | null;
 }
 
 /**
@@ -22,6 +27,7 @@ export function RoleProblemPairs({
   lang,
   headingLevel,
   newTab,
+  media,
 }: RoleProblemPairsProps) {
   return (
     <dl className={styles.pairs}>
@@ -34,6 +40,7 @@ export function RoleProblemPairs({
               lang={lang}
               headingLevel={headingLevel}
               newTab={newTab}
+              media={media}
             />
           </dd>
         </div>

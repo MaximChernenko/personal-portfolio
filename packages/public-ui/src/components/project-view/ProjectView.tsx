@@ -5,6 +5,7 @@ import type {
 } from "@portfolio/contracts";
 import type { RouteHref, RouteOpensInNewTab } from "#components/level-nav";
 import { ProjectPage } from "#components/project-page";
+import type { MediaHref } from "#components/rich-text";
 import { SiteHeader } from "#components/site-header";
 import { otherLocale, projectPageProps, siteHeaderProps } from "#site";
 
@@ -17,6 +18,8 @@ export interface ProjectViewProps {
   locale: Locale;
   /** The app's addressing function: the only source of internal hrefs. */
   routeHref: RouteHref;
+  /** The app's addressing function for media (story 15.1). */
+  mediaHref: MediaHref;
   /**
    * CMS Preview only (story 8.8): the refs whose links leave the previewed
    * item for the live site, which then open in a new tab.
@@ -37,6 +40,7 @@ export function ProjectView({
   profile,
   locale,
   routeHref,
+  mediaHref,
   opensInNewTab,
 }: ProjectViewProps) {
   const switchTo = model.locales[otherLocale(locale)].route;
@@ -52,7 +56,13 @@ export function ProjectView({
         )}
       />
       <ProjectPage
-        {...projectPageProps(model, locale, routeHref, opensInNewTab)}
+        {...projectPageProps(
+          model,
+          locale,
+          routeHref,
+          mediaHref,
+          opensInNewTab,
+        )}
       />
     </>
   );

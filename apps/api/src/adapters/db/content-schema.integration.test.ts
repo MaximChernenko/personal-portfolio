@@ -86,6 +86,8 @@ describe("portfolio_api privileges", () => {
     published_revision: ["SELECT"],
     slug_registry: ["SELECT"],
     content_reference: ["SELECT", "DELETE"],
+    media_asset: ["SELECT", "DELETE"],
+    media_reference: ["SELECT", "DELETE"],
   };
 
   it.each(Object.entries(EXPECTED))("%s: exactly %j", async (table, held) => {

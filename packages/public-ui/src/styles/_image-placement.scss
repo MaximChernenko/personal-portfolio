@@ -1,0 +1,40 @@
+// How one image is placed in rich text (story 15.1): the one rule the public
+// pages, Preview and the CMS editor share, so all three draw a stored
+// `width` and `align` alike.
+//
+// The mixin styles a box in the content column whose only child is the image,
+// or the editor's frame around it. The box takes the stored share of the
+// column (`data-width`, percent; none is all of it) and stands on the stored
+// side (`data-align`; none is left). The image inside keeps its own size up
+// to the box, so it is never scaled up, and stands on the same side when it
+// is narrower. Attributes, not inline styles: the CSP allows none.
+// Normal blocks only: text never flows around an image.
+
+// IMAGE_WIDTH in @portfolio/contracts: 10 to 95 in steps of 5.
+$first: 2;
+$last: 19;
+$step: 5;
+
+@mixin image-placement {
+  @for $index from $first through $last {
+    &[data-width="#{$index * $step}"] {
+      width: $index * $step * 1%;
+    }
+  }
+
+  &[data-align="center"] {
+    margin-inline: auto;
+
+    > * {
+      margin-inline: auto;
+    }
+  }
+
+  &[data-align="right"] {
+    margin-inline-start: auto;
+
+    > * {
+      margin-inline-start: auto;
+    }
+  }
+}

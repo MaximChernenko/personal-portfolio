@@ -10,7 +10,8 @@ import {
   type ContactProfile,
 } from "./profile.js";
 import { projectPeriodIsOrdered, projectPeriodSchema } from "./project.js";
-import { richTextHasText, richTextSchema } from "./rich-text.js";
+import { checkRenderMedia, renderMediaSchema } from "./render-media.js";
+import { richTextHasText, richTextSchema, type RichText } from "./rich-text.js";
 import { hasVisibleText, safeTextSchema } from "./text.js";
 
 /*
@@ -167,6 +168,14 @@ const IDENTITY_KEYS = [
   "education",
 ] as const satisfies ReadonlyArray<keyof ProfileRenderLocale>;
 
+/** Every rich text of a Profile's render model, in both Locales. */
+export const profileRenderDocs = (
+  locales: Record<Locale, ProfileRenderLocale>,
+): RichText[] =>
+  LOCALES.flatMap((locale) =>
+    locales[locale].experience.map((entry) => entry.summary),
+  );
+
 /** Profile render-model v2: the live (or previewed) Profile. */
 export const profileRenderModelSchema = z
   .strictObject({
@@ -178,8 +187,13 @@ export const profileRenderModelSchema = z
       en: profileRenderLocaleSchema,
       uk: profileRenderLocaleSchema,
     } satisfies Record<Locale, z.ZodType>),
+    /** The assets the pages' images name (story 15.1); absent without any. */
+    media: renderMediaSchema.optional(),
   })
   .superRefine((model, ctx) => {
+    checkRenderMedia(profileRenderDocs(model.locales), model.media, (message) =>
+      ctx.addIssue({ code: "custom", path: ["media"], message }),
+    );
     const available = model.availableLocales;
     if (new Set(available).size !== available.length) {
       ctx.addIssue({

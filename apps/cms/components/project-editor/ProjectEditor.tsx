@@ -140,6 +140,7 @@ import {
   type Unknown,
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
+import { useSessionExpired } from "@/lib/session-expired";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
 import { CaseStudyFields } from "./CaseStudyFields";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -583,6 +584,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     pendingFocus.current = target;
     setFocusRequest((count) => count + 1);
   }
+
+  // An image upload that found the session expired (story 15.1).
+  useSessionExpired(() => {
+    setExpired((count) => count + 1);
+    focusNext(bannerRef);
+  });
 
   function apply(outcome: SaveOutcome, fromAlert: boolean) {
     switch (outcome.kind) {

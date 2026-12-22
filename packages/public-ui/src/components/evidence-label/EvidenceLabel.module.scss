@@ -28,6 +28,20 @@
   color: var(--color-label-commercial);
 }
 
+// Illustrative: the outline is dashed. The dashes run at 45°, so they cross
+// the straight edges and the two cut corners alike.
+.illustrative {
+  color: var(--color-ink-muted);
+
+  &::before {
+    background: repeating-linear-gradient(
+      45deg,
+      currentColor 0 var(--space-1),
+      transparent var(--space-1) var(--space-1_5)
+    );
+  }
+}
+
 .square {
   flex: none;
   width: var(--space-1_5);

@@ -93,6 +93,9 @@ export const PUBLISH_COPY = {
   refused: "Not published. Nothing changed and your content is kept.",
   ndaBlocked:
     "Not published. NDA-sensitive and Commercial content cannot be published in this version of the CMS.",
+  /** Until story 15.2 delivers images to the public site (Draft copy). */
+  mediaBlocked:
+    "Not published. The public site cannot show images yet, so an item with an image cannot be published. Remove its images to publish, or keep them in this draft.",
   /** A lost response the item's read could not resolve (Draft copy). */
   unresolved:
     "Could not confirm whether Publish went through, and the item could not be read. Nothing is sent again on its own.",
@@ -400,6 +403,9 @@ export function publishFlowFor<C extends Content, F, Id extends string>(
             kind: "refused",
             message: kind.ndaBlockedMessage ?? PUBLISH_COPY.ndaBlocked,
           };
+        }
+        if (result.code === "media_publish_blocked") {
+          return { kind: "refused", message: PUBLISH_COPY.mediaBlocked };
         }
         if (result.code === "conflict") {
           return {

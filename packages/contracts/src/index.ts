@@ -30,6 +30,22 @@ export {
 } from "./content-item.js";
 export { entryIdSchema } from "./entry-id.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
+export { mediaAssetIdSchema } from "./media-asset-id.js";
+export {
+  type MediaAsset,
+  MEDIA_DAMAGED_MESSAGE,
+  MEDIA_FILE_NAME_HEADER,
+  MEDIA_LIMITS,
+  type MediaList,
+  MEDIA_TOO_LARGE_MESSAGE,
+  MEDIA_TYPE_MESSAGE,
+  MEDIA_UNKNOWN_MESSAGE,
+  MEDIA_VARIANT_WIDTHS,
+  mediaAssetSchema,
+  mediaListSchema,
+  mediaVariantWidths,
+  ownerMediaPath,
+} from "./media.js";
 export {
   type FieldError,
   PRECONDITION_REASONS,
@@ -82,6 +98,7 @@ export {
   projectPeriodIsOrdered,
   projectPeriodSchema,
   projectPublishSchema,
+  projectRichTexts,
   projectSaveSchema,
   projectTechnologiesSchema,
 } from "./project.js";
@@ -119,6 +136,7 @@ export {
   profileBodySchema,
   profileGovernanceSchema,
   profilePublishSchema,
+  profileRichTexts,
   profileSaveSchema,
 } from "./profile.js";
 export {
@@ -168,12 +186,19 @@ export {
 } from "./preview.js";
 export { jsonBodyBytes, REQUEST_BODY_LIMIT_BYTES } from "./request-limits.js";
 export {
+  IMAGE_ALT_MESSAGE,
+  IMAGE_WIDTH,
+  IMAGE_TEXT_MESSAGE,
+  imagePublishProblem,
   isAllowedLinkHref,
+  type LocatedRichText,
+  placedAssetIds,
   RICH_TEXT_LIMITS,
   RICH_TEXT_LINK_SCHEMES,
   RICH_TEXT_MARK_ORDER,
   type RichText,
   type RichTextBlock,
+  type RichTextImage,
   type RichTextListItem,
   type RichTextMark,
   type RichTextMarkType,
@@ -181,6 +206,7 @@ export {
   type RichTextText,
   richTextBlockTexts,
   richTextHasText,
+  richTextImages,
   richTextLinkHrefs,
   richTextSchema,
 } from "./rich-text.js";

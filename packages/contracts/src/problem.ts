@@ -24,6 +24,7 @@ export const PROBLEM_CODE_VALUES = [
   "upstream_unavailable",
   "lock_timeout",
   "nda_publish_blocked",
+  "media_publish_blocked",
 ] as const;
 
 export type ProblemCode = (typeof PROBLEM_CODE_VALUES)[number];
@@ -123,6 +124,11 @@ export const PROBLEM_CODES = {
     status: 409,
     description:
       "Publish is refused because the Project or its live revision is Commercial or NDA-sensitive (MVP NDA/Commercial block; AD-9).",
+  },
+  media_publish_blocked: {
+    status: 409,
+    description:
+      "Publish is refused because the item contains an image, which the public site cannot show yet (AD-16; until story 15.2).",
   },
 } as const satisfies Record<ProblemCode, ProblemCodeInfo>;
 

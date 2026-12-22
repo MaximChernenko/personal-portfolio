@@ -2,7 +2,8 @@
 // production routes: `GET /api/health` (public), the five Owner sign-in
 // routes under `/api/auth` (public, story 7.1), the Project routes (owner,
 // story 5.2; Preview, story 8.8), the site publication routes (owner, story
-// 9.12), `GET /api/export` (export, story 9.6) and, when CMS_STATIC_DIR
+// 9.12), the media routes (owner, story 15.1), `GET /api/export` (export,
+// story 9.6) and, when CMS_STATIC_DIR
 // is set, the static CMS export (public, story 4.1). It never imports test
 // code (src/testing/), statically or dynamically.
 import { isWebOrigin } from "@portfolio/contracts";
@@ -22,6 +23,15 @@ import {
   type GitHubPort,
 } from "#api/adapters/github.js";
 import {
+  processImage,
+  type ImageProcessor,
+} from "#api/adapters/image-processing.js";
+import {
+  BUCKET_PATTERN,
+  createMediaStorage,
+  type MediaStorage,
+} from "#api/adapters/media-storage.js";
+import {
   createSiteVersion,
   type SiteAccessCredentials,
   type SiteVersionPort,
@@ -37,6 +47,7 @@ import {
 import { parseDigest } from "#api/adapters/http/export-credential.js";
 import { exportRoutes } from "#api/adapters/http/export.js";
 import { healthRoutes } from "#api/adapters/http/health.js";
+import { mediaRoutes } from "#api/adapters/http/media.js";
 import { serializeError, type LogStream } from "#api/adapters/http/logging.js";
 import {
   RoutePolicyError,
@@ -58,6 +69,7 @@ export const GITHUB_REPOSITORY_VARIABLE = "GITHUB_REPOSITORY";
 export const GITHUB_DISPATCH_TOKEN_VARIABLE = "GITHUB_DISPATCH_TOKEN";
 export const SITE_ACCESS_CLIENT_ID_VARIABLE = "SITE_ACCESS_CLIENT_ID";
 export const SITE_ACCESS_CLIENT_SECRET_VARIABLE = "SITE_ACCESS_CLIENT_SECRET";
+export const MEDIA_BUCKET_VARIABLE = "MEDIA_BUCKET";
 export const PORT_VARIABLE = "PORT";
 export const HOST_VARIABLE = "HOST";
 
@@ -258,6 +270,24 @@ export function siteAccess(
 }
 
 /**
+ * MEDIA_BUCKET: the private Cloud Storage bucket of the media assets (story
+ * 15.1, AD-16). The API reaches it as the service account it runs as, so no
+ * credential belongs to it.
+ */
+export function mediaBucket(env: NodeJS.ProcessEnv): string {
+  const value = env[MEDIA_BUCKET_VARIABLE];
+  if (!value) {
+    throw new ConfigurationError(`${MEDIA_BUCKET_VARIABLE} is not set.`);
+  }
+  if (!BUCKET_PATTERN.test(value)) {
+    throw new ConfigurationError(
+      `${MEDIA_BUCKET_VARIABLE} must be a bucket name: 3 to 63 lowercase letters, digits, '-' or '_'.`,
+    );
+  }
+  return value;
+}
+
+/**
  * TRUST_PROXY_HOPS: how many proxies in front of the API append to
  * `X-Forwarded-For`, a single digit 0–9; unset or empty means 0 (trust no
  * header). Set to the hop count measured on the host (story 4.1, README
@@ -375,6 +405,10 @@ export interface ProductionDeps {
   readonly github: GitHubPort;
   /** The public site's served `version.json` (story 9.12). */
   readonly siteVersion: SiteVersionPort;
+  /** The private media bucket (story 15.1). */
+  readonly mediaStorage: MediaStorage;
+  /** For tests: a stand-in for the image processing. */
+  readonly imageProcessor?: ImageProcessor;
   /** For tests: how long the status reuses external reads (default 10 s). */
   readonly siteCacheMs?: number;
   /** The static CMS files, served at the root; none by default. */
@@ -392,6 +426,8 @@ export function productionRoutes({
   publicSiteOrigin,
   github,
   siteVersion,
+  mediaStorage,
+  imageProcessor = processImage,
   siteCacheMs,
   cms = [],
 }: ProductionDeps): FastifyPluginAsync {
@@ -414,6 +450,14 @@ export function productionRoutes({
         siteVersion,
         publicSiteOrigin,
         cacheMs: siteCacheMs,
+      }),
+      { prefix: "/api" },
+    );
+    await app.register(
+      mediaRoutes({
+        database,
+        storage: mediaStorage,
+        processImage: imageProcessor,
       }),
       { prefix: "/api" },
     );
@@ -441,6 +485,7 @@ export async function buildProductionApp({
   const repository = githubRepository(env);
   const token = githubDispatchToken(env);
   const access = siteAccess(env);
+  const bucket = mediaBucket(env);
   const hops = trustProxyHops(env);
   const cms = await cmsFiles(env);
   const database = createDatabase(url);
@@ -458,6 +503,7 @@ export async function buildProductionApp({
         publicSiteOrigin: siteOrigin,
         github: createGitHub({ repository, token }),
         siteVersion: createSiteVersion({ origin: siteOrigin, access }),
+        mediaStorage: createMediaStorage({ bucket }),
         cms,
       }),
       exportCredentialDigest: digest,

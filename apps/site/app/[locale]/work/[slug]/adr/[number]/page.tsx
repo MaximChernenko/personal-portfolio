@@ -9,7 +9,7 @@ import { type Locale, LOCALES, routePath } from "@portfolio/contracts";
 import { AdrView } from "@portfolio/public-ui";
 import { adrId, documentTitle, projectAdr } from "@portfolio/public-ui/site";
 import { routeLocale } from "@/app/route-locale";
-import { siteRouteHref } from "@/app/site-addressing";
+import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { NO_PROJECTS_PARAM, siteExport } from "@/app/site-export";
 
 export const dynamicParams = false;
@@ -80,6 +80,7 @@ export default async function Page({ params }: PageProps<Route>) {
       profile={siteExport().profile}
       locale={locale}
       routeHref={siteRouteHref}
+      mediaHref={siteMediaHref}
     />
   );
 }

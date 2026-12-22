@@ -10,7 +10,7 @@ import {
   type RouteOpensInNewTab,
 } from "#components/level-nav";
 import { Period, type PeriodValue } from "#components/period";
-import { RichText } from "#components/rich-text";
+import { RichText, type RichTextMedia } from "#components/rich-text";
 import { SectionHead } from "#components/section-head";
 import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TechnologyList } from "#components/technology-list";
@@ -75,6 +75,8 @@ export interface ProfilePageProps {
   };
   routeHref: RouteHref;
   opensInNewTab?: RouteOpensInNewTab;
+  /** The assets its rich text places, and their addressing (story 15.1). */
+  media: RichTextMedia;
 }
 
 // The Profile sits at IA level L1 (Home L0 › Profile L1).
@@ -109,6 +111,7 @@ export function ProfilePage({
   levelNav,
   routeHref,
   opensInNewTab,
+  media,
 }: ProfilePageProps) {
   const sections: { id: string; heading: string; content: ReactNode }[] = [];
   if (experience !== undefined && experience.entries.length > 0) {
@@ -134,6 +137,7 @@ export function ProfilePage({
                 lang={lang}
                 headingLevel={ENTRY_LEVEL}
                 newTab={newTab}
+                media={media}
                 className={styles.body}
               />
             </li>

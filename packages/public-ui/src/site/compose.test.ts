@@ -5,6 +5,7 @@
 // their English Fallback and empty states.
 import {
   routePath,
+  type MediaRef,
   type ProfileExperience,
   type ProfileRenderLocale,
   type ProfileRenderModel,
@@ -69,17 +70,25 @@ function model(
 }
 
 const href = () => "/";
+const mediaHref = (ref: MediaRef, width: number) =>
+  `/media/${ref.assetId}/${width}`;
 
 describe("projectPageProps: public metadata", () => {
   it("labels the Evidence Label in each Locale, with its hidden prefix", () => {
-    expect(projectPageProps(model(), "en", href).evidenceLabel).toEqual({
+    expect(
+      projectPageProps(model(), "en", href, mediaHref).evidenceLabel,
+    ).toEqual({
       kind: "personal",
       text: "Personal",
       prefix: "Evidence label:",
     });
     expect(
-      projectPageProps(model({ evidenceLabel: "commercial" }), "uk", href)
-        .evidenceLabel,
+      projectPageProps(
+        model({ evidenceLabel: "commercial" }),
+        "uk",
+        href,
+        mediaHref,
+      ).evidenceLabel,
     ).toEqual({
       kind: "commercial",
       text: "Комерційний",
@@ -88,13 +97,15 @@ describe("projectPageProps: public metadata", () => {
   });
 
   it("localizes the period's months and keeps machine-readable dates", () => {
-    expect(projectPageProps(model(), "en", href).period).toEqual({
+    expect(projectPageProps(model(), "en", href, mediaHref).period).toEqual({
       label: "Period:",
       start: { text: "April 2025", dateTime: "2025-04" },
       end: { text: "November 2026", dateTime: "2026-11" },
       ongoing: "present",
     });
-    expect(projectPageProps(model(), "uk", href).period).toMatchObject({
+    expect(
+      projectPageProps(model(), "uk", href, mediaHref).period,
+    ).toMatchObject({
       start: { text: "квітень 2025", dateTime: "2025-04" },
       end: { text: "листопад 2026", dateTime: "2026-11" },
     });
@@ -102,30 +113,32 @@ describe("projectPageProps: public metadata", () => {
 
   it("marks an ongoing period, and omits a period never supplied", () => {
     const ongoing = model({ period: { start: { year: 2024, month: 1 } } });
-    expect(projectPageProps(ongoing, "uk", href).period).toEqual({
+    expect(projectPageProps(ongoing, "uk", href, mediaHref).period).toEqual({
       label: "Період:",
       start: { text: "січень 2024", dateTime: "2024-01" },
       end: undefined,
       ongoing: "дотепер",
     });
     expect(
-      projectPageProps(model({ period: undefined }), "en", href).period,
+      projectPageProps(model({ period: undefined }), "en", href, mediaHref)
+        .period,
     ).toBeUndefined();
   });
 
   it("keeps the technologies in the Owner's order, or none", () => {
-    expect(projectPageProps(model(), "en", href).technologies).toEqual([
-      "TypeScript",
-      "PostgreSQL",
-      "React",
-    ]);
     expect(
-      projectPageProps(model({ technologies: [] }), "en", href).technologies,
+      projectPageProps(model(), "en", href, mediaHref).technologies,
+    ).toEqual(["TypeScript", "PostgreSQL", "React"]);
+    expect(
+      projectPageProps(model({ technologies: [] }), "en", href, mediaHref)
+        .technologies,
     ).toEqual([]);
   });
 
   it("holds no NDA, governance or Owner-only key", () => {
-    const props = JSON.stringify(projectPageProps(model(), "en", href));
+    const props = JSON.stringify(
+      projectPageProps(model(), "en", href, mediaHref),
+    );
     expect(props).not.toMatch(/nda|governance|savedAt|sensitive/i);
   });
 });
@@ -168,7 +181,7 @@ describe("a Profile English Fallback beside a Ukrainian Project (story 13.3)", (
   });
 
   it("keeps the Ukrainian Project content, with only the header name in English", () => {
-    const page = projectPageProps(ukrainian, "uk", href);
+    const page = projectPageProps(ukrainian, "uk", href, mediaHref);
     expect(page.lang).toBe("uk");
     expect(page.title).toBe("Портфоліо CMS");
     expect(page.languageNotice).toBeUndefined();
@@ -359,7 +372,9 @@ describe("siteHeaderProps: the cells and the Contact disclosure (story 13.2)", (
 
 describe("projectPageProps: the Work level (story 13.2)", () => {
   it("puts Work between Home and the Project", () => {
-    expect(projectPageProps(model(), "uk", path).levelNav.ancestors).toEqual([
+    expect(
+      projectPageProps(model(), "uk", path, mediaHref).levelNav.ancestors,
+    ).toEqual([
       { ref: { kind: "home", locale: "uk" }, label: "Головна", level: 0 },
       { ref: { kind: "work_index", locale: "uk" }, label: "Роботи", level: 1 },
     ]);
@@ -444,7 +459,7 @@ describe("workIndexProps", () => {
 
 describe("profilePageProps", () => {
   it("renders every section with entries, in the model's order", () => {
-    const props = profilePageProps(profileModel(), "en", path);
+    const props = profilePageProps(profileModel(), "en", path, mediaHref);
     expect(props).toMatchObject({
       lang: "en",
       name: "Synthetic Owner",
@@ -504,6 +519,7 @@ describe("profilePageProps", () => {
       }),
       "en",
       path,
+      mediaHref,
     );
     expect(props.primaryExpertise).toBeUndefined();
     expect(props.experience).toBeUndefined();
@@ -513,7 +529,12 @@ describe("profilePageProps", () => {
   });
 
   it("shows the English Profile on a Ukrainian fallback, under the notice", () => {
-    const props = profilePageProps(profileModel({}, true), "uk", path);
+    const props = profilePageProps(
+      profileModel({}, true),
+      "uk",
+      path,
+      mediaHref,
+    );
     expect(props).toMatchObject({
       lang: "en",
       name: "Synthetic Owner",
@@ -525,7 +546,9 @@ describe("profilePageProps", () => {
   });
 
   it("holds no Owner-only key", () => {
-    const props = JSON.stringify(profilePageProps(profileModel(), "en", path));
+    const props = JSON.stringify(
+      profilePageProps(profileModel(), "en", path, mediaHref),
+    );
     expect(props).not.toMatch(
       /employerName|employerDisclosure|employerDescriptor|ndaSensitive|"id"/,
     );
@@ -771,13 +794,13 @@ describe("case study and ADRs (story 14.2)", () => {
   }
 
   it("adds nothing to a plain Project", () => {
-    const props = projectPageProps(model(), "uk", path);
+    const props = projectPageProps(model(), "uk", path, mediaHref);
     expect(props.caseStudy).toBeUndefined();
     expect(props.records).toBeUndefined();
   });
 
   it("marks an English detail once, before it, and tags English ADRs", () => {
-    const props = projectPageProps(caseStudy(), "uk", path);
+    const props = projectPageProps(caseStudy(), "uk", path, mediaHref);
     expect(props.languageNotice).toBeUndefined();
     expect(props.caseStudy?.detail).toMatchObject({
       lang: "en",
@@ -814,7 +837,7 @@ describe("case study and ADRs (story 14.2)", () => {
   });
 
   it("shows no boundary in English, nor for a Ukrainian detail", () => {
-    const en = projectPageProps(caseStudy(), "en", path);
+    const en = projectPageProps(caseStudy(), "en", path, mediaHref);
     expect(en.caseStudy?.detail?.boundary).toBeUndefined();
     expect(en.records?.adrs.every(({ tag }) => tag === undefined)).toBe(true);
     const uk = projectPageProps(
@@ -829,6 +852,7 @@ describe("case study and ADRs (story 14.2)", () => {
       ),
       "uk",
       path,
+      mediaHref,
     );
     expect(uk.caseStudy?.detail).toMatchObject({ lang: "uk" });
     expect(uk.caseStudy?.detail?.boundary).toBeUndefined();
@@ -847,7 +871,7 @@ describe("case study and ADRs (story 14.2)", () => {
         },
       },
     });
-    const props = projectPageProps(fallback, "uk", path);
+    const props = projectPageProps(fallback, "uk", path, mediaHref);
     expect(props.languageNotice?.text).toContain("сторінку показано");
     expect(props.caseStudy?.detail?.boundary).toBeUndefined();
   });
@@ -857,8 +881,8 @@ describe("case study and ADRs (story 14.2)", () => {
       overrides: Partial<ProjectRenderModel>,
       uk: Partial<Page> = {},
     ) =>
-      projectPageProps(caseStudy(overrides, uk), "uk", path).caseStudy
-        ?.statement;
+      projectPageProps(caseStudy(overrides, uk), "uk", path, mediaHref)
+        .caseStudy?.statement;
     expect(statement({})).toBeUndefined();
     expect(statement({ evidenceLabel: "commercial" })).toEqual({
       text: "Цей кейс описує комерційну інженерну роботу в анонімізованому вигляді. Опубліковано лише інформацію, дозволену до публічного розкриття.",
@@ -872,7 +896,7 @@ describe("case study and ADRs (story 14.2)", () => {
   });
 
   it("builds an ADR page: its Project above it, its neighbours by number", () => {
-    const props = adrPageProps(caseStudy(), "uk", 2, path);
+    const props = adrPageProps(caseStudy(), "uk", 2, path, mediaHref);
     expect(props).toMatchObject({
       id: "ADR-002",
       lang: "uk",
@@ -908,19 +932,19 @@ describe("case study and ADRs (story 14.2)", () => {
   });
 
   it("gives an English ADR the notice in Ukrainian only, and its place, not its number", () => {
-    const uk = adrPageProps(caseStudy(), "uk", 4, path);
+    const uk = adrPageProps(caseStudy(), "uk", 4, path, mediaHref);
     expect(uk.languageNotice).toEqual({
       plate: "EN",
       text: "Далі текст англійською",
     });
     expect(uk.lang).toBe("en");
-    const en = adrPageProps(caseStudy(), "en", 4, path);
+    const en = adrPageProps(caseStudy(), "en", 4, path, mediaHref);
     expect(en.languageNotice).toBeUndefined();
     expect(en.date.text).toBe("1 December 2026");
     expect(en.siblings.position).toBe("3 of 3");
     // The three slots are always there; a missing neighbour has no link.
     const slots = (project: ProjectRenderModel, number: number) =>
-      adrPageProps(project, "en", number, path).siblings.links.map(
+      adrPageProps(project, "en", number, path, mediaHref).siblings.links.map(
         ({ key, link }) => [key, link?.title],
       );
     const back = ["Back to project", "Portfolio CMS"];
@@ -949,7 +973,9 @@ describe("case study and ADRs (story 14.2)", () => {
   });
 
   it("refuses an ADR number the Project does not have", () => {
-    expect(() => adrPageProps(caseStudy(), "en", 3, path)).toThrow("ADR-003");
+    expect(() => adrPageProps(caseStudy(), "en", 3, path, mediaHref)).toThrow(
+      "ADR-003",
+    );
   });
 
   it("names the case study and the ADRs on a Work row", () => {
@@ -975,5 +1001,38 @@ describe("case study and ADRs (story 14.2)", () => {
       path,
     ).cells;
     expect(cells.map(({ current }) => current)).toEqual(["true", undefined]);
+  });
+
+  describe("images (story 15.1)", () => {
+    const ref: MediaRef = {
+      assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
+      sha256: "a".repeat(64),
+      width: 700,
+      height: 350,
+      variantWidths: [320, 640, 700],
+    };
+
+    it("reach each page with its assets, the app's addressing and the Locale's label", () => {
+      const project = caseStudy({ media: [ref] });
+      for (const props of [
+        projectPageProps(project, "uk", path, mediaHref),
+        adrPageProps(project, "uk", 1, path, mediaHref),
+        profilePageProps(
+          { ...profileModel(), media: [ref] },
+          "uk",
+          path,
+          mediaHref,
+        ),
+      ]) {
+        expect(props.media).toEqual({
+          refs: [ref],
+          href: mediaHref,
+          illustrative: { text: "Ілюстративний", prefix: "Тип доказу:" },
+        });
+      }
+      expect(
+        projectPageProps(model(), "en", path, mediaHref).media,
+      ).toMatchObject({ refs: [], illustrative: { text: "Illustrative" } });
+    });
   });
 });

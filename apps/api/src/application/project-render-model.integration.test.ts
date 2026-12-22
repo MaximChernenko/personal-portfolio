@@ -204,7 +204,9 @@ function expectModel(result: ProjectRenderModelResult): ProjectRenderModel {
 }
 
 async function create(save: ProjectSave): Promise<ProjectRecord> {
-  return createDraftProject(database.db, save);
+  const outcome = await createDraftProject(database.db, save);
+  if (outcome.kind !== "created") throw new Error("not created");
+  return outcome.record;
 }
 
 async function publish(record: ProjectRecord): Promise<ProjectRecord> {

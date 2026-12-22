@@ -33,24 +33,30 @@ export const PROBLEM_CONTENT_TYPE = "application/problem+json; charset=utf-8";
 // The frame's own problems are far smaller, and a 422's errors are cut to fit.
 export const MAX_CHECKED_BODY = 16 * 1024;
 
-/** The serialized problem document for a code. */
-export function problemBody(code: ProblemCode): string {
+/**
+ * The serialized problem document for a code. `detail` is one of our own
+ * constant messages (a refused media upload's, story 15.1), never an
+ * exception's or a request's text.
+ */
+export function problemBody(code: ProblemCode, detail?: string): string {
   const status = problemStatus(code);
   return JSON.stringify({
     title: STATUS_CODES[status] ?? "Error",
     status,
     code,
+    ...(detail === undefined ? {} : { detail }),
   });
 }
 
 export function sendProblem(
   reply: FastifyReply,
   code: ProblemCode,
+  detail?: string,
 ): FastifyReply {
   return reply
     .code(problemStatus(code))
     .type(PROBLEM_CONTENT_TYPE)
-    .send(problemBody(code));
+    .send(problemBody(code, detail));
 }
 
 /** A validation issue as Zod reports it: where, and what is wrong. */

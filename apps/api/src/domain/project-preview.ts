@@ -38,6 +38,8 @@ export interface ProjectPreviewSource {
   readonly registrySlug: string | null;
   /** The item's registered ADR numbers; `{}` when it was never published. */
   readonly registeredAdrNumbers: AdrNumbers;
+  /** The media assets the Working Copy places (story 15.1). */
+  readonly media?: unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,6 +76,7 @@ export function buildProjectPreview(
       storedAdrIds(source.body),
       source.registeredAdrNumbers,
     ).numbers,
+    media: source.media,
   });
   if (built.ok) {
     return profile === null

@@ -17,7 +17,10 @@
 // edit and reorder. An ADR's number is not in the form: Publish assigns it.
 import {
   ADR_PARTS,
+  IMAGE_ALT_MESSAGE,
+  IMAGE_TEXT_MESSAGE,
   LOCALES,
+  MEDIA_UNKNOWN_MESSAGE,
   PROJECT_LIMITS,
   RICH_TEXT_LIMITS,
   projectPublishSchema,
@@ -199,8 +202,13 @@ function docTexts(node: unknown, out: string[] = []): string[] {
 /** No character but whitespace: an edited field like this is omitted. */
 const isBlank = (text: string) => /^\s*$/u.test(text);
 
-/** A doc with no character but whitespace, whatever its structure. */
+/**
+ * A doc with nothing in it: no character but whitespace, whatever its
+ * structure, and no image. A field that holds only an image is kept on Save
+ * (story 15.1); Publish then asks for text.
+ */
 export const richTextIsBlank = (doc: RichText) =>
+  !doc.content.some((block) => block.type === "image") &&
   docTexts(doc).every((text) => isBlank(text));
 
 /** A localized input holds nothing but whitespace. */
@@ -385,13 +393,34 @@ function inlineText(content: unknown): string {
   return out;
 }
 
-/** A rich-text block as plain lines: lists as "- " and "1. ", code as is. */
+/** An image in words, with everything this placement holds but its asset. */
+function imageText(attrs: unknown): string {
+  const { alt, decorative, illustrative, width, align } = (attrs ??
+    {}) as Record<string, unknown>;
+  const text = typeof alt === "string" && alt !== "" ? alt : "no alt text";
+  const settings = [
+    ...(illustrative === true ? ["Illustrative"] : []),
+    ...(typeof width === "number" ? [`width ${width}%`] : []),
+    ...(typeof align === "string" ? [align] : []),
+  ];
+  return (
+    (decorative === true ? "[Decorative image]" : `[Image: ${text}]`) +
+    (settings.length === 0 ? "" : ` (${settings.join(", ")})`)
+  );
+}
+
+/**
+ * A rich-text block as plain lines: lists as "- " and "1. ", code as is, an
+ * image in words.
+ */
 function blockLines(block: unknown, indent = ""): string[] {
-  const node = block as { type?: unknown; content?: unknown };
+  const node = block as { type?: unknown; content?: unknown; attrs?: unknown };
   const children = Array.isArray(node.content)
     ? (node.content as unknown[])
     : [];
   switch (node.type) {
+    case "image":
+      return [`${indent}${imageText(node.attrs)}`];
     case "bulletList":
     case "orderedList":
       return children.flatMap((item, index) => {
@@ -978,10 +1007,15 @@ export const LINK_MESSAGE =
 
 /** Draft copy: the rich-text block limit. */
 const blocksMessage = (count: string) =>
-  `Use at most ${count} paragraphs, subheadings and code blocks.`;
+  `Use at most ${count} paragraphs, subheadings, code blocks and images.`;
 
 /** Draft copy: why a value cannot be saved, from the message alone. */
 export function messageFromText(text: string): string | undefined {
+  if (text === MEDIA_UNKNOWN_MESSAGE) {
+    return "An image here is no longer available. Remove it, or choose another.";
+  }
+  // The publish tier's own words (story 15.1), the same for every field.
+  if (text === IMAGE_ALT_MESSAGE || text === IMAGE_TEXT_MESSAGE) return text;
   const character = /disallowed character (U\+[0-9A-F]{4,6})/.exec(text);
   if (character)
     return `Remove the character ${character[1]}: it cannot be saved.`;

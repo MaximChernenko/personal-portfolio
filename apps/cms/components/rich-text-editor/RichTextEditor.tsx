@@ -8,6 +8,13 @@
 // invalid state like a plain input. The doc it reports is the stored form:
 // no conversion, no HTML. CSP: Tiptap's injected stylesheet is off
 // (`injectCSS: false`); every style is in the CSS module.
+//
+// Images (story 15.1): one toolbar button opens the image dialog, for a new
+// image or, while one is selected, for its settings. A press on an image
+// selects it and opens the dialog at once; by keyboard the arrow keys select
+// it and Enter opens it (Shift+Enter starts a paragraph beside it, which a
+// plain Enter did). The dialog hands back settings only; this component puts
+// them into the text and takes the focus back.
 import { isAllowedLinkHref, type RichText } from "@portfolio/contracts";
 import {
   Popover,
@@ -20,7 +27,15 @@ import {
   TooltipProvider,
   usePopoverStore,
 } from "@ariakit/react";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import {
+  EditorContent,
+  ReactNodeViewRenderer,
+  useEditor,
+  useEditorState,
+} from "@tiptap/react";
+import { createParagraphNear } from "@tiptap/pm/commands";
+import { type EditorState, NodeSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/core";
 import { clsx } from "clsx";
 import {
@@ -33,11 +48,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ImageDialog } from "@/components/image-dialog/ImageDialog";
 import {
   BoldIcon,
   BulletListIcon,
   ClearFormatIcon,
   CodeBlockIcon,
+  ImageIcon,
   IndentIcon,
   InlineCodeIcon,
   ItalicIcon,
@@ -48,7 +65,20 @@ import {
   UndoIcon,
 } from "@/components/icons/Icons";
 import { LINK_MESSAGE, contentEqual } from "@/lib/project-form";
-import { richTextExtensions } from "@/lib/rich-text-extensions";
+import {
+  type ImageAttrs,
+  imageAttrs,
+  insertImage,
+  richTextExtensions,
+  setImage,
+  storedRichText,
+} from "@/lib/rich-text-extensions";
+import { reportSessionExpired } from "@/lib/session-expired";
+import {
+  IMAGE_EDIT_SELECTOR,
+  IMAGE_TOOLBAR_SELECTOR,
+  ImageView,
+} from "./ImageView";
 import styles from "./RichTextEditor.module.scss";
 
 /** Draft copy: the toolbar's names and the link popover. */
@@ -64,6 +94,9 @@ export const RICH_TEXT_COPY = {
   outdent: "Outdent list item",
   link: "Link",
   codeBlock: "Code block",
+  image: "Image",
+  imageHint:
+    "Adds an image below the current paragraph. With an image selected (arrow keys), opens its settings; so does Enter, and Tab goes to its alignment buttons.",
   clear: "Clear formatting",
   undo: "Undo",
   redo: "Redo",
@@ -112,6 +145,8 @@ interface ToolState {
   readonly orderedList: boolean;
   readonly link: boolean;
   readonly codeBlock: boolean;
+  /** An image is selected. */
+  readonly image: boolean;
   readonly can: {
     readonly heading2: boolean;
     readonly heading3: boolean;
@@ -166,6 +201,34 @@ function canIndent(editor: Editor): boolean {
   return true;
 }
 
+const imageIsSelected = ({ selection }: EditorState) =>
+  selection instanceof NodeSelection && selection.node.type.name === "image";
+
+/**
+ * Moves focus from the selected image to its alignment buttons, on the
+ * current side. `false`, so Tab leaves the field, when it shows none.
+ */
+function focusImageToolbar(view: EditorView, event: KeyboardEvent): boolean {
+  const node = view.nodeDOM(view.state.selection.from);
+  const toolbar =
+    node instanceof Element ? node.querySelector(IMAGE_TOOLBAR_SELECTOR) : null;
+  if (toolbar === null || toolbar.getClientRects().length === 0) return false;
+  event.preventDefault();
+  toolbar.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  return true;
+}
+
+/** The selected image, or `null` when the selection is anything else. */
+function selectedImage(
+  editor: Editor,
+): { readonly pos: number; readonly attrs: ImageAttrs } | null {
+  const { selection } = editor.state;
+  return selection instanceof NodeSelection &&
+    selection.node.type.name === "image"
+    ? { pos: selection.from, attrs: imageAttrs(selection.node) }
+    : null;
+}
+
 function toolState(editor: Editor): ToolState {
   const can = editor.can();
   const inCode = editor.isActive("codeBlock") || editor.isActive("code");
@@ -179,6 +242,7 @@ function toolState(editor: Editor): ToolState {
     orderedList: editor.isActive("orderedList"),
     link: editor.isActive("link"),
     codeBlock: editor.isActive("codeBlock"),
+    image: selectedImage(editor) !== null,
     can: {
       heading2: can.toggleHeading({ level: 2 }),
       heading3: can.toggleHeading({ level: 3 }),
@@ -216,6 +280,7 @@ function neutral(state: ToolState): ToolState {
     orderedList: false,
     link: false,
     codeBlock: false,
+    image: false,
   };
 }
 
@@ -246,6 +311,7 @@ function RichTextEditorImpl({
   const emitted = useRef<RichText>(value);
   const onChangeRef = useRef(onChange);
   const openLinkRef = useRef<() => void>(() => {});
+  const openImageRef = useRef<() => void>(() => {});
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
@@ -269,10 +335,42 @@ function RichTextEditorImpl({
     [id, labelledBy, describedBy, invalid, required, lang],
   );
 
+  // A plain press and release on the image itself: a drag across it, or a
+  // press with a key that extends the selection, only selects.
+  const editImageOn = useCallback(
+    (
+      view: EditorView,
+      _pos: number,
+      node: { readonly type: { readonly name: string } },
+      nodePos: number,
+      event: MouseEvent,
+    ) => {
+      if (
+        node.type.name !== "image" ||
+        event.shiftKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        !(event.target instanceof Element) ||
+        event.target.closest(IMAGE_EDIT_SELECTOR) === null
+      ) {
+        return false;
+      }
+      view.dispatch(
+        view.state.tr.setSelection(
+          NodeSelection.create(view.state.doc, nodePos),
+        ),
+      );
+      openImageRef.current();
+      return true;
+    },
+    [],
+  );
+
   const editorProps = useCallback(
     (attrs: Record<string, string>) => ({
       attributes: attrs,
-      handleKeyDown: (_view: unknown, event: KeyboardEvent) => {
+      handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&
@@ -283,14 +381,33 @@ function RichTextEditorImpl({
           openLinkRef.current();
           return true;
         }
-        return false;
+        if (!imageIsSelected(view.state)) return false;
+        if (event.metaKey || event.ctrlKey) return false;
+        // With Option too: Safari's key for going to a button.
+        if (event.key === "Tab" && !event.shiftKey) {
+          return focusImageToolbar(view, event);
+        }
+        if (event.key !== "Enter" || event.altKey) return false;
+        event.preventDefault();
+        if (event.shiftKey) createParagraphNear(view.state, view.dispatch);
+        else openImageRef.current();
+        return true;
       },
+      handleClickOn: editImageOn,
+      // A press soon after another nearby counts as a double click, for one
+      // right after the dialog has closed. It opens the dialog all the same.
+      handleDoubleClickOn: editImageOn,
     }),
-    [],
+    [editImageOn],
   );
 
   // One extension set per editor, never rebuilt on a re-render.
-  const [extensions] = useState(richTextExtensions);
+  const [extensions] = useState(() =>
+    richTextExtensions({
+      imageView: ReactNodeViewRenderer(ImageView),
+      locale: lang ?? "en",
+    }),
+  );
   // A stored doc the editor cannot hold is never shown empty and saved
   // over (D13): the field turns read-only and says so; Save sends it as
   // stored, because nothing in it changed.
@@ -315,7 +432,7 @@ function RichTextEditorImpl({
     enablePasteRules: true,
     editorProps: editorProps(attributes),
     onUpdate: ({ editor: current }) => {
-      const doc = current.getJSON() as RichText;
+      const doc = storedRichText(current.getJSON());
       emitted.current = doc;
       onChangeRef.current(doc);
     },
@@ -347,7 +464,9 @@ function RichTextEditorImpl({
   const current = selected ?? (editor === null ? null : toolState(editor));
   // Engaged from the first focus on, for good: a toolbar command focuses
   // the editor first, and a blur (to the toolbar, to another field) keeps
-  // the states, which follow the selection from then on.
+  // the states, which follow the selection from then on. An image shows its
+  // selection by the same rule: in a field that starts with one, it is
+  // selected before anybody has touched the field.
   const [engaged, setEngaged] = useState(false);
   useEffect(() => {
     if (editor === null || engaged) return;
@@ -359,8 +478,38 @@ function RichTextEditorImpl({
   }, [editor, engaged]);
   const state = current === null || engaged ? current : neutral(current);
 
+  // The dialog's image: `null` attrs for a new one. Its position is read again
+  // when it is applied; the page behind a modal cannot change it.
+  const [dialog, setDialog] = useState<{
+    readonly image: ReturnType<typeof selectedImage>;
+  } | null>(null);
+  useEffect(() => {
+    openImageRef.current = () => {
+      if (editor === null || !editor.isEditable) return;
+      setDialog({ image: selectedImage(editor) });
+    };
+  }, [editor]);
+  /** Closes it, then changes the text, with the focus back in the text. */
+  const finish = (change?: (editor: Editor) => void) => {
+    setDialog(null);
+    if (editor === null) return;
+    // The browser returns focus to the opener as the dialog closes, which is
+    // an effect of this state change: after it.
+    setTimeout(() => {
+      if (editor.isDestroyed) return;
+      change?.(editor);
+      editor.commands.focus();
+    });
+  };
+
   return (
-    <div className={clsx(styles.editor, invalid && styles.invalid)}>
+    <div
+      className={clsx(
+        styles.editor,
+        invalid && styles.invalid,
+        engaged && styles.engaged,
+      )}
+    >
       {unloadable && (
         <p role="alert" className={styles.unloadable}>
           {RICH_TEXT_COPY.unloadable}
@@ -373,9 +522,37 @@ function RichTextEditorImpl({
           label={toolbarLabel}
           controls={id}
           openLinkRef={openLinkRef}
+          openImageRef={openImageRef}
         />
       )}
       <EditorContent editor={editor} className={styles.surface} />
+      <ImageDialog
+        open={dialog !== null}
+        attrs={dialog?.image?.attrs ?? null}
+        locale={lang ?? "en"}
+        onCancel={() => finish()}
+        onApply={(attrs) => {
+          const image = dialog?.image ?? null;
+          finish(({ state: now, view }) => {
+            if (image === null) {
+              view.dispatch(insertImage(now, attrs));
+              return;
+            }
+            view.dispatch(setImage(now, image.pos, attrs));
+          });
+        }}
+        onRemove={() => {
+          const image = dialog?.image ?? null;
+          if (image === null) return;
+          finish(({ state: now, view }) => {
+            view.dispatch(now.tr.delete(image.pos, image.pos + 1));
+          });
+        }}
+        onExpired={() => {
+          setDialog(null);
+          reportSessionExpired();
+        }}
+      />
     </div>
   );
 }
@@ -485,12 +662,14 @@ function EditorToolbar({
   label,
   controls,
   openLinkRef,
+  openImageRef,
 }: {
   readonly editor: Editor;
   readonly state: ToolState;
   readonly label: string;
   readonly controls: string;
   readonly openLinkRef: { current: () => void };
+  readonly openImageRef: { readonly current: () => void };
 }) {
   const chain = () => editor.chain().focus();
   const { can } = state;
@@ -593,6 +772,13 @@ function EditorToolbar({
           enabled={can.codeBlock}
           icon={<CodeBlockIcon />}
           run={() => chain().toggleCodeBlock().run()}
+        />
+        <Tool
+          label={RICH_TEXT_COPY.image}
+          hint={RICH_TEXT_COPY.imageHint}
+          pressed={state.image}
+          icon={<ImageIcon />}
+          run={() => openImageRef.current()}
         />
       </div>
       <ToolbarSeparator className={styles.separator} />

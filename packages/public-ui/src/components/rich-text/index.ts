@@ -1,1 +1,7 @@
-export { RichText, type HeadingLevel, type RichTextProps } from "./RichText";
+export {
+  RichText,
+  type HeadingLevel,
+  type MediaHref,
+  type RichTextMedia,
+  type RichTextProps,
+} from "./RichText";

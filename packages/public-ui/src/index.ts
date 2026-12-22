@@ -84,6 +84,7 @@ export {
   type PeriodProps,
   type PeriodValue,
 } from "#components/period";
+export type { MediaHref } from "#components/rich-text";
 export { SectionHead, type SectionHeadProps } from "#components/section-head";
 export {
   NotFoundPage,

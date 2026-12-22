@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { codePointLength, hasVisibleText, safeTextSchema } from "./text.js";
+import { mediaAssetIdSchema } from "./media-asset-id.js";
+import {
+  codePointLength,
+  hasVisibleText,
+  safeTextSchema,
+  trimmedText,
+} from "./text.js";
 
 /*
  * The rich-text contract (AD-18): a ProseMirror-like `doc` tree in one
@@ -21,12 +27,21 @@ import { codePointLength, hasVisibleText, safeTextSchema } from "./text.js";
  * - R8 lists nest at most two levels, and a list item starts with a
  *   paragraph followed by paragraphs or (on the first level) lists;
  * - R9 a link's href is an `https://` URL with a host and no credentials or a
- *   `mailto:` address, with no whitespace.
+ *   `mailto:` address, with no whitespace;
+ * - R10 an image is a block of the doc itself, never inside a list. It names
+ *   its asset by id, never by a URL, and carries this placement's own alt
+ *   text, its meaningful or decorative choice and its Illustrative label
+ *   (story 15.1). A decorative image has no alt text and is never
+ *   Illustrative. A meaningful one may be saved without alt text; Publish
+ *   refuses it. Its optional `width` is its share of the content column in
+ *   percent, and its optional `align` its side of that column. Each has one
+ *   stored form: the defaults, the whole column and the left side, are left
+ *   out. An image is never drawn larger than it is, whatever its `width`.
  *
  * Blocks: `paragraph`, `heading` (`attrs.level` 2 or 3: levels relative to a
  * document titled by an h1; a renderer offsets them below the heading the
  * doc renders under), `bulletList`, `orderedList` (always numbered from 1),
- * `codeBlock`. Marks: `link` (`attrs.href`), `bold`, `italic`, `code`.
+ * `codeBlock`, `image`. Marks: `link` (`attrs.href`), `bold`, `italic`, `code`.
  *
  * R4 and R6 are part of the shared text-safety rule in `text.ts`. Invalid input
  * is rejected, never repaired, stripped or normalized. No editor library is
@@ -35,7 +50,7 @@ import { codePointLength, hasVisibleText, safeTextSchema } from "./text.js";
 
 /** Limits for one rich-text value (one field in one locale). */
 export const RICH_TEXT_LIMITS = {
-  /** Text blocks (paragraphs, subheadings, code blocks, also in lists). */
+  /** Blocks (paragraphs, subheadings, code blocks, images, also in lists). */
   maxBlocks: 200,
   /** Code points, summed over every text node of the doc. */
   maxCharacters: 20_000,
@@ -43,7 +58,17 @@ export const RICH_TEXT_LIMITS = {
   maxListDepth: 2,
   /** Code points in one link href. */
   maxLinkLength: 2_048,
+  /** Code points in one image's alt text. */
+  maxAltLength: 500,
 } as const;
+
+/**
+ * An image's display width (R10), in percent of the content column: from
+ * `min` to `max` in steps of `step`. `max` is the default and never stored.
+ * Steps, because a page's CSP allows no inline style: each has its own rule
+ * (public-ui, `_image-placement.scss`).
+ */
+export const IMAGE_WIDTH = { min: 10, max: 100, step: 5 } as const;
 
 /** The link schemes a stored href may use (R9). */
 export const RICH_TEXT_LINK_SCHEMES = ["https:", "mailto:"] as const;
@@ -221,12 +246,56 @@ const orderedListSchema = z.strictObject({
   content: listContent,
 });
 
+const altTextSchema = trimmedText(RICH_TEXT_LIMITS.maxAltLength, "Alt text");
+
+/** One placement of an image (R10). */
+const imageSchema = z.strictObject({
+  type: z.literal("image"),
+  attrs: z
+    .strictObject({
+      assetId: mediaAssetIdSchema,
+      alt: z.string().superRefine((alt, ctx) => {
+        if (alt === "") return;
+        const parsed = altTextSchema.safeParse(alt);
+        for (const { message } of parsed.error?.issues ?? []) {
+          ctx.addIssue({ code: "custom", message });
+        }
+      }),
+      decorative: z.boolean(),
+      illustrative: z.boolean(),
+      width: z
+        .int()
+        .min(IMAGE_WIDTH.min)
+        .lt(IMAGE_WIDTH.max)
+        .multipleOf(IMAGE_WIDTH.step)
+        .optional(),
+      align: z.enum(["center", "right"]).optional(),
+    })
+    .superRefine(({ alt, decorative, illustrative }, ctx) => {
+      if (decorative && alt !== "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["alt"],
+          message: "R10: a decorative image has no alt text.",
+        });
+      }
+      if (decorative && illustrative) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["illustrative"],
+          message: "R10: a decorative image is not Illustrative.",
+        });
+      }
+    }),
+});
+
 const blockSchema = z.discriminatedUnion("type", [
   paragraphSchema,
   headingSchema,
   bulletListSchema,
   orderedListSchema,
   codeBlockSchema,
+  imageSchema,
 ]);
 
 /** The `content` array of a node-like value, or none. */
@@ -238,9 +307,10 @@ const children = (node: unknown): readonly unknown[] => {
 const typeOf = (node: unknown) => (node as { type?: unknown } | null)?.type;
 
 /**
- * Every text block (paragraph, subheading, code block) under `nodes`, in
- * order. Defensive: the doc-level checks also see input whose shape has
- * already failed, so nothing here assumes a valid tree.
+ * Every block that is not a list or a list item (paragraph, subheading, code
+ * block, image) under `nodes`, in order. Defensive: the doc-level checks also
+ * see input whose shape has already failed, so nothing here assumes a valid
+ * tree.
  */
 function* textBlocks(nodes: readonly unknown[]): Generator<unknown> {
   for (const node of nodes) {
@@ -257,7 +327,7 @@ function* textBlocks(nodes: readonly unknown[]): Generator<unknown> {
   }
 }
 
-/** Every text string of a doc, in order. */
+/** Every text node's string of a doc, in order; an image has none. */
 function* texts(doc: unknown): Generator<string> {
   for (const block of textBlocks(children(doc))) {
     for (const node of children(block)) {
@@ -282,7 +352,7 @@ const docSchema = z
         inclusive: true,
         input: doc,
         path: ["content"],
-        message: `A doc has at most ${RICH_TEXT_LIMITS.maxBlocks} paragraphs, subheadings and code blocks.`,
+        message: `A doc has at most ${RICH_TEXT_LIMITS.maxBlocks} paragraphs, subheadings, code blocks and images.`,
       });
     }
     let characters = 0;
@@ -320,8 +390,12 @@ export type RichTextListItem = z.infer<typeof listItemSchema>;
 export type RichTextNestedListItem = z.infer<typeof nestedListItemSchema>;
 export type RichTextText = z.infer<typeof textNodeSchema>;
 export type RichTextMark = z.infer<typeof markSchema>;
+export type RichTextImage = z.infer<typeof imageSchema>;
 
-/** `true` when any text node holds a visible character (see `hasVisibleText`). */
+/**
+ * `true` when any text node holds a visible character (see `hasVisibleText`).
+ * An image is no text, whatever its alt text says.
+ */
 export function richTextHasText(doc: RichText): boolean {
   for (const text of texts(doc)) if (hasVisibleText(text)) return true;
   return false;
@@ -330,11 +404,16 @@ export function richTextHasText(doc: RichText): boolean {
 /**
  * The plain text of every text block (paragraph, subheading, code block,
  * also inside lists), in order: each block's text nodes joined across their
- * marks, so `Ac` + bold `me` reads `Acme` (story 13.3, D5).
+ * marks, so `Ac` + bold `me` reads `Acme` (story 13.3, D5). An image reads as
+ * its alt text, which is as public as the text around it.
  */
 export function richTextBlockTexts(doc: RichText): string[] {
   const out: string[] = [];
   for (const block of textBlocks(doc.content)) {
+    if (typeOf(block) === "image") {
+      out.push((block as RichTextImage).attrs.alt);
+      continue;
+    }
     let text = "";
     for (const node of children(block)) {
       const value = (node as { text?: unknown } | null)?.text;
@@ -359,4 +438,49 @@ export function richTextLinkHrefs(doc: RichText): string[] {
     }
   }
   return out;
+}
+
+/** Every image of a doc, in order: only the doc itself holds any (R10). */
+export function richTextImages(doc: RichText): RichTextImage[] {
+  return doc.content.filter((block) => block.type === "image");
+}
+
+/** One rich-text value of a body, with its path from the body. */
+export interface LocatedRichText {
+  readonly path: readonly (string | number)[];
+  readonly doc: RichText;
+}
+
+/** The ids of the assets these values place, each once, in order. */
+export function placedAssetIds(values: readonly LocatedRichText[]): string[] {
+  return [
+    ...new Set(
+      values.flatMap(({ doc }) =>
+        richTextImages(doc).map(({ attrs }) => attrs.assetId),
+      ),
+    ),
+  ];
+}
+
+/** Publish's refusal of a meaningful image without alt text. */
+export const IMAGE_ALT_MESSAGE =
+  "Add alt text to every image, or mark it as decorative.";
+
+/** Publish's refusal of a value that holds an image and no text. */
+export const IMAGE_TEXT_MESSAGE =
+  "Add text to this field: it holds only an image.";
+
+/**
+ * The publish tier's image rules on one value, in either Locale: text beside
+ * an image, because a value without text counts as absent on the public page
+ * and its image would silently go with it; then alt text on every meaningful
+ * image. Returns the one message to show, or `undefined`.
+ */
+export function imagePublishProblem(doc: RichText): string | undefined {
+  const images = richTextImages(doc);
+  if (images.length === 0) return undefined;
+  if (!richTextHasText(doc)) return IMAGE_TEXT_MESSAGE;
+  return images.some(({ attrs }) => !attrs.decorative && attrs.alt === "")
+    ? IMAGE_ALT_MESSAGE
+    : undefined;
 }

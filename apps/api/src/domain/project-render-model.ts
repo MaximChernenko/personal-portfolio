@@ -36,6 +36,7 @@ import {
   slugSchema,
 } from "@portfolio/contracts";
 import { readAdrNumbers, type AdrNumbers } from "./adr-numbers.js";
+import { pageMedia } from "./render-media.js";
 import { sanitizeIssue } from "./render-model-issues.js";
 
 /**
@@ -54,6 +55,12 @@ export interface ProjectWorkingCopySource {
    * number is refused (`invalid_source`).
    */
   readonly adrNumbers: unknown;
+  /**
+   * The media assets the body's images place (story 15.1). Without it, a body
+   * with an image on a page is refused (`invalid_model`): the export passes
+   * none, so it can never carry one before story 15.2.
+   */
+  readonly media?: unknown;
 }
 
 /** A published revision as stored, with its persisted available Locales. */
@@ -142,6 +149,14 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "detail",
   "adr",
   "number",
+  "attrs",
+  "assetId",
+  "alt",
+  "decorative",
+  "illustrative",
+  "width",
+  "align",
+  "media",
 ]);
 
 /** An issue sanitized against the Project's path segments. */
@@ -328,6 +343,7 @@ function buildModel(
   slug: string,
   adrNumbers: AdrNumbers,
   available: readonly Locale[],
+  media: unknown,
 ): ProjectRenderModelResult {
   const { body, governance } = content;
   const page = (locale: Locale) => {
@@ -357,6 +373,8 @@ function buildModel(
   // Only when authored: an absent period stays absent.
   if (body.period !== undefined) candidate.period = body.period;
   candidate.locales = { en: page("en"), uk: page("uk") };
+  const placed = pageMedia(candidate.locales, media);
+  if (placed !== undefined) candidate.media = placed;
   const result = projectRenderModelSchema.safeParse(candidate);
   if (!result.success) {
     return refuse(
@@ -385,6 +403,7 @@ export function buildProjectRenderModelFromWorkingCopy(
     slug,
     adrNumbers,
     projectAvailableLocales(content.body),
+    source.media,
   );
 }
 
@@ -424,5 +443,5 @@ export function buildProjectRenderModelFromRevision(
       { path: ["availableLocales"], code: "custom" },
     ]);
   }
-  return buildModel(content, slug, adrNumbers, canonical);
+  return buildModel(content, slug, adrNumbers, canonical, source.media);
 }
