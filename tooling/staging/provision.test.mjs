@@ -118,7 +118,7 @@ function provision(step) {
         GCP_PROJECT_ID: "p",
         GITHUB_REPOSITORY: "owner/repo",
         NEON_DIRECT_HOST: "ep-x.eu-central-1.aws.neon.tech",
-        BACKUP_R2_ENDPOINT: `https://${"0".repeat(32)}.r2.cloudflarestorage.com`,
+        BACKUP_R2_ENDPOINT: `https://${"0".repeat(32)}.eu.r2.cloudflarestorage.com`,
       },
     },
   );

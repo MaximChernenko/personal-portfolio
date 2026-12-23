@@ -228,15 +228,15 @@ It means 15 hours without a success. About 9 hours are left before the 24-hour t
    gcloud run jobs execute portfolio-backup-staging --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
    ```
 
-| Step                      | Usual cause                                                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                                                                |
-| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`                                          |
-| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                                                       |
-| `scratch_restore`         | The dump is damaged, a migration renamed one of the tables that are left out, or Neon added something of its own to the database that does not restore elsewhere |
-| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed. 409: the object exists and is locked; start the job again                                                  |
-| `upload_images`           | `image_missing_or_damaged`: the media bucket lost an image. [Put it back](#recovering-images), or undelete it within 7 days                                      |
-| `verify`                  | The bucket does not hold everything: read the lines before it                                                                                                    |
+| Step                      | Usual cause                                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                                                                            |
+| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`                                                      |
+| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                                                                   |
+| `scratch_restore`         | The dump is damaged, a migration renamed one of the tables that are left out, or Neon added something of its own to the database that does not restore elsewhere             |
+| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed, or the endpoint is not the one of the bucket's jurisdiction. 409: the object exists and is locked; start the job again |
+| `upload_images`           | `image_missing_or_damaged`: the media bucket lost an image. [Put it back](#recovering-images), or undelete it within 7 days                                                  |
+| `verify`                  | The bucket does not hold everything: read the lines before it                                                                                                                |
 
 After 24 hours the target is missed, and only Neon's 6 hours cover newer changes: avoid larger edits until a run completes. After 30 days no dump is protected from deletion any more. After 90 days none is left; the images stay.
 
@@ -298,7 +298,7 @@ You need Docker, this repository, a read-only R2 token ("Object Read only", this
 ```sh
 docker build -t portfolio-backup:local tooling/backup
 export BACKUP_REMOTE=r2:portfolio-backup-staging
-export RCLONE_CONFIG_R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+export RCLONE_CONFIG_R2_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
 restore() { docker run --rm -it -e BACKUP_REMOTE -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_GCS_ACCESS_TOKEN portfolio-backup:local /opt/backup/restore.sh "$@"; }
 restore list
 ```
@@ -368,7 +368,7 @@ Once per environment, after `provision.sh media`:
 
 1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`.
 2. **The account.** Create a Cloudflare account used only for backups, with its own e-mail and password login and MFA: not the account that hosts the site, and not a Google sign-in, so that losing either leaves the backups reachable. Store its recovery codes offline.
-3. **The bucket.** In R2, create `portfolio-backup-staging`: location Europe, Standard storage, no public access. In its settings:
+3. **The bucket.** In R2, create `portfolio-backup-staging`: Standard storage, no public access. Staging's is in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
 
    | Section                | Rule name  | Prefix   | Setting                      |
    | ---------------------- | ---------- | -------- | ---------------------------- |
@@ -384,7 +384,7 @@ Once per environment, after `provision.sh media`:
 5. **The monitor.** Create a check at an external monitor such as healthchecks.io: expected every 12 hours, with 3 hours of grace, e-mail to the Owner. Its address is a secret: whoever has it can hide a missing backup.
 6. **The role.** `provision.sh backup-role`, before the first `main` run that contains migration `0014`: the migration fails without the role.
 7. **CI's access.** `provision.sh deploy-access`, once, and [prove a deployment](#cis-deploy-permission) before you go on.
-8. **The job.** After the `main` run with `0014`, `BACKUP_R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com provision.sh backup`. It asks for the token and the monitor's address at hidden prompts. Then start the first run with the command it prints.
+8. **The job.** After the `main` run with `0014`, `BACKUP_R2_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com provision.sh backup`. It asks for the token and the monitor's address at hidden prompts. Then start the first run with the command it prints.
 9. **The lock.** Prove it with the job's own token, with `BACKUP_REMOTE` and `RCLONE_CONFIG_R2_ENDPOINT` set as in [Restoring a backup](#restoring-a-backup):
 
    ```sh
