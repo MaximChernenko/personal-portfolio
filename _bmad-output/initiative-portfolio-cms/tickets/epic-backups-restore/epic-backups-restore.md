@@ -6,13 +6,14 @@ covers: [R54]
 after: []
 refined: true
 risk: high
+status: done
 ---
 
 # Content survives a disaster and the Owner is alerted
 
 ## Description
 
-One story (11.7, Simplification 2): managed PostgreSQL backups plus a nightly encrypted dump (and media once it exists) to separate storage with a heartbeat alert, offline key escrow, the admin CLI post-restore step, one timed restore rehearsal (MV-5) and a short ops runbook. Done before real content is entered.
+One story (11.7, Simplification 2): managed PostgreSQL backups plus an encrypted dump every 12 hours, with the media, to separate storage with a heartbeat alert, offline key escrow, the admin CLI post-restore step, one timed restore rehearsal (MV-5) and a short ops runbook. Done before real content is entered.
 
 ## Outcome
 
@@ -21,7 +22,7 @@ The Owner can lose the database and get the content back within 24 hours, and is
 ## Requirements
 
 - R1 (parent R54): at most 24 hours of data loss and restore within 24 hours, through managed backups plus an independent encrypted copy with its own alerting.
-- R2 (AD-21): the dump job cannot delete or overwrite its storage; the key is escrowed offline; after a restore, db_epoch is regenerated, sessions revoked and content_version raised, and nothing rebuilds until the Owner presses Rebuild site.
+- R2 (AD-21): the dump job can neither delete nor overwrite a dump for 30 days, nor an image ever; the key is escrowed offline; after a restore, db_epoch is regenerated, sessions revoked and content_version raised, and nothing rebuilds until the Owner presses Rebuild site.
 
 ## Constraints
 
