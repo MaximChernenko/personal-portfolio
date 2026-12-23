@@ -186,6 +186,19 @@ async function dragHandle(
   await page.mouse.up();
 }
 
+/** By touch: no outline, no handle and no button on the image. */
+async function expectBare(page: Page, editor: Locator) {
+  await expect(page.locator("html")).toHaveAttribute("data-input", "touch");
+  await expect(picture(editor).locator("xpath=..")).toHaveCSS(
+    "outline-style",
+    "none",
+  );
+  for (const each of await images(editor).locator("[data-side]").all()) {
+    await expect(each).toBeHidden();
+  }
+  await expect(images(editor).getByRole("toolbar")).toBeHidden();
+}
+
 /** One image, added to an empty-ended field, its dialog closed. */
 async function addPhoto(page: Page, name: string, alt: string) {
   await field(page, name).click();
@@ -1177,16 +1190,13 @@ test.describe("by touch", () => {
     viewport: { width: 390, height: 700 },
   });
 
-  test("a tap opens the dialog, whose width and side need no dragging; the handles work too", async ({
+  test("a tap opens the dialog, which has every setting; the image shows nothing around it", async ({
     page,
     request,
   }) => {
     const project = await seedProject(request, content("touch"));
     await openEditor(page, project.id);
     const editor = field(page, "Summary EN");
-    // No tap on the text first: ProseMirror ignores a press on an image less
-    // than 300 ms after a touch on the text, which only a test is fast enough
-    // for.
     await tool(page, "Summary EN").tap();
     await dialog(page)
       .getByRole("button", { name: /^Synthetic photo\.png/ })
@@ -1217,29 +1227,144 @@ test.describe("by touch", () => {
       .poll(() => placement(editor))
       .toEqual({ width: 55, side: "right" });
 
-    // Selected, it shows its handle without a hover; a finger drags it.
-    await expect(handle(editor, "left")).toHaveCSS("opacity", "1");
-    const at = (await handle(editor, "left").boundingBox())!;
-    const column = await editor.evaluate(
-      (el) => el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft),
-    );
-    const client = await page.context().newCDPSession(page);
-    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
-    const touch = (type: string, moved: number) =>
-      client.send("Input.dispatchTouchEvent", {
-        type: type as "touchStart",
-        touchPoints: type === "touchEnd" ? [] : [{ x: x + moved, y }],
-      });
-    const before = await page.evaluate(() => window.scrollY);
-    await touch("touchStart", 0);
-    await touch("touchMove", column * 0.1);
-    await touch("touchMove", column * 0.2);
-    await touch("touchEnd", 0);
-    await expect
-      .poll(() => placement(editor))
-      .toEqual({ width: 35, side: "right" });
+    // The empty space beside it does nothing either.
+    const at = (await picture(editor).boundingBox())!;
+    await page.touchscreen.tap(at.x - 40, at.y + at.height / 2);
     await expect(dialog(page)).toBeHidden();
-    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    // Still only an image, with neither the system's selection nor the focus
+    // in the text, which would raise the on-screen keyboard.
+    await expectBare(page, editor);
+    await expect(editor).not.toBeFocused();
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+    // Tapped again at once, and closed without a change.
+    await picture(editor).tap();
+    await expect(widthOf(page)).toHaveValue("55");
+    await dialog(page).getByRole("button", { name: "Cancel" }).last().tap();
+    await expect(dialog(page)).toBeHidden();
+    await expectBare(page, editor);
+    // A finger on the text beside it still puts the caret there.
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(true);
+    await expect(editor.locator("[tabindex]:not(button)")).toHaveCount(0);
+    await page.keyboard.insertText("Typed");
+    await expect(editor.locator("p").first()).toContainText("Typed");
+  });
+
+  test("a scroll or a long press that starts on an image opens nothing and selects nothing", async ({
+    page,
+    request,
+  }) => {
+    const project = await seedProject(request, content("scroll"));
+    await openEditor(page, project.id);
+    const editor = field(page, "Summary EN");
+    await tool(page, "Summary EN").tap();
+    await dialog(page)
+      .getByRole("button", { name: /^Synthetic photo\.png/ })
+      .first()
+      .tap();
+    await altOf(page).fill("Scrolled over");
+    await dialog(page).getByRole("button", { name: "Add image" }).tap();
+    await expect(dialog(page)).toBeHidden();
+    await picture(editor).evaluate((el) =>
+      el.scrollIntoView({ block: "center" }),
+    );
+    const box = (await picture(editor).boundingBox())!;
+    const [x, y] = [
+      Math.round(box.x + box.width / 2),
+      Math.round(box.y + box.height / 2),
+    ];
+    const client = await page.context().newCDPSession(page);
+    const before = await page.evaluate(() => window.scrollY);
+    await client.send("Input.synthesizeScrollGesture", {
+      x,
+      y,
+      yDistance: -120,
+      speed: 800,
+      gestureSourceType: "touch",
+    });
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+    await expect(dialog(page)).toBeHidden();
+
+    const now = (await picture(editor).boundingBox())!;
+    const point = {
+      x: now.x + now.width / 2,
+      y: Math.max(now.y + 10, 5) + now.height / 4,
+    };
+    await client.send("Input.synthesizeTapGesture", {
+      ...point,
+      duration: 900,
+      gestureSourceType: "touch",
+    });
+    await expect(dialog(page)).toBeHidden();
+    expect(await page.evaluate(() => String(getSelection()))).toBe("");
+    await expect(picture(editor)).toHaveCSS("user-select", "none");
+    await expect(editor.locator("p").first()).not.toHaveCSS(
+      "user-select",
+      "none",
+    );
+    await expectBare(page, editor);
+  });
+});
+
+test.describe("on a device with both touch and a mouse", () => {
+  test.use({ hasTouch: true });
+
+  test("a finger puts the image's controls away; the mouse and the keyboard bring them back", async ({
+    page,
+    request,
+  }) => {
+    const project = await seedProject(request, content("hybrid"));
+    await openEditor(page, project.id);
+    const editor = field(page, "Summary EN");
+    await addPhoto(page, "Summary EN", "Both");
+    const corner = images(editor).getByRole("toolbar");
+    const frame = picture(editor).locator("xpath=..");
+    // The mouse: hovered, then selected.
+    await picture(editor).hover();
+    await expect(corner).toBeVisible();
+    await picture(editor).click();
+    await page.keyboard.press("Escape");
+    await expect(corner).toBeVisible();
+    await expect(frame).toHaveCSS("outline-style", "solid");
+
+    // A finger, on the image that is still selected and hovered.
+    await picture(editor).tap();
+    await expect(
+      dialog(page).getByRole("heading", { name: "Edit image" }),
+    ).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Cancel" }).last().tap();
+    await expect(dialog(page)).toBeHidden();
+    await expectBare(page, editor);
+
+    // The mouse moves: everything is back, and a drag resizes.
+    const box = (await picture(editor).boundingBox())!;
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.move(box.x + 60, box.y + 60);
+    await expect(corner).toBeVisible();
+    await dragHandle(page, handle(editor, "right"), -300);
+    await expect
+      .poll(async () => (await placement(editor)).width)
+      .toBeLessThan(80);
+    await expect(editor).toBeFocused();
+
+    // A finger on the text puts a caret there, and does not select from there
+    // across the image, which the drag left selected.
+    await editor.locator("p").first().tap();
+    await expectBare(page, editor);
+    expect(await page.evaluate(() => getSelection()!.isCollapsed)).toBe(true);
+    // Then a key: the image it selects shows its state.
+    // The caret is in the text: the image is no longer the selection.
+    await expect(tool(page, "Summary EN")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await page.keyboard.press("ArrowDown");
+    await expect(corner).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(
+      corner.getByRole("button", { name: "Align left" }),
+    ).toBeFocused();
   });
 });
 

@@ -15,6 +15,11 @@
 // it and Enter opens it (Shift+Enter starts a paragraph beside it, which a
 // plain Enter did). The dialog hands back settings only; this component puts
 // them into the text and takes the focus back.
+//
+// A finger only taps an image, which opens the same dialog: the tap neither
+// selects the image nor focuses the text, so neither the system's selection
+// nor the on-screen keyboard appears. The browser's own `click` tells a tap
+// from a scroll or a long press.
 import { isAllowedLinkHref, type RichText } from "@portfolio/contracts";
 import {
   Popover,
@@ -34,7 +39,7 @@ import {
   useEditorState,
 } from "@tiptap/react";
 import { createParagraphNear } from "@tiptap/pm/commands";
-import { type EditorState, NodeSelection } from "@tiptap/pm/state";
+import { type EditorState, NodeSelection, Selection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/core";
 import { clsx } from "clsx";
@@ -64,6 +69,7 @@ import {
   RedoIcon,
   UndoIcon,
 } from "@/components/icons/Icons";
+import { focusFor, lastInputIsTouch } from "@/lib/focus";
 import { LINK_MESSAGE, contentEqual } from "@/lib/project-form";
 import {
   type ImageAttrs,
@@ -218,10 +224,60 @@ function focusImageToolbar(view: EditorView, event: KeyboardEvent): boolean {
   return true;
 }
 
+/** An image in the text, for the dialog. */
+interface PlacedImage {
+  readonly pos: number;
+  readonly attrs: ImageAttrs;
+}
+
+/** The image drawn around `element`: always a block of the doc itself. */
+function imageAround(view: EditorView, element: Element): PlacedImage | null {
+  let found: PlacedImage | null = null;
+  view.state.doc.forEach((node, pos) => {
+    if (node.type.name !== "image") return;
+    if (view.nodeDOM(pos)?.contains(element) !== true) return;
+    found = { pos, attrs: imageAttrs(node) };
+  });
+  return found;
+}
+
+/**
+ * Whether a finger's event is on an image or in the empty space beside it.
+ * Then it goes no further: its default (a caret, a selection, the system's
+ * image menu) is prevented.
+ */
+function tapOnImage(view: EditorView, event: MouseEvent): boolean {
+  if (
+    !lastInputIsTouch() ||
+    !(event.target instanceof Element) ||
+    imageAround(view, event.target) === null
+  ) {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+/**
+ * Focus waits on the tapped image while its dialog is open, so closing it
+ * returns there and not to the text, which would raise the on-screen
+ * keyboard. Returns what makes the image an ordinary one again, once the
+ * dialog is closed: as soon as the focus leaves it.
+ */
+function focusForTap(editor: Editor, pos: number): () => void {
+  const node = editor.view.nodeDOM(pos);
+  if (!(node instanceof HTMLElement)) return () => undefined;
+  node.tabIndex = -1;
+  focusFor(node, { preventScroll: true });
+  return () => {
+    const release = () => node.removeAttribute("tabindex");
+    if (document.activeElement !== node) release();
+    else node.addEventListener("blur", release, { once: true });
+  };
+}
+
 /** The selected image, or `null` when the selection is anything else. */
-function selectedImage(
-  editor: Editor,
-): { readonly pos: number; readonly attrs: ImageAttrs } | null {
+function selectedImage(editor: Editor): PlacedImage | null {
   const { selection } = editor.state;
   return selection instanceof NodeSelection &&
     selection.node.type.name === "image"
@@ -311,7 +367,7 @@ function RichTextEditorImpl({
   const emitted = useRef<RichText>(value);
   const onChangeRef = useRef(onChange);
   const openLinkRef = useRef<() => void>(() => {});
-  const openImageRef = useRef<() => void>(() => {});
+  const openImageRef = useRef<(tapped?: PlacedImage) => void>(() => {});
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
@@ -369,6 +425,31 @@ function RichTextEditorImpl({
 
   const editorProps = useCallback(
     (attrs: Record<string, string>) => ({
+      // Before ProseMirror's own handling, which would focus the text.
+      handleDOMEvents: {
+        pointerdown: (view: EditorView, event: PointerEvent) => {
+          // With an image selected (by a mouse or a key before), a browser
+          // makes a tap on the text a selection from there across the image.
+          if (event.pointerType === "touch" && imageIsSelected(view.state)) {
+            const { tr, doc, selection } = view.state;
+            view.dispatch(
+              tr.setSelection(Selection.near(doc.resolve(selection.to))),
+            );
+          }
+          return false;
+        },
+        mousedown: tapOnImage,
+        contextmenu: tapOnImage,
+        click: (view: EditorView, event: MouseEvent) => {
+          if (!tapOnImage(view, event)) return false;
+          const target = event.target as Element;
+          const image = imageAround(view, target);
+          if (image !== null && target.closest(IMAGE_EDIT_SELECTOR) !== null) {
+            openImageRef.current(image);
+          }
+          return true;
+        },
+      },
       attributes: attrs,
       handleKeyDown: (view: EditorView, event: KeyboardEvent) => {
         if (
@@ -481,16 +562,23 @@ function RichTextEditorImpl({
   // The dialog's image: `null` attrs for a new one. Its position is read again
   // when it is applied; the page behind a modal cannot change it.
   const [dialog, setDialog] = useState<{
-    readonly image: ReturnType<typeof selectedImage>;
+    readonly image: PlacedImage | null;
+    /** Opened by a finger: neither the selection nor the text's focus. */
+    readonly releaseTap: (() => void) | null;
   } | null>(null);
   useEffect(() => {
-    openImageRef.current = () => {
+    openImageRef.current = (tapped) => {
       if (editor === null || !editor.isEditable) return;
-      setDialog({ image: selectedImage(editor) });
+      setDialog({
+        image: tapped ?? selectedImage(editor),
+        releaseTap:
+          tapped === undefined ? null : focusForTap(editor, tapped.pos),
+      });
     };
   }, [editor]);
   /** Closes it, then changes the text, with the focus back in the text. */
   const finish = (change?: (editor: Editor) => void) => {
+    const releaseTap = dialog?.releaseTap ?? null;
     setDialog(null);
     if (editor === null) return;
     // The browser returns focus to the opener as the dialog closes, which is
@@ -498,7 +586,8 @@ function RichTextEditorImpl({
     setTimeout(() => {
       if (editor.isDestroyed) return;
       change?.(editor);
-      editor.commands.focus();
+      if (releaseTap === null) editor.commands.focus();
+      else releaseTap();
     });
   };
 
@@ -538,7 +627,11 @@ function RichTextEditorImpl({
               view.dispatch(insertImage(now, attrs));
               return;
             }
-            view.dispatch(setImage(now, image.pos, attrs));
+            view.dispatch(
+              setImage(now, image.pos, attrs, {
+                select: dialog?.releaseTap === null,
+              }),
+            );
           });
         }}
         onRemove={() => {
