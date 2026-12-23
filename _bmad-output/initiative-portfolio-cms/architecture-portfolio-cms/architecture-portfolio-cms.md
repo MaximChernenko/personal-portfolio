@@ -330,7 +330,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Upload lifecycle: row `processing` → objects written → `ready`. Content and references may target only `ready` assets (AD-7). PostgreSQL decides what exists; an object without a `ready` row means nothing. Repeating an upload is the recovery: it takes over the `processing` row and rewrites every object.
   - Clean-up: there is no sweep job. Each upload first removes at most one `processing` row whose last claim is 24 h old: it locks the row, deletes its objects, deletes the row.
   - Several API instances may do all of this at once. Row locks, the unique hash and the database clock decide; no instance trusts its own memory or clock. An upload writes and finishes only within 5 minutes of its own claim, asked of the database before every write. A row old enough for a clean-up to have begun on it gets a new id, and so new keys, when it is claimed again, so a clean-up that stalled and lost its lock cannot delete the replacement's objects. A write that was already under way when its instance stalled can at most leave a private object under a dead id.
-  - No ordinary media deletion in v1 (Simplification 2): unreferenced assets stay private and harmless; the clean-up of uploads that never reached `ready` stays. Masters and variants are included in the nightly encrypted backup (AD-21). Media published earlier stay covered by the removal and takedown rules (AD-11).
+  - No ordinary media deletion in v1 (Simplification 2): unreferenced assets stay private and harmless; the clean-up of uploads that never reached `ready` stays. Masters and variants are included in the encrypted backup (AD-21). Media published earlier stay covered by the removal and takedown rules (AD-11).
   - Usage-specific alt text, decorative flag and Illustrative label live at the usage site in the body.
   - Builds include only variants of assets referenced by the export's live set and authorized with it (AD-9), deduplicated within the build (e.g. `/media/<sha256>/<w>.webp`), addressed through `MediaRef` (AD-24). Public URLs carry no raw metadata or original filenames. Build media follow AD-12's cache and purge policy for content-bearing outputs.
   - Until 15.2 delivers media to the site: Publish refuses an item that holds an image (409 `media_publish_blocked`), and, independently, the export refuses any image node or media data, so the old site keeps serving.
@@ -462,15 +462,16 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-21 — Backups and recovery
 
-- **Status:** Approved-conditional (gate: MV-5 in story 11.7, Launch restore drill; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump)
+- **Status:** Approved-conditional (gate: MV-5 in story 11.7, Launch restore drill; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump; amended 2026-12-23, story 11.7, Owner D1 to D3: Cloud Run job every 12 h, R2 in a separate account, 90 days, completion marker)
 - **Binds:** managed PostgreSQL backups, dump job, backup storage, media bucket versioning; NFR-REL-3, NFR-REL-4, LR-5
 - **Prevents:** silent backup failure; one provider holding the only backups; a restore republishing withdrawn content or reviving sessions or pre-restore editor tokens; unrecoverable encryption keys; a restored DB referencing unrecoverable masters.
 - **Rule:**
-  - Provider-managed PostgreSQL backups or PITR with verified recovery capability, meeting NFR-REL-3 (≤ 24 h data loss, restore within 24 h).
-  - Plus a lightweight scheduled encrypted `pg_dump`, read through the named read-only backup role (AD-22), to independent storage at a separate provider or account; dump retention 30 days (baseline, subject to cost). The job pings an external monitor on success; the monitor emails the Owner when no ping arrives within 26 h.
+  - Provider-managed PostgreSQL PITR for recent mistakes: on staging Neon's Free plan, 6 h (decided again for production in 19.1). Older restores, and NFR-REL-3 (≤ 24 h data loss, restore within 24 h), rest on the independent backup below.
+  - Plus a scheduled encrypted `pg_dump`, read through the named read-only backup role (AD-22), by a Cloud Run job that Cloud Scheduler starts every 12 h (`tooling/backup`). It writes to a Cloudflare R2 bucket in an account used only for backups. Dumps are kept 90 days and locked against deletion and overwriting for the first 30; images are locked indefinitely. The job pings an external monitor on success; the monitor emails the Owner after 15 h without one.
+  - A dump counts only after it has been restored into a scratch PostgreSQL inside the job. Session, verification, rate-limit and TOTP-claim rows are left out.
   - Encryption key escrowed offline (password manager + a second offline copy); never held only in CI or the hosting account.
-  - No backup manifests, backup policy endpoint, deletion gates or custom orchestration.
-  - Media (Launch): masters and variants are copied by the same nightly encrypted backup job.
+  - One completion marker (`complete.json`) beside each dump, written last and never reported to the API; a folder without a valid one is an incomplete backup and cannot be restored. It is not a signature: its SHA-256 is compared with the job's log, kept 90 days. No backup policy endpoint, deletion gates or custom orchestration.
+  - Media: masters and variants are copied by the same job, each once; a backup is complete only when the bucket holds every image its dump names.
   - Post-restore (admin CLI `post-restore`): regenerate `db_epoch` (every pre-restore ETag becomes stale, AD-5); revoke all sessions; raise `content_version` above the deployed version. The Owner reviews the restored live set against the deployed site before pressing Rebuild site; nothing rebuilds automatically, so a restore never auto-publishes and never republishes content withdrawn after the restore point.
   - MVP: DB restore rehearsal into an isolated scratch PostgreSQL before MVP completion (MV-5). Launch: full DB + media drill, documented. Both drills record elapsed time; exceeding NFR-REL-3's 24 h restore target fails the drill. Nothing counts as verified before it is tested.
 
@@ -480,8 +481,9 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 - **Binds:** all environments, CI, logging, provider accounts; NFR-SEC-3, NFR-SEC-4, NFR-SEC-5, NFR-OPS-1, LR-2, LR-5
 - **Prevents:** secrets or private content in the repository, logs, CI artefacts or caches; health checks that wake and bill free-tier services; unrecoverable credential compromise; dependency code reaching the deploy credential; provider accounts undermining CMS security.
 - **Rule:**
-  - Environment-specific secret inventory, each entry with owner, storage location and rotation procedure: DB credentials per named role (API runtime, migration, backup reader, admin CLI), Better Auth secret, backup-storage writer credential, host deploy credential (Pages deploy and deployment deletion), a purge-only zone token, `export` credential, the GitHub dispatch token (fine-grained: Actions read and write on this repository only; held by the API), a staging-access read credential (staging only: the API and the deploy job read the deployed `version.json`), backup encryption key. Least privilege throughout. The media bucket needs no entry: the API uses its Cloud Run service account's short-lived token (AD-16).
+  - Environment-specific secret inventory, each entry with owner, storage location and rotation procedure: DB credentials per named role (API runtime, migration, backup reader, admin CLI), Better Auth secret, backup-storage writer credential, the backup monitor's ping address, host deploy credential (Pages deploy and deployment deletion), a purge-only zone token, `export` credential, the GitHub dispatch token (fine-grained: Actions read and write on this repository only; held by the API), a staging-access read credential (staging only: the API and the deploy job read the deployed `version.json`), backup encryption key. Least privilege throughout. The media bucket needs no entry: the API uses its Cloud Run service account's short-lived token (AD-16).
   - Host credentials are narrow: the deploy credential (deploy, delete deployments) and the purge-only token are held only by the `deploy-site` deploy job on the protected branch; the deploy credential is the effective root of public content. The API holds no host credential.
+  - CI's Google Cloud accounts and the API's runtime account hold roles on named resources only, never on the project (story 11.7): the deploy account is Cloud Run Developer on the API's service, so it cannot run, change or act as the backup job.
   - Documented incident recovery for a compromised DB credential, host deploy credential, `export` credential, auth secret and backup encryption key.
   - Nothing sensitive is committed, even while private (`.env.example` only). Pre-commit and CI secret scanning; full repository and Git-history audit before any visibility change.
   - Assume the repository may be public: no content in CI logs; workflow inputs carry no content; the only CI artifact is the built public site, uploaded after the public-safety scan with 1-day retention and repository access restrictions; CI caches hold dependencies only (the Next.js build cache is not cached unless proven content-free); the host deploy credential never coexists with dependency or project code (the deploy job runs only a pinned deploy CLI).
@@ -605,7 +607,7 @@ flowchart TB
     cimain["Main pipeline: migrate, deploy api, then deploy-site"]
   end
   backup[("Independent encrypted backup storage, separate account")]
-  djob["Nightly backup job (pg_dump with read-only role, media copy)"]
+  djob["Backup job, Cloud Run, every 12 h (pg_dump with read-only role, media copy)"]
   monitor["External monitor (backup heartbeat, site availability)"]
 
   visitor -->|HTTPS GET static pages| host
@@ -617,6 +619,7 @@ flowchart TB
   cibuild -->|export: live public projection| api
   cideploy -->|version check, deploy, verify, delete superseded, purge| host
   djob -->|dump| pg
+  djob -->|read images| obj
   djob -->|encrypted dump and media| backup
   djob -->|heartbeat| monitor
   monitor -->|availability check| host
@@ -679,7 +682,8 @@ packages/
   public-ui/            # public components, compositions, rich-text renderer
     tokens/             # tokens.json (source of truth) + generated tokens.css, tokens.ts
   contracts/            # Zod schemas, render-model/export schema versions, rich-text schema, upgrade functions
-.github/workflows/      # main pipeline, deploy-site, nightly backup
+.github/workflows/      # main pipeline, deploy-site
+tooling/backup/         # the backup job's image, restore tool and local rehearsal
 ```
 
 ## Capability → Architecture Map
@@ -782,7 +786,6 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 | Ordinary media deletion, orphan clean-up of `ready` assets | Unreferenced private assets are harmless (AD-16) | After Launch |
 | Slug change with per-item redirects | Slugs frozen (AD-8) | After Launch |
 | Separate Case Study and Public ADR types, global ADR numbering, independently published Experience entries | Project sections and the Profile Singleton cover the public experience (AD-4) | After Launch, only on a real need |
-| Backup retention beyond 30-day baseline | Cost vs recovery needs | V1 pricing |
 | Schedule | Estimates are not commitments; roadmap in `simplification-proposal-2026-12-09.md` §5 | Milestone reviews |
 
 ### MVP capacity rule (D2; floors restated 2026-11-07)
