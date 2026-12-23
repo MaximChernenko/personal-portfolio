@@ -1,6 +1,6 @@
 # Dependency review
 
-The manual review path for advisories that `pnpm audit:deps` reports but does not block (AD-20, NFR-SEC-4, story 1.9). The gate itself is described in the README, "Dependency audit and public bundle".
+The manual review path for advisories that `pnpm audit:deps` reports but does not block (AD-20, NFR-SEC-4, story 1.9). The gate and its one blocking rule are described at the top of `tooling/dependency-audit.mjs`.
 
 ## When it runs
 

@@ -310,6 +310,7 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-media/tickets/story-media-upload-and-processing-plan.md`
   summary: README "Check it locally" (Staging): the `docker run` recipe for the API image does not start, because it lacks required variables.
   evidence: Found in Story 15.1, not caused by it. `production.ts` has required the sign-in variables since story 7.1 and more since, and `MEDIA_BUCKET` since 15.1; the recipe passes only `DATABASE_URL`, `API_COMMIT_SHA` and `EXPORT_CREDENTIAL_SHA256`.
+  resolved: 2026-12-23, in the README simplification. The new recipe was run: the container starts and the smoke checks pass.
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-media/tickets/story-media-upload-and-processing-plan.md`
   summary: Infrastructure hardening, before any real media is uploaded to staging (Owner, 2026-12-23): remove or narrow the project-level Editor role of the default compute service account in the staging project.
   evidence: Found while verifying `provision.sh media`. The role predates Story 15.1 (Google's default) and is the project's only Editor binding. Google gives a project's Editors access to every new bucket, so that account can read, write and delete media objects. Nothing deployed uses it (the API runs as `api-staging`), and it has no user-managed key. Check that nothing depends on the role before removing it.
