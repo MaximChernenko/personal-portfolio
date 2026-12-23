@@ -303,16 +303,6 @@
     background: var(--color-surface-raised);
     cursor: pointer;
   }
-
-  @include cms.hover {
-    &:hover {
-      outline: var(--border-width-rule) solid cms.$state-edge;
-    }
-  }
-}
-
-.engaged .selected {
-  outline: var(--border-width-rule) solid cms.$active-edge;
 }
 
 // The alignment buttons (Owner refinement 2026-12-23): the image's top right
@@ -326,23 +316,6 @@
   z-index: 1;
   border: var(--border-width-hairline) solid var(--color-line-strong);
   background: var(--color-surface-raised);
-
-  @container (min-width: 176px) {
-    .engaged .selected &,
-    &:focus-within {
-      display: flex;
-    }
-
-    @include cms.hover {
-      .frame:hover & {
-        display: flex;
-      }
-    }
-
-    .frame.resizing & {
-      display: none;
-    }
-  }
 }
 
 .align {
@@ -356,12 +329,6 @@
   background: transparent;
   color: var(--color-ink);
   cursor: pointer;
-
-  // A finger needs a larger target.
-  @media (pointer: coarse) {
-    width: var(--space-target);
-    height: var(--space-target);
-  }
 
   @include cms.hover {
     &:hover {
@@ -387,18 +354,17 @@
 
 // A resize handle: an ink bar on the frame's edge, inside a wider target. The
 // target lies almost all outside, in the field's own padding, so the smallest
-// image still has room for a press of its own. It shows on hover, while the
-// image is selected, and while it is dragged.
+// image still has room for a press of its own.
 .handle {
+  display: none;
   position: absolute;
   inset-block: 0;
   width: calc(var(--space-1) + var(--space-4));
   height: min(100%, var(--space-16));
   margin-block: auto;
   opacity: 0;
-  pointer-events: none;
   cursor: ew-resize;
-  // A finger on it resizes instead of scrolling.
+  // A pen on it resizes instead of scrolling.
   touch-action: none;
 
   &[data-side="left"] {
@@ -427,26 +393,65 @@
     border: var(--border-width-hairline) solid var(--color-surface);
     background: var(--color-ink);
   }
-
-  .engaged .selected &,
-  .resizing & {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  // A mouse finds it from either side of the edge.
-  @include cms.hover {
-    pointer-events: auto;
-
-    .frame:hover & {
-      opacity: 1;
-    }
-  }
 }
 
 .resizing,
 .resizing img {
   cursor: ew-resize;
+}
+
+// What a mouse, a pen or a key gets around an image: the outline, the handles
+// and the buttons, on hover and while it is selected. A finger gets none of it
+// (Owner refinement 2026-12-23): a tap opens the dialog, which has every
+// setting. This follows the last input (`data-input`, lib/focus.ts) and not
+// `cms.hover`, which asks for the device's main pointer: on a tablet that is a
+// finger even while a mouse is in use. A hover never sticks here after a tap,
+// because the tap is the last input then.
+:global(:root:not([data-input="touch"])) {
+  .frame:hover {
+    outline: var(--border-width-rule) solid cms.$state-edge;
+  }
+
+  .engaged .selected {
+    outline: var(--border-width-rule) solid cms.$active-edge;
+  }
+
+  // Always there for a mouse, which finds it from either side of the edge.
+  .handle {
+    display: block;
+  }
+
+  .frame:hover .handle,
+  .engaged .selected .handle,
+  .resizing .handle {
+    opacity: 1;
+  }
+
+  @container (min-width: 176px) {
+    .frame:hover:not(.resizing) .aligns,
+    .engaged .selected:not(.resizing) .aligns,
+    .frame .aligns:focus-within {
+      display: flex;
+    }
+  }
+}
+
+// A long press starts neither the system's selection nor its image menu:
+// where a finger is the main input, and wherever one was used last.
+@mixin untouchable {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.image [data-image-edit] {
+  @media (hover: none) and (pointer: coarse) {
+    @include untouchable;
+  }
+
+  :global(:root[data-input="touch"]) & {
+    @include untouchable;
+  }
 }
 
 .imageProblem {

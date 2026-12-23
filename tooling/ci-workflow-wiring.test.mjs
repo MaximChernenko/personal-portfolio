@@ -895,6 +895,23 @@ describe("the staging delivery chain (story 4.1)", () => {
     }
   });
 
+  it("CI uses Cloud Run only on the API's service, all that gha-deploy may reach (story 11.7)", () => {
+    const commands = Object.entries(ci.jobs).flatMap(([jobId, job]) =>
+      (job.steps ?? []).flatMap(({ run = "" }) =>
+        [...run.matchAll(/\bgcloud ((?:[a-z-]+ )+)(\S+)/g)].map(
+          ([, command, target]) => [jobId, command.trim(), target],
+        ),
+      ),
+    );
+    // A new command here needs a permission: provision.sh, limit_deploy_access.
+    expect(commands).toEqual([
+      ["staging-deploy", "run deploy", '"$CLOUD_RUN_SERVICE"'],
+      ["staging-deploy", "run services describe", '"$CLOUD_RUN_SERVICE"'],
+      // The service's own latest ready revision.
+      ["staging-deploy", "run revisions describe", '"$revision"'],
+    ]);
+  });
+
   it("deploys the image job's digest and verifies the serving revision runs it", () => {
     const deploy = ci.jobs["staging-deploy"];
     expect(deploy.env.IMAGE).toBe("${{ needs.staging-image.outputs.image }}");

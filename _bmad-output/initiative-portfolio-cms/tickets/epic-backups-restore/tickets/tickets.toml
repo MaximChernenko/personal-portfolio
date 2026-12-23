@@ -13,6 +13,9 @@ after = ["4.1"]
 hitl = true
 risk = "high"
 refine = false
+notes = [
+  "The ops runbook is docs/operations.md, which exists since 2026-12-23 (README simplification) and already covers failed deployments, rollback, credential recovery with the CLI, secret rotation and incidents. Extend it with backup and restore; do not create a second runbook (Owner, 2026-12-23).",
+]
 
 [[entry]]
 id = 1

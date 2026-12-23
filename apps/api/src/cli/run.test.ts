@@ -25,6 +25,14 @@ describe("parseCommand", () => {
     [["totp", "enrol"], { kind: "totp-enrol" }],
     [["backup-codes", "rotate"], { kind: "backup-codes-rotate" }],
     [["sessions", "revoke"], { kind: "sessions-revoke" }],
+    [
+      ["post-restore", "--deployed-version", "0"],
+      { kind: "post-restore", deployedVersion: 0 },
+    ],
+    [
+      ["post-restore", "--deployed-version", "50"],
+      { kind: "post-restore", deployedVersion: 50 },
+    ],
   ])("%j", (args, command) => {
     expect(parseCommand(args)).toEqual(command);
   });
@@ -38,6 +46,16 @@ describe("parseCommand", () => {
     [["password", "set", "hunter2"]],
     [["totp", "enroll"]],
     [["two-factor", "disable"]],
+    [["post-restore"]],
+    [["post-restore", "--deployed-version"]],
+    [["post-restore", "50"]],
+    [["post-restore", "--deployed-version", ""]],
+    [["post-restore", "--deployed-version", "-1"]],
+    [["post-restore", "--deployed-version", "050"]],
+    [["post-restore", "--deployed-version", "1.5"]],
+    [["post-restore", "--deployed-version", "1e3"]],
+    [["post-restore", "--deployed-version", "9007199254740993"]],
+    [["post-restore", "--deployed-version", "50", "--force"]],
   ])("refuses %j", (args) => {
     expect(parseCommand(args)).toBeUndefined();
   });
@@ -126,6 +144,7 @@ describe("cliEventLine (story 7.4)", () => {
       "totp-enrol": "cli.totp_enrol",
       "backup-codes-rotate": "cli.backup_codes_rotate",
       "sessions-revoke": "cli.sessions_revoke",
+      "post-restore": "cli.post_restore",
     });
   });
 

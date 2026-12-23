@@ -1,0 +1,7 @@
+# The age public key every backup is encrypted to (story 11.7; AD-21). It is
+# not a secret. The private key exists only in the Owner's password manager and
+# one offline copy, never here, in Google Cloud or in Cloudflare.
+#
+# One line, `age1...`, made with `age-keygen` (docs/operations.md, "The backup
+# key"). Until it is here the job refuses to run. After a change the next run
+# stores every image again under the new key; older backups need the old one.

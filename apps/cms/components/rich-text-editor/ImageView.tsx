@@ -23,6 +23,10 @@
 // text. By keyboard, Tab goes from the selected image to them
 // (RichTextEditor), the arrow keys move between them, Escape goes back to the
 // text and another Tab leaves the field.
+//
+// By touch the image is only an image: no frame, handles or buttons
+// (`data-input` in lib/focus.ts, in the styles), and a tap opens the dialog,
+// which has every setting (RichTextEditor).
 import { EvidenceLabel } from "@portfolio/public-ui";
 import { dictionary } from "@portfolio/public-ui/site";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
@@ -105,6 +109,8 @@ export function ImageView({
   const start = (side: Side) => (event: PointerEvent<HTMLElement>) => {
     const [column, frame] = [columnRef.current, frameRef.current];
     if (event.button !== 0 || column === null || frame === null) return;
+    // A finger scrolls, or taps the image; the dialog has the width.
+    if (event.pointerType === "touch") return;
     // Neither a selection drag nor a press on the image follows.
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -135,11 +141,9 @@ export function ImageView({
     editor.view.dispatch(
       setImage(editor.state, pos, imageAttrs({ attrs: { ...attrs, ...next } })),
     );
-    // A finger is not about to type: no on-screen keyboard. A button pressed
-    // by key (no click count) keeps the focus, for the next press.
-    const { pointerType } = event.nativeEvent as globalThis.PointerEvent;
-    const byKey = event.type === "click" && event.detail === 0;
-    if (pointerType !== "touch" && !byKey) editor.view.focus();
+    // A button pressed by key (no click count) keeps the focus, for the next
+    // press.
+    if (event.type !== "click" || event.detail !== 0) editor.view.focus();
   };
   const move = (event: PointerEvent<HTMLElement>) => {
     if (drag === null) return;

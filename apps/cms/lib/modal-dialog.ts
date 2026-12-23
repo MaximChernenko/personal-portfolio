@@ -134,14 +134,18 @@ export function useModalDialog(
     show();
     // A browser may also close it by itself (Android's Back gesture, refused
     // a few times while a request runs). It is still wanted, so it comes back,
-    // with the request's answer.
-    dialog.addEventListener("close", show);
+    // with the request's answer. The event comes late: after a quick reopening
+    // it is still the last closing's, and must not move the focus.
+    const reopen = () => {
+      if (!dialog.open) show();
+    };
+    dialog.addEventListener("close", reopen);
     const ignoreOutside = cancelOnPressOutside(dialog);
     const ignoreEscape = cancelOnEscape(dialog);
     return () => {
       ignoreOutside();
       ignoreEscape();
-      dialog.removeEventListener("close", show);
+      dialog.removeEventListener("close", reopen);
       if (dialog.isConnected) {
         quietIfPointer(opener);
         dialog.close();

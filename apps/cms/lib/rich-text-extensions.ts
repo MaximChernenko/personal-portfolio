@@ -550,16 +550,18 @@ export function insertImage(
 }
 
 /**
- * Gives the image at `pos` other settings and leaves it selected. One undo
- * step of its own, whatever was typed just before.
+ * Gives the image at `pos` other settings and leaves it selected, or, for a
+ * finger, leaves the selection alone. One undo step of its own, whatever was
+ * typed just before.
  */
 export function setImage(
   state: EditorState,
   pos: number,
   attrs: ImageAttrs,
+  { select = true }: { readonly select?: boolean } = {},
 ): Transaction {
   const tr = closeHistory(state.tr).setNodeMarkup(pos, null, attrs);
-  return tr.setSelection(NodeSelection.create(tr.doc, pos));
+  return select ? tr.setSelection(NodeSelection.create(tr.doc, pos)) : tr;
 }
 
 /** What a caller may add to the schema: how an image is drawn. */

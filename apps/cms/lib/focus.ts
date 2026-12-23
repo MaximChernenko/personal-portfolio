@@ -20,6 +20,12 @@
 // with keyboard modality, so the next field shows the ring. An invalid
 // field keeps the ring whatever the input: its edge shows the error.
 
+//
+// Touch: while the last input was a finger, `<html>` carries
+// `data-input="touch"`, so a control made for a mouse or a key can step aside
+// (the image in the rich-text editor). A key press, a pen or the first
+// movement of a mouse ends it, so a device with both keeps both.
+
 type Modality = "keyboard" | "pointer";
 
 const QUIET = "data-focus-quiet";
@@ -49,6 +55,29 @@ function isTextField(target: EventTarget | null): boolean {
   return target.isContentEditable;
 }
 
+const TOUCH = "touch";
+
+/** Whether the last input was a finger. */
+export const lastInputIsTouch = (): boolean =>
+  typeof document !== "undefined" &&
+  document.documentElement.dataset.input === TOUCH;
+
+function onOtherPointer(event: PointerEvent) {
+  if (event.pointerType !== TOUCH) endTouch();
+}
+
+function endTouch() {
+  delete document.documentElement.dataset.input;
+  document.removeEventListener("pointermove", onOtherPointer, true);
+}
+
+function startTouch() {
+  if (lastInputIsTouch()) return;
+  document.documentElement.dataset.input = TOUCH;
+  // Only while it matters: a mouse moves all the time.
+  document.addEventListener("pointermove", onOtherPointer, true);
+}
+
 function unquiet() {
   for (const element of document.querySelectorAll(`[${QUIET}]`)) {
     element.removeAttribute(QUIET);
@@ -62,14 +91,17 @@ function install() {
     "keydown",
     () => {
       modality = "keyboard";
+      endTouch();
       unquiet();
     },
     true,
   );
   document.addEventListener(
     "pointerdown",
-    () => {
+    (event) => {
       modality = "pointer";
+      if (event.pointerType === TOUCH) startTouch();
+      else endTouch();
     },
     true,
   );

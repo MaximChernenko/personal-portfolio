@@ -216,6 +216,21 @@ test("Escape closes a dialog even when something else on the page claims the key
   }
 });
 
+test("a dialog opened again at once keeps the focus where it is moved", async ({
+  page,
+  request,
+}) => {
+  await open(page, request);
+  await imageTool(page).click();
+  const dialog = page.getByRole("dialog", { name: "Add an image" });
+  await expect(dialog).toBeVisible();
+  const choose = dialog.getByRole("button", { name: "Choose a file" });
+  await choose.focus();
+  // The last closing's event, which a browser sends late.
+  await dialog.evaluate((el) => el.dispatchEvent(new Event("close")));
+  await expect(choose).toBeFocused();
+});
+
 test("leaving the page from a dialog unlocks the next page", async ({
   page,
   request,
