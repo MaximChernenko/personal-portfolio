@@ -40,6 +40,23 @@
 #                                         (neon-admin-role.sql) and its URL in
 #                                         Secret Manager `staging-admin-database-url`,
 #                                         readable by the Owner only (story 7.1)
+#   tooling/staging/provision.sh deploy-access
+#                                         limits CI's deploy account to the API's
+#                                         service (story 11.7): grants Cloud Run
+#                                         Developer there, then removes the
+#                                         project-wide grant of story 4.1. `gcp` does
+#                                         the same; this step does nothing else
+#   tooling/staging/provision.sh backup-role
+#                                         the backup job's role portfolio_backup
+#                                         (neon-backup-role.sql), its service account
+#                                         and its password in Secret Manager
+#                                         `staging-backup-database-password`, readable
+#                                         by that account only (story 11.7)
+#   tooling/staging/provision.sh backup   the backup job (story 11.7): its image in a
+#                                         registry repository of its own, read access
+#                                         to the media bucket, the R2 token and the
+#                                         monitor's address (hidden prompts), the Cloud
+#                                         Run job, its schedule, and 90 days of its log
 #
 # Order: gcp, neon, probe, github, then auth and admin-role (both before the
 # first pipeline run that migrates 0007_owner_auth.sql, whose grants name
@@ -55,6 +72,15 @@
 # tooling/site-release/provision.sh cloudflare stores the Access pair; it
 # adds a token version only when there is none or with
 # ROTATE_GITHUB_DISPATCH_TOKEN=1 (rotation, README "Secret inventory").
+# `backup-role` runs before the first pipeline run that migrates
+# 0014_backup_role.sql, whose grants name the role, and before a dump is
+# restored. `backup` runs after `media` and `backup-role`, with the Owner's
+# public key in tooling/backup/recipient.txt and the R2 bucket, its rules and
+# its token made by hand (docs/operations.md, "Setting up backups"). Both keep
+# existing secrets. `backup` refuses to start while a CI account or the API
+# holds a project-wide role: Cloud Run Developer on the project could run the
+# job with changed settings and so read its secrets. `deploy-access` comes
+# first, and one staging deployment has to pass after it.
 # `media` runs before the first pipeline run that deploys an API requiring
 # MEDIA_BUCKET (story 15.1); it deletes nothing and can be re-run.
 #
@@ -63,7 +89,12 @@
 #   GITHUB_REPOSITORY    owner/repo; neon, github, media
 #   MEDIA_BUCKET         media: the bucket's name, unique in all of Google
 #                        Cloud, default <GCP_PROJECT_ID>-media-staging
-#   NEON_DIRECT_HOST     neon: the direct (non-pooled) endpoint host,
+#   BACKUP_R2_ENDPOINT   backup: https://<account id>.r2.cloudflarestorage.com
+#                        (.eu.r2. for a bucket in the EU jurisdiction)
+#   BACKUP_R2_BUCKET     backup: the bucket's name, default
+#                        portfolio-backup-staging
+#   NEON_DIRECT_HOST     neon, admin-role, backup-role, backup: the direct
+#                        (non-pooled) endpoint host,
 #                        ep-<id>.eu-central-1.aws.neon.tech
 #   NEON_OWNER_ROLE      neon: the project's owner role, default neondb_owner
 #   NEON_OWNER_DATABASE  neon: the database it connects to, default neondb
@@ -78,6 +109,10 @@
 #                        default `user:` + the active gcloud account
 #   ROTATE_ADMIN_PASSWORD  admin-role: 1 sets a new portfolio_admin password
 #                        and stores a new URL version (rotation)
+#   ROTATE_BACKUP_PASSWORD  backup-role: 1 sets a new portfolio_backup password
+#                        and stores it
+#   ROTATE_BACKUP_R2_TOKEN, ROTATE_BACKUP_PING_URL  backup: 1 asks for a new
+#                        value and stores it
 #   ROTATE_GITHUB_DISPATCH_TOKEN  publish: 1 stores a new PAT version
 #                        (rotation, before the old token expires)
 #
@@ -98,6 +133,20 @@ ACCESS_ID_SECRET="staging-site-access-client-id"
 ACCESS_SECRET_SECRET="staging-site-access-client-secret"
 # The runtime account's custom role on the media bucket (story 15.1).
 MEDIA_ROLE="portfolioMediaObjects"
+# The backup job (story 11.7). Its images are in a repository of their own: CI
+# cannot write there, and no clean-up policy deletes the one the job uses.
+BACKUP_JOB="portfolio-backup-staging"
+BACKUP_REPOSITORY="portfolio-backup"
+BACKUP_ACCOUNT="backup-staging"
+BACKUP_STARTER="backup-start-staging"
+BACKUP_PASSWORD_SECRET="staging-backup-database-password"
+BACKUP_R2_ID_SECRET="staging-backup-r2-access-key-id"
+BACKUP_R2_KEY_SECRET="staging-backup-r2-secret-access-key"
+BACKUP_PING_SECRET="staging-backup-ping-url"
+# Every 12 hours, UTC.
+BACKUP_SCHEDULE="17 2,14 * * *"
+# As long as the dumps, so each marker can be compared with the job's log.
+BACKUP_LOG_DAYS=90
 WIF_POOL="github"
 WIF_PROVIDER="github-actions"
 ENVIRONMENT="staging"
@@ -146,6 +195,74 @@ ensure_environment() {
     gh api -X POST "repos/$repo/environments/$ENVIRONMENT/deployment-branch-policies" \
       -f name=main -f type=branch >/dev/null
   fi
+}
+
+# A resource's own IAM policy, one `role<TAB>member` per line.
+# policy_of <gcloud words of a get-iam-policy command>...
+policy_of() {
+  gcloud "$@" "$(project_args)" --flatten='bindings[].members' \
+    --format='value(bindings.role,bindings.members)'
+}
+
+# The project-wide roles of the CI accounts and the API's runtime account.
+# There must be none: each reaches named resources only.
+project_wide_roles() {
+  # `gcloud projects` takes the project as its argument.
+  gcloud projects get-iam-policy "$GCP_PROJECT_ID" --flatten='bindings[].members' \
+    --format='value(bindings.role,bindings.members)' |
+    { grep -E 'serviceAccount:(gha-[a-z-]+|api-staging)@' || true; }
+}
+
+# Stops unless gha-deploy can deploy the API's service, and neither it nor
+# another CI account nor the API holds anything on the whole project.
+check_deploy_access() {
+  local wide policy
+  wide="$(project_wide_roles)"
+  [ -z "$wide" ] || die "these accounts hold project-wide roles, so they could reach the backup job; run \`$0 deploy-access\`, and remove by hand what it leaves:
+$wide"
+  policy="$(policy_of run services get-iam-policy "$SERVICE" --region="$REGION")"
+  grep -qxF "roles/run.developer"$'\t'"serviceAccount:$(sa_email gha-deploy)" <<<"$policy" ||
+    die "gha-deploy cannot deploy $SERVICE; run \`$0 deploy-access\`"
+}
+
+# Cloud Run Developer for gha-deploy on the API's service, where Google's
+# documentation asks for it, and not on the project (story 11.7). Granted
+# before the project-wide one goes, so there is no moment without either.
+limit_deploy_access() {
+  local member wide
+  member="serviceAccount:$(sa_email gha-deploy)"
+  step "gha-deploy: Cloud Run Developer on $SERVICE only"
+  gcloud run services add-iam-policy-binding "$SERVICE" "$(project_args)" \
+    --region="$REGION" --member="$member" --role=roles/run.developer \
+    --condition=None >/dev/null
+  wide="$(project_wide_roles)"
+  if grep -qxF "roles/run.developer"$'\t'"$member" <<<"$wide"; then
+    gcloud projects remove-iam-policy-binding "$GCP_PROJECT_ID" \
+      --member="$member" --role=roles/run.developer --condition=None >/dev/null
+    echo "== Removed gha-deploy's project-wide roles/run.developer."
+  fi
+  check_deploy_access
+}
+
+provision_deploy_access() {
+  need GCP_PROJECT_ID
+  limit_deploy_access
+  cat <<EOF
+== Done. A change of permissions needs 2 to 7 minutes, sometimes longer. Then
+let a \`main\` run deploy staging, before \`$0 backup\`. If its
+"Staging deploy" job fails: docs/operations.md, "CI's deploy permission".
+EOF
+}
+
+# Stops when a resource's own policy names anyone but the one member.
+# only_member <what> <member, or nothing for nobody> <gcloud words>...
+only_member() {
+  local what="$1" allowed="$2" policy others
+  shift 2
+  policy="$(policy_of "$@")"
+  others="$(cut -f2 <<<"$policy" | grep . | grep -vxF -- "${allowed:-nobody}" || true)"
+  [ -z "$others" ] || die "$what is also open to these members; remove them first:
+$others"
 }
 
 provision_gcp() {
@@ -211,10 +328,7 @@ JSON
     --member="serviceAccount:$(sa_email gha-deploy)" \
     --role=roles/artifactregistry.reader --condition=None >/dev/null
 
-  step "Deploy rights: run.developer, and actAs on the runtime account only"
-  gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
-    --member="serviceAccount:$(sa_email gha-deploy)" \
-    --role=roles/run.developer --condition=None >/dev/null
+  step "gha-deploy may act as the runtime account only"
   gcloud iam service-accounts add-iam-policy-binding "$(sa_email api-staging)" \
     "$(project_args)" --member="serviceAccount:$(sa_email gha-deploy)" \
     --role=roles/iam.serviceAccountUser --condition=None >/dev/null
@@ -274,6 +388,7 @@ JSON
   gcloud run services add-iam-policy-binding "$SERVICE" "$(project_args)" \
     --region="$REGION" --member=allUsers --role=roles/run.invoker \
     --condition=None >/dev/null
+  limit_deploy_access
 
   step "Budget alert (alerts are not a cap)"
   local billing
@@ -634,6 +749,202 @@ provision_admin_role() {
   echo "== Done."
 }
 
+# A secret only the backup job reads.
+ensure_backup_secret() {
+  ensure_secret "$1"
+  gcloud secrets add-iam-policy-binding "$1" "$(project_args)" \
+    --member="serviceAccount:$(sa_email "$BACKUP_ACCOUNT")" \
+    --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+}
+
+# Asks for a value without echo and stores it, unless the secret has one.
+# store_hidden <secret> <1 to replace> <prompt> <pattern>
+store_hidden() {
+  local value
+  if has_enabled_version "$1" && [ "$2" != 1 ]; then
+    echo "== $1 already has a version; it is kept."
+    return
+  fi
+  [ -t 0 ] || die "$1 is read from a terminal only"
+  read -rs -p "$3: " value
+  echo
+  [[ "$value" =~ $4 ]] || {
+    unset value
+    die "that does not look like the value for $1"
+  }
+  printf '%s' "$value" |
+    gcloud secrets versions add "$1" "$(project_args)" --data-file=-
+  unset value
+}
+
+provision_backup_role() {
+  need GCP_PROJECT_ID NEON_DIRECT_HOST
+  check_neon_host
+  local rotate=off
+  [ "${ROTATE_BACKUP_PASSWORD:-0}" = "1" ] && rotate=on
+
+  step "Service account $BACKUP_ACCOUNT, the only reader of $BACKUP_PASSWORD_SECRET"
+  ensure_service_account "$BACKUP_ACCOUNT" "Runtime: staging backup job"
+  ensure_backup_secret "$BACKUP_PASSWORD_SECRET"
+
+  local PGHOST PGUSER PGDATABASE PGSSLMODE PGPASSWORD NEON_CA_BUNDLE
+  neon_owner_connection
+  PORTFOLIO_BACKUP_PASSWORD="$(openssl rand -hex 32)"
+  PORTFOLIO_BACKUP_ROTATE="$rotate"
+  export PORTFOLIO_BACKUP_PASSWORD PORTFOLIO_BACKUP_ROTATE
+
+  step "Role portfolio_backup (neon-backup-role.sql, run by psql from $PSQL_IMAGE)"
+  local outcome
+  outcome="$(docker run --rm -i -v "$NEON_CA_BUNDLE:/tmp/ca.pem:ro" \
+    -e PGSSLROOTCERT=/tmp/ca.pem \
+    -e PGHOST -e PGUSER -e PGDATABASE -e PGSSLMODE -e PGPASSWORD \
+    -e PORTFOLIO_BACKUP_PASSWORD -e PORTFOLIO_BACKUP_ROTATE \
+    "$PSQL_IMAGE" psql -X -f - <"$HERE/neon-backup-role.sql")"
+  unset PGPASSWORD
+  echo "$outcome"
+  case "$outcome" in
+  *"portfolio_backup: created"* | *"portfolio_backup: password rotated"*)
+    step "Password -> Secret Manager $BACKUP_PASSWORD_SECRET"
+    printf '%s' "$PORTFOLIO_BACKUP_PASSWORD" |
+      gcloud secrets versions add "$BACKUP_PASSWORD_SECRET" "$(project_args)" --data-file=-
+    ;;
+  *"portfolio_backup: exists, password unchanged"*)
+    has_enabled_version "$BACKUP_PASSWORD_SECRET" ||
+      die "portfolio_backup exists but $BACKUP_PASSWORD_SECRET has no version; re-run with ROTATE_BACKUP_PASSWORD=1"
+    ;;
+  *) die "unexpected output from neon-backup-role.sql" ;;
+  esac
+  unset PORTFOLIO_BACKUP_PASSWORD PORTFOLIO_BACKUP_ROTATE
+  echo "== Done."
+}
+
+provision_backup() {
+  need GCP_PROJECT_ID NEON_DIRECT_HOST BACKUP_R2_ENDPOINT
+  check_neon_host
+  step "CI and the API hold no project-wide role"
+  check_deploy_access
+  local folder="$HERE/../backup" account image tag registry digest name
+  local r2_bucket="${BACKUP_R2_BUCKET:-portfolio-backup-staging}"
+  local media_bucket="${MEDIA_BUCKET:-$GCP_PROJECT_ID-media-staging}"
+  account="$(sa_email "$BACKUP_ACCOUNT")"
+  [[ "$BACKUP_R2_ENDPOINT" =~ ^https://[0-9a-f]{32}(\.eu)?\.r2\.cloudflarestorage\.com$ ]] ||
+    die "BACKUP_R2_ENDPOINT must be https://<account id>.r2.cloudflarestorage.com"
+  [[ "$r2_bucket" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || die "BACKUP_R2_BUCKET is not a bucket name"
+  [ "$(grep -cE '^age1[a-z0-9]{58}$' "$folder/recipient.txt")" = 1 ] ||
+    die "tooling/backup/recipient.txt must hold one public key (docs/operations.md, \"The backup key\")"
+  gcloud secrets describe "$BACKUP_PASSWORD_SECRET" "$(project_args)" >/dev/null 2>&1 ||
+    die "run $0 backup-role first"
+
+  step "APIs"
+  gcloud services enable "$(project_args)" \
+    cloudscheduler.googleapis.com logging.googleapis.com
+
+  step "Media bucket gs://$media_bucket: $BACKUP_ACCOUNT may read its objects"
+  gcloud storage buckets add-iam-policy-binding "gs://$media_bucket" "$(project_args)" \
+    --member="serviceAccount:$account" --role=roles/storage.objectViewer \
+    --condition=None >/dev/null
+
+  step "Secrets readable by $BACKUP_ACCOUNT"
+  for name in "$BACKUP_R2_ID_SECRET" "$BACKUP_R2_KEY_SECRET" "$BACKUP_PING_SECRET"; do
+    ensure_backup_secret "$name"
+  done
+  store_hidden "$BACKUP_R2_ID_SECRET" "${ROTATE_BACKUP_R2_TOKEN:-0}" \
+    "R2 access key id (Object Read & Write, this bucket only)" '^[0-9a-f]{32}$'
+  store_hidden "$BACKUP_R2_KEY_SECRET" "${ROTATE_BACKUP_R2_TOKEN:-0}" \
+    "R2 secret access key" '^[0-9a-f]{64}$'
+  store_hidden "$BACKUP_PING_SECRET" "${ROTATE_BACKUP_PING_URL:-0}" \
+    "The monitor's ping address" '^https://[A-Za-z0-9./_-]+$'
+
+  step "Registry repository $BACKUP_REPOSITORY (immutable tags, no clean-up policy)"
+  if ! gcloud artifacts repositories describe "$BACKUP_REPOSITORY" \
+    "$(project_args)" --location="$REGION" >/dev/null 2>&1; then
+    gcloud artifacts repositories create "$BACKUP_REPOSITORY" "$(project_args)" \
+      --location="$REGION" --repository-format=docker --immutable-tags \
+      --description="Portfolio backup job images (staging)"
+  fi
+
+  # Tagged by the content of its files, so an unchanged image is not rebuilt.
+  registry="$REGION-docker.pkg.dev"
+  tag="$(cd "$folder" && cat Dockerfile lib.sh backup.sh restore.sh recipient.txt |
+    shasum -a 256 | cut -c1-16)"
+  image="$registry/$GCP_PROJECT_ID/$BACKUP_REPOSITORY/backup"
+  step "Image $image:$tag"
+  if ! gcloud artifacts docker images describe "$image:$tag" "$(project_args)" >/dev/null 2>&1; then
+    docker build --platform linux/amd64 --provenance=false -t "$image:$tag" "$folder"
+    # A one-hour token, removed again whatever the push does.
+    trap 'docker logout "https://$REGION-docker.pkg.dev" >/dev/null' EXIT
+    gcloud auth print-access-token |
+      docker login -u oauth2accesstoken --password-stdin "https://$registry" >/dev/null
+    docker push "$image:$tag"
+  fi
+  digest="$(gcloud artifacts docker images describe "$image:$tag" "$(project_args)" \
+    --format='value(image_summary.digest)')"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || die "the image has no digest"
+
+  step "Log bucket $BACKUP_JOB: $BACKUP_LOG_DAYS days, for this job's log only"
+  # Before the first run. The project's other logs keep their 30 days.
+  local verb=create
+  ! gcloud logging buckets describe "$BACKUP_JOB" "$(project_args)" \
+    --location="$REGION" >/dev/null 2>&1 || verb=update
+  gcloud logging buckets "$verb" "$BACKUP_JOB" "$(project_args)" \
+    --location="$REGION" --retention-days="$BACKUP_LOG_DAYS" \
+    --description="Backup job log, kept as long as the dumps" >/dev/null
+  verb=create
+  ! gcloud logging sinks describe "$BACKUP_JOB" "$(project_args)" >/dev/null 2>&1 || verb=update
+  gcloud logging sinks "$verb" "$BACKUP_JOB" \
+    "logging.googleapis.com/projects/$GCP_PROJECT_ID/locations/$REGION/buckets/$BACKUP_JOB" \
+    "$(project_args)" \
+    --log-filter="resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$BACKUP_JOB\""
+
+  step "Cloud Run job $BACKUP_JOB"
+  # One retry covers a passing network failure; it starts a new folder.
+  local environment="BACKUP_DB_HOST=$NEON_DIRECT_HOST"
+  environment+=",BACKUP_REMOTE=r2:$r2_bucket,MEDIA_REMOTE=gcs:$media_bucket"
+  environment+=",RCLONE_CONFIG_R2_ENDPOINT=$BACKUP_R2_ENDPOINT"
+  local secrets="BACKUP_DB_PASSWORD=$BACKUP_PASSWORD_SECRET:latest"
+  secrets+=",RCLONE_CONFIG_R2_ACCESS_KEY_ID=$BACKUP_R2_ID_SECRET:latest"
+  secrets+=",RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=$BACKUP_R2_KEY_SECRET:latest"
+  secrets+=",PING_URL=$BACKUP_PING_SECRET:latest"
+  gcloud run jobs deploy "$BACKUP_JOB" "$(project_args)" --region="$REGION" \
+    --image="$image@$digest" --service-account="$account" \
+    --tasks=1 --parallelism=1 --max-retries=1 --task-timeout=1h \
+    --cpu=1 --memory=1Gi \
+    --set-env-vars="$environment" --set-secrets="$secrets" --quiet
+
+  step "Schedule: $BACKUP_SCHEDULE UTC, started by $BACKUP_STARTER, which may do nothing else"
+  ensure_service_account "$BACKUP_STARTER" "Scheduler: start the staging backup job"
+  gcloud run jobs add-iam-policy-binding "$BACKUP_JOB" "$(project_args)" \
+    --region="$REGION" --member="serviceAccount:$(sa_email "$BACKUP_STARTER")" \
+    --role=roles/run.invoker >/dev/null
+
+  step "Nobody else is let in: the job, its account, its secrets, its images"
+  only_member "the job $BACKUP_JOB" "serviceAccount:$(sa_email "$BACKUP_STARTER")" \
+    run jobs get-iam-policy "$BACKUP_JOB" --region="$REGION"
+  only_member "the account $BACKUP_ACCOUNT" "" \
+    iam service-accounts get-iam-policy "$account"
+  only_member "the account $BACKUP_STARTER" "" \
+    iam service-accounts get-iam-policy "$(sa_email "$BACKUP_STARTER")"
+  only_member "the repository $BACKUP_REPOSITORY" "" \
+    artifacts repositories get-iam-policy "$BACKUP_REPOSITORY" --location="$REGION"
+  for name in "$BACKUP_PASSWORD_SECRET" "$BACKUP_R2_ID_SECRET" "$BACKUP_R2_KEY_SECRET" "$BACKUP_PING_SECRET"; do
+    only_member "the secret $name" "serviceAccount:$account" secrets get-iam-policy "$name"
+  done
+
+  verb=create
+  ! gcloud scheduler jobs describe "$BACKUP_JOB" "$(project_args)" \
+    --location="$REGION" >/dev/null 2>&1 || verb=update
+  gcloud scheduler jobs "$verb" http "$BACKUP_JOB" "$(project_args)" \
+    --location="$REGION" --schedule="$BACKUP_SCHEDULE" --time-zone=Etc/UTC \
+    --uri="https://run.googleapis.com/v2/projects/$GCP_PROJECT_ID/locations/$REGION/jobs/$BACKUP_JOB:run" \
+    --http-method=POST --max-retry-attempts=2 \
+    --oauth-service-account-email="$(sa_email "$BACKUP_STARTER")"
+
+  cat <<EOF
+== Done. Start the first backup now and wait for it:
+gcloud run jobs execute $BACKUP_JOB --project=$GCP_PROJECT_ID --region=$REGION --wait
+EOF
+}
+
 case "${1:-}" in
 gcp) provision_gcp ;;
 neon) provision_neon ;;
@@ -643,8 +954,11 @@ auth) provision_auth ;;
 admin-role) provision_admin_role ;;
 publish) provision_publish ;;
 media) provision_media ;;
+deploy-access) provision_deploy_access ;;
+backup-role) provision_backup_role ;;
+backup) provision_backup ;;
 *)
-  echo "usage: $0 gcp | neon | probe | github | auth | admin-role | publish | media" >&2
+  echo "usage: $0 gcp | neon | probe | github | auth | admin-role | publish | media | deploy-access | backup-role | backup" >&2
   exit 2
   ;;
 esac
