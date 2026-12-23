@@ -74,10 +74,30 @@ scratch() {
 
 # Loads a dump in one transaction, as the role that owns the database; the
 # first error undoes everything. $1 runs a tool against the target.
+#
+# Neon adds two things of its own to every database, which pg_dump copies and
+# no other server accepts. Exactly these are passed over; everything else,
+# our own roles, grants and settings included, must load:
+# - default privileges of its role cloud_admin, for neon_superuser;
+# - a version stamp on each column, `SET (pg_attver=<number>)`. It is part of
+#   the table's definition, so it is removed from the SQL, and only from the
+#   section that holds definitions and no row.
+# The SQL is complete before the first statement runs: a dump that breaks off
+# half-way can never be half loaded.
 load_dump() {
-  local target="$1" dump="$2"
-  "$target" pg_restore --dbname=portfolio --role=portfolio_migrator \
-    --exit-on-error --single-transaction "$dump" >/dev/null 2>&1
+  local target="$1" dump="$2" section
+  pg_restore --list "$dump" 2>/dev/null |
+    sed '/ DEFAULT ACL .* cloud_admin$/d' >"$WORK/contents" || return
+  for section in pre-data data post-data; do
+    pg_restore --use-list="$WORK/contents" --section="$section" \
+      --role=portfolio_migrator --file="$WORK/$section.sql" "$dump" 2>/dev/null || return
+  done
+  sed -i -E '/^ALTER TABLE ONLY [^;]+ ALTER COLUMN [^;]+ SET \(pg_attver=[0-9]+\);$/d' \
+    "$WORK/pre-data.sql" || return
+  "$target" psql -X -q -v ON_ERROR_STOP=1 --single-transaction --dbname=portfolio \
+    --file="$WORK/pre-data.sql" --file="$WORK/data.sql" --file="$WORK/post-data.sql" \
+    >/dev/null 2>&1 || return
+  rm "$WORK/pre-data.sql" "$WORK/data.sql" "$WORK/post-data.sql"
 }
 
 # The rows a dump must not carry. Reading each table by name also fails when a

@@ -24,7 +24,7 @@ FAILED="$TMP/failed"
 
 cleanup() {
   [ -z "${KEEP_LOGS:-}" ] || cp -R "$TMP/out" "$KEEP_LOGS"
-  docker ps -aq --filter "label=$ID" | xargs docker rm -f >/dev/null 2>&1 || true
+  docker ps -aq --filter "label=$ID" | xargs docker rm -fv >/dev/null 2>&1 || true
   docker network rm "$ID" >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
@@ -141,6 +141,15 @@ prepare() { # the role scripts, run as the runbook runs them
   for script in neon-roles neon-admin-role neon-backup-role; do
     psql_on "$server" "$owner" postgres -f - <"$ROOT/tooling/staging/$script.sql"
   done
+  # What Neon puts into every database, for its own roles.
+  [ "$owner" = postgres ] || psql_on "$server" postgres portfolio <<'SQL'
+CREATE ROLE cloud_admin SUPERUSER;
+CREATE ROLE neon_superuser;
+ALTER DEFAULT PRIVILEGES FOR ROLE cloud_admin IN SCHEMA public
+  GRANT ALL ON TABLES TO neon_superuser WITH GRANT OPTION;
+ALTER DEFAULT PRIVILEGES FOR ROLE cloud_admin IN SCHEMA public
+  GRANT ALL ON SEQUENCES TO neon_superuser WITH GRANT OPTION;
+SQL
 }
 for server in source target; do prepare "$server" neondb_owner >"$TMP/out/roles-$server" & done
 prepare rehearsal postgres >"$TMP/out/roles-rehearsal" &
@@ -156,6 +165,18 @@ psql_on source postgres postgres -c "REVOKE pg_read_all_data FROM portfolio_back
 # --- Content -----------------------------------------------------------------
 migrate() { MIGRATION_DATABASE_URL="$(url_of "$1" portfolio_migrator)" node "$ROOT/apps/api/dist/adapters/db/migrate.js"; }
 migrate source >"$TMP/out/migrate-source"
+# Neon's version stamp on every column. PostgreSQL itself refuses the setting,
+# so it is written into the catalog. The setting of our own must survive.
+psql_on source postgres portfolio <<'SQL'
+SET allow_system_table_mods = on;
+UPDATE pg_attribute SET attoptions = '{pg_attver=34761008}'
+ WHERE attnum > 0 AND NOT attisdropped AND attrelid IN
+   (SELECT oid FROM pg_class WHERE relkind = 'r'
+       AND relnamespace IN ('public'::regnamespace, 'portfolio_migrations'::regnamespace));
+UPDATE pg_attribute SET attoptions = NULL
+ WHERE attrelid = 'media_asset'::regclass AND attname = 'file_name';
+ALTER TABLE media_asset ALTER COLUMN file_name SET (n_distinct = 10);
+SQL
 assets=""
 for n in 1 2; do
   id="0000000$n-0000-4000-8000-000000000000"
@@ -365,10 +386,11 @@ check "the rehearsal succeeds" exited rehearsal 0
 check "the recovery succeeds, through an owner that is no superuser" exited recovery 0
 check "every image is recovered byte for byte" diff -r "$TMP/media" "$TMP/recovered"
 
-# PostgreSQL prints a restored CHECK without its redundant parentheses.
+# PostgreSQL prints a restored CHECK without its redundant parentheses, and
+# Neon's own entries are not restored.
 schema() {
   docker exec "$ID-$1" pg_dump -h 127.0.0.1 -U postgres -d portfolio --schema-only \
-    --restrict-key=test | tr -d '()'
+    --restrict-key=test | tr -d '()' | grep -vE '^(--.*)?$|cloud_admin|pg_attver'
 }
 roles() {
   psql_on "$1" postgres portfolio -c "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolcanlogin,
@@ -394,6 +416,7 @@ for server in target rehearsal; do
   check "$server: same four roles and database rights" cmp "$TMP/out/roles-of-source" "$TMP/out/roles-of-$server"
   check "$server: same content" cmp "$TMP/content-source" "$TMP/content-$server"
 done
+check "a column setting of our own is restored" has "$TMP/out/schema-target" "n_distinct=10"
 check "four roles were compared" test "$(grep -c '^portfolio_' "$TMP/out/roles-of-source")" -ge 4
 psql_on target neondb_owner postgres -f - <"$ROOT/tooling/staging/neon-roles.sql" >"$TMP/out/roles-after"
 migrate target >"$TMP/out/migrate-target"
