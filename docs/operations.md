@@ -228,15 +228,15 @@ It means 15 hours without a success. About 9 hours are left before the 24-hour t
    gcloud run jobs execute portfolio-backup-staging --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
    ```
 
-| Step                      | Usual cause                                                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                           |
-| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`     |
-| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                  |
-| `scratch_restore`         | The dump is damaged, or a migration renamed one of the tables that are left out                                             |
-| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed. 409: the object exists and is locked; start the job again             |
-| `upload_images`           | `image_missing_or_damaged`: the media bucket lost an image. [Put it back](#recovering-images), or undelete it within 7 days |
-| `verify`                  | The bucket does not hold everything: read the lines before it                                                               |
+| Step                      | Usual cause                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                                                                |
+| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`                                          |
+| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                                                       |
+| `scratch_restore`         | The dump is damaged, a migration renamed one of the tables that are left out, or Neon added something of its own to the database that does not restore elsewhere |
+| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed. 409: the object exists and is locked; start the job again                                                  |
+| `upload_images`           | `image_missing_or_damaged`: the media bucket lost an image. [Put it back](#recovering-images), or undelete it within 7 days                                      |
+| `verify`                  | The bucket does not hold everything: read the lines before it                                                                                                    |
 
 After 24 hours the target is missed, and only Neon's 6 hours cover newer changes: avoid larger edits until a run completes. After 30 days no dump is protected from deletion any more. After 90 days none is left; the images stay.
 
