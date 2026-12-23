@@ -3,7 +3,7 @@ title: 'Story 15.2: Media in builds, Preview and backups'
 type: 'feature'
 ticket: '2'
 created: '2026-12-23'
-status: 'built'
+status: 'done'
 baseline_revision: '2eea865850faafdfe2adcc400f52c9bf427bcb35'
 route: 'full'
 route_source: 'auto'
@@ -118,7 +118,7 @@ context:
 
 ## Implementation Notes
 
-Implemented 2026-12-23 on Node 26.13.0; nothing committed, pushed or changed in the cloud.
+Implemented 2026-12-23 on Node 26.13.0.
 
 - **Shared streaming:** `apps/api/src/adapters/http/media-variant.ts` reads the address and streams the object for both media routes; each route decides on its own who may have the variant.
 - **Media in the snapshot:** `mediaOf(slot)` replaces `WORKING_MEDIA` and reads the working or the live references in the item's own statement.
@@ -126,7 +126,7 @@ Implemented 2026-12-23 on Node 26.13.0; nothing committed, pushed or changed in 
 - **Fixture:** three synthetic pictures (a diagram, a photo, a card), nine WebP files, 41 kB, made by the API's own processing. They are placed in the case study, ADRs 1 and 2 and one Experience entry.
 - **Browser tests:** the editor's test server takes the fixture's assets through a new test-only probe, `POST /__test/e2e/seed-media`.
 - **`next dev`** does not show images, because only the finished build has the files and `public/` is ruled out. The README says so.
-- **Not verified here:** the real bucket, the real `deploy-site` run and Cloudflare Pages. They are the "Published images" row in `docs/staging-checklist.md`.
+- **Not verified locally:** the real bucket, the real `deploy-site` run and Cloudflare Pages; verified on staging after the merge (see "Closure").
 
 ## Plan Change Log
 
@@ -195,7 +195,7 @@ Two manual actions could bring a withdrawn image back: promoting an old deployme
 - Unit 3159, build regression 12, integration 721 (in three shards, each on its own PostgreSQL container): all pass.
 - `pnpm test:e2e` (Chromium): 545 passed. Cross-engine: Firefox 114 passed, WebKit 114 passed.
 - Release dry run on the fixture, with the local browser gate: 24 pages, 9 images, axe in both themes, no finding.
-- Manual: a photo and a diagram on the built case study at 320 and 1280 px, in both themes: inside the column, sharp, no sideways scrolling. Screenshots wait for the Owner's look.
+- Manual: a photo and a diagram on the built case study at 320 and 1280 px, in both themes: inside the column, sharp, no sideways scrolling. The Owner's visual review passed.
 
 **Commands:**
 - While iterating: the unit, integration and Playwright files a change touches.
@@ -212,3 +212,24 @@ Two manual actions could bring a withdrawn image back: promoting an old deployme
 - An image added only to a draft is absent from the site; its public address answers 404.
 - Replace a published image: the new one shows, and the time the old address keeps answering is recorded, not judged.
 - Record the build's image step time, file count and size.
+
+## Closure (2026-12-23)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's visual review and merge approval, and the Owner's final staging approval (2026-12-23). Merged as **ce64e59** (PR #73, merge commit pinned to head 6fa6ff1; the branch also carried the closure of 11.7, `37d8a6e`, and the CMS build id fix, `2eea865`).
+
+- **PR checks:** CI run 51421899655 passed on the final head. CI runs no browser or accessibility tests; the local results are under "Verification".
+- **`main` run 51422851907:** every job passed on the first attempt: API revision `portfolio-api-staging-00029-x92`, export v6, site deployed at content version 12, Staging smoke 7 of 7. The 11 public pages kept their text.
+- **Published images,** synthetic only, published by the Owner from the CMS (details in `docs/staging-checklist.md`):
+  - *Deployments:* the Project (run 51425646073), the Profile (51426089219) and a replaced image (51428580565) all reached Live. The image step took 1 s for 21 files, 0.11 to 0.14 MiB.
+  - *Files:* identical to the bucket's, without metadata, revalidated and `noindex`. Each screen size loaded a fitting width, from the site's own host only.
+  - *Preview:* the Owner found the pages equal to their Previews.
+  - *Access:* the export, both media routes and the bucket refuse anonymous requests. An image that only a draft places is in no public file, and its public address answers 404.
+- **Accepted limitations:**
+  - Withdrawn content stays public until the next successful deployment (D5). After it, edge copies can last about seven days: the replaced image's old address answered 404 past the cache, but was still served from the edge six minutes later. 19.3 owns removal safety.
+  - One lost image file blocks every deployment until it is recovered.
+  - The build's route would also give an image from published Ukrainian text that is not shown yet, to the build credential only.
+  - `next dev` shows no images. Code older than this story refuses an export with images.
+  - Staging holds synthetic or disposable images only, until the default compute account's Editor role is narrowed.
+- **Library clean-up:** at the Owner's request, four unused earlier uploads were removed from staging by hand (rows first, then their 12 objects). The CMS has no media deletion (AD-16).
+- **Deferred** (`deferred-work.md`): some requests answered Cloudflare's 500 for about 70 s after one of the three publishes. A pre-launch reliability investigation; the link to the deletion of superseded deployments is an unconfirmed hypothesis.
+- **Next:** 16.1, the NDA checklist at Publish, which waited for this story.

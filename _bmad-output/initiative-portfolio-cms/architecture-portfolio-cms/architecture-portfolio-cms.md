@@ -465,7 +465,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 ### AD-21 — Backups and recovery
 
 - **Status:** Approved-conditional (MV-5 passed 2026-12-23, story 11.7; gate: Launch restore drill; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump; amended 2026-12-23, story 11.7, Owner D1 to D3: Cloud Run job every 12 h, R2 in a separate account, 90 days, completion marker)
-- **Binds:** managed PostgreSQL backups, dump job, backup storage, media bucket versioning; NFR-REL-3, NFR-REL-4, LR-5
+- **Binds:** managed PostgreSQL backups, dump job, backup storage, media bucket soft delete; NFR-REL-3, NFR-REL-4, LR-5
 - **Prevents:** silent backup failure; one provider holding the only backups; a restore republishing withdrawn content or reviving sessions or pre-restore editor tokens; unrecoverable encryption keys; a restored DB referencing unrecoverable masters.
 - **Rule:**
   - Provider-managed PostgreSQL PITR for recent mistakes: on staging Neon's Free plan, 6 h (decided again for production in 19.1). Older restores, and NFR-REL-3 (≤ 24 h data loss, restore within 24 h), rest on the independent backup below.
@@ -711,7 +711,7 @@ tooling/backup/         # the backup job's image, restore tool and local rehears
 | NFR-PERF-1..4, NFR-PE-1..2, NFR-COMPAT-1..2 | `apps/site`, `packages/public-ui`, CI | AD-2, AD-17, AD-20 |
 | NFR-PUB-1 | Publish transaction + `deploy-site` (non-gating expectation) | AD-10 |
 | NFR-REL-1, NFR-REL-2 | static deployments | AD-1, AD-12, AD-23 |
-| NFR-REL-3, NFR-REL-4 | managed backups, dump job, media versioning | AD-21 |
+| NFR-REL-3, NFR-REL-4 | managed backups, dump job, media in the backup | AD-21 |
 | NFR-OPS-1 | external monitor | AD-22 |
 | NFR-A11Y-1..3 | `packages/public-ui`, `apps/cms`, local browser suite | AD-12, AD-17, AD-20 |
 | NFR-SEC-1..5 | headers/CSP, renderer, secrets, CI, Launch security gate | AD-14, AD-17, AD-18, AD-20, AD-22 |
@@ -744,7 +744,7 @@ SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) a
 | SP-M3 release size | Removed as a spike 2026-12-09: release size and upload limits checked in 15.2 | AD-16, AD-10 | Launch | Public media bucket with a separate exposure review |
 | NFR-REL-1 check | With the API stopped, the published site loads completely; framework caching never counted as evidence. Run at M1, M3 and before Launch (`docs/staging-checklist.md`) | AD-1, AD-12 | MVP and Launch | Reopen AD-1 / AD-12 |
 | MV-5 restore rehearsal | **Passed 2026-12-23 on staging (`docs/staging-checklist.md`).** A real backup restored into scratch PostgreSQL, integrity checked; the CLI `post-restore` step regenerates `db_epoch`, revokes sessions and raises `content_version`; elapsed time recorded against NFR-REL-3's 24 h target (story 11.7) | AD-21 | Before real content is entered | Fix backup/restore before real content |
-| Launch restore drill | Full DB + masters (object versions) restore, integrity, variants regenerated, site rebuilt after Owner diff review and verified (NFR-REL-4); elapsed time within NFR-REL-3's 24 h target | AD-21, AD-16 | Before Launch | Launch blocked; reopen AD-21 |
+| Launch restore drill | Full DB + masters (from the backup) restore, integrity, variants regenerated, site rebuilt after Owner diff review and verified (NFR-REL-4); elapsed time within NFR-REL-3's 24 h target | AD-21, AD-16 | Before Launch | Launch blocked; reopen AD-21 |
 | Removal drill (19.3) | Timeboxed: Access path restriction on stale assets, custom-domain purge and deployment deletion remove a published item and its media from every public URL, on the production-relevant configuration | AD-11, AD-12 | Before any NDA-sensitive content is published | NDA-sensitive content stays unpublished; removal safety not claimed |
 | Launch security gate | Provider-account inventory complete (MFA, offline recovery codes, registrar lock); NFR-SEC-5 OWASP ASVS 5.0 L1 verified | AD-22 | Before Launch | Launch blocked until fixed |
 
