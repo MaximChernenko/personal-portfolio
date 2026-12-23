@@ -133,7 +133,11 @@ From day 31 to 90 a dump is still kept, but the job's token could delete it.
 
 **Verification on the final tree (2026-12-23, Node 26.13.0, local).** `test-local.sh`: 89 checks passed in 16 s, the restore itself 1 s with 6 synthetic images. format, lint, lint:motion, typecheck, unit, integration (710), test:build, build, tokens:check, check:workflows, audit:deps, check:bundle: passed. test:e2e, Chromium: 533 passed. The review's patches changed only `tooling/` and `docs/`; `test-local.sh`, format, lint, typecheck and unit ran again after them. gitleaks: nothing found. No cloud resource was created; the only cloud change is the deploy permission above.
 
-**Not verified, needs the real providers:** the R2 lock, lifecycle and token limits; the job on Cloud Run with its service account; the schedule; log retention; TLS to Neon; the monitor's e-mail; the Neon branch restore; the timed rehearsal. Rows in `docs/staging-checklist.md`.
+**Verified on staging, 2026-12-23** (evidence in `docs/staging-checklist.md`): the job, its schedule, access and log retention; three complete backups; the R2 lock and the token's limits; the monitor's DOWN and UP e-mails (with 1-minute settings, Owner decision, instead of 15 h of waiting); a Neon branch from an earlier time; the timed rehearsal with the recovery copy of the key; `post-restore` on the restored copy.
+
+**Found only by the real run:** Neon's own entries in the dump, and the bucket's EU jurisdiction, whose endpoint differs (403 otherwise). Both failed before anything was stored or reported as a success.
+
+**Remaining limits.** One DOWN change of the monitor sent no e-mail; the cause is unknown, a later one did. A restore into a real Neon project was only rehearsed against an imitation. The rehearsal held 3 items and 12 images; 19.2 repeats it with the full site. Peak memory in the cloud is not known (runs too short for the metric); locally 105 MiB of 1 GiB.
 
 ### Owner Learning Summary (AI-generated)
 

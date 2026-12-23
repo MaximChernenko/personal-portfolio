@@ -131,7 +131,7 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 | Public site   | Cloudflare Pages, public but `noindex`                                      |
 | Configuration | GitHub environments and Secret Manager; nothing secret is in the repository |
 
-Until a backup has been restored ([checklist](docs/staging-checklist.md)), staging holds only synthetic content and the owner's approved public identity.
+Staging holds only synthetic content and the owner's approved public identity, because a page removed from `pages.dev` can stay readable for days. Backups run every 12 hours, and a restore has been rehearsed ([checklist](docs/staging-checklist.md)).
 
 [docs/operations.md](docs/operations.md) covers provisioning, the admin CLI, secrets and their rotation, backup and restore, incidents, failed migrations, rollbacks and cost.
 
