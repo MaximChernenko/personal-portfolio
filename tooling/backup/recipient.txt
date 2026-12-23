@@ -3,5 +3,6 @@
 # one offline copy, never here, in Google Cloud or in Cloudflare.
 #
 # One line, `age1...`, made with `age-keygen` (docs/operations.md, "The backup
-# key"). Until it is here the job refuses to run. After a change the next run
+# key"). Without it the job refuses to run. After a change the next run
 # stores every image again under the new key; older backups need the old one.
+age14ccc0guysj694q4h08ruwnsadvaqghw5r0fytm89cah5pn02zc6qkkh7wx
