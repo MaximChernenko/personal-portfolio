@@ -4,8 +4,8 @@
 id = 1
 type = "story"
 title = "NDA checklist at Publish"
-description = "Sensitive flags on Projects, sections and Experience entries; effectiveSensitivity over the item, its nested sections and referenced media (fail closed); the eight-item checklist in the Publish Review; a confirmation bound to the exact revision and checklist version, recorded in the Publish transaction; visibility derived from the deployed version. The FR-35 wording (PRD-H7) is settled with the Owner here. The MVP backend block and the export's fail-closed check are removed only after this is verified."
-verify = "Integration tests: a sensitive section or media makes the item sensitive; Publish without all eight confirmations changes nothing; a new revision needs a new confirmation and a rebuild does not; the export refuses an unconfirmed sensitive revision. Playwright for the checklist; axe clean."
+description = "One NDA mark per Project and per Experience entry, covering the whole item and its images, no section marks (Owner D2); one NDA rule that fails closed; the eight-item checklist in the Publish Review; a confirmation bound to the exact revision and checklist version, recorded in the Publish transaction; visibility derived from the deployed version. The FR-35 wording (PRD-H7) is settled with the Owner here. The MVP backend block and the export's fail-closed check are removed only after this is verified."
+verify = "Integration tests: content that cannot be verified is refused whatever is confirmed; Publish without all eight confirmations changes nothing; a new revision needs a new confirmation and a rebuild does not; the export refuses an unconfirmed sensitive revision. Playwright for the checklist; axe clean."
 covers = []
 after = ["14.2", "15.2"]
 hitl = false

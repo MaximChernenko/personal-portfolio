@@ -103,6 +103,17 @@ Two manual actions can bring them back. Never promote an older deployment in Clo
 
 That is why staging holds only synthetic content and the Owner's approved public identity. Its images must be synthetic or disposable.
 
+### NDA-sensitive content
+
+- **Real Commercial content must not be published before Story 19.3's removal drill passes.** This is an Owner operational rule, not an enforced technical restriction: no code checks it, and there is no environment switch. Until then, publish invented Commercial content only. On staging, that is the rule for good.
+- Confidential source material (code, internal documents, restricted screenshots, names or metrics without permission) is never published. The checklist does not make it publishable.
+
+**"The CMS cannot verify the NDA status of this item."** Publish is refused, and the checklist cannot help. If the unverifiable version is live, the export also fails with `nda_snapshot_sensitive`, `nda_effective_sensitive`, `invalid_source` or `unsupported_schema_version` in the API's log, with the item and revision ids. Nothing deploys and the old site keeps serving. The application never writes such a version, so something else changed the database, or the API is older than its data.
+
+1. If the API was rolled back, roll forward ([Rolling back NDA approvals](#rolling-back-nda-approvals)).
+2. Otherwise find what wrote to the database, then [restore](#backup-and-restore) to a point before it.
+3. Never add a row to `nda_confirmation` or change a revision by hand: that would record a review nobody did.
+
 ## Admin CLI
 
 The only way to manage the Owner's credentials. It runs from the Owner's machine and in a real terminal, never in CI or on Cloud Run:
@@ -208,6 +219,10 @@ Code older than Story 15.2 refuses an export with images: the site stops updatin
 
 An API older than Story 15.1 cannot open a draft that holds an image. Remove the images from every draft and save, or discard the changes, then revert. The bucket and `MEDIA_BUCKET` can stay. Media is never deleted by the application; if you empty the bucket by hand, delete the `media_asset` rows with it, or a repeated upload returns an image without its files.
 
+### Rolling back NDA approvals
+
+Once an NDA-sensitive item is live, an API older than Story 16.1 refuses the whole export: no deployment succeeds, and the old site keeps serving. Roll forward instead: fix the fault on top of the current code. Never relabel Commercial work as Personal to make a revert possible. That would publish a false label, and the checklist asks you to confirm that every label is right.
+
 ### Rolling back featured Projects
 
 Code older than Story 14.3 refuses a Profile with featured Projects: the export fails, and the Profile editor does not open. Remove every featured Project, publish the Profile and wait for Live, then revert; Discard is not enough. If the revert is already out, deploy the 14.3 image again by its digest, do the same, and deploy the revert again.
@@ -280,7 +295,9 @@ Before any restore into the staging database, and until `post-restore` has finis
 2. Find the deployed content version N: the line "Export: … content version N" in the last successful `deploy-site` run.
 3. Run `post-restore --deployed-version N` with the [admin CLI](#admin-cli). It ends every session, makes every open editor tab stale, and raises the content version above both the restored one and N. It can be repeated.
 4. Open the API again, with `--ingress=all` in the command above.
-5. Sign in and review the content: whatever was published or withdrawn after the restore point is not in it. Nothing rebuilds by itself. When it is right, press [Rebuild site].
+5. Sign in and review the content: whatever was published or withdrawn after the restore point is not in it. **Check NDA-sensitive items first:** a restore can bring back an approved version you have since withdrawn, and its approval is still valid, so nothing would stop it. Nothing rebuilds by itself. When it is right, press [Rebuild site].
+
+An NDA approval returns with the version it belongs to and needs no new review. A backup from before migration `0015` holds no NDA-sensitive version, so its empty approval table is right. If an approval is missing after all, the export refuses and the old site keeps serving.
 
 If N was too low, `deploy-site` refuses the build and the old site keeps serving. Run `post-restore` again with the right number.
 
