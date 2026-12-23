@@ -2,7 +2,7 @@
 // and 4), on portfolio_admin, against the test root's HTTP surface. Covers
 // the acceptance criteria: concurrent `owner create`, failures after the
 // first write, revocation by every credential command, and the admin role's
-// reach (auth tables only).
+// reach (auth tables, and two columns of site_state for post-restore).
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { sql, type Kysely } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -41,6 +41,7 @@ import {
   AdminError,
   createOwner,
   enrolTotp,
+  postRestore,
   revokeSessions,
   rotateBackupCodes,
   setPassword,
@@ -442,6 +443,87 @@ describe("credential commands revoke every session first and last", () => {
   });
 });
 
+describe("post-restore (story 11.7)", () => {
+  async function siteState(): Promise<{ epoch: string; version: number }> {
+    const { rows } = await query<{ epoch: string; version: number }>(
+      db.admin(),
+      "SELECT db_epoch AS epoch, content_version::int AS version FROM site_state",
+    );
+    return rows[0];
+  }
+
+  it("raises the version above the restored and the deployed one, with a new epoch each time", async () => {
+    // The restored version is 45; the matrix's row, then N equal and below.
+    await query(db.admin(), "UPDATE site_state SET content_version = 45");
+    const epochs = new Set([(await siteState()).epoch]);
+    for (const [deployedVersion, expected] of [
+      [50, 51],
+      [51, 52],
+      [3, 53],
+    ]) {
+      const io = new ScriptedIo();
+      await postRestore(admin.deps(io), { deployedVersion });
+      const state = await siteState();
+      expect(state.version).toBe(expected);
+      expect(io.output).toContain(`The content version is now ${expected};`);
+      epochs.add(state.epoch);
+    }
+    expect(epochs.size).toBe(4);
+  });
+
+  it("refuses every old session and pending sign-in; a new sign-in works", async () => {
+    const { uri, backupCodes } = await create();
+    const sessions = await twoSessions(uri, backupCodes[0]);
+    const pending = await signIn(app);
+    await postRestore(admin.deps(new ScriptedIo()), { deployedVersion: 0 });
+    expect(await count(`"session"`)).toBe(0);
+    expect(await count("session_mfa")).toBe(0);
+    expect(await count("verification")).toBe(0);
+    for (const cookie of sessions) expect(await ownerStatus(cookie)).toBe(401);
+    expect(
+      (await verify(app, "backup-code", pending.challenge, backupCodes[1]))
+        .statusCode,
+    ).toBe(401);
+    const fresh = await signIn(app);
+    expect(
+      (await verify(app, "backup-code", fresh.challenge, backupCodes[1]))
+        .statusCode,
+    ).toBe(200);
+  });
+
+  it("is one transaction: a refused site_state update keeps the sessions", async () => {
+    const { uri, backupCodes } = await create();
+    await twoSessions(uri, backupCodes[0]);
+    const before = await siteState();
+    await query(
+      db.admin(),
+      `REVOKE UPDATE (db_epoch) ON site_state FROM ${ADMIN_ROLE}`,
+    );
+    try {
+      await expect(
+        postRestore(admin.deps(new ScriptedIo()), { deployedVersion: 0 }),
+      ).rejects.toThrow("The post-restore step failed.");
+    } finally {
+      await query(
+        db.admin(),
+        `GRANT UPDATE (db_epoch) ON site_state TO ${ADMIN_ROLE}`,
+      );
+    }
+    expect(await count(`"session"`)).toBe(2);
+    expect(await siteState()).toEqual(before);
+  });
+
+  it("an invalid deployed version is refused before any write", async () => {
+    const before = await siteState();
+    for (const deployedVersion of [-1, 1.5, Number.NaN]) {
+      await expect(
+        postRestore(admin.deps(new ScriptedIo()), { deployedVersion }),
+      ).rejects.toThrow("The deployed version must be a whole number.");
+    }
+    expect(await siteState()).toEqual(before);
+  });
+});
+
 describe("password set racing a password sign-in (credential marker)", () => {
   /** Waits until `count` sessions of the API or admin role wait on an advisory lock. */
   async function parked(count: number): Promise<void> {
@@ -503,11 +585,13 @@ describe("password set racing a password sign-in (credential marker)", () => {
   });
 });
 
-describe("portfolio_admin reaches the auth tables only", () => {
+describe("portfolio_admin reaches the auth tables and, of site_state, what post-restore needs", () => {
   it.each([
     "SELECT 1 FROM content_item",
     "SELECT 1 FROM published_revision",
-    "SELECT 1 FROM site_state",
+    "UPDATE site_state SET dispatch_attempt = 0",
+    "INSERT INTO site_state DEFAULT VALUES",
+    "DELETE FROM site_state",
     "SELECT 1 FROM slug_registry",
     "INSERT INTO content_item (type) VALUES ('project')",
   ])("%s is refused", async (statement) => {

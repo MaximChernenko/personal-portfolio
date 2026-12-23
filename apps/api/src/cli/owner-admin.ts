@@ -50,7 +50,7 @@ export class AdminError extends Error {
 
 export interface AdminDeps {
   readonly auth: Auth;
-  /** The admin role's connection (auth tables only). */
+  /** The admin role's connection (auth tables; site_state for post-restore). */
   readonly db: Kysely<unknown>;
   readonly io: AdminIo;
 }
@@ -378,4 +378,53 @@ export async function revokeSessions(deps: AdminDeps): Promise<void> {
   const owner = await findOwner(deps);
   await revokeAll(deps, owner.id);
   deps.io.print("Every session was revoked.");
+}
+
+export interface PostRestoreInput {
+  /** The content version the public site serves now (`version.json`). */
+  readonly deployedVersion: number;
+}
+
+/**
+ * `post-restore` (story 11.7; AD-21): what any database restore needs before
+ * the API takes traffic again, in one transaction. Every session goes, and
+ * every pending sign-in with it; a new `db_epoch` makes every editor tab
+ * opened before the restore stale (412 `restored`); and `content_version`
+ * moves above both the restored and the deployed version, so `deploy-site`
+ * accepts the next build. It starts no build. Repeating it is safe.
+ */
+export async function postRestore(
+  { db, io }: AdminDeps,
+  { deployedVersion }: PostRestoreInput,
+): Promise<void> {
+  if (!Number.isSafeInteger(deployedVersion) || deployedVersion < 0) {
+    throw new AdminError("The deployed version must be a whole number.");
+  }
+  const version = await step("The post-restore step", () =>
+    db.transaction().execute(async (trx) => {
+      // At most one Owner exists; a database restored to before `owner
+      // create` has none, and so no session.
+      const owners = await sql<{ id: string }>`SELECT id FROM "user"`.execute(
+        trx,
+      );
+      for (const { id } of owners.rows) await revokeCredentials(trx, id);
+      const { rows } = await sql<{ version: string }>`
+        UPDATE site_state
+           SET db_epoch = gen_random_uuid(),
+               content_version =
+                 greatest(content_version, ${deployedVersion}::bigint) + 1
+        RETURNING content_version::text AS version
+      `.execute(trx);
+      if (rows.length !== 1) {
+        throw new AdminError("The database holds no site state.");
+      }
+      return rows[0].version;
+    }),
+  );
+  io.print(
+    [
+      `The content version is now ${version}; every session was revoked and every open editor is stale.`,
+      "Nothing was rebuilt. Open the API, review the content, then press Rebuild site.",
+    ].join("\n"),
+  );
 }

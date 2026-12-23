@@ -19,6 +19,7 @@ import {
   AdminError,
   createOwner,
   enrolTotp,
+  postRestore,
   revokeSessions,
   rotateBackupCodes,
   setPassword,
@@ -35,6 +36,7 @@ export const USAGE = `Usage: admin <command>
   totp enrol
   backup-codes rotate
   sessions revoke
+  post-restore --deployed-version <N>
 
 Environment: ADMIN_DATABASE_URL, BETTER_AUTH_SECRET, AUTH_ORIGIN.`;
 
@@ -47,10 +49,27 @@ export type Command =
   | { readonly kind: "password-set" }
   | { readonly kind: "totp-enrol" }
   | { readonly kind: "backup-codes-rotate" }
-  | { readonly kind: "sessions-revoke" };
+  | { readonly kind: "sessions-revoke" }
+  | { readonly kind: "post-restore"; readonly deployedVersion: number };
+
+/** A content version as the site serves it: a plain, safe, non-negative integer. */
+function contentVersion(value: string): number | undefined {
+  if (!/^(0|[1-9][0-9]*)$/.test(value)) return undefined;
+  const version = Number(value);
+  return Number.isSafeInteger(version) ? version : undefined;
+}
 
 /** The command an argument list names, or `undefined` for anything else. */
 export function parseCommand(args: readonly string[]): Command | undefined {
+  if (args[0] === "post-restore") {
+    const deployedVersion =
+      args.length === 3 && args[1] === "--deployed-version"
+        ? contentVersion(args[2])
+        : undefined;
+    return deployedVersion === undefined
+      ? undefined
+      : { kind: "post-restore", deployedVersion };
+  }
   const [noun, verb, ...rest] = args;
   const words = `${noun ?? ""} ${verb ?? ""}`;
   if (words === "owner create") {
@@ -89,6 +108,7 @@ export const CLI_EVENTS: Record<Command["kind"], string> = {
   "totp-enrol": "cli.totp_enrol",
   "backup-codes-rotate": "cli.backup_codes_rotate",
   "sessions-revoke": "cli.sessions_revoke",
+  "post-restore": "cli.post_restore",
 };
 
 export type CliOutcome = "success" | "failure" | "interrupted";
@@ -135,6 +155,8 @@ export async function runCommand(
       return rotateBackupCodes(deps);
     case "sessions-revoke":
       return revokeSessions(deps);
+    case "post-restore":
+      return postRestore(deps, command);
   }
 }
 

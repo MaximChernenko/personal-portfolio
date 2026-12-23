@@ -4,7 +4,8 @@
 // build, with three environment variables set in the shell for this one run
 // (README "Admin CLI"):
 //
-//   ADMIN_DATABASE_URL  postgres URL of portfolio_admin (the auth tables only)
+//   ADMIN_DATABASE_URL  postgres URL of portfolio_admin (the auth tables and,
+//                       for post-restore, two columns of site_state)
 //   BETTER_AUTH_SECRET  the environment's auth secret (held in memory only)
 //   AUTH_ORIGIN         the environment's CMS/API origin
 //
@@ -14,6 +15,7 @@
 //   totp enrol
 //   backup-codes rotate
 //   sessions revoke
+//   post-restore --deployed-version <N>   after any database restore (AD-21)
 //
 // Passwords are read without echo, and only from an interactive terminal;
 // nothing is read from arguments or files. The otpauth URI and the backup
