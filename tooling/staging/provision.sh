@@ -89,8 +89,9 @@
 #   GITHUB_REPOSITORY    owner/repo; neon, github, media
 #   MEDIA_BUCKET         media: the bucket's name, unique in all of Google
 #                        Cloud, default <GCP_PROJECT_ID>-media-staging
-#   BACKUP_R2_ENDPOINT   backup: https://<account id>.r2.cloudflarestorage.com
-#                        (.eu.r2. for a bucket in the EU jurisdiction)
+#   BACKUP_R2_ENDPOINT   backup: https://<account id>.eu.r2.cloudflarestorage.com
+#                        for a bucket in the EU jurisdiction (staging), without
+#                        `.eu` for the default one; the other answers 403
 #   BACKUP_R2_BUCKET     backup: the bucket's name, default
 #                        portfolio-backup-staging
 #   NEON_DIRECT_HOST     neon, admin-role, backup-role, backup: the direct
@@ -828,7 +829,7 @@ provision_backup() {
   local media_bucket="${MEDIA_BUCKET:-$GCP_PROJECT_ID-media-staging}"
   account="$(sa_email "$BACKUP_ACCOUNT")"
   [[ "$BACKUP_R2_ENDPOINT" =~ ^https://[0-9a-f]{32}(\.eu)?\.r2\.cloudflarestorage\.com$ ]] ||
-    die "BACKUP_R2_ENDPOINT must be https://<account id>.r2.cloudflarestorage.com"
+    die "BACKUP_R2_ENDPOINT must be https://<account id>.eu.r2.cloudflarestorage.com, or without .eu"
   [[ "$r2_bucket" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || die "BACKUP_R2_BUCKET is not a bucket name"
   [ "$(grep -cE '^age1[a-z0-9]{58}$' "$folder/recipient.txt")" = 1 ] ||
     die "tooling/backup/recipient.txt must hold one public key (docs/operations.md, \"The backup key\")"
