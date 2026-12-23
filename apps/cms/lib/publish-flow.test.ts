@@ -1,4 +1,10 @@
+import {
+  confirmsNdaChecklist,
+  NDA_CHECKLIST,
+  type NdaConfirmation,
+} from "@portfolio/contracts";
 import type {
+  ItemNda,
   ProjectItem,
   ProjectSave,
   PublicationItem,
@@ -9,10 +15,16 @@ import type { ApiResult } from "./api";
 import {
   checkPublish,
   checkPublishable,
+  confirmationOf,
+  incompleteText,
   livePageUrl,
   liveText,
+  ndaStateLine,
+  NO_TICKS,
+  openItems,
   POLL_INTERVAL_MS,
   POLL_LIMIT_MS,
+  progressText,
   publishAction,
   publishLabel,
   PUBLISH_COPY,
@@ -21,6 +33,8 @@ import {
   shouldPoll,
   statusChanges,
   statusText,
+  tick,
+  tickedFor,
   UNCONFIRMED_EXPLANATION,
   unavailableReasons,
   VISIBILITY_EXPLANATION,
@@ -47,6 +61,7 @@ const item = (overrides: Partial<ProjectItem> = {}): ProjectItem => ({
   contentState: "published",
   ...READY,
   savedAt: null,
+  nda: { review: "none", confirmedAt: null },
   adrNumbers: {},
   ...overrides,
 });
@@ -65,8 +80,15 @@ function scripted(answers: {
   return {
     calls,
     api: {
-      publish: async (id: string, ifMatch: string) => {
-        calls.push(`publish ${id} ${ifMatch}`);
+      publish: async (
+        id: string,
+        ifMatch: string,
+        ndaConfirmation?: NdaConfirmation,
+      ) => {
+        const items = ndaConfirmation?.confirmedItems.length;
+        calls.push(
+          `publish ${id} ${ifMatch}${items === undefined ? "" : ` with ${items}`}`,
+        );
         return next(answers.publish, "publish");
       },
       read: async (id: string) => {
@@ -225,7 +247,11 @@ describe("runPublish (gate 4)", () => {
     const cases: [ApiResult<ProjectItem>, unknown][] = [
       [
         { kind: "rejected", status: 409, code: "nda_publish_blocked" },
-        { kind: "refused", message: PUBLISH_COPY.ndaBlocked },
+        {
+          kind: "refused",
+          message: PUBLISH_COPY.ndaBlocked,
+          ndaBlocked: true,
+        },
       ],
       [
         { kind: "rejected", status: 409, code: "conflict" },
@@ -284,6 +310,88 @@ describe("runPublish (gate 4)", () => {
       expect(await runPublish("7", '"e1"', api)).toEqual(expected);
       expect(calls).toEqual(['publish 7 "e1"']);
     }
+  });
+});
+
+describe("the NDA checklist's ticks (story 16.1)", () => {
+  const ALL = NDA_CHECKLIST.map(({ id }) => id);
+  const ticks = (items: readonly string[], etag = '"e1"') =>
+    items.reduce((all, id) => tick(all, etag, id, true), NO_TICKS);
+
+  it("start open, close one by one, and can be opened again", () => {
+    expect(openItems(tickedFor(NO_TICKS, '"e1"'))).toEqual(ALL);
+    const two = ticks([ALL[3]!, ALL[0]!]);
+    expect(openItems(tickedFor(two, '"e1"'))).toEqual(
+      ALL.filter((_, index) => index !== 0 && index !== 3),
+    );
+    expect(progressText(tickedFor(two, '"e1"'))).toBe("2 of 8 confirmed");
+    expect(incompleteText(6)).toBe("Confirm all 8 items – 6 left");
+    const one = tick(two, '"e1"', ALL[0]!, false);
+    expect(tickedFor(one, '"e1"')).toEqual([ALL[3]]);
+    // Ticking twice is one tick.
+    expect(tickedFor(tick(one, '"e1"', ALL[3]!, true), '"e1"')).toEqual([
+      ALL[3],
+    ]);
+  });
+
+  it("hold for the reviewed version only: another ETag starts empty", () => {
+    const all = ticks(ALL);
+    expect(tickedFor(all, '"e2"')).toEqual([]);
+    expect(tickedFor(tick(all, '"e2"', ALL[1]!, true), '"e2"')).toEqual([
+      ALL[1],
+    ]);
+  });
+
+  it("make a confirmation the API accepts, and only when complete", () => {
+    const complete = tickedFor(ticks(ALL), '"e1"');
+    expect(confirmsNdaChecklist(confirmationOf(complete))).toBe(true);
+    expect(confirmsNdaChecklist(confirmationOf(complete.slice(1)))).toBe(false);
+  });
+
+  it("travel in the one Publish request; a temporary failure sends nothing again and says nothing about them", async () => {
+    const { api, calls } = scripted({
+      publish: [{ kind: "rate_limited", retryAfter: 5 }],
+    });
+    expect(await runPublish("7", '"e1"', api, confirmationOf(ALL))).toEqual({
+      kind: "refused",
+      message: PUBLISH_COPY.refused,
+    });
+    expect(calls).toEqual(['publish 7 "e1" with 8']);
+  });
+});
+
+describe("ndaStateLine (story 16.1)", () => {
+  const confirmed: ItemNda = {
+    review: "content",
+    confirmedAt: "2026-12-23T10:05:00.000Z",
+  };
+
+  it("names the confirmation of the published version, and what it does not cover", () => {
+    const line = ndaStateLine(confirmed, "published")!;
+    expect(line).toMatch(
+      /^NDA-safe Publishing Checklist confirmed 23 Dec 2026, \d\d:05 for the published version\.$/,
+    );
+    expect(ndaStateLine(confirmed, "published_with_pending_changes")).toBe(
+      `${line} Not confirmed yet for your pending changes.`,
+    );
+    expect(
+      ndaStateLine(
+        { ...confirmed, review: "previous_version" },
+        "published_with_pending_changes",
+      ),
+    ).toContain("Not confirmed yet");
+  });
+
+  it("says nothing without a confirmation, nor of changes that need none", () => {
+    expect(
+      ndaStateLine({ review: "content", confirmedAt: null }, "draft"),
+    ).toBeNull();
+    expect(
+      ndaStateLine(
+        { ...confirmed, review: "none" },
+        "published_with_pending_changes",
+      ),
+    ).not.toContain("Not confirmed yet");
   });
 });
 

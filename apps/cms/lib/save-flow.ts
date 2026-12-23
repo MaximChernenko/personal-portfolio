@@ -37,6 +37,8 @@ import {
   REQUEST_BODY_LIMIT_BYTES,
   type ContentState,
   type FieldError,
+  type ItemNda,
+  type NdaConfirmation,
   type PreconditionReason,
   type ProjectItem,
   type ProjectSave,
@@ -59,6 +61,11 @@ export interface ConfirmedOf<C extends Content, F> {
   readonly etag: string | null;
   readonly contentState: ContentState;
   readonly savedAt: string | null;
+  /**
+   * What a Publish of this version needs, and the live version's approval
+   * (story 16.1), as the API decided them.
+   */
+  readonly nda: ItemNda;
   /** The stored body and governance, exactly as the API returned them. */
   readonly content: C;
   /** `toForm(content)`. */
@@ -102,8 +109,15 @@ export interface ItemApi<C extends Content, I extends ItemOf<C> = ItemOf<C>> {
   save(id: string, ifMatch: string, payload: C): Promise<ApiResult<I>>;
   /** Discard Pending Changes (story 5.7): a bodyless POST with If-Match. */
   discard(id: string, ifMatch: string): Promise<ApiResult<I>>;
-  /** Publish the saved Working Copy (story 9.12): a bodyless POST with If-Match. */
-  publish(id: string, ifMatch: string): Promise<ApiResult<I>>;
+  /**
+   * Publish the saved Working Copy (story 9.12): a POST with If-Match,
+   * bodyless unless it carries the NDA checklist's confirmation (story 16.1).
+   */
+  publish(
+    id: string,
+    ifMatch: string,
+    ndaConfirmation?: NdaConfirmation,
+  ): Promise<ApiResult<I>>;
 }
 
 /** The Project editor's calls to the API: an item's, plus list and create. */
@@ -164,13 +178,16 @@ export function httpEditorApi(fetchImpl: typeof fetch = fetch): EditorApi {
         },
         fetchImpl,
       ),
-    publish: (id, ifMatch) =>
+    publish: (id, ifMatch, ndaConfirmation) =>
       apiRequest(
         {
           method: "POST",
           path: `/api/projects/${encodeURIComponent(id)}/publish`,
           schema: projectItemSchema,
           headers: { "if-match": ifMatch },
+          ...(ndaConfirmation === undefined
+            ? {}
+            : { body: { ndaConfirmation } }),
         },
         fetchImpl,
       ),
@@ -274,6 +291,7 @@ export function saveFlowFor<C extends Content, F, Id extends string>(
       etag,
       contentState: item.contentState,
       savedAt: item.savedAt,
+      nda: item.nda,
       content,
       form: kind.toForm(content),
       ...(item.adrNumbers === undefined ? {} : { adrNumbers: item.adrNumbers }),
@@ -492,6 +510,8 @@ export const NEW_PROJECT: Confirmed = {
   etag: null,
   contentState: "draft",
   savedAt: null,
+  // Never asked: a Publish needs a saved item, whose answer replaces this.
+  nda: { review: "none", confirmedAt: null },
   content: EMPTY_CONTENT,
   form: PROJECT_FORM_KIND.toForm(EMPTY_CONTENT),
 };

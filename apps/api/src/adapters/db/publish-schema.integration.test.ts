@@ -742,14 +742,24 @@ describe("the migration (criterion 14)", () => {
   it("runs while a Save and a stale Discard wait on held row locks: both complete first, the migration after, nothing deadlocks", async () => {
     const target = await freshAt0005();
     // Today's Read and Save also read 0011's ADR numbers, which no API of
-    // the 0006 release did, and today's Save empties 0013's media references:
-    // stand-ins keep this test about 0006's locks.
+    // the 0006 release did, and 0015's approvals with a column 0006 itself
+    // adds, and today's Save empties 0013's media references: stand-ins keep
+    // this test about 0006's locks.
     await query(
       target.admin(),
       `CREATE TABLE project_adr_number (item_id bigint, adr_id uuid, number integer);
        GRANT SELECT ON project_adr_number TO ${API_ROLE};
        CREATE TABLE media_reference (source_item_id bigint, slot text, asset_id uuid);
-       GRANT SELECT, DELETE ON media_reference TO ${API_ROLE};`,
+       GRANT SELECT, DELETE ON media_reference TO ${API_ROLE};
+       CREATE TABLE nda_confirmation
+         (revision_id bigint, checklist_version integer, confirmed_at timestamptz);
+       GRANT SELECT ON nda_confirmation TO ${API_ROLE};
+       CREATE SCHEMA today;
+       GRANT USAGE ON SCHEMA today TO ${API_ROLE};
+       CREATE VIEW today.published_revision AS
+         SELECT *, false AS nda_effective_sensitive FROM public.published_revision;
+       GRANT SELECT ON today.published_revision TO ${API_ROLE};
+       ALTER ROLE ${API_ROLE} IN DATABASE ${target.name} SET search_path = today, public;`,
     );
     const database = createDatabase(target.url(API_ROLE));
     let app: FastifyInstance | undefined;

@@ -61,7 +61,7 @@ export const EXPERIENCE_COPY = {
     "Paragraphs, subheadings, lists, links, bold, italic and code. Shown on the profile page.",
   nda: "NDA-sensitive content",
   ndaHint:
-    "Owner-only. While any entry is NDA-sensitive, this version of the CMS cannot publish the profile.",
+    "Owner-only. While any entry is NDA-sensitive, publishing the profile asks for the NDA-safe Publishing Checklist.",
 } as const;
 
 const TIER1 = "Translate (Tier-1)";

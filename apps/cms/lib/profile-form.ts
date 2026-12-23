@@ -1391,10 +1391,6 @@ export function profileDependentFields(field: string): readonly string[] {
   return [];
 }
 
-/** Draft copy: the 409 of a Profile with an NDA-sensitive entry. */
-export const PROFILE_NDA_BLOCKED =
-  "Not published. A profile with NDA-sensitive Experience cannot be published in this version of the CMS.";
-
 /** The Profile's form, for the shared editor flows. */
 export const PROFILE_FORM_KIND: FormKind<
   ProfileSave,
@@ -1409,7 +1405,6 @@ export const PROFILE_FORM_KIND: FormKind<
   fieldOfPath: profileFieldOfPath,
   publishSchema: profilePublishSchema,
   publishMessage: profilePublishMessage,
-  ndaBlockedMessage: PROFILE_NDA_BLOCKED,
   dependentFields: profileDependentFields,
 };
 

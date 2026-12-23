@@ -13,7 +13,7 @@
 // Experience, Skills and Education added, edited, reordered and removed,
 // with a Save and reload round trip that keeps each NDA flag on its entry;
 // Employer Disclosure making the descriptor required; a rich-text summary;
-// the NDA Publish refusal and Discard; a published English-Fallback Profile
+// the NDA checklist at Publish and Discard; a published English-Fallback Profile
 // beside a Ukrainian Project Preview; axe on the expanded editor.
 // Refinement 2026-12-20: collapsible cards (collapsed on load, summaries,
 // one open per section, values and Locale kept, a new entry opens); drag
@@ -1021,7 +1021,7 @@ test("a rich-text summary with a list and a link is stored as AD-18 rich text", 
   expect(text).toContain("Built synthetic tools.");
 });
 
-test("an NDA-sensitive entry: Publish is refused with the Profile wording and nothing changes; Discard returns to the live version", async ({
+test("an NDA-sensitive entry: Publish asks for the checklist, an incomplete one changes nothing; Discard returns to the live version", async ({
   page,
   request,
 }) => {
@@ -1047,10 +1047,14 @@ test("an NDA-sensitive entry: Publish is refused with the Profile wording and no
     .getByRole("button", { name: /^Publish( changes)?$/ })
     .click();
   const review = page.getByRole("dialog", { name: /^Publish changes: / });
-  await review.getByRole("button", { name: "Publish changes" }).click();
-  await expect(review).toContainText(
-    "Not published. A profile with NDA-sensitive Experience cannot be published in this version of the CMS.",
-  );
+  const confirm = review.getByRole("button", { name: "Publish changes" });
+  await expect(confirm).toHaveAttribute("aria-disabled", "true");
+  await confirm.click({ force: true });
+  // Story 16.1: the whole Profile needs it, and nothing was sent.
+  await expect(
+    review.getByRole("group", { name: "NDA-safe Publishing Checklist" }),
+  ).toContainText("Confirm all 8 items – 8 left");
+  await expect(review.getByRole("checkbox").first()).toBeFocused();
   await review.getByRole("button", { name: "Cancel" }).click();
   expect(await stored(request)).toEqual(before);
   await expect(stateBlock(page)).toContainText(

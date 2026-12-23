@@ -14,6 +14,10 @@ export interface CheckboxProps {
   onChange(checked: boolean): void;
   readonly children: ReactNode;
   readonly describedBy?: string;
+  /** It must be checked and is not (`aria-invalid`). */
+  readonly invalid?: boolean;
+  /** Plain `body` text, for a statement instead of a field's name. */
+  readonly plain?: boolean;
   readonly className?: string;
 }
 
@@ -23,6 +27,8 @@ export function Checkbox({
   onChange,
   children,
   describedBy,
+  invalid = false,
+  plain = false,
   className,
 }: CheckboxProps) {
   return (
@@ -32,6 +38,7 @@ export function Checkbox({
         type="checkbox"
         checked={checked}
         aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         onChange={(event) => onChange(event.target.checked)}
         className={styles.input}
       />
@@ -46,7 +53,9 @@ export function Checkbox({
           />
         </svg>
       </span>
-      <span className={styles.label}>{children}</span>
+      <span className={clsx(styles.label, plain && styles.plain)}>
+        {children}
+      </span>
     </label>
   );
 }

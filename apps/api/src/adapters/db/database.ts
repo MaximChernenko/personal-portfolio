@@ -81,6 +81,12 @@ export interface MediaReference {
   source_item_id: Int8;
 }
 
+export interface NdaConfirmation {
+  checklist_version: number;
+  confirmed_at: Generated<Timestamp>;
+  revision_id: Int8;
+}
+
 export interface Project {
   item_id: Int8;
   item_type: Generated<string>;
@@ -189,6 +195,7 @@ export interface DB {
   content_reference: ContentReference;
   media_asset: MediaAsset;
   media_reference: MediaReference;
+  nda_confirmation: NdaConfirmation;
   project: Project;
   project_adr_number: ProjectAdrNumber;
   published_revision: PublishedRevision;

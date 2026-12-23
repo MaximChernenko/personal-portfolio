@@ -24,6 +24,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import type { ProcessedImage } from "#api/adapters/image-processing.js";
 import type { MediaStorage } from "#api/adapters/media-storage.js";
+import { judgeRevision } from "#api/domain/nda.js";
 import { toSavedAt } from "./content-lifecycle.js";
 import type { MediaSlot } from "./media-references.js";
 
@@ -365,42 +366,55 @@ export async function findVariant(
 
 /**
  * As `findVariant`, for the site build (story 15.2): only while the current
- * live revision of an item that is not NDA-sensitive places the asset. The
- * `live` reference alone is not enough: an item without a live revision, or
- * with a sensitive one, gives nothing. Read in one statement, so the answer
- * is one committed state's.
+ * live revision of some item places the asset and may be public
+ * (`judgeRevision`, as in the export: clear, or NDA-sensitive with an approval
+ * of exactly that revision, story 16.1). The `live` reference alone is not
+ * enough: an item without a live revision, or with one that may not be public,
+ * gives nothing, and an image that two items place is judged by each. Read in
+ * one statement, so the answer is one committed state's.
  */
 export async function findLiveVariant(
   db: Kysely<DB>,
   id: string,
   width: number,
 ): Promise<string | undefined> {
-  const row = await variantRow(db, id, width)
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom("media_reference")
-          .innerJoin(
-            "content_item",
-            "content_item.id",
-            "media_reference.source_item_id",
-          )
-          .innerJoin("published_revision", (join) =>
-            join
-              .onRef(
-                "published_revision.id",
-                "=",
-                "content_item.live_revision_id",
-              )
-              .onRef("published_revision.item_id", "=", "content_item.id"),
-          )
-          .select("media_reference.asset_id")
-          .whereRef("media_reference.asset_id", "=", "media_asset.id")
-          .where("media_reference.slot", "=", "live")
-          .where("published_revision.nda_effective_sensitive", "=", false),
-      ),
+  const rows = await variantRow(db, id, width)
+    .innerJoin("media_reference", "media_reference.asset_id", "media_asset.id")
+    .innerJoin(
+      "content_item",
+      "content_item.id",
+      "media_reference.source_item_id",
     )
-    .executeTakeFirst();
+    .innerJoin("published_revision", (join) =>
+      join
+        .onRef("published_revision.id", "=", "content_item.live_revision_id")
+        .onRef("published_revision.item_id", "=", "content_item.id"),
+    )
+    .leftJoin(
+      "nda_confirmation",
+      "nda_confirmation.revision_id",
+      "published_revision.id",
+    )
+    .where("media_reference.slot", "=", "live")
+    .select([
+      "content_item.type",
+      "published_revision.schema_version",
+      "published_revision.body",
+      "published_revision.governance",
+      "published_revision.nda_effective_sensitive",
+      "nda_confirmation.checklist_version",
+    ])
+    .execute();
+  const row = rows.find(
+    (each) =>
+      judgeRevision(each.type === "profile" ? "profile" : "project", {
+        schemaVersion: each.schema_version,
+        body: each.body,
+        governance: each.governance,
+        ndaEffectiveSensitive: each.nda_effective_sensitive,
+        approvedChecklistVersion: each.checklist_version,
+      }).kind !== "unverifiable",
+  );
   return row === undefined
     ? undefined
     : variantKey({ id: row.id, contentHash: row.content_hash }, width);

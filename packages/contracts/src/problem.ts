@@ -122,7 +122,7 @@ export const PROBLEM_CODES = {
   nda_publish_blocked: {
     status: 409,
     description:
-      "Publish is refused because the Project or its live revision is Commercial or NDA-sensitive (MVP NDA/Commercial block; AD-9).",
+      "Publish is refused: the NDA-safe Publishing Checklist is needed and not fully confirmed in its current version, or the item's NDA status cannot be verified (FR-36; AD-9).",
   },
 } as const satisfies Record<ProblemCode, ProblemCodeInfo>;
 

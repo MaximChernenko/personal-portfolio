@@ -23,6 +23,7 @@ import {
   slugCandidate,
   slugify,
   type MediaRef,
+  type NdaConfirmation,
   type ProjectBody,
   type ProjectListItem,
   type ProjectGovernance,
@@ -35,7 +36,6 @@ import {
   storedAdrIds,
   type AdrNumbers,
 } from "#api/domain/adr-numbers.js";
-import { effectiveSensitivity } from "#api/domain/nda.js";
 import {
   checkProjectPublishReadiness,
   type ReadinessIssue,
@@ -58,6 +58,7 @@ import {
 } from "./content-lifecycle.js";
 import { insertAssets, unknownAssetIssues } from "./media-references.js";
 import { mediaOf } from "./media.js";
+import { PUBLISHED_REVISIONS } from "./nda-standing.js";
 
 export {
   WRITE_LOCK_TIMEOUT,
@@ -115,6 +116,7 @@ function toRecord(
   return {
     ...recordFrom<ProjectBody, ProjectGovernance>(
       row,
+      "project",
       PROJECT_BODY_SCHEMA_VERSION,
       unreadable,
     ),
@@ -166,8 +168,9 @@ export function createDraftProject(
       .executeTakeFirstOrThrow();
     await trx.insertInto("project").values({ item_id: item.id }).execute();
     await insertAssets(trx, item.id, "working", values);
-    // Only a Publish numbers ADRs.
-    return { kind: "created", record: toRecord(item, {}) };
+    // Nothing is published yet, and only a Publish numbers ADRs.
+    const row = { ...item, published_revisions: [] };
+    return { kind: "created", record: toRecord(row, {}) };
   });
 }
 
@@ -196,6 +199,7 @@ export async function findProject(
       "published_revision.body as live_body",
       "published_revision.governance as live_governance",
       "published_revision.schema_version as live_schema_version",
+      PUBLISHED_REVISIONS.as("published_revisions"),
       ADR_NUMBERS.as("adr_numbers"),
     ])
     .where("content_item.id", "=", id)
@@ -352,8 +356,7 @@ export type PublishOutcome = ItemPublishOutcome<ProjectRecord>;
 
 /**
  * The Project's lifecycle spec (story 13.1): its subtype row, its schema
- * version, its publish tier and effective sensitivity (Owner D7), its
- * availability, its slug from the registry (`itemSlug`) and its ADRs'
+ * version, its publish tier, its availability, its slug from the registry (`itemSlug`) and its ADRs'
  * numbers (`numberAdrs`).
  */
 const PROJECT_SPEC: ContentTypeSpec<
@@ -366,8 +369,6 @@ const PROJECT_SPEC: ContentTypeSpec<
   subtype: "project",
   unreadable,
   readiness: checkProjectPublishReadiness,
-  sensitive: (governance) =>
-    effectiveSensitivity(governance as ProjectGovernance),
   availableLocales: projectAvailableLocales,
   slug: itemSlug,
   numberSections: numberAdrs,
@@ -415,8 +416,8 @@ export const MAX_SLUG_ATTEMPTS = 1_000;
  * only if, the stored item still has the expected version (story 9.5; AD-10;
  * `publishItem`, steps 1–10): 404, 412, 409 `conflict`, 422, 409
  * `nda_publish_blocked`, the working-reference check, the slug (its registry
- * row or a reservation), the numbers of its new ADRs, the revision,
- * `content_version`, the live pointer. Lock order: item row, slug registry,
+ * row or a reservation), the numbers of its new ADRs, the revision and its
+ * NDA approval, `content_version`, the live pointer. Lock order: item row, slug registry,
  * ADR numbers, site_state. `id` must be a valid
  * decimal `bigint`.
  */
@@ -424,8 +425,9 @@ export function publishProject(
   db: Kysely<DB>,
   id: string,
   expected: ExpectedVersion,
+  confirmation?: NdaConfirmation,
 ): Promise<PublishOutcome> {
-  return publishItem(db, PROJECT_SPEC, id, expected);
+  return publishItem(db, PROJECT_SPEC, id, expected, confirmation);
 }
 
 /**

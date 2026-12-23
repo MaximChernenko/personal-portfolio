@@ -181,6 +181,14 @@ describe("create and read (AC1)", () => {
         id: item.id,
         contentState: "draft",
         savedAt: item.savedAt,
+        // Without an Evidence Label its NDA status is unknown (story 16.1).
+        nda: {
+          review:
+            input.governance.evidenceLabel === "commercial"
+              ? "content"
+              : "unverifiable",
+          confirmedAt: null,
+        },
         adrNumbers: {},
         ...input,
       });

@@ -15,10 +15,9 @@ import {
   exportSchema,
   type Export,
   type ProfileRenderModel,
-  type ProjectGovernance,
   type ProjectRenderModel,
 } from "@portfolio/contracts";
-import { effectiveSensitivity } from "./nda.js";
+import { judgeRevision, type StoredRevision } from "./nda.js";
 import { buildProfileRenderModelFromRevision } from "./profile-render-model.js";
 import { buildProjectRenderModelFromRevision } from "./project-render-model.js";
 
@@ -59,16 +58,12 @@ export interface ExportFailure {
  * The revision columns are `null` when the live pointer names no revision of
  * the item (a LEFT JOIN that found none).
  */
-export interface LiveProjectRow {
+export interface LiveProjectRow extends StoredRevision {
   readonly itemId: string;
   readonly liveContentVersion: string | null;
   readonly revisionId: string | null;
-  readonly schemaVersion: unknown;
-  readonly body: unknown;
-  readonly governance: unknown;
   readonly slug: unknown;
   readonly availableLocales: unknown;
-  readonly ndaEffectiveSensitive: unknown;
   /**
    * `content_item.first_published_at` (story 13.2): the Work order's
    * fallback for a Project without a period. Used for sorting only: it is
@@ -125,16 +120,6 @@ function fail(
       ? { reason, itemId: row.itemId }
       : { reason, itemId: row.itemId, revisionId: row.revisionId };
   return { ok: false, failure };
-}
-
-/**
- * Whether stored governance is effectively NDA-sensitive. Only
- * `effectiveSensitivity` decides; a value it cannot read as an object (JSON
- * `null` or a primitive) is treated as sensitive.
- */
-function sensitive(governance: unknown): boolean {
-  if (typeof governance !== "object" || governance === null) return true;
-  return effectiveSensitivity(governance as ProjectGovernance);
 }
 
 /** A built Project with the one stored value the Work order also reads. */
@@ -194,8 +179,8 @@ export function workOrder(a: WorkOrderEntry, b: WorkOrderEntry): number {
 
 /**
  * The live Profile's render model, or the export's failure (story 13.1),
- * with the same checks as a live Project: the revision, the NDA snapshot and
- * `effectiveSensitivity` strictly `false`, the fixed slug, the builder, and
+ * with the same checks as a live Project: the revision, the NDA rule
+ * (`judgeRevision`), the fixed slug, the builder, and
  * `1 ≤ live_content_version ≤ version`.
  */
 function liveProfile(
@@ -210,12 +195,8 @@ function liveProfile(
   | { readonly ok: false; readonly failure: ExportFailure } {
   if (row === null) return fail("profile_missing");
   if (row.revisionId === null) return fail("live_revision_missing", row);
-  if (row.ndaEffectiveSensitive !== false) {
-    return fail("nda_snapshot_sensitive", row);
-  }
-  if (effectiveSensitivity(row.governance, "profile", row.body)) {
-    return fail("nda_effective_sensitive", row);
-  }
+  const standing = judgeRevision("profile", row);
+  if (standing.kind === "unverifiable") return fail(standing.reason, row);
   if (row.slug !== PROFILE_SLUG) return fail("invalid_source", row);
   const result = buildProfileRenderModelFromRevision({
     schemaVersion: row.schemaVersion,
@@ -234,9 +215,9 @@ function liveProfile(
 
 /**
  * One live Project's render model from its stored revision, or the export's
- * failure: the revision exists; the stored NDA snapshot, then
- * `effectiveSensitivity` of the stored governance, are strictly `false`; and
- * the builder accepts it. The export and Profile Preview's featured Projects
+ * failure: the revision exists; the NDA rule lets it be public
+ * (`judgeRevision`: clear, or sensitive with an approval of exactly this
+ * revision, story 16.1); and the builder accepts it. The export and Profile Preview's featured Projects
  * (story 14.3) build a live Project here, so they show the same page or none.
  */
 export function buildLiveProject(
@@ -245,10 +226,8 @@ export function buildLiveProject(
   | { readonly ok: true; readonly model: ProjectRenderModel }
   | { readonly ok: false; readonly failure: ExportFailure } {
   if (row.revisionId === null) return fail("live_revision_missing", row);
-  if (row.ndaEffectiveSensitive !== false) {
-    return fail("nda_snapshot_sensitive", row);
-  }
-  if (sensitive(row.governance)) return fail("nda_effective_sensitive", row);
+  const standing = judgeRevision("project", row);
+  if (standing.kind === "unverifiable") return fail(standing.reason, row);
   const result = buildProjectRenderModelFromRevision({
     schemaVersion: row.schemaVersion,
     body: row.body,

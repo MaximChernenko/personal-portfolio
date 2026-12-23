@@ -583,6 +583,7 @@ describe("Publish with the current ETag (criterion 1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      nda: { review: "none", confirmedAt: null },
       adrNumbers: {},
       ...content,
     });
@@ -667,6 +668,7 @@ describe("Publish with the current ETag (criterion 1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      nda: { review: "none", confirmedAt: null },
       adrNumbers: {},
       ...edit,
     });
@@ -986,7 +988,7 @@ describe("the MVP NDA/Commercial block (criterion 5)", () => {
     );
   });
 
-  it("ignores a sensitive revision that is not the current live one", async () => {
+  it("blocks after a sensitive last published revision that is not the live one (story 16.1, D1)", async () => {
     // Revision 1 Personal is live; a sensitive revision 2 exists but is not.
     const { id } = await seed("published_with_pending_changes");
     await admin(
@@ -997,8 +999,8 @@ describe("the MVP NDA/Commercial block (criterion 5)", () => {
          FROM published_revision WHERE item_id = $1`,
       [id],
     );
-    expectItem(await publish(id, await currentEtag(id)), 200);
-    expect((await revisions(id)).map((r) => r.revision_no)).toEqual([1, 2, 3]);
+    await expectBlocked(id, await currentEtag(id));
+    expect((await revisions(id)).map((r) => r.revision_no)).toEqual([1, 2]);
   });
 });
 
@@ -1667,6 +1669,7 @@ describe("check beyond: random Save, Discard, Publish, Read and reload in two ta
               id,
               contentState: state(),
               savedAt: model.working === null ? null : model.latest.at,
+              nda: { review: "none", confirmedAt: null },
               adrNumbers: {},
               ...(model.working ?? model.live),
             });
@@ -1713,6 +1716,7 @@ describe("check beyond: random Save, Discard, Publish, Read and reload in two ta
                 id,
                 contentState: "published",
                 savedAt: null,
+                nda: { review: "none", confirmedAt: null },
                 adrNumbers: {},
                 ...model.working,
               });

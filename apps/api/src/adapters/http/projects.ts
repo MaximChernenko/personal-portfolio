@@ -16,6 +16,8 @@
 import {
   contentItemIdSchema,
   projectSaveSchema,
+  publishRequestSchema,
+  type NdaConfirmation,
   type ProjectList,
   type ProjectPreview,
 } from "@portfolio/contracts";
@@ -46,6 +48,7 @@ import {
   sendProblem,
   sendStaleWriteProblem,
   sendValidationProblem,
+  type ValidationIssue,
 } from "./problem.js";
 import { dispatchAfterPublish } from "./site.js";
 
@@ -93,13 +96,16 @@ export interface ProjectHandlers {
    */
   readonly discard: RouteHandlerMethod;
   /**
-   * `POST …/projects/:id/publish` with `If-Match`, no request body read: 200
+   * `POST …/projects/:id/publish` with `If-Match` and, for content that needs
+   * the NDA checklist, a JSON body with its confirmation (story 16.1): 200
    * with the item as Read returns it (Published, the new revision's content,
    * `savedAt: null`) and the new ETag, 404, 428 without a usable `If-Match`,
    * 412 with a reason and the current `ETag` when the item changed, 409
    * `conflict` when it has no Working Copy, 422 with the publish tier's field
-   * errors, 409 `nda_publish_blocked` (no content) when it or its live
-   * revision is Commercial or NDA-sensitive, 500 when its working slot holds
+   * errors, or, before any connection, with the confirmation's when it is
+   * malformed, 409 `nda_publish_blocked` (no content) when the checklist is
+   * needed and not confirmed in full, or the item's NDA status cannot be
+   * verified, 500 when its working slot holds
    * references, or 503 `lock_timeout` (root error handler). The 200 comes
    * after the one dispatch attempt that follows the commit (story 9.12),
    * whatever its outcome.
@@ -135,6 +141,7 @@ export function sendItem<Body, Governance>(
     body: record.body,
     governance: record.governance,
     savedAt: record.savedAt,
+    nda: record.nda,
     ...extra,
   };
   return reply
@@ -142,6 +149,23 @@ export function sendItem<Body, Governance>(
     .header("etag", formatEtag(record.dbEpoch, record.editVersion))
     .header("cache-control", "no-store")
     .send(item);
+}
+
+/**
+ * The NDA confirmation of a Publish request (story 16.1). The body is
+ * optional; one that is sent must be a valid `publishRequestSchema`, so a
+ * malformed confirmation is a 422 and never read as none.
+ */
+export function publishConfirmation(
+  body: unknown,
+):
+  | { readonly ok: true; readonly value: NdaConfirmation | undefined }
+  | { readonly ok: false; readonly issues: readonly ValidationIssue[] } {
+  if (body === undefined) return { ok: true, value: undefined };
+  const parsed = publishRequestSchema.safeParse(body);
+  return parsed.success
+    ? { ok: true, value: parsed.data.ndaConfirmation }
+    : { ok: false, issues: parsed.error.issues };
 }
 
 /** A Project's item response, with its ADRs' permanent numbers. */
@@ -248,8 +272,9 @@ export function projectHandlers({
           return sendProject(reply, 200, outcome.record);
       }
     },
-    // Id syntax (404) and If-Match syntax (428) before any connection; then
-    // one transaction: 404, 412, 409 conflict, 422, 409 nda_publish_blocked,
+    // Id syntax (404), If-Match syntax (428) and the confirmation's shape (422)
+    // before any connection; then one transaction: 404, 412, 409 conflict,
+    // 422, 409 nda_publish_blocked,
     // the working-reference check, the writes.
     publish: async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -260,7 +285,16 @@ export function projectHandlers({
       if (expected === undefined) {
         return sendProblem(reply, "precondition_required");
       }
-      const outcome = await publishProject(database.db, id, expected);
+      const confirmation = publishConfirmation(request.body);
+      if (!confirmation.ok) {
+        return sendValidationProblem(reply, confirmation.issues);
+      }
+      const outcome = await publishProject(
+        database.db,
+        id,
+        expected,
+        confirmation.value,
+      );
       switch (outcome.kind) {
         case "not_found":
           return sendProblem(reply, "not_found");

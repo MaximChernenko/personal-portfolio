@@ -14,13 +14,13 @@ import {
   profileAvailableLocales,
   profileRichTexts,
   type MediaRef,
+  type NdaConfirmation,
   type ProfileBody,
   type ProfileGovernance,
   type ProfileSave,
 } from "@portfolio/contracts";
 import type { Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
-import { effectiveSensitivity } from "#api/domain/nda.js";
 import { storedFeaturedProjects } from "#api/domain/profile-preview.js";
 import type {
   LiveProfileRow,
@@ -45,6 +45,7 @@ import {
 } from "./content-lifecycle.js";
 import { readLiveProjects } from "./live-projects.js";
 import { mediaOf } from "./media.js";
+import { PUBLISHED_REVISIONS } from "./nda-standing.js";
 
 /** The Profile with the two halves of its ETag, read in one snapshot. */
 export type ProfileRecord = ItemRecord<ProfileBody, ProfileGovernance>;
@@ -64,7 +65,7 @@ export class UnreadableProfileError extends Error {
 const unreadable = (reason: string) => new UnreadableProfileError(reason);
 
 function toRecord(row: ItemRow & Partial<LiveRevisionColumns>): ProfileRecord {
-  return recordFrom(row, PROFILE_BODY_SCHEMA_VERSION, unreadable);
+  return recordFrom(row, "profile", PROFILE_BODY_SCHEMA_VERSION, unreadable);
 }
 
 /** The Profile's id, or `undefined` before 0010 seeded it. */
@@ -96,6 +97,7 @@ async function readProfile(
       "published_revision.body as live_body",
       "published_revision.governance as live_governance",
       "published_revision.schema_version as live_schema_version",
+      PUBLISHED_REVISIONS.as("published_revisions"),
     ])
     .where("content_item.id", "=", id)
     .where("content_item.type", "=", "profile")
@@ -104,9 +106,8 @@ async function readProfile(
 }
 
 /**
- * The Profile's lifecycle spec: no subtype, Experience flags in governance
- * (matched to the body's entry ids), a fixed slug, and the featured Projects
- * it refers to (story 14.3).
+ * The Profile's lifecycle spec: no subtype, a fixed slug, and the featured
+ * Projects it refers to (story 14.3).
  */
 const PROFILE_SPEC: ContentTypeSpec<
   ProfileBody,
@@ -118,8 +119,6 @@ const PROFILE_SPEC: ContentTypeSpec<
   subtype: null,
   unreadable,
   readiness: checkProfilePublishReadiness,
-  sensitive: (governance, body) =>
-    effectiveSensitivity(governance, "profile", body),
   availableLocales: profileAvailableLocales,
   slug: () => Promise.resolve(PROFILE_SLUG),
   numberSections: null,
@@ -174,10 +173,11 @@ export async function discardProfile(
 export async function publishProfile(
   db: Kysely<DB>,
   expected: ExpectedVersion,
+  confirmation?: NdaConfirmation,
 ): Promise<PublishOutcome<ProfileRecord>> {
   const id = await profileId(db);
   if (id === undefined) return { kind: "not_found" };
-  return publishItem(db, PROFILE_SPEC, id, expected);
+  return publishItem(db, PROFILE_SPEC, id, expected, confirmation);
 }
 
 /**
@@ -267,6 +267,11 @@ export async function readLiveProfile(
         .onRef("published_revision.id", "=", "content_item.live_revision_id")
         .onRef("published_revision.item_id", "=", "content_item.id"),
     )
+    .leftJoin(
+      "nda_confirmation",
+      "nda_confirmation.revision_id",
+      "published_revision.id",
+    )
     .select([
       "content_item.id as item_id",
       "content_item.live_content_version",
@@ -277,6 +282,8 @@ export async function readLiveProfile(
       "published_revision.slug",
       "published_revision.available_locales",
       "published_revision.nda_effective_sensitive",
+      // Its NDA approval, in the same snapshot (story 16.1).
+      "nda_confirmation.checklist_version",
       mediaOf("live").as("media"),
     ])
     .where("content_item.type", "=", "profile")
@@ -293,6 +300,7 @@ export async function readLiveProfile(
     slug: row.slug,
     availableLocales: row.available_locales,
     ndaEffectiveSensitive: row.nda_effective_sensitive,
+    approvedChecklistVersion: row.checklist_version,
     media: row.media,
   };
 }
