@@ -21,6 +21,8 @@ import {
   projectSaveSchema,
 } from "./project.js";
 import {
+  EXPORT_SCHEMA_VERSION,
+  exportMediaFiles,
   exportSchema,
   projectRenderModelSchema,
 } from "./project-render-model.js";
@@ -39,7 +41,7 @@ import {
 import type { MediaRef } from "./routes.js";
 
 /* Images in rich text, the publish tier, the render models and the export
- * (story 15.1). */
+ * (stories 15.1 and 15.2). */
 
 const ASSET = "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00";
 const OTHER = "1c8e2b41-7d2e-4a6f-8b25-6e3d9f8a2b11";
@@ -493,28 +495,58 @@ describe("render models and the export", () => {
     expect(parse([ref()]).success).toBe(true);
   });
 
-  it("export v5 refuses an image in a Project or the Profile", () => {
+  const envelope = (project: unknown, profile: unknown) => ({
+    exportSchemaVersion: EXPORT_SCHEMA_VERSION,
+    contentVersion: 1,
+    commit: "a".repeat(40),
+    profile,
+    projects: [project],
+    featured: [],
+  });
+
+  it("export v6 carries images, each with its asset (story 15.2)", () => {
     const parse = (project: unknown, profile: unknown) =>
-      exportSchema.safeParse({
-        exportSchemaVersion: 5,
-        contentVersion: 1,
-        commit: "a".repeat(40),
-        profile,
-        projects: [project],
-        featured: [],
-      });
+      exportSchema.safeParse(envelope(project, profile));
     const none = projectModel(text("a"));
     const noProfile = profileModel(text("a"));
     expect(parse(none, noProfile).success).toBe(true);
-    // Both models are valid on their own: only the export refuses them.
-    expect(paths(parse(projectModel(placed, [ref()]), noProfile))).toEqual([
-      "projects.0",
+    expect(parse(projectModel(placed, [ref()]), noProfile).success).toBe(true);
+    expect(parse(none, profileModel(placed, [ref()])).success).toBe(true);
+    // An image whose asset the snapshot did not have fails the whole export.
+    expect(paths(parse(projectModel(placed), noProfile))).toEqual([
+      "projects.0.media",
     ]);
-    expect(paths(parse(none, profileModel(placed, [ref()])))).toEqual([
-      "profile",
-    ]);
+    expect(paths(parse(none, profileModel(placed)))).toEqual(["profile.media"]);
+  });
+
+  it("lists every variant of every placed asset once, and nothing else", () => {
+    const shared = { ...ref(), variantWidths: [320, 640] };
+    const other = {
+      ...ref(OTHER),
+      sha256: "b".repeat(64),
+      variantWidths: [320],
+    };
+    const both = doc(paragraph("a"), image(), image({ assetId: OTHER }));
+    const files = (project: unknown, profile: unknown) =>
+      exportMediaFiles(exportSchema.parse(envelope(project, profile)));
+    expect(files(projectModel(text("a")), profileModel(text("a")))).toEqual([]);
     expect(
-      paths(parse(projectModel(text("a"), [ref()], placed), noProfile)),
-    ).toEqual(["projects.0"]);
+      files(
+        projectModel(both, [shared, other]),
+        profileModel(placed, [shared]),
+      ),
+    ).toEqual([
+      {
+        assetId: ASSET,
+        width: 320,
+        path: `/media/${shared.sha256}/320.webp`,
+      },
+      {
+        assetId: ASSET,
+        width: 640,
+        path: `/media/${shared.sha256}/640.webp`,
+      },
+      { assetId: OTHER, width: 320, path: `/media/${other.sha256}/320.webp` },
+    ]);
   });
 });

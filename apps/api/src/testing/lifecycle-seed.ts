@@ -11,14 +11,19 @@
 // live_content_version and write-once first_published_at. Like a real
 // Publish, revision 1 records the item's registered slug and raises
 // site_state.content_version by 1, which becomes the item's
-// live_content_version. A seeded body need not pass the publish tier, and
-// no API check runs. Use a portfolio_migrator connection: since 0006 the
+// live_content_version. The media assets its images place are referenced as a
+// Publish and a Save would (story 15.2) and must be ready before the seed
+// (`seedMediaAsset`). A seeded body need not pass the publish tier, and no API
+// check runs. Use a portfolio_migrator connection: since 0006 the
 // seed's writes fall within portfolio_api's Publish grants, so grants no
 // longer refuse it for the API role; only the application keeps the API from
 // writing live state outside Publish.
 import {
+  placedAssetIds,
   PROJECT_BODY_SCHEMA_VERSION,
   projectAvailableLocales,
+  projectRichTexts,
+  type MediaRef,
   type ProjectBody,
   type ProjectGovernance,
 } from "@portfolio/contracts";
@@ -159,6 +164,18 @@ export async function seedProject(
         [id],
       );
     }
+    const slots = {
+      published: ["live"],
+      published_with_pending_changes: ["live", "working"],
+      unpublished: ["working"],
+    }[state];
+    for (const slot of slots) {
+      await client.query(
+        `INSERT INTO media_reference (source_item_id, slot, asset_id)
+         SELECT $1, $2, unnest($3::uuid[])`,
+        [id, slot, placedAssetIds(projectRichTexts(body))],
+      );
+    }
     const final = await client.query<{
       content_state: string;
       live_revision_id: string | null;
@@ -181,6 +198,37 @@ export async function seedProject(
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * A `ready` asset with a given id and hash, so a test can hold the assets of
+ * the site's fixture (story 15.2). Its objects are the caller's to store. An
+ * asset that exists already is left as it is.
+ */
+export async function seedMediaAsset(
+  connection: pg.ClientConfig,
+  asset: MediaRef,
+): Promise<void> {
+  const client = new pg.Client(connection);
+  client.on("error", () => undefined);
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO media_asset
+         (id, content_hash, state, file_name, width, height, variant_widths, ready_at)
+       VALUES ($1, $2, 'ready', 'Seeded.webp', $3, $4, $5::integer[], clock_timestamp())
+       ON CONFLICT DO NOTHING`,
+      [
+        asset.assetId,
+        asset.sha256,
+        asset.width,
+        asset.height,
+        asset.variantWidths,
+      ],
+    );
   } finally {
     await client.end();
   }

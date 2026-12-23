@@ -77,6 +77,8 @@ export interface LiveProjectRow {
   readonly firstPublishedAt: Date | null;
   /** The item's registered ADR numbers, by ADR id (story 14.2). */
   readonly adrNumbers: unknown;
+  /** The assets the live revision's images place (story 15.2). */
+  readonly media: unknown;
 }
 
 /**
@@ -220,6 +222,7 @@ function liveProfile(
     body: row.body,
     governance: row.governance,
     availableLocales: row.availableLocales,
+    media: row.media,
   });
   if (!result.ok) return fail(result.reason, row);
   const live = decimal(row.liveContentVersion);
@@ -253,6 +256,7 @@ export function buildLiveProject(
     slug: row.slug,
     availableLocales: row.availableLocales,
     adrNumbers: row.adrNumbers,
+    media: row.media,
   });
   return result.ok
     ? { ok: true, model: result.model }

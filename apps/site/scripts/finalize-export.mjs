@@ -8,14 +8,19 @@
 //   CSP blocks: SP-F3 D1); Next's own /404/ and /_not-found/ routes go too.
 // The host serves the nearest 404.html with a 404 status; whether the real
 // host does so for this build is verified in 4.4, 9.17 and 9.13.
+// Then it copies the images (story 15.2, AD-16): exactly the files the export
+// lists (`exportMediaFiles`), from SITE_MEDIA_DIR (`<sha256>/<width>.webp`) to
+// out/media/. Anything else in that folder stays out. An export without images
+// needs no SITE_MEDIA_DIR.
 // Any failure (a missing file, a failed rename or copy) deletes the whole
 // out/ and exits non-zero, so a failed `build:export` never leaves a
 // half-finalized export behind (story 6.1 rule).
 //
-//   node scripts/finalize-export.mjs [out dir]   (default: ./out)
+//   SITE_EXPORT_FILE=<export.json> SITE_MEDIA_DIR=<dir> \
+//     node scripts/finalize-export.mjs [out dir]   (default: ./out)
 import fs from "node:fs";
 import path from "node:path";
-import { LOCALES } from "@portfolio/contracts";
+import { exportMediaFiles, exportSchema, LOCALES } from "@portfolio/contracts";
 
 const out = path.resolve(process.argv[2] ?? "out");
 // NO_PROJECTS_PARAM in app/site-export.ts (this script runs as plain Node and
@@ -31,6 +36,38 @@ function must(file) {
   return file;
 }
 
+/** Copies the export's images into the finished export; returns their number. */
+function copyMedia() {
+  const exportFile = process.env.SITE_EXPORT_FILE;
+  if (!exportFile)
+    throw new Error("finalize-export: SITE_EXPORT_FILE is not set");
+  // The file `next build` has just validated.
+  const files = exportMediaFiles(
+    exportSchema.parse(JSON.parse(fs.readFileSync(exportFile, "utf8"))),
+  );
+  const target = path.join(out, "media");
+  if (fs.existsSync(target)) {
+    throw new Error("finalize-export: out/media exists before the copy");
+  }
+  if (files.length === 0) return 0;
+  const source = process.env.SITE_MEDIA_DIR;
+  if (!source) {
+    throw new Error(
+      "finalize-export: SITE_MEDIA_DIR is not set, and the export has images",
+    );
+  }
+  for (const file of files) {
+    const from = must(
+      path.join(source, path.posix.relative("/media", file.path)),
+    );
+    const to = path.join(out, file.path);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+  }
+  return files.length;
+}
+
+let images;
 try {
   for (const locale of LOCALES) {
     const routeDir = path.join(out, locale, "404");
@@ -62,10 +99,13 @@ try {
       fs.rmSync(work, { recursive: true });
     }
   }
+  images = copyMedia();
 } catch (error) {
   fs.rmSync(out, { recursive: true, force: true });
   console.error(error instanceof Error ? error.message : String(error));
   console.error("finalize-export: failed; out/ deleted");
   process.exit(1);
 }
-console.log("finalize-export: 404.html, en/404.html and uk/404.html in place");
+console.log(
+  `finalize-export: 404.html, en/404.html, uk/404.html and ${images} image files in place`,
+);

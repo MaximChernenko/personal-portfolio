@@ -1,10 +1,13 @@
 // The Verify gates of a site release (story 9.15; AD-12, AD-20, AD-24). The
-// build job runs gates 1 and 2 (--static) before the release is encrypted and
-// uploaded; gate 3 needs a browser and runs locally only (Owner Decision
+// build job runs all but the last (--static) before the release is encrypted
+// and uploaded; gate 3 needs a browser and runs locally only (Owner Decision
 // 2026-12-22):
-// 1. internal links: every root-relative or relative href/src in every HTML
-//    file resolves to a file of the release (AD-8 trailing-slash routes to
-//    <dir>/index.html);
+// 1. internal links: every root-relative or relative address in an href, src
+//    or srcset of every HTML file resolves to a file of the release (AD-8
+//    trailing-slash routes to <dir>/index.html). With it, the images the other
+//    way round (story 15.2): every file under the release's top-level media/
+//    is a WebP variant by its name and some page shows it; and Cloudflare
+//    Pages' limits on files;
 // 2. public-safety scan: no Owner-only field marker (a serialized key such as
 //    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
 // 3. accessibility baseline: axe (the product's tags, serious and critical
@@ -16,7 +19,7 @@
 //   node tooling/site-release/verify.mjs --dir <release>
 //     [--static | --browser <engine>] [--show-paths]
 //
-// --static runs gates 1 and 2 only, without a browser: CI's form. --browser
+// --static runs everything but gate 3, without a browser: CI's form. --browser
 // is chromium (default), firefox or webkit, for gate 3.
 //
 // The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
@@ -51,7 +54,26 @@ export function allFiles(dir, rel = "") {
   return files.sort();
 }
 
-const ATTR = /\s(?:href|src)="([^"]*)"/g;
+const HREF = /\shref="([^"]*)"/g;
+const SRC = /\ssrc="([^"]*)"/g;
+// React writes `srcSet`; HTML names have no case. `imagesrcset` is a preload's.
+const SRCSET = /\s(?:image)?srcset="([^"]*)"/gi;
+
+const values = (html, pattern) =>
+  [...html.matchAll(pattern)].map(([, value]) => value);
+
+/** Every address a page loads: its `src` and `srcset` attributes. */
+export function loadedAddresses(html) {
+  return [
+    ...values(html, SRC),
+    ...values(html, SRCSET).flatMap((value) =>
+      value
+        .split(",")
+        .map((candidate) => candidate.trim().split(/\s+/)[0])
+        .filter((ref) => ref !== ""),
+    ),
+  ];
+}
 
 /** Whether `ref`, found in release file `from`, resolves to a file. */
 export function resolves(dir, from, ref) {
@@ -76,7 +98,7 @@ export function checkLinks(dir) {
   let checked = 0;
   for (const file of htmlFiles(dir)) {
     const html = fs.readFileSync(path.join(dir, file), "utf8");
-    for (const [, ref] of html.matchAll(ATTR)) {
+    for (const ref of [...values(html, HREF), ...loadedAddresses(html)]) {
       // External, protocol-relative, fragment-only and data: references.
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref)) continue;
       checked += 1;
@@ -91,12 +113,62 @@ export function checkLinks(dir) {
   return { checked, findings };
 }
 
+/** A release's media file: `<sha256 of the master>/<width>.webp` (AD-16). */
+const MEDIA_FILE = /^media\/[0-9a-f]{64}\/[1-9][0-9]*\.webp$/;
+
+/**
+ * The images, from the files' side (story 15.2); `checkLinks` checks that a
+ * page's image has its file. Only the top-level `media/` is checked: fonts and
+ * icons live in `_next/static/media/`. Returns { files, bytes, findings }.
+ */
+export function checkMedia(dir) {
+  const shown = new Set(
+    htmlFiles(dir).flatMap((file) =>
+      loadedAddresses(fs.readFileSync(path.join(dir, file), "utf8")),
+    ),
+  );
+  const files = allFiles(dir).filter((file) => file.startsWith("media/"));
+  const findings = [];
+  let bytes = 0;
+  for (const file of files) {
+    bytes += fs.statSync(path.join(dir, file)).size;
+    if (!MEDIA_FILE.test(file)) {
+      findings.push({ file, detail: "not an image variant's name" });
+    } else if (!shown.has(`/${file}`)) {
+      findings.push({ file, detail: "an image no page shows" });
+    }
+  }
+  return { files: files.length, bytes, findings };
+}
+
+/** Cloudflare Pages' limits on the Free plan (read 2026-12-23). */
+export const PAGES_LIMITS = { files: 20_000, bytes: 25 * 1_024 * 1_024 };
+
+/** The host's limits, by name, before an upload would fail on them. */
+export function checkLimits(dir, limits = PAGES_LIMITS) {
+  const files = allFiles(dir);
+  const findings = files
+    .filter((file) => fs.statSync(path.join(dir, file)).size > limits.bytes)
+    .map((file) => ({
+      file,
+      detail: `larger than the Pages limit of ${limits.bytes} bytes per file`,
+    }));
+  if (files.length > limits.files) {
+    findings.push({
+      file: ".",
+      detail: `${files.length} files, over the Pages limit of ${limits.files}`,
+    });
+  }
+  return { files: files.length, findings };
+}
+
 /**
  * Owner-only field names that must never be serialized into public output
  * (AD-24): every Project field outside the public render model, the
  * Profile's Owner-only keys (story 13.3: an Experience entry's employer
- * name, Employer Disclosure, descriptor source and NDA flag), plus the
- * Owner-only and internal names of the data model in both spellings.
+ * name, Employer Disclosure, descriptor source and NDA flag), a media
+ * asset's file name and upload time (story 15.2), plus the Owner-only and
+ * internal names of the data model in both spellings.
  */
 export function ownerOnlyMarkers() {
   const publicKeys = new Set(Object.keys(projectRenderModelSchema.shape));
@@ -120,6 +192,9 @@ export function ownerOnlyMarkers() {
     "saved_from",
     "ownerNotes",
     "owner_notes",
+    "fileName",
+    "file_name",
+    "uploadedAt",
   ];
   return [...new Set([...fields, ...PROFILE_OWNER_ONLY_KEYS, ...internal])];
 }
@@ -261,7 +336,8 @@ export async function checkPages(dir, engine = "chromium") {
 /** One line per finding, the file named by number unless `showPaths`. */
 export function report(gate, findings, files, showPaths) {
   return findings.map(({ file, detail }) => {
-    const name = showPaths ? file : `file #${files.indexOf(file)}`;
+    const name =
+      showPaths || file === "." ? file : `file #${files.indexOf(file)}`;
     return `${gate}: ${name}: ${detail}`;
   });
 }
@@ -284,6 +360,16 @@ async function main() {
   const links = checkLinks(dir);
   console.log(`links: ${links.checked} internal references checked`);
   lines.push(...report("links", links.findings, files, show));
+
+  const media = checkMedia(dir);
+  console.log(
+    `images: ${media.files} files, ${(media.bytes / 1_048_576).toFixed(2)} MiB`,
+  );
+  lines.push(...report("images", media.findings, files, show));
+
+  const limits = checkLimits(dir);
+  console.log(`limits: ${limits.files} files in the release`);
+  lines.push(...report("limits", limits.findings, files, show));
 
   const markers = ownerOnlyMarkers();
   const denylist = denylistFrom(process.env.SITE_SCAN_DENYLIST);
@@ -308,7 +394,7 @@ async function main() {
     throw new Error(`${lines.length} finding(s): the release is not uploaded`);
   }
   console.log(
-    `verify: ${values.static ? "links and public-safety gates" : "all gates"} passed`,
+    `verify: ${values.static ? "links, images, limits and public-safety gates" : "all gates"} passed`,
   );
 }
 

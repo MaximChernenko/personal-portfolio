@@ -1,5 +1,5 @@
 {
-  "exportSchemaVersion": 5,
+  "exportSchemaVersion": 6,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
   "profile": {
@@ -78,6 +78,16 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "image",
+                  "attrs": {
+                    "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                    "alt": "Synthetic photo of the working place",
+                    "decorative": false,
+                    "illustrative": false,
+                    "width": 60
+                  }
                 }
               ]
             }
@@ -192,6 +202,16 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "image",
+                  "attrs": {
+                    "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                    "alt": "Синтетичне фото робочого місця",
+                    "decorative": false,
+                    "illustrative": false,
+                    "width": 60
+                  }
                 }
               ]
             }
@@ -248,7 +268,16 @@
           }
         ]
       }
-    }
+    },
+    "media": [
+      {
+        "assetId": "f1a7e000-0000-4000-8000-000000000002",
+        "sha256": "0713613ad2e983fb65a2e3422af43a0af2691c95e68ffe0477b6d432449f32ac",
+        "width": 800,
+        "height": 600,
+        "variantWidths": [320, 640, 800]
+      }
+    ]
   },
   "projects": [
     {
@@ -1257,6 +1286,15 @@
                     "text": "Synthetic fixture: a case study with every section, for the site build and its tests."
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                  "alt": "Synthetic photo of hills at sunset",
+                  "decorative": false,
+                  "illustrative": false
+                }
               }
             ]
           },
@@ -1271,6 +1309,17 @@
                     "text": "Synthetic sole engineer of an invented product."
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                  "alt": "Synthetic portrait card",
+                  "decorative": false,
+                  "illustrative": false,
+                  "width": 30,
+                  "align": "right"
+                }
               }
             ]
           },
@@ -1309,6 +1358,16 @@
                     ]
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                  "alt": "",
+                  "decorative": true,
+                  "illustrative": false,
+                  "width": 50
+                }
               }
             ]
           },
@@ -1324,6 +1383,16 @@
                       "text": "An invented product had no record of why it was built the way it was."
                     }
                   ]
+                },
+                {
+                  "type": "image",
+                  "attrs": {
+                    "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                    "alt": "Synthetic problem card",
+                    "decorative": false,
+                    "illustrative": false,
+                    "align": "center"
+                  }
                 }
               ]
             },
@@ -1364,6 +1433,16 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                      "alt": "",
+                      "decorative": true,
+                      "illustrative": false,
+                      "width": 20
+                    }
                   }
                 ]
               },
@@ -1390,6 +1469,15 @@
                         "text": "A static public site built from one export, and one API that owns the content."
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Synthetic diagram: one source, two steps, one result",
+                      "decorative": false,
+                      "illustrative": true
+                    }
                   }
                 ]
               },
@@ -1486,6 +1574,17 @@
                         "text": "."
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Synthetic diagram of the export's path",
+                      "decorative": false,
+                      "illustrative": false,
+                      "width": 75,
+                      "align": "center"
+                    }
                   }
                 ]
               },
@@ -1601,6 +1700,16 @@
                         "text": "BEGIN;\n-- revision, address, version\nCOMMIT;"
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Synthetic diagram of one database",
+                      "decorative": false,
+                      "illustrative": true,
+                      "width": 60
+                    }
                   }
                 ]
               },
@@ -1756,6 +1865,15 @@
                     "text": "Синтетичний тестовий кейс з усіма розділами: для збірки сайту та її перевірок."
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                  "alt": "Синтетичне фото пагорбів на заході сонця",
+                  "decorative": false,
+                  "illustrative": false
+                }
               }
             ]
           },
@@ -1770,6 +1888,17 @@
                     "text": "Синтетичний єдиний інженер вигаданого продукту."
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                  "alt": "Синтетична портретна картка",
+                  "decorative": false,
+                  "illustrative": false,
+                  "width": 30,
+                  "align": "right"
+                }
               }
             ]
           },
@@ -1808,6 +1937,16 @@
                     ]
                   }
                 ]
+              },
+              {
+                "type": "image",
+                "attrs": {
+                  "assetId": "f1a7e000-0000-4000-8000-000000000002",
+                  "alt": "",
+                  "decorative": true,
+                  "illustrative": false,
+                  "width": 50
+                }
               }
             ]
           },
@@ -1823,6 +1962,16 @@
                       "text": "У вигаданого продукту не було записів про те, чому його збудовано саме так."
                     }
                   ]
+                },
+                {
+                  "type": "image",
+                  "attrs": {
+                    "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                    "alt": "Синтетична картка проблеми",
+                    "decorative": false,
+                    "illustrative": false,
+                    "align": "center"
+                  }
                 }
               ]
             },
@@ -1863,6 +2012,16 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000003",
+                      "alt": "",
+                      "decorative": true,
+                      "illustrative": false,
+                      "width": 20
+                    }
                   }
                 ]
               },
@@ -1889,6 +2048,15 @@
                         "text": "A static public site built from one export, and one API that owns the content."
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Synthetic diagram: one source, two steps, one result",
+                      "decorative": false,
+                      "illustrative": true
+                    }
                   }
                 ]
               },
@@ -1960,6 +2128,17 @@
                         "text": "Синтетичний контекст: сторінки змінюються кілька разів на місяць."
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Синтетична схема шляху експорту",
+                      "decorative": false,
+                      "illustrative": false,
+                      "width": 75,
+                      "align": "center"
+                    }
                   }
                 ]
               },
@@ -2075,6 +2254,16 @@
                         "text": "BEGIN;\n-- revision, address, version\nCOMMIT;"
                       }
                     ]
+                  },
+                  {
+                    "type": "image",
+                    "attrs": {
+                      "assetId": "f1a7e000-0000-4000-8000-000000000001",
+                      "alt": "Synthetic diagram of one database",
+                      "decorative": false,
+                      "illustrative": true,
+                      "width": 60
+                    }
                   }
                 ]
               },
@@ -2210,7 +2399,30 @@
             }
           ]
         }
-      }
+      },
+      "media": [
+        {
+          "assetId": "f1a7e000-0000-4000-8000-000000000001",
+          "sha256": "b199984de8d01c346b409fff15b7ea994a7b456ffc37a85cc91b7c60ca24004d",
+          "width": 1400,
+          "height": 700,
+          "variantWidths": [320, 640, 960, 1280, 1400]
+        },
+        {
+          "assetId": "f1a7e000-0000-4000-8000-000000000002",
+          "sha256": "0713613ad2e983fb65a2e3422af43a0af2691c95e68ffe0477b6d432449f32ac",
+          "width": 800,
+          "height": 600,
+          "variantWidths": [320, 640, 800]
+        },
+        {
+          "assetId": "f1a7e000-0000-4000-8000-000000000003",
+          "sha256": "8d32365cf7cc8f234fefedd068bbb7f696e8b1c7fccc564c93177d6ff4010a5e",
+          "width": 300,
+          "height": 400,
+          "variantWidths": [300]
+        }
+      ]
     }
   ],
   "featured": [

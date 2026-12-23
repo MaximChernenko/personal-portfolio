@@ -449,6 +449,7 @@ describe("buildProfilePreview", () => {
     ndaEffectiveSensitive: false,
     firstPublishedAt: null,
     adrNumbers: {},
+    media: [],
     ...overrides,
   });
   const featuring = (...ids: string[]) =>

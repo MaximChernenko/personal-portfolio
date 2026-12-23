@@ -25,6 +25,7 @@ import type { DB } from "#api/adapters/db/database.js";
 import type { ProcessedImage } from "#api/adapters/image-processing.js";
 import type { MediaStorage } from "#api/adapters/media-storage.js";
 import { toSavedAt } from "./content-lifecycle.js";
+import type { MediaSlot } from "./media-references.js";
 
 /** How long after its claim an upload may still write and finish. */
 export const CLAIM_LIFETIME = "5 minutes";
@@ -341,18 +342,64 @@ export async function listAssets(db: Kysely<DB>): Promise<MediaAsset[]> {
   return rows.map(toAsset);
 }
 
+/** A `ready` asset that has a variant of this width. */
+const variantRow = (db: Kysely<DB>, id: string, width: number) =>
+  db
+    .selectFrom("media_asset")
+    .select(["media_asset.id", "media_asset.content_hash"])
+    .where("media_asset.id", "=", id)
+    .where("media_asset.state", "=", "ready")
+    .where(sql<boolean>`${width}::integer = ANY (media_asset.variant_widths)`);
+
 /** The key of a `ready` asset's variant, or `undefined` without one. */
 export async function findVariant(
   db: Kysely<DB>,
   id: string,
   width: number,
 ): Promise<string | undefined> {
-  const row = await db
-    .selectFrom("media_asset")
-    .select(["id", "content_hash"])
-    .where("id", "=", id)
-    .where("state", "=", "ready")
-    .where(sql<boolean>`${width}::integer = ANY (variant_widths)`)
+  const row = await variantRow(db, id, width).executeTakeFirst();
+  return row === undefined
+    ? undefined
+    : variantKey({ id: row.id, contentHash: row.content_hash }, width);
+}
+
+/**
+ * As `findVariant`, for the site build (story 15.2): only while the current
+ * live revision of an item that is not NDA-sensitive places the asset. The
+ * `live` reference alone is not enough: an item without a live revision, or
+ * with a sensitive one, gives nothing. Read in one statement, so the answer
+ * is one committed state's.
+ */
+export async function findLiveVariant(
+  db: Kysely<DB>,
+  id: string,
+  width: number,
+): Promise<string | undefined> {
+  const row = await variantRow(db, id, width)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("media_reference")
+          .innerJoin(
+            "content_item",
+            "content_item.id",
+            "media_reference.source_item_id",
+          )
+          .innerJoin("published_revision", (join) =>
+            join
+              .onRef(
+                "published_revision.id",
+                "=",
+                "content_item.live_revision_id",
+              )
+              .onRef("published_revision.item_id", "=", "content_item.id"),
+          )
+          .select("media_reference.asset_id")
+          .whereRef("media_reference.asset_id", "=", "media_asset.id")
+          .where("media_reference.slot", "=", "live")
+          .where("published_revision.nda_effective_sensitive", "=", false),
+      ),
+    )
     .executeTakeFirst();
   return row === undefined
     ? undefined
@@ -360,11 +407,11 @@ export async function findVariant(
 }
 
 /**
- * The assets the statement's `content_item` row's Working Copy places, as the
- * render model carries them: a scalar subquery, so they come from the
- * statement's own snapshot, like the body they belong to.
+ * The assets the statement's `content_item` row's Working Copy or live
+ * revision places, as the render model carries them: a scalar subquery, so
+ * they come from the statement's own snapshot, like the body they belong to.
  */
-export const WORKING_MEDIA = sql<MediaRef[]>`(
+export const mediaOf = (slot: MediaSlot) => sql<MediaRef[]>`(
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'assetId', asset.id,
       'sha256', asset.content_hash,
@@ -375,5 +422,5 @@ export const WORKING_MEDIA = sql<MediaRef[]>`(
     FROM media_reference
     JOIN media_asset AS asset ON asset.id = media_reference.asset_id
    WHERE media_reference.source_item_id = content_item.id
-     AND media_reference.slot = 'working'
+     AND media_reference.slot = ${slot}
 )`;

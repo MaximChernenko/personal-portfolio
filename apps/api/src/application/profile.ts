@@ -44,7 +44,7 @@ import {
   type SaveOutcome,
 } from "./content-lifecycle.js";
 import { readLiveProjects } from "./live-projects.js";
-import { WORKING_MEDIA } from "./media.js";
+import { mediaOf } from "./media.js";
 
 /** The Profile with the two halves of its ETag, read in one snapshot. */
 export type ProfileRecord = ItemRecord<ProfileBody, ProfileGovernance>;
@@ -226,7 +226,7 @@ async function readPreview(
       "working_governance",
       "working_schema_version",
       "working_saved_at",
-      WORKING_MEDIA.as("media"),
+      mediaOf("working").as("media"),
     ])
     .where("type", "=", "profile")
     .executeTakeFirst();
@@ -277,6 +277,7 @@ export async function readLiveProfile(
       "published_revision.slug",
       "published_revision.available_locales",
       "published_revision.nda_effective_sensitive",
+      mediaOf("live").as("media"),
     ])
     .where("content_item.type", "=", "profile")
     .where("content_item.live_revision_id", "is not", null)
@@ -292,5 +293,6 @@ export async function readLiveProfile(
     slug: row.slug,
     availableLocales: row.available_locales,
     ndaEffectiveSensitive: row.nda_effective_sensitive,
+    media: row.media,
   };
 }

@@ -135,13 +135,27 @@ jobs:
             console.log(`Export: schema version ${version}, content version ${content}.`);
           ' "$RUNNER_TEMP/export.json"
 
+      # Exactly the images the export lists, from the API with the same
+      # credential (story 15.2): the bucket stays private and GitHub has no
+      # access to it. The script prints counts and sizes only, and one image
+      # it cannot get ends the build: none is ever left out.
+      - name: Fetch the images
+        env:
+          SITE_EXPORT_CREDENTIAL: ${{ secrets.SITE_EXPORT_CREDENTIAL }}
+        run: |
+          node tooling/site-release/fetch-media.mjs --export "$RUNNER_TEMP/export.json" \
+            --url "$SITE_EXPORT_URL" --dest "$RUNNER_TEMP/media" || {
+            echo "::error::The images could not be fetched (the reason is above; docs/operations.md \"When the images stop a deployment\"). Nothing is deployed; the site keeps serving."
+            exit 1
+          }
+
       # `next build` lists every generated route and its errors can quote
       # content, so its output stays on the runner (AD-22).
       # The footer's Admin link targets this environment's CMS, which the API
       # serves on the export's origin (SITE_EXPORT_URL is checked above).
       - name: Build the site
         run: |
-          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
+          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_MEDIA_DIR="$RUNNER_TEMP/media" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "::error::The site build failed; its output is withheld because it can name content. Reproduce it locally from the export. Nothing is deployed; the site keeps serving."
             exit 1
           fi
@@ -152,10 +166,10 @@ jobs:
           node tooling/site-release/release.mjs --out apps/site/out \
             --export "$RUNNER_TEMP/export.json" --commit "$GITHUB_SHA" \
             --dest "$RUNNER_TEMP/release" --environment staging
-          rm -f "$RUNNER_TEMP/export.json"
+          rm -rf "$RUNNER_TEMP/export.json" "$RUNNER_TEMP/media"
 
       # The accessibility gate needs a browser and runs locally only (AD-20).
-      - name: Verify gates (links, public-safety scan)
+      - name: Verify gates (links, images, public-safety scan)
         env:
           SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
         run: node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --static

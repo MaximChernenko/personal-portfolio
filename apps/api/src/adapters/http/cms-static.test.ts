@@ -218,6 +218,11 @@ describe("refusals", () => {
     ["a b.html", 'unsafe file name: "a b.html"'],
     [":id.html", 'unsafe file name: ":id.html"'],
     ["star*.js", 'unsafe file name: "star*.js"'],
+    // apps/cms/lib/build-id.ts never draws such a build id.
+    [
+      "_next/-vc4oLcI80xiyM15M4uRu/x.js",
+      'unsafe file name: "_next/-vc4oLcI80xiyM15M4uRu"',
+    ],
     ["[slug]/index.html", 'unsafe file name: "[slug]"'],
     ["ünï.html", 'unsafe file name: "ünï.html"'],
   ])("an unsafe name: %s", async (name, message) => {

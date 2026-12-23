@@ -15,13 +15,13 @@ import type {
   LocatedRichText,
   Locale,
 } from "@portfolio/contracts";
-import { contentStateSchema, placedAssetIds } from "@portfolio/contracts";
+import { contentStateSchema } from "@portfolio/contracts";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB, Json } from "#api/adapters/db/database.js";
 import type { ReadinessIssue } from "#api/domain/publish-readiness.js";
 import {
-  clearWorkingAssets,
-  insertWorkingAssets,
+  clearAssets,
+  insertAssets,
   unknownAssetIssues,
 } from "./media-references.js";
 
@@ -225,8 +225,6 @@ export type PublishOutcome<R> =
   | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
   // The Working Copy or the live revision is Commercial or NDA-sensitive.
   | { readonly kind: "nda_blocked" }
-  // The Working Copy places an image, which the public site cannot show yet.
-  | { readonly kind: "media_blocked" }
   | StaleOutcome;
 
 type RejectedOutcome = Exclude<PublishOutcome<never>, { kind: "published" }>;
@@ -525,8 +523,8 @@ export async function saveItem<Body, Governance, R>(
         if (issues.length > 0) {
           throw new RejectedWrite({ kind: "invalid", issues });
         }
-        await clearWorkingAssets(trx, id);
-        await insertWorkingAssets(trx, id, values);
+        await clearAssets(trx, id, ["working"]);
+        await insertAssets(trx, id, "working", values);
         await trx
           .updateTable("content_item")
           .set({
@@ -706,7 +704,7 @@ export async function discardItem<Body, Governance, R>(
         } else {
           await clearReferences(trx, id, ["working"]);
         }
-        await clearWorkingAssets(trx, id);
+        await clearAssets(trx, id, ["working"]);
         await trx
           .updateTable("content_item")
           .set({
@@ -759,9 +757,9 @@ export async function discardItem<Body, Governance, R>(
  *    SHARE` and refuses one that is not live (422, on its entry), then empties
  *    both slots and rebuilds the live one from that same Working Copy; for any
  *    other type a working-slot reference throws `WorkingReferencesError`
- *    (500; Owner D6); then, after every 422, an image in the Working Copy is
- *    409 `media_publish_blocked` (story 15.1), until 15.2 delivers images to
- *    the public site and writes their live references here;
+ *    (500; Owner D6). Then the media assets: both slots are emptied and the
+ *    live one is rebuilt from the images that same Working Copy places (story
+ *    15.2), which is what the export lists and the build may download;
  * 6. the slug, from the spec (Project: its registry row or a reservation;
  *    Profile: the fixed `profile`), then the numbers of its new sections
  *    (Project: its ADRs, story 14.2);
@@ -866,10 +864,8 @@ export async function publishItem<Body, Governance, R>(
           await insertReferences(trx, id, "live", targets);
         }
 
-        if (placedAssetIds(spec.richTexts(workingCopy.body)).length > 0) {
-          throw new RejectedWrite({ kind: "media_blocked" });
-        }
-        await clearWorkingAssets(trx, id);
+        await clearAssets(trx, id, ["working", "live"]);
+        await insertAssets(trx, id, "live", spec.richTexts(workingCopy.body));
 
         const slug = await spec.slug(trx, id, workingCopy.body);
         await spec.numberSections?.(trx, id, workingCopy.body);

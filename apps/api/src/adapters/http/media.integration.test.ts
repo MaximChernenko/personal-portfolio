@@ -1,8 +1,10 @@
-// Media over HTTP on real PostgreSQL (story 15.1; AD-4, AD-9, AD-16, AD-24):
-// one real upload from the phone's file to the served bytes, the Owner-only
-// boundary, the references through create, Save, Discard and Publish for both
-// types, the publication gate, Preview, and the export that never changes.
+// Media over HTTP on real PostgreSQL (stories 15.1 and 15.2; AD-4, AD-9,
+// AD-16, AD-24): one real upload from the phone's file to the served bytes, the
+// Owner-only boundary, the references through create, Save, Discard and Publish
+// for both types, Preview, what the export lists, and the site build's route
+// with one test per refusal.
 import {
+  exportSchema,
   IMAGE_ALT_MESSAGE,
   MEDIA_FILE_NAME_HEADER,
   MEDIA_UNKNOWN_MESSAGE,
@@ -13,6 +15,7 @@ import {
   profilePreviewSchema,
   projectPreviewSchema,
   type MediaAsset,
+  type ProjectGovernance,
   type RichText,
 } from "@portfolio/contracts";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
@@ -31,6 +34,7 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import { createOwner } from "#api/cli/owner-admin.js";
 import { phonePhoto, png } from "#api/testing/images.js";
+import { seedProject } from "#api/testing/lifecycle-seed.js";
 import { MemoryMediaStore } from "#api/testing/media-store.js";
 import {
   adminHandle,
@@ -180,6 +184,40 @@ const references = async (itemId: string) =>
       [itemId],
     )
   ).rows.map(({ slot, asset_id }) => `${slot} ${asset_id}`);
+
+/** The item, its revisions, its references and the site's version, as text. */
+const everything = async (itemId: string) =>
+  (
+    await query<Record<string, unknown>>(
+      db.as(MIGRATOR_ROLE),
+      `SELECT
+         (SELECT i::text FROM content_item i WHERE i.id = $1) AS item,
+         (SELECT array_agg(r::text ORDER BY r.id) FROM published_revision r WHERE r.item_id = $1) AS revisions,
+         (SELECT array_agg(m::text ORDER BY m::text) FROM media_reference m WHERE m.source_item_id = $1) AS media,
+         (SELECT s::text FROM site_state s) AS site`,
+      [itemId],
+    )
+  ).rows[0];
+
+/** The media every Project of an export lists. */
+const liveMedia = (exported: string) =>
+  exportSchema
+    .parse(JSON.parse(exported))
+    .projects.flatMap(({ media }) => media ?? []);
+
+/** The site build's request for one variant. */
+const buildMedia = (
+  assetId: string,
+  width: number | string = 30,
+  headers: Record<string, string> = {
+    authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}`,
+  },
+) =>
+  app.inject({
+    method: "GET",
+    url: `/api/export/media/${assetId}/${width}`,
+    headers,
+  });
 
 const readExport = async () => {
   const response = await app.inject({
@@ -425,64 +463,88 @@ describe("a Project's images", () => {
     expect(read.headers.etag).toBe(created.headers.etag);
   });
 
-  it("block Publish, leave the live version and the export alone, and go with Discard", async () => {
-    const { assetId } = await asset();
-    const created = await owner("POST", "/api/projects", { body: project() });
+  it("go live with Publish; until then no draft change reaches the export", async () => {
+    const [first, second] = [await asset(), await asset()];
+    const created = await owner("POST", "/api/projects", {
+      body: project({ role: { en: withImage(first.assetId) } }),
+    });
     const { id } = created.json() as { id: string };
     const url = `/api/projects/${id}`;
     const published = await owner("POST", `${url}/publish`, {
       etag: created.headers.etag as string,
     });
     expect(published.statusCode).toBe(200);
+    expect(await references(id)).toEqual([`live ${first.assetId}`]);
     const exported = await readExport();
+    const { fileName, uploadedAt, ...ref } = first;
+    expect([fileName, typeof uploadedAt]).toEqual(["Photo.png", "string"]);
+    expect(liveMedia(exported)).toEqual([ref]);
+    expect(exported).not.toMatch(/Photo\.png|fileName|uploadedAt/);
 
     const save = async (etag: string, body: unknown) => {
       const response = await owner("PUT", url, { etag, body });
       expect(response.statusCode).toBe(200);
       return response.headers.etag as string;
     };
-    // Missing alt text first, on its field; then the gate.
-    let etag = await save(
-      published.headers.etag as string,
-      project({ role: { en: withImage(assetId, { alt: "" }) } }),
+    // The draft swaps, gains and loses images: the live slot and the export
+    // stay byte for byte what they were.
+    let etag = published.headers.etag as string;
+    for (const draft of [
+      { role: { en: withImage(second.assetId) } },
+      {
+        role: { en: withImage(first.assetId) },
+        summary: { en: withImage(second.assetId) },
+      },
+      {},
+    ]) {
+      etag = await save(etag, project(draft));
+      expect(await readExport()).toBe(exported);
+      expect(await references(id)).toContain(`live ${first.assetId}`);
+    }
+
+    // A refused Publish changes nothing: missing alt text, on its field.
+    etag = await save(
+      etag,
+      project({ role: { en: withImage(second.assetId, { alt: "" }) } }),
     );
-    expect(await readExport()).toBe(exported);
+    const before = await everything(id);
     expect(
       problem(await owner("POST", `${url}/publish`, { etag })),
     ).toMatchObject({
       code: "validation_failed",
       errors: [{ path: ["body", "role", "en"], message: IMAGE_ALT_MESSAGE }],
     });
-    etag = await save(etag, project({ role: { en: withImage(assetId) } }));
-    const refused = await owner("POST", `${url}/publish`, { etag });
-    expect(problem(refused).code).toBe("media_publish_blocked");
-    // Nothing changed: the draft, its reference, the live version.
-    const read = await owner("GET", url);
-    expect(read.headers.etag).toBe(etag);
-    expect(read.json()).toMatchObject({
-      contentState: "published_with_pending_changes",
-    });
-    expect(await references(id)).toEqual([`working ${assetId}`]);
+    expect(await everything(id)).toEqual(before);
     expect(await readExport()).toBe(exported);
 
+    // Discard empties the working slot only.
     const discarded = await owner("POST", `${url}/discard`, { etag });
     expect(discarded.statusCode).toBe(200);
-    expect(await references(id)).toEqual([]);
+    expect(await references(id)).toEqual([`live ${first.assetId}`]);
 
-    // Without the image, Publish works again.
+    // The next Publish replaces the live slot; a decorative image needs no
+    // alt text.
     etag = await save(
       discarded.headers.etag as string,
       project({
-        role: { en: withImage(assetId, { alt: "", decorative: true }) },
+        role: {
+          en: withImage(second.assetId, { alt: "", decorative: true }),
+        },
       }),
     );
-    expect(problem(await owner("POST", `${url}/publish`, { etag })).code).toBe(
-      "media_publish_blocked",
-    );
-    etag = await save(etag, project({ role: { en: text("Changed") } }));
     const again = await owner("POST", `${url}/publish`, { etag });
     expect(again.statusCode).toBe(200);
+    expect(await references(id)).toEqual([`live ${second.assetId}`]);
+    expect(liveMedia(await readExport())).toMatchObject([
+      { assetId: second.assetId },
+    ]);
+
+    etag = await save(again.headers.etag as string, project());
+    expect((await owner("POST", `${url}/publish`, { etag })).statusCode).toBe(
+      200,
+    );
     expect(await references(id)).toEqual([]);
+    expect(liveMedia(await readExport())).toEqual([]);
   });
 
   it("reach Preview with what a page needs, and nothing Owner-only", async () => {
@@ -560,34 +622,225 @@ describe("the Profile's images", () => {
       model: { media: [{ assetId }] },
     });
 
-    const etag = saved.headers.etag as string;
-    expect(
-      problem(await owner("POST", "/api/profile/publish", { etag })).code,
-    ).toBe("media_publish_blocked");
+    // A draft's image stays out of the export; Publish brings it in.
     expect(await readExport()).toBe(exported);
-    expect(
-      (await owner("POST", "/api/profile/discard", { etag })).statusCode,
-    ).toBe(200);
-    expect(await references(current.id)).toEqual([]);
+    const published = await owner("POST", "/api/profile/publish", {
+      etag: saved.headers.etag as string,
+    });
+    expect(published.statusCode).toBe(200);
+    expect(await references(current.id)).toEqual([`live ${assetId}`]);
+    const { profile } = exportSchema.parse(JSON.parse(await readExport()));
+    expect(profile.media).toMatchObject([{ assetId }]);
+    expect((await buildMedia(assetId)).statusCode).toBe(200);
+  });
+
+  it("do not stop Preview of a Profile that features a live Project with one", async () => {
+    const { assetId } = await asset();
+    const created = await owner("POST", "/api/projects", {
+      body: project({ summary: { en: withImage(assetId) } }),
+    });
+    const { id } = created.json() as { id: string };
+    await owner("POST", `/api/projects/${id}/publish`, {
+      etag: created.headers.etag as string,
+    });
+    const read = await owner("GET", "/api/profile");
+    const { body, governance } = read.json() as {
+      body: Record<string, unknown>;
+      governance: unknown;
+    };
+    const saved = await owner("PUT", "/api/profile", {
+      etag: read.headers.etag as string,
+      body: { body: { ...body, featuredProjects: [id] }, governance },
+    });
+    expect(saved.statusCode).toBe(200);
+    const { result } = profilePreviewSchema.parse(
+      (await owner("GET", "/api/profile/preview")).json(),
+    );
+    expect(result).toMatchObject({
+      status: "ready",
+      featured: [{ media: [{ assetId }] }],
+    });
   });
 });
 
-it("an image that reached a live revision fails the export, never ships", async () => {
-  // Out of band, past the gate: the second, independent refusal.
+describe("the site build", () => {
+  /** A live Project that places a new asset. */
+  async function live(options: { governance?: ProjectGovernance } = {}) {
+    const placed = await asset();
+    const seeded = await seedProject(db.as(MIGRATOR_ROLE), "published", {
+      body: project({ role: { en: withImage(placed.assetId) } }).body,
+      ...options,
+    });
+    return { ...placed, itemId: seeded.id };
+  }
+
+  /** 404, `no-store`, and not one read of the bucket. */
+  async function expectNotFound(assetId: string, width?: number | string) {
+    const reads = store.calls.length;
+    const response = await buildMedia(assetId, width);
+    expect(problem(response).code).toBe("not_found");
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(store.calls).toHaveLength(reads);
+  }
+
+  it("gets a live image's variant, never cached", async () => {
+    const { assetId, sha256 } = await live();
+    const response = await buildMedia(assetId);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers).toMatchObject({
+      "content-type": "image/webp",
+      "cache-control": "no-store",
+    });
+    expect(
+      response.rawPayload.equals(
+        store.objects.get(`variants/${assetId}-${sha256}/30.webp`)!,
+      ),
+    ).toBe(true);
+  });
+
+  it("gets 401 without its credential, an Owner session included", async () => {
+    const { assetId } = await live();
+    const reads = store.calls.length;
+    for (const headers of [
+      {},
+      { cookie, ...TEST_CSRF_HEADERS },
+      { authorization: `Bearer ${"0".repeat(64)}` },
+    ] as Record<string, string>[]) {
+      const response = await buildMedia(assetId, 30, headers);
+      expect(problem(response).code).toBe("unauthenticated");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    }
+    expect(store.calls).toHaveLength(reads);
+  });
+
+  it("gets 404 for a width the asset does not have, and for no address", async () => {
+    const { assetId } = await live();
+    await expectNotFound(assetId, 320);
+    await expectNotFound(assetId, "030");
+    await expectNotFound(UNKNOWN);
+    await expectNotFound("master");
+  });
+
+  it("gets 404 for an asset nothing places", async () => {
+    await expectNotFound((await asset()).assetId);
+  });
+
+  it("gets 404 for an asset only a draft places, also beside a live version", async () => {
+    const draftOnly = await asset();
+    await owner("POST", "/api/projects", {
+      body: project({ role: { en: withImage(draftOnly.assetId) } }),
+    });
+    await expectNotFound(draftOnly.assetId);
+
+    const { itemId } = await live();
+    const pending = await asset();
+    const read = await owner("GET", `/api/projects/${itemId}`);
+    const saved = await owner("PUT", `/api/projects/${itemId}`, {
+      etag: read.headers.etag as string,
+      body: project({ role: { en: withImage(pending.assetId) } }),
+    });
+    expect(saved.statusCode).toBe(200);
+    await expectNotFound(pending.assetId);
+  });
+
+  it("gets 404 once a newer Publish withdraws the image", async () => {
+    const { assetId, itemId } = await live();
+    const url = `/api/projects/${itemId}`;
+    const read = await owner("GET", url);
+    const saved = await owner("PUT", url, {
+      etag: read.headers.etag as string,
+      body: project(),
+    });
+    expect((await buildMedia(assetId)).statusCode).toBe(200);
+    const published = await owner("POST", `${url}/publish`, {
+      etag: saved.headers.etag as string,
+    });
+    expect(published.statusCode).toBe(200);
+    await expectNotFound(assetId);
+  });
+
+  it("still gets an image that another live item places, or a newer Publish keeps", async () => {
+    const { assetId, itemId } = await live();
+    const kept = await seedProject(db.as(MIGRATOR_ROLE), "published", {
+      body: project({ summary: { en: withImage(assetId) } }).body,
+    });
+    /** Publishes the item with this content. */
+    const publish = async (id: string, content: unknown) => {
+      const url = `/api/projects/${id}`;
+      const read = await owner("GET", url);
+      const saved = await owner("PUT", url, {
+        etag: read.headers.etag as string,
+        body: content,
+      });
+      const published = await owner("POST", `${url}/publish`, {
+        etag: saved.headers.etag as string,
+      });
+      expect(published.statusCode).toBe(200);
+    };
+    await publish(itemId, project());
+    expect((await buildMedia(assetId)).statusCode).toBe(200);
+    await publish(kept.id, project({ role: { en: withImage(assetId) } }));
+    expect((await buildMedia(assetId)).statusCode).toBe(200);
+    await publish(kept.id, project());
+    await expectNotFound(assetId);
+  });
+
+  it("gets 404 for an unpublished item, a leftover live reference included", async () => {
+    const { assetId } = await asset();
+    const { id } = await seedProject(db.as(MIGRATOR_ROLE), "unpublished", {
+      body: project({ role: { en: withImage(assetId) } }).body,
+    });
+    await expectNotFound(assetId);
+    await query(
+      db.as(MIGRATOR_ROLE),
+      "INSERT INTO media_reference (source_item_id, slot, asset_id) VALUES ($1, 'live', $2)",
+      [id, assetId],
+    );
+    await expectNotFound(assetId);
+  });
+
+  it("gets 404 while the live revision is NDA-sensitive", async () => {
+    const { assetId, itemId } = await live({
+      governance: { evidenceLabel: "personal", ndaSensitive: true },
+    });
+    expect(await references(itemId)).toEqual([`live ${assetId}`]);
+    await expectNotFound(assetId);
+    // It would fail the export of the tests after this one.
+    await query(
+      db.as(MIGRATOR_ROLE),
+      "UPDATE content_item SET live_revision_id = NULL, edit_version = edit_version + 1, working_body = '{}', working_governance = '{}', working_schema_version = 1, working_saved_at = now() WHERE id = $1",
+      [itemId],
+    );
+  });
+
+  it("gets 502 for a missing object; the private log names the asset, the answer does not", async () => {
+    const { assetId, sha256 } = await live();
+    store.objects.delete(`variants/${assetId}-${sha256}/30.webp`);
+    logs.length = 0;
+    const response = await buildMedia(assetId);
+    expect(problem(response).code).toBe("upstream_unavailable");
+    expect(response.body).not.toContain(assetId);
+    expect(
+      logs.some(
+        (line) =>
+          line.includes("media object missing") &&
+          line.includes(`"assetId":"${assetId}"`),
+      ),
+    ).toBe(true);
+  });
+});
+
+it("an image without its live reference fails the export, never ships", async () => {
+  // Out of band: a live revision whose image Publish did not record.
   const { assetId } = await asset();
-  const created = await owner("POST", "/api/projects", { body: project() });
-  const { id } = created.json() as { id: string };
-  await owner("POST", `/api/projects/${id}/publish`, {
-    etag: created.headers.etag as string,
+  const { id } = await seedProject(db.as(MIGRATOR_ROLE), "published", {
+    body: project({ summary: { en: withImage(assetId) } }).body,
   });
   await readExport();
-  const migrator = db.as(MIGRATOR_ROLE);
   await query(
-    migrator,
-    `ALTER TABLE published_revision DISABLE TRIGGER published_revision_immutable;
-     UPDATE published_revision SET body = jsonb_set(body, '{summary,en}', '${JSON.stringify(withImage(assetId))}'::jsonb)
-      WHERE item_id = ${id};
-     ALTER TABLE published_revision ENABLE ALWAYS TRIGGER published_revision_immutable;`,
+    db.as(MIGRATOR_ROLE),
+    "DELETE FROM media_reference WHERE source_item_id = $1",
+    [id],
   );
   const response = await app.inject({
     method: "GET",

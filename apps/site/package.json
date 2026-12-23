@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "SITE_EXPORT_FILE=fixtures/site-export.json next dev",
-    "build": "SITE_EXPORT_FILE=fixtures/site-export.json SITE_CMS_URL=https://cms.example.test/ pnpm run build:export",
+    "build": "SITE_EXPORT_FILE=fixtures/site-export.json SITE_MEDIA_DIR=fixtures/media SITE_CMS_URL=https://cms.example.test/ pnpm run build:export",
     "build:export": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\" && next build && node scripts/finalize-export.mjs",
     "typecheck": "next typegen && tsc --noEmit"
   },

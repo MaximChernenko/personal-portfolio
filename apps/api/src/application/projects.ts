@@ -56,8 +56,8 @@ import {
   type PublishOutcome as ItemPublishOutcome,
   type SaveOutcome as ItemSaveOutcome,
 } from "./content-lifecycle.js";
-import { insertWorkingAssets, unknownAssetIssues } from "./media-references.js";
-import { WORKING_MEDIA } from "./media.js";
+import { insertAssets, unknownAssetIssues } from "./media-references.js";
+import { mediaOf } from "./media.js";
 
 export {
   WRITE_LOCK_TIMEOUT,
@@ -165,7 +165,7 @@ export function createDraftProject(
       ])
       .executeTakeFirstOrThrow();
     await trx.insertInto("project").values({ item_id: item.id }).execute();
-    await insertWorkingAssets(trx, item.id, values);
+    await insertAssets(trx, item.id, "working", values);
     // Only a Publish numbers ADRs.
     return { kind: "created", record: toRecord(item, {}) };
   });
@@ -240,7 +240,7 @@ export async function readProjectPreview(
       "content_item.working_schema_version",
       "content_item.working_saved_at",
       ADR_NUMBERS.as("adr_numbers"),
-      WORKING_MEDIA.as("media"),
+      mediaOf("working").as("media"),
     ])
     // A scalar subquery: an item holding two slugs (which Publish never
     // writes) fails the statement rather than choosing one.

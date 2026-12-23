@@ -2,6 +2,8 @@
 // editor server, the stored content equivalent to a site fixture Project,
 // and the normalized DOM of a page's public composition, so the static site
 // page and its Preview can be compared.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   expect,
   type APIRequestContext,
@@ -11,6 +13,8 @@ import {
 import {
   LOCALES,
   type Locale,
+  type MediaRef,
+  mediaPath,
   type ProjectRenderModel,
 } from "@portfolio/contracts";
 import { SITE_EXPORT, UI } from "@e2e/site/pages";
@@ -58,6 +62,58 @@ export async function seedInState(
   );
   expect(response.status(), "seeding a Project in a state").toBe(201);
   return ((await response.json()) as { id: string }).id;
+}
+
+/** The fixture's assets, each once (story 15.2). */
+const FIXTURE_MEDIA: readonly MediaRef[] = [
+  ...new Map(
+    [SITE_EXPORT.profile, ...SITE_EXPORT.projects]
+      .flatMap(({ media }) => media ?? [])
+      .map((ref) => [ref.assetId, ref]),
+  ).values(),
+];
+
+/**
+ * The fixture's images on the editor server: the same ids, hashes and bytes
+ * the static site ships, so a stored fixture body can place them. Repeating it
+ * changes nothing. Call it before seeding or saving fixture content.
+ */
+export async function seedFixtureMedia(
+  request: APIRequestContext,
+): Promise<void> {
+  const folder = path.resolve(__dirname, "../../apps/site/fixtures");
+  for (const ref of FIXTURE_MEDIA) {
+    const files = Object.fromEntries(
+      ref.variantWidths.map((width) => [
+        width,
+        readFileSync(path.join(folder, mediaPath(ref, width)), "base64"),
+      ]),
+    );
+    const response = await request.post(
+      `${CMS_EDITOR_URL}/__test/e2e/seed-media`,
+      { data: { ref, files } },
+    );
+    expect(response.status(), "seeding a fixture image").toBe(204);
+  }
+}
+
+/**
+ * Loads every image of the page, lazy ones below the fold included, and
+ * leaves the page at its top; a screenshot does not wait for them.
+ */
+export async function loadImages(page: Page): Promise<void> {
+  for (const image of await page.locator("main img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() =>
+        image.evaluate(
+          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /**
@@ -152,6 +208,7 @@ export function fixtureContent(project: ProjectRenderModel): ProjectContent & {
 export async function liveFeaturedIds(
   request: APIRequestContext,
 ): Promise<string[]> {
+  await seedFixtureMedia(request);
   const url = `${CMS_EDITOR_URL}/__test/api/projects`;
   const listed = (await (await request.get(url)).json()) as {
     items: { id: string; contentState: string; title?: { en?: string } }[];
@@ -199,7 +256,8 @@ export interface HrefMap {
  * framework nodes are left out. In a Preview, links are written back as the
  * public site writes them (AD-24: only the addressing context differs): the
  * public origin is dropped, the previewed item's Preview route becomes its
- * public path, and this CMS's origin becomes the fixture build's CMS URL.
+ * public path, and this CMS's origin becomes the fixture build's CMS URL. An
+ * image's Owner-only address becomes its public one, in `src` and `srcset`.
  *
  * New-tab markup is compared away in two designed cases only: the Admin
  * link's `target` and hidden note, on both sides (`ExternalLink` opens only
@@ -215,7 +273,18 @@ export async function compositionTree(
   map: HrefMap = {},
 ): Promise<unknown> {
   return root.evaluate(
-    (element, { map, site, notes }) => {
+    (element, { map, site, notes, hashes }) => {
+      // Only a Preview has Owner-only addresses; on the site one is a fault.
+      const media = (value: string): string =>
+        map.cmsOrigin === undefined
+          ? value
+          : value.replace(
+              /\/api\/media\/([0-9a-f-]{36})\/(\d+)/g,
+              (own, id: string, width: string) =>
+                hashes[id] === undefined
+                  ? own
+                  : `/media/${hashes[id]}/${width}.webp`,
+            );
       const href = (value: string): string => {
         let out = value.startsWith(site) ? value.slice(site.length) : value;
         if (map.id !== undefined && map.slug !== undefined) {
@@ -264,7 +333,14 @@ export async function compositionTree(
               !((admin || leaving) && a.name === "target") &&
               !(leaving && a.name === "rel"),
           )
-          .map((a) => [a.name, a.name === "href" ? href(a.value) : a.value])
+          .map((a) => [
+            a.name,
+            a.name === "href"
+              ? href(a.value)
+              : a.name === "src" || a.name === "srcset"
+                ? media(a.value)
+                : a.value,
+          ])
           .sort(([a], [b]) => String(a).localeCompare(String(b)));
         const children = [...node.childNodes]
           .map((child) => tree(child, inNewTab || admin || leaving))
@@ -279,6 +355,9 @@ export async function compositionTree(
       map,
       site: PUBLIC_SITE_URL,
       notes: LOCALES.map((locale) => UI[locale].newTab as string),
+      hashes: Object.fromEntries(
+        FIXTURE_MEDIA.map(({ assetId, sha256 }) => [assetId, sha256]),
+      ) as Record<string, string | undefined>,
     },
   );
 }

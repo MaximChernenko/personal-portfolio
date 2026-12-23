@@ -81,6 +81,9 @@ const PRODUCTION_READS = [
   "HEAD /api/profile/preview",
   "GET /api/export",
   "HEAD /api/export",
+  // Story 15.2: one SELECT, and one read of the private bucket.
+  "GET /api/export/media/:id/:width",
+  "HEAD /api/export/media/:id/:width",
   "GET /api/site/publication",
   "HEAD /api/site/publication",
   // Story 15.1: one SELECT, and one read of the private bucket.
@@ -248,6 +251,8 @@ describe("route enumeration (AC6)", () => {
     ).toEqual([
       "GET /api/export export",
       "HEAD /api/export export",
+      "GET /api/export/media/:id/:width export",
+      "HEAD /api/export/media/:id/:width export",
       "GET /api/projects owner",
       "HEAD /api/projects owner",
       "POST /api/projects owner",
@@ -346,7 +351,7 @@ describe("route enumeration (AC6)", () => {
     // Save, Discard, Publish) and the five media routes (story 15.1).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(32);
+    ).toHaveLength(34);
     await app.close();
   });
 });

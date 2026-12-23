@@ -3,7 +3,7 @@ title: 'Story 11.7: Backups, restore rehearsal and the ops runbook'
 type: 'feature'
 ticket: '7'
 created: '2026-12-23'
-status: 'built'
+status: 'done'
 baseline_revision: '385323bbd827c39ae7a09b3c46f53628fd47e5bf'
 route: 'full'
 route_source: 'auto'
@@ -202,3 +202,12 @@ Roles come from the scripts, their table permissions from the dump. Database-lev
 
 **Manual checks, after merge and provisioning:**
 - One real job run; delete, overwrite and a lifecycle change with the job's token refused; paused schedule triggers the e-mail; Neon branch check; timed rehearsal. Results go in `docs/staging-checklist.md`; the story is not `done` before them.
+
+## Closure (2026-12-23)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's approval of the merges, the staging results and the documented limits (2026-12-23). The last merge is **f5685c2** (PR #72).
+
+- **PRs:** #69 (`0b556cc`, the implementation), #70 (`4d185c8`, the public key), #71 (`91d7878`, Neon's own entries), #72 (`f5685c2`, the staging results). Each was pinned to its approved head.
+- **`main` run 51249488329:** green on attempt 2, staging included: nothing to migrate, API revision `portfolio-api-staging-00028-kch`, content version 12, Staging smoke 7 of 7. Attempt 1 failed in "Build regression" by chance, before any deployment: a random Next.js build id started with `-`. The defect is older than this story; its fix is the first code commit of the 15.2 branch (`deferred-work.md`).
+- **Schedule:** started once through Cloud Scheduler at 04:43 UTC. `portfolio-backup-staging-pgs8f` ran as started by `backup-start-staging`, completed (12 images, none stored again) and sent its ping. The next runs are at 14:17 and 02:17 UTC.
+- **All staging results** are in `docs/staging-checklist.md`; the accepted limits are under "Remaining limits" above.

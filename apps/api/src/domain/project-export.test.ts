@@ -67,6 +67,7 @@ function row(
     ndaEffectiveSensitive: false,
     firstPublishedAt: null,
     adrNumbers: {},
+    media: [],
     ...overrides,
   };
 }
@@ -107,6 +108,7 @@ function profileRow(overrides: Partial<LiveProfileRow> = {}): LiveProfileRow {
     slug: "profile",
     availableLocales: ["en"],
     ndaEffectiveSensitive: false,
+    media: [],
     ...overrides,
   };
 }
@@ -548,7 +550,7 @@ describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
     const result = fold([row("a")]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.export.exportSchemaVersion).toBe(5);
+    expect(result.export.exportSchemaVersion).toBe(6);
     expect(result.export.profile).toEqual({
       kind: "profile",
       availableLocales: ["en"],
@@ -787,5 +789,63 @@ describe("the featured Projects (story 14.3, export v5)", () => {
       revisionId: "901",
       targetItemId: "424242",
     });
+  });
+});
+
+describe("the images (story 15.2, export v6)", () => {
+  const SHOWN = "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00";
+  const HIDDEN = "1c8e2b41-7d2e-4a6f-8b25-6e3d9f8a2b11";
+  const ref = (assetId: string, sha: string) => ({
+    assetId,
+    sha256: sha.repeat(64),
+    width: 400,
+    height: 300,
+    variantWidths: [320, 400],
+  });
+  const refs = [ref(SHOWN, "a"), ref(HIDDEN, "b")];
+  const withImage = (assetId: string) => ({
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Synthetic" }] },
+      {
+        type: "image",
+        attrs: {
+          assetId,
+          alt: "A synthetic diagram",
+          decorative: false,
+          illustrative: false,
+        },
+      },
+    ],
+  });
+  // Without a Ukrainian title the Ukrainian page is the English one.
+  const placing = (media: unknown) => {
+    const base = row("with-image");
+    return {
+      ...base,
+      media,
+      body: {
+        ...(base.body as object),
+        summary: { en: withImage(SHOWN), uk: withImage(HIDDEN) },
+      },
+    };
+  };
+
+  it("lists what the pages show, not what hidden Ukrainian text places", () => {
+    const result = fold([placing(refs)]);
+    if (!result.ok) throw new Error(result.failure.reason);
+    expect(result.export.projects[0]!.media).toEqual([refs[0]]);
+    expect(JSON.stringify(result.export)).not.toContain(HIDDEN);
+  });
+
+  it("fails as a whole when a placed image has no asset in the snapshot", () => {
+    for (const media of [[], [refs[1]], null]) {
+      const live = placing(media);
+      expectFailure(fold([live]), {
+        reason: "invalid_model",
+        itemId: live.itemId,
+        revisionId: live.revisionId!,
+      });
+    }
   });
 });

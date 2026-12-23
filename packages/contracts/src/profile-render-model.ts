@@ -169,7 +169,7 @@ const IDENTITY_KEYS = [
 ] as const satisfies ReadonlyArray<keyof ProfileRenderLocale>;
 
 /** Every rich text of a Profile's render model, in both Locales. */
-export const profileRenderDocs = (
+const profileRenderDocs = (
   locales: Record<Locale, ProfileRenderLocale>,
 ): RichText[] =>
   LOCALES.flatMap((locale) =>

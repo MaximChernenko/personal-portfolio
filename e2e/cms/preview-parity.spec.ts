@@ -13,7 +13,8 @@
 // - Pixels: one page at 1280×800, the static page and the Preview (its bar
 //   hidden, so the page is drawn at the same offsets: AD-13 compares without
 //   the bar) screenshotted in the same run and browser, byte for byte. No
-//   committed baseline. Once in each theme (story 17.1): the Light Preview is
+//   committed baseline. The case study and the ADR hold images (story 15.2).
+//   Once in each theme (story 17.1): the Light Preview is
 //   shown by a Dark CMS, so nothing of the CMS's theme reaches the page.
 //
 // Serial, and seeded once per server: a fixture slug can be registered only
@@ -32,11 +33,13 @@ import {
 import {
   compositionTree,
   fixtureContent,
+  loadImages,
   previewBar,
   previewUrl,
   previewView,
   PUBLIC_SITE_URL,
   SAVED_STATUS,
+  seedFixtureMedia,
   seedInState,
 } from "@e2e/support/preview";
 
@@ -46,6 +49,8 @@ test.use({ storageState: EDITOR_STATE });
 const ids = new Map<string, string>();
 
 test.beforeAll(async ({ request }) => {
+  // The case study and its ADRs place the fixture's images (story 15.2).
+  await seedFixtureMedia(request);
   const listed = await request.get(`${CMS_EDITOR_URL}/__test/api/projects`);
   expect(listed.ok()).toBe(true);
   const { items } = (await listed.json()) as {
@@ -289,6 +294,8 @@ for (const { slug, locale, adr, theme } of [
     await openStatic(site, slug, locale, adr);
     await expect(site.locator("html")).toHaveAttribute("data-theme", theme);
     expect(tree).toEqual(await compositionTree(site.locator("body")));
+    await loadImages(site);
+    await loadImages(page);
     const height = await site.evaluate(
       () => document.documentElement.scrollHeight,
     );

@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  checkLimits,
   checkLinks,
+  checkMedia,
   denylistFrom,
   ownerOnlyMarkers,
   pageRequest,
@@ -49,6 +51,76 @@ describe("checkLinks", () => {
   });
 });
 
+describe("the images (story 15.2)", () => {
+  const SHA = "a".repeat(64);
+  const img = (...widths) =>
+    `<img src="/media/${SHA}/${widths.at(-1)}.webp" srcSet="${widths
+      .map((width) => `/media/${SHA}/${width}.webp ${width}w`)
+      .join(", ")}" alt=""/>`;
+  const file = (width) => `media/${SHA}/${width}.webp`;
+
+  it("passes when files and addresses are the same set; other assets are not its business", () => {
+    const dir = release({
+      "en/index.html": img(320, 640),
+      [file(320)]: "xx",
+      [file(640)]: "xxx",
+      "_next/static/media/font.woff2": "no page names it",
+    });
+    expect(checkMedia(dir)).toEqual({ files: 2, bytes: 5, findings: [] });
+    expect(checkLinks(dir)).toEqual({ checked: 3, findings: [] });
+  });
+
+  it("finds an address without its file, in src and in srcset alone", () => {
+    const dir = release({
+      "en/index.html": img(320, 640),
+      [file(640)]: "x",
+    });
+    expect(checkLinks(dir).findings).toEqual([
+      { file: "en/index.html", detail: "broken internal link" },
+    ]);
+    fs.rmSync(path.join(dir, file(640)));
+    expect(checkLinks(dir).findings).toHaveLength(3);
+  });
+
+  it("finds a file no page shows, and one that is no variant", () => {
+    const dir = release({
+      "en/index.html": `${img(320)}<a href="/media/${SHA}/640.webp">x</a>`,
+      [file(320)]: "x",
+      [file(640)]: "x",
+      [`media/${SHA}/master.webp`]: "x",
+      "media/photo.png": "x",
+    });
+    // A link to it is no picture on a page.
+    expect(checkMedia(dir).findings).toEqual([
+      { file: file(640), detail: "an image no page shows" },
+      {
+        file: `media/${SHA}/master.webp`,
+        detail: "not an image variant's name",
+      },
+      { file: "media/photo.png", detail: "not an image variant's name" },
+    ]);
+  });
+});
+
+describe("checkLimits", () => {
+  it("names the Pages limit a release is over", () => {
+    const dir = release({ "a.html": "x", "b.webp": "xxxx", "c.txt": "x" });
+    expect(checkLimits(dir)).toEqual({ files: 3, findings: [] });
+    const { findings } = checkLimits(dir, { files: 2, bytes: 3 });
+    expect(findings).toEqual([
+      {
+        file: "b.webp",
+        detail: "larger than the Pages limit of 3 bytes per file",
+      },
+      { file: ".", detail: "3 files, over the Pages limit of 2" },
+    ]);
+    expect(report("limits", findings, ["a.html", "b.webp"], false)).toEqual([
+      "limits: file #1: larger than the Pages limit of 3 bytes per file",
+      "limits: .: 3 files, over the Pages limit of 2",
+    ]);
+  });
+});
+
 describe("scanFiles", () => {
   const markers = ownerOnlyMarkers();
 
@@ -66,6 +138,10 @@ describe("scanFiles", () => {
       "employerDescriptor",
       "ndaSensitive",
     ]) {
+      expect(markers).toContain(key);
+    }
+    // A media asset's (story 15.2).
+    for (const key of ["fileName", "uploadedAt"]) {
       expect(markers).toContain(key);
     }
     // The public model's resolved employer text is no marker.

@@ -58,7 +58,8 @@ export const IMAGE_COPY = {
   upload: "Upload a file",
   choose: "Choose a file",
   uploadHint: "JPEG, PNG or WebP, up to 10 MB and 40 megapixels.",
-  privacy: "Location and camera data are removed. The file stays private.",
+  privacy:
+    "Location and camera metadata are removed. The image becomes publicly accessible when you publish content that displays it. Removing published content does not guarantee immediate removal of publicly distributed copies.",
   uploading: (name: string, percent: number) =>
     `Uploading ${name} – ${percent}%`,
   processing: (name: string) => `Processing ${name}…`,
