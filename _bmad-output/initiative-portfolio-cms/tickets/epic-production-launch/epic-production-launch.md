@@ -34,6 +34,11 @@ Production is provisioned and every Launch gate is ready to run.
 
 ## Notes
 
+- For 19.3 (2026-12-24, from the 500s investigation, `../../deferred-work.md`):
+  - `deploy-site` provisionally waits 180 s before it deletes superseded deployments and purges the custom domain. The drill must measure what stays reachable during that time.
+  - The emergency takedown stays a manual procedure and does not go through this wait: the runbook deletes and purges directly.
+  - Count only a 404 (or Access's refusal, where Access is the measure) as unreachable, never a 500, and check from more than one network.
+  - A deleted deployment's own address may keep answering for a while (community reports, unverified). Check it, and keep Access on every per-deployment address.
 - Waits on epic-media because: media backups for the full restore drill.
 - Waits on epic-nda-publishing because: the NDA flows for ASVS and FR-34 review.
 - Waits on epic-design-system-themes because: the final design for performance and a11y verification.
