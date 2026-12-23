@@ -3,9 +3,12 @@
 // statement in the caller's snapshot. It selects only pointer and revision
 // columns: never a Working Copy, `db_epoch` or `discarded_at`, so a Project
 // with Pending Changes gives its published revision and a Draft gives no row.
+// The images come from the `live` references Publish wrote with that revision
+// (story 15.2), in the same statement.
 import type { Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import type { LiveProjectRow } from "#api/domain/project-export.js";
+import { mediaOf } from "./media.js";
 import { ADR_NUMBERS } from "./projects.js";
 
 /**
@@ -40,6 +43,7 @@ export async function readLiveProjects(
       "published_revision.nda_effective_sensitive",
       // The ADRs' permanent numbers, in the same snapshot (story 14.2).
       ADR_NUMBERS.as("adr_numbers"),
+      mediaOf("live").as("media"),
     ])
     .where("content_item.type", "=", "project")
     .where("content_item.live_revision_id", "is not", null)
@@ -60,5 +64,6 @@ export async function readLiveProjects(
     ndaEffectiveSensitive: row.nda_effective_sensitive,
     firstPublishedAt: row.first_published_at,
     adrNumbers: row.adr_numbers,
+    media: row.media,
   }));
 }

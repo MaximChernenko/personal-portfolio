@@ -228,10 +228,6 @@ describe("runPublish (gate 4)", () => {
         { kind: "refused", message: PUBLISH_COPY.ndaBlocked },
       ],
       [
-        { kind: "rejected", status: 409, code: "media_publish_blocked" },
-        { kind: "refused", message: PUBLISH_COPY.mediaBlocked },
-      ],
-      [
         { kind: "rejected", status: 409, code: "conflict" },
         {
           kind: "refused",

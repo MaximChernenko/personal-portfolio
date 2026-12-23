@@ -164,6 +164,8 @@ export {
   type ProjectEvidence,
   type ProjectRenderLocale,
   type ProjectRenderModel,
+  type ExportMediaFile,
+  exportMediaFiles,
   exportSchema,
   projectRenderLocaleSchema,
   projectRenderModelSchema,

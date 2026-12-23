@@ -119,9 +119,10 @@ describe("the build job", () => {
     const order = [
       "Fetch the export",
       "Check the export schema version",
+      "Fetch the images",
       "Build the site",
       "Prepare the release",
-      "Verify gates (links, public-safety scan)",
+      "Verify gates (links, images, public-safety scan)",
       "Forced build failure (drill)",
       "Encrypt the release",
       "Upload the encrypted release",
@@ -147,6 +148,24 @@ describe("the build job", () => {
     expect(fetch).not.toMatch(/\bcat\b|--verbose|-v\b|--fail-with-body/);
     const site = build.steps[stepIndex(build, "Build the site")].run;
     expect(site).toContain('>"$RUNNER_TEMP/build.log" 2>&1');
+  });
+
+  it("fetches the images with the export credential and builds from that folder only (story 15.2)", () => {
+    const fetch = build.steps[stepIndex(build, "Fetch the images")];
+    // The export route's own credential: no new secret, no bucket access.
+    expect(fetch.env).toEqual({
+      SITE_EXPORT_CREDENTIAL: "${{ secrets.SITE_EXPORT_CREDENTIAL }}",
+    });
+    expect(fetch.run).toContain(
+      "node tooling/site-release/fetch-media.mjs --export",
+    );
+    expect(fetch.run).toContain('--url "$SITE_EXPORT_URL"');
+    expect(fetch.run).toContain('--dest "$RUNNER_TEMP/media"');
+    // Its failure ends the job.
+    expect(fetch.run).toContain("exit 1");
+    const site = build.steps[stepIndex(build, "Build the site")].run;
+    expect(site).toContain('SITE_MEDIA_DIR="$RUNNER_TEMP/media"');
+    expect(JSON.stringify(build)).not.toMatch(/googleapis|gcloud|id-token/);
   });
 
   it("links the footer's Admin link to this environment's CMS: the export's origin (story 8.1 follow-up)", () => {

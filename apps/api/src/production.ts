@@ -3,8 +3,8 @@
 // routes under `/api/auth` (public, story 7.1), the Project routes (owner,
 // story 5.2; Preview, story 8.8), the site publication routes (owner, story
 // 9.12), the media routes (owner, story 15.1), `GET /api/export` (export,
-// story 9.6) and, when CMS_STATIC_DIR
-// is set, the static CMS export (public, story 4.1). It never imports test
+// story 9.6) with `GET /api/export/media/:id/:width` (export, story 15.2)
+// and, when CMS_STATIC_DIR is set, the static CMS export (public, story 4.1). It never imports test
 // code (src/testing/), statically or dynamically.
 import { isWebOrigin } from "@portfolio/contracts";
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
@@ -461,7 +461,10 @@ export function productionRoutes({
       }),
       { prefix: "/api" },
     );
-    await app.register(exportRoutes({ database, commit }), { prefix: "/api" });
+    await app.register(
+      exportRoutes({ database, commit, storage: mediaStorage }),
+      { prefix: "/api" },
+    );
     await app.register(cmsStaticRoutes(cms));
   };
 }

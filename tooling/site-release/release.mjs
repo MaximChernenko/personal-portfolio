@@ -2,19 +2,21 @@
 // 9.15; AD-10, AD-12, AD-17): a copy of the export with the option-B meta CSP
 // in every HTML file (./csp.mjs), the Pages `_headers` file and `version.json`
 // (the export's `contentVersion` and the commit the site was built from). The
-// export directory itself is left unchanged.
+// export directory itself is left unchanged. It refuses an export directory
+// whose `media/` is not exactly the images the export lists (story 15.2): the
+// last gate that still has the export.
 //
 //   node tooling/site-release/release.mjs --out <apps/site/out> \
 //     --export <export.json> --commit <sha> --dest <dir> --environment staging
 //     [--show-paths]
 //
-// It prints the content version, the commit and the number of HTML files,
+// It prints the content version, the commit and the numbers of files,
 // never a path or any content: CI logs are public (AD-22).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { exportSchema } from "@portfolio/contracts";
+import { exportMediaFiles, exportSchema } from "@portfolio/contracts";
 import { applyOptionB, HEADER_ONLY_POLICY } from "./csp.mjs";
 
 export const ENVIRONMENTS = ["staging", "production"];
@@ -36,8 +38,8 @@ const HOST_CONTROLLED = [
  *
  * Cache policy per output type: hashed JS, CSS and fonts under
  * `/_next/static/` are immutable; `version.json` is never cached; everything
- * else (HTML, RSC payloads, the favicon and, once they exist, media, OG
- * images, sitemap and robots) keeps the Pages default `public, max-age=0,
+ * else (HTML, RSC payloads, the favicon, media, which can be withdrawn, and,
+ * once they exist, OG images, sitemap and robots) keeps the Pages default `public, max-age=0,
  * must-revalidate` (observed in V2), so it is revalidated on every request.
  * Rules never set the same header twice on one path: Pages joins duplicates
  * with a comma (V1 C9).
@@ -82,8 +84,39 @@ export function versionFile(contentVersion, commit) {
 }
 
 /**
+ * Refuses an export directory whose `media/` files are not exactly `paths`
+ * (`exportMediaFiles`' public paths). The message counts, and names none.
+ */
+export function checkMediaFiles(out, paths) {
+  const dir = path.join(out, "media");
+  const found = fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => !entry.isDirectory())
+        .map((entry) =>
+          path.posix.join(
+            "/",
+            ...path
+              .relative(out, path.join(entry.parentPath, entry.name))
+              .split(path.sep),
+          ),
+        )
+    : [];
+  const listed = new Set(paths);
+  const present = new Set(found);
+  const missing = paths.filter((file) => !present.has(file)).length;
+  const extra = found.filter((file) => !listed.has(file)).length;
+  if (missing > 0 || extra > 0) {
+    throw new Error(
+      `the images are not the export's: ${missing} missing, ${extra} not listed`,
+    );
+  }
+}
+
+/**
  * Copies `out` to `dest` (which must not exist yet) and adds the CSP,
- * `_headers` and `version.json`. Returns the number of HTML files.
+ * `_headers` and `version.json`. `media` lists the public paths of the
+ * export's images. Returns the number of HTML files.
  */
 export function prepareRelease({
   out,
@@ -91,6 +124,7 @@ export function prepareRelease({
   contentVersion,
   commit,
   environment,
+  media,
 }) {
   if (!fs.existsSync(path.join(out, "index.html"))) {
     throw new Error("the export has no index.html");
@@ -100,6 +134,7 @@ export function prepareRelease({
       throw new Error(`the export holds the host-controlled ${name}`);
     }
   }
+  checkMediaFiles(out, media);
   if (fs.existsSync(dest)) throw new Error("the release directory exists");
   const headers = headersFile(environment);
   const version = versionFile(contentVersion, commit);
@@ -135,15 +170,17 @@ function main() {
   }
   const parsed = exportSchema.safeParse(data);
   if (!parsed.success) throw new Error("the export does not match its schema");
+  const media = exportMediaFiles(parsed.data).map((file) => file.path);
   const pages = prepareRelease({
     out: path.resolve(values.out),
     dest: path.resolve(values.dest),
     contentVersion: parsed.data.contentVersion,
     commit: values.commit,
     environment: values.environment,
+    media,
   });
   console.log(
-    `release: contentVersion ${parsed.data.contentVersion}, commit ${values.commit.slice(0, 12)}, ${pages} HTML files`,
+    `release: contentVersion ${parsed.data.contentVersion}, commit ${values.commit.slice(0, 12)}, ${pages} HTML files, ${media.length} image files`,
   );
 }
 

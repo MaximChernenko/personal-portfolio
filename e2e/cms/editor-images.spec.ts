@@ -636,7 +636,7 @@ test("a session that expires during an upload keeps the text and shows the banne
   await expect(editor).toHaveText("Synthetic. Kept");
 });
 
-test("Publish asks for alt text, then refuses the image; without it Publish works; Preview shows it", async ({
+test("Publish asks for alt text, then publishes the image; Preview shows it", async ({
   page,
   request,
 }) => {
@@ -646,6 +646,10 @@ test("Publish asks for alt text, then refuses the image; without it Publish work
   const editor = field(page, "Summary EN");
   await editor.click();
   await tool(page, "Summary EN").click();
+  // What publishing an image means, before one is chosen (story 15.2, D2).
+  await expect(dialog(page)).toContainText(
+    "Location and camera metadata are removed. The image becomes publicly accessible when you publish content that displays it. Removing published content does not guarantee immediate removal of publicly distributed copies.",
+  );
   await choosePhoto(page);
   await dialog(page).getByRole("button", { name: "Add image" }).click();
   await expectImage(editor, "Alt text missing");
@@ -670,15 +674,6 @@ test("Publish asks for alt text, then refuses the image; without it Publish work
   ).toHaveCount(0);
   await save(page);
 
-  await publish.click();
-  const review = page.getByRole("dialog", { name: /^Publish project/ });
-  await review.getByRole("button", { name: "Publish project" }).click();
-  await expect(review.getByRole("alert")).toContainText(
-    "The public site cannot show images yet",
-  );
-  await review.getByRole("button", { name: "Cancel" }).last().click();
-  expect((await readProject(request, project.id)).contentState).toBe("draft");
-
   await page.goto(previewUrl(project.id));
   const shown = previewView(page).getByRole("img", { name: "A gradient" });
   await shown.scrollIntoViewIfNeeded();
@@ -699,12 +694,10 @@ test("Publish asks for alt text, then refuses the image; without it Publish work
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await reflowProblems(page)).toEqual([]);
 
-  await openEditor(page, project.id);
-  await picture(field(page, "Summary EN")).click();
-  await dialog(page).getByRole("button", { name: "Remove image" }).click();
-  await save(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  await openEditor(page, project.id);
   await publish.click();
+  const review = page.getByRole("dialog", { name: /^Publish project/ });
   await review.getByRole("button", { name: "Publish project" }).click();
   await expect(review).toBeHidden();
   expect((await readProject(request, project.id)).contentState).toBe(

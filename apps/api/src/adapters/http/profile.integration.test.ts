@@ -110,6 +110,8 @@ const SEED_MODEL = {
     en: seedPage(FIXTURE.locales.en),
     uk: seedPage(FIXTURE.locales.uk),
   },
+  // Its Experience's image goes with it (story 15.2).
+  media: undefined,
 };
 
 let db: TestDatabase;

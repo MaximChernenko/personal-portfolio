@@ -267,7 +267,7 @@ test("Escape, pressed again and again while a request runs, loses neither the di
       body: JSON.stringify({
         title: "Conflict",
         status: 409,
-        code: "media_publish_blocked",
+        code: "nda_publish_blocked",
       }),
     });
   });

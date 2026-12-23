@@ -14,7 +14,7 @@ The public site never talks to the API or the database: it is built from one JSO
 | `packages/contracts` | Zod schemas and types shared by the API and both apps                                           |
 | `packages/public-ui` | The public pages' components, copy and design tokens, shared by the site and the CMS Preview    |
 
-A publish commits a new revision in PostgreSQL, then starts the `deploy-site` workflow, which fetches the export, builds the site, checks it and deploys it. Images are kept in a private bucket and reach only the signed-in owner; the public site does not show them yet.
+A publish commits a new revision in PostgreSQL, then starts the `deploy-site` workflow, which fetches the export and its images, builds the site, checks it and deploys it. Images are kept in a private bucket. The API gives the build only those that published content shows, and the site serves its own copies; a draft's images reach only the signed-in owner.
 
 `pnpm lint` enforces which unit may import which. The decisions behind all of this are in the [architecture document](_bmad-output/initiative-portfolio-cms/architecture-portfolio-cms/architecture-portfolio-cms.md); code comments cite them as AD-n.
 
@@ -38,6 +38,8 @@ pnpm build:contracts             # typecheck and tests need it once
 ```sh
 pnpm --filter @portfolio/site dev
 ```
+
+Its images show only in a built site: the build puts the files in place, `dev` does not.
 
 **CMS and API**, with sample content and everything external replaced by stand-ins. Start PostgreSQL first ([Integration tests](#integration-tests)), then:
 

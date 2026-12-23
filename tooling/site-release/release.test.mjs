@@ -109,6 +109,7 @@ describe("prepareRelease", () => {
       contentVersion: 3,
       commit: COMMIT,
       environment: "staging",
+      media: [],
     });
     expect(pages).toBe(2);
     expect(fs.readFileSync(path.join(out, "en/index.html"), "utf8")).toBe(PAGE);
@@ -134,8 +135,58 @@ describe("prepareRelease", () => {
           contentVersion: 1,
           commit: COMMIT,
           environment: "staging",
+          media: [],
         }),
       ).toThrow(name);
     },
   );
+
+  // Story 15.2: the last gate that still has the export.
+  describe("the images are exactly the export's", () => {
+    const A = `/media/${"a".repeat(64)}/320.webp`;
+    const B = `/media/${"b".repeat(64)}/320.webp`;
+    const prepare = (files, media) => {
+      const out = exportDir({
+        "index.html": PAGE,
+        // Another static asset, which this check leaves alone.
+        "_next/static/media/font.woff2": "x",
+        ...Object.fromEntries(files.map((file) => [file.slice(1), "x"])),
+      });
+      const dest = path.join(tmp, "release");
+      const run = () =>
+        prepareRelease({
+          out,
+          dest,
+          contentVersion: 1,
+          commit: COMMIT,
+          environment: "staging",
+          media,
+        });
+      return { run, dest };
+    };
+
+    it("ships them", () => {
+      const { run, dest } = prepare([A, B], [A, B]);
+      run();
+      for (const file of [A, B]) {
+        expect(fs.existsSync(path.join(dest, file))).toBe(true);
+      }
+    });
+
+    it.each([
+      ["a listed one is missing", [A], [A, B], "1 missing, 0 not listed"],
+      ["one is not listed", [A, B], [A], "0 missing, 1 not listed"],
+      ["an earlier build left one", [B], [], "0 missing, 1 not listed"],
+      [
+        "another file lies between them",
+        [A, "/media/master.webp"],
+        [A],
+        "0 missing, 1 not listed",
+      ],
+    ])("refuses the release when %s", (_case, files, media, message) => {
+      const { run, dest } = prepare(files, media);
+      expect(run).toThrow(message);
+      expect(fs.existsSync(dest)).toBe(false);
+    });
+  });
 });

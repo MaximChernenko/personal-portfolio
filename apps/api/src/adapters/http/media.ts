@@ -1,7 +1,8 @@
 // The media routes (story 15.1; AD-16): `POST /media` (upload), `GET /media`
 // (every ready asset, newest first) and `GET /media/:id/:width` (one variant,
-// streamed from the private bucket), all `owner`. No other route serves a
-// media byte, and none makes a URL to the bucket.
+// streamed from the private bucket), all `owner`. The only other route that
+// serves a media byte is the site build's, under the export credential
+// (./export.ts, story 15.2). None makes a URL to the bucket.
 //
 // Every answer of these routes, the guard's 401 included, is `private,
 // no-store`.
@@ -26,7 +27,6 @@ import {
   MEDIA_LIMITS,
   MEDIA_TOO_LARGE_MESSAGE,
   MEDIA_TYPE_MESSAGE,
-  mediaAssetIdSchema,
   safeTextSchema,
   type MediaList,
   type ProblemCode,
@@ -43,6 +43,7 @@ import {
   type MediaStorage,
 } from "#api/adapters/media-storage.js";
 import { findVariant, listAssets, storeImage } from "#api/application/media.js";
+import { sendVariant, variantAddress } from "./media-variant.js";
 import { sendProblem } from "./problem.js";
 
 export interface MediaDeps {
@@ -145,9 +146,6 @@ const REFUSALS = {
   unsupported: ["unsupported_media_type", MEDIA_TYPE_MESSAGE],
   damaged: ["validation_failed", MEDIA_DAMAGED_MESSAGE],
 } as const satisfies Record<ImageRefusal, readonly [ProblemCode, string]>;
-
-/** A route-defined width: digits, no leading zero. */
-const WIDTH = /^[1-9][0-9]{0,4}$/;
 
 /** `POST /media`, `GET /media` and `GET /media/:id/:width`, as `owner`. */
 export function mediaRoutes({
@@ -254,29 +252,12 @@ export function mediaRoutes({
       "/media/:id/:width",
       { config: { policy: "owner" } },
       async (request, reply) => {
-        const { id, width } = request.params as { id: string; width: string };
-        // A malformed address names no variant: 404 without a query.
-        if (!mediaAssetIdSchema.safeParse(id).success || !WIDTH.test(width)) {
-          return sendProblem(reply, "not_found");
-        }
-        const key = await findVariant(database.db, id, Number(width));
+        const address = variantAddress(request);
+        if (address === undefined) return sendProblem(reply, "not_found");
+        const { id, width } = address;
+        const key = await findVariant(database.db, id, width);
         if (key === undefined) return sendProblem(reply, "not_found");
-        try {
-          const object = await storage.get(key);
-          if (object === undefined) {
-            // The row is ready, so the object should be there.
-            request.log.error("media object missing");
-            return sendProblem(reply, "upstream_unavailable");
-          }
-          if (object.size !== undefined) {
-            reply.header("content-length", object.size);
-          }
-          return reply.type("image/webp").send(object.body);
-        } catch (error) {
-          if (!(error instanceof MediaStorageError)) throw error;
-          request.log.error({ err: error }, "media storage failed");
-          return sendProblem(reply, "upstream_unavailable");
-        }
+        return sendVariant(request, reply, storage, id, key);
       },
     );
   };

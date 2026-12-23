@@ -4,9 +4,11 @@
 // apps/site/out); `pnpm build` re-creates the export afterwards.
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -22,10 +24,14 @@ const FIXTURE = path.join(SITE_DIR, "fixtures/site-export.json");
 const dir = mkdtempSync(path.join(tmpdir(), "site-build-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+/** The fixture's images, laid out as deploy-site downloads them (15.2). */
+const MEDIA = path.join(SITE_DIR, "fixtures/media");
+
 /** Runs `build:export` on a changed copy of the fixture. */
 function buildWith(
   name: string,
   change: (data: Record<string, unknown>) => void,
+  mediaDir = MEDIA,
 ) {
   const data = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<
     string,
@@ -38,12 +44,19 @@ function buildWith(
   // A stand-in for an earlier successful export.
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(path.join(OUT_DIR, "index.html"), "<!doctype html>");
+  mkdirSync(path.join(OUT_DIR, "media"), { recursive: true });
+  writeFileSync(path.join(OUT_DIR, "media", "earlier.webp"), "earlier");
 
   const result = spawnSync("pnpm", ["run", "build:export"], {
     cwd: SITE_DIR,
     // `next build` gets the production setting the real script gets, not
     // Vitest's `test`.
-    env: { ...process.env, NODE_ENV: "production", SITE_EXPORT_FILE: file },
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      SITE_EXPORT_FILE: file,
+      SITE_MEDIA_DIR: mediaDir,
+    },
     encoding: "utf8",
     // spawnSync blocks the worker, so testTimeout cannot end a hung build.
     timeout: 240_000,
@@ -85,6 +98,12 @@ function filesWith(needle: string): string {
     encoding: "utf8",
   }).stdout;
 }
+
+/** The WebP files under `folder`, relative, sorted. */
+const mediaFiles = (folder: string) =>
+  (readdirSync(folder, { recursive: true }) as string[])
+    .filter((file) => file.endsWith(".webp"))
+    .sort();
 
 const read = (file: string) => readFileSync(path.join(OUT_DIR, file), "utf8");
 
@@ -188,7 +207,11 @@ describe("build:export with Projects but no ADR on the whole site (story 14.2)",
 
 describe("build:export with the fixture (story 13.3; rendered, 13.2)", () => {
   it("renders the Profile's sections where Design Notes place them, and no Owner-only value", () => {
-    const { status, output } = buildWith("fixture", () => undefined);
+    const extra = path.join(dir, "media-extra");
+    cpSync(MEDIA, extra, { recursive: true });
+    mkdirSync(path.join(extra, "f".repeat(64)));
+    writeFileSync(path.join(extra, "f".repeat(64), "320.webp"), "not listed");
+    const { status, output } = buildWith("fixture", () => undefined, extra);
     expect(status, output).toBe(0);
     const profile = read("en/profile/index.html");
     // The Profile page: every populated field of the fixture.
@@ -259,7 +282,43 @@ describe("build:export with the fixture (story 13.3; rendered, 13.2)", () => {
     ]) {
       expect(filesWith(needle), needle).toBe("");
     }
+    // The images (story 15.2): the export's files and nothing else, neither
+    // the earlier build's nor the extra one in the download folder.
+    expect(mediaFiles(path.join(OUT_DIR, "media"))).toEqual(mediaFiles(MEDIA));
+    // Every kind of field shows its own; the Homepage and Work index none.
+    for (const [page, count] of [
+      ["en/index.html", 0],
+      ["uk/index.html", 0],
+      ["en/work/index.html", 0],
+      ["en/profile/index.html", 1],
+      ["uk/profile/index.html", 1],
+      ["en/work/fixture-case-study/index.html", 6],
+      ["uk/work/fixture-case-study/index.html", 6],
+      ["en/work/fixture-case-study/adr/1/index.html", 1],
+      ["uk/work/fixture-case-study/adr/2/index.html", 1],
+    ] as const) {
+      expect(
+        read(page).match(/<img[^>]*src="\/media\//g) ?? [],
+        page,
+      ).toHaveLength(count);
+    }
     rmSync(OUT_DIR, { recursive: true, force: true });
+  });
+});
+
+describe("build:export with an image missing (story 15.2)", () => {
+  it("fails and leaves no out/", () => {
+    const incomplete = path.join(dir, "media-incomplete");
+    cpSync(MEDIA, incomplete, { recursive: true });
+    rmSync(path.join(incomplete, mediaFiles(MEDIA)[0]!));
+    const { status, output } = buildWith(
+      "missing-image",
+      () => undefined,
+      incomplete,
+    );
+    expect(status, output).not.toBe(0);
+    expect(output).toMatch(/\.webp is missing/);
+    expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
   });
 });
 

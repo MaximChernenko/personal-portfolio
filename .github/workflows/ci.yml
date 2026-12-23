@@ -162,8 +162,8 @@ jobs:
         run: pnpm build
 
       # The deploy-site release tooling on the fixture export (story 9.15):
-      # the release this commit would deploy gets the internal-link and
-      # public-safety gates a deployment gets. It stays on the runner. The
+      # the release this commit would deploy gets the link, image, host
+      # limit and public-safety gates a deployment gets. It stays on the runner. The
       # accessibility gate needs a browser and is a local check (README
       # "Browser and accessibility").
       - name: Release dry run

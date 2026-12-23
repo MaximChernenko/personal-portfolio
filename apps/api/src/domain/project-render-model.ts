@@ -57,8 +57,7 @@ export interface ProjectWorkingCopySource {
   readonly adrNumbers: unknown;
   /**
    * The media assets the body's images place (story 15.1). Without it, a body
-   * with an image on a page is refused (`invalid_model`): the export passes
-   * none, so it can never carry one before story 15.2.
+   * with an image on a page is refused (`invalid_model`).
    */
   readonly media?: unknown;
 }

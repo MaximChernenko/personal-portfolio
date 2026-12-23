@@ -8,8 +8,8 @@ import type { MediaHref, RouteHref } from "@portfolio/public-ui";
 export const siteRouteHref: RouteHref = (ref) => routePath(ref);
 
 /**
- * The site's own copy of a media variant (AD-16). The build makes no copy
- * before story 15.2, and the export refuses every image until then, so no
- * page asks for one yet.
+ * The site's own copy of a media variant (AD-16): a static file that
+ * scripts/finalize-export.mjs puts into the build (story 15.2), so a page
+ * needs neither the API nor the bucket.
  */
 export const siteMediaHref: MediaHref = (ref, width) => mediaPath(ref, width);

@@ -1,9 +1,8 @@
 // Which media assets an item places (story 15.1; AD-4, AD-16): the rows of
 // `media_reference`, kept equal to the Working Copy in the transaction that
-// writes it. The foreign key admits `ready` assets only (0013); the check
-// here gives the Owner the field instead of a database error. Only the
-// `working` slot is written: an item with an image is not published before
-// story 15.2, which writes `live`.
+// writes it, and to the live revision in the Publish that creates it (story
+// 15.2). The foreign key admits `ready` assets only (0013); the check here
+// gives the Owner the field instead of a database error.
 import {
   MEDIA_UNKNOWN_MESSAGE,
   placedAssetIds,
@@ -39,22 +38,27 @@ export async function unknownAssetIssues(
     }));
 }
 
-/** Empties the item's `working` slot. */
-export async function clearWorkingAssets(
+/** `working`: the Working Copy's assets; `live`: the live revision's. */
+export type MediaSlot = "working" | "live";
+
+/** Empties these slots of the item. */
+export async function clearAssets(
   trx: Transaction<DB>,
   itemId: string,
+  slots: readonly MediaSlot[],
 ): Promise<void> {
   await trx
     .deleteFrom("media_reference")
     .where("source_item_id", "=", itemId)
-    .where("slot", "=", "working")
+    .where("slot", "in", slots)
     .execute();
 }
 
-/** Writes the assets a body places into the item's empty `working` slot. */
-export async function insertWorkingAssets(
+/** Writes the assets a body places into this empty slot of the item. */
+export async function insertAssets(
   trx: Transaction<DB>,
   itemId: string,
+  slot: MediaSlot,
   values: readonly LocatedRichText[],
 ): Promise<void> {
   const ids = placedAssetIds(values);
@@ -64,7 +68,7 @@ export async function insertWorkingAssets(
     .values(
       ids.map((id) => ({
         source_item_id: itemId,
-        slot: "working",
+        slot,
         asset_id: id,
       })),
     )

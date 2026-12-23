@@ -60,6 +60,7 @@ import {
   compositionTree,
   FAILED_STATUS,
   liveFeaturedIds,
+  seedFixtureMedia,
   previewBar,
   previewView,
   PUBLIC_SITE_URL,
@@ -223,6 +224,11 @@ async function save(page: Page) {
   await actions(page).getByRole("button", { name: "Save" }).click();
   await expect(actions(page).getByText(SAVED)).toBeVisible();
 }
+
+// The fixture's Experience places an image, which a Save must find (15.2).
+test.beforeAll(async ({ request }) => {
+  await seedFixtureMedia(request);
+});
 
 test.beforeEach(async ({ page, request }, testInfo) => {
   await useOwnClient(page, testInfo.workerIndex);
@@ -1064,9 +1070,8 @@ test("an NDA-sensitive entry: Publish is refused with the Profile wording and no
   ).toBeVisible();
 });
 
-test("an image in an Experience summary: kept by Save, shown on the Profile page view, refused by Publish (story 15.1)", async ({
+test("an image in an Experience summary: kept by Save, shown on the Profile page view, published (stories 15.1 and 15.2)", async ({
   page,
-  request,
 }) => {
   await openEditor(page);
   await section(page, "Experience")
@@ -1105,22 +1110,12 @@ test("an image in an Experience summary: kept by Save, shown on the Profile page
     .toBeGreaterThan(0);
 
   await openEditor(page);
-  const before = await stored(request);
   await actions(page)
     .getByRole("button", { name: /^Publish( changes)?$/ })
     .click();
   const review = page.getByRole("dialog", { name: /^Publish changes: / });
   await review.getByRole("button", { name: "Publish changes" }).click();
-  await expect(review).toContainText("The public site cannot show images yet");
-  await review.getByRole("button", { name: "Cancel" }).click();
-  expect(await stored(request)).toEqual(before);
-  await stateBlock(page)
-    .getByRole("button", { name: "Discard changes" })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Discard Pending Changes: Profile" })
-    .getByRole("button", { name: "Discard changes" })
-    .click();
+  await expect(review).toBeHidden();
   await expect(stateBlock(page)).not.toContainText("Pending Changes");
 });
 

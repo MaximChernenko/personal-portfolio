@@ -12,25 +12,17 @@ import {
   projectTechnologiesSchema,
 } from "./project.js";
 import { PROFILE_LIMITS } from "./profile.js";
-import {
-  profileRenderDocs,
-  profileRenderModelSchema,
-} from "./profile-render-model.js";
+import { profileRenderModelSchema } from "./profile-render-model.js";
 import { checkRenderMedia, renderMediaSchema } from "./render-media.js";
-import {
-  richTextHasText,
-  richTextImages,
-  richTextSchema,
-  type RichText,
-} from "./rich-text.js";
-import { routeRefSchema, slugSchema } from "./routes.js";
+import { richTextHasText, richTextSchema, type RichText } from "./rich-text.js";
+import { mediaPath, routeRefSchema, slugSchema } from "./routes.js";
 import { hasVisibleText, safeTextSchema, trimmedText } from "./text.js";
 
 /*
  * Project render-model v1 and the public export (AD-6, AD-19, AD-24; export
  * v2 adds the Profile, story 13.1; v3 its new sections, story 13.3; v4 the
  * case study and the Public ADRs, story 14.2; v5 the featured Projects, story
- * 14.3). Every key is on an explicit public
+ * 14.3; v6 the images, story 15.2). Every key is on an explicit public
  * allowlist: the schema is written field by field, never derived from the
  * body by removing private keys, and every object is strict, so an
  * Owner-only value has no key to travel in. English Fallback is whole-item
@@ -363,19 +355,14 @@ export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
  * build refuses a v1 export, before upload. v3 (story 13.3) adds the
  * Profile's primary expertise, Experience, Skills and Education. v4 (story
  * 14.2) adds each Project's case study and its Public ADRs. v5 (story 14.3)
- * adds the Homepage's featured Projects.
+ * adds the Homepage's featured Projects. v6 (story 15.2) admits images: each
+ * model lists in `media` the assets its pages place, and the site build ships
+ * exactly those files (`exportMediaFiles`).
  */
-export const EXPORT_SCHEMA_VERSION = 5;
+export const EXPORT_SCHEMA_VERSION = 6;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
-
-/**
- * Whether a model holds an image or media data. Export v5 has no way to
- * deliver either: the site that builds from it copies no media (15.2).
- */
-const holdsMedia = (docs: readonly RichText[], media: unknown) =>
-  media !== undefined || docs.some((doc) => richTextImages(doc).length > 0);
 
 /** The public export: the live set through the public allowlist (AD-24). */
 export const exportSchema = z
@@ -396,23 +383,6 @@ export const exportSchema = z
     featured: z.array(slugSchema).max(PROFILE_LIMITS.featuredProjectsMaxItems),
   })
   .superRefine((data, ctx) => {
-    // Until 15.2, whatever let an image be published, the old site keeps
-    // serving rather than a page with a missing image.
-    const refuseMedia = (path: (string | number)[]) =>
-      ctx.addIssue({
-        code: "custom",
-        path,
-        message: "The export carries no images.",
-      });
-    const { profile } = data;
-    if (holdsMedia(profileRenderDocs(profile.locales), profile.media)) {
-      refuseMedia(["profile"]);
-    }
-    data.projects.forEach((project, index) => {
-      if (holdsMedia(projectRenderDocs(project.locales), project.media)) {
-        refuseMedia(["projects", index]);
-      }
-    });
     const seen = new Set<string>();
     data.projects.forEach((project, index) => {
       if (seen.has(project.slug)) {
@@ -443,3 +413,32 @@ export const exportSchema = z
   });
 
 export type Export = z.infer<typeof exportSchema>;
+
+/** One image file a release holds: which variant it is and where it goes. */
+export interface ExportMediaFile {
+  readonly assetId: string;
+  readonly width: number;
+  /** The public path (`mediaPath`), with its leading slash. */
+  readonly path: string;
+}
+
+/**
+ * Every image file the export's pages may load, each once, by path (story
+ * 15.2): every variant of every asset in a model's `media`, which the schema
+ * keeps equal to the images the pages place. The one list the download, the
+ * copy into the build and the release's check use. Never a master.
+ */
+export function exportMediaFiles(
+  data: Pick<Export, "profile" | "projects">,
+): ExportMediaFile[] {
+  const files = new Map<string, ExportMediaFile>();
+  for (const { media } of [data.profile, ...data.projects]) {
+    for (const ref of media ?? []) {
+      for (const width of ref.variantWidths) {
+        const path = mediaPath(ref, width);
+        files.set(path, { assetId: ref.assetId, width, path });
+      }
+    }
+  }
+  return [...files.values()].sort((a, b) => (a.path < b.path ? -1 : 1));
+}

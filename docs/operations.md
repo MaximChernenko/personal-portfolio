@@ -36,6 +36,19 @@ A push to `main` deploys the API and the site. `deploy-site` also runs after a P
 - **Rolling back the API** to an older image works only while the image is in the registry, which always keeps the newest five and deletes others after 14 days. Otherwise rebuild that commit through the pipeline.
 - **Drill:** run `deploy-site` with `fail_build`. It stops after the checks, and the live site must not change.
 
+### When the images stop a deployment
+
+The build downloads every image the published content shows, through the API. If it cannot get one, it fails before the upload and the old site keeps serving. An image is never left out. The step "Fetch the images" gives the reason, without naming the image:
+
+| Reason                                       | What to do                                                                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `404: it is no longer in the published …`    | A newer Publish withdrew it. That Publish has its own run: wait for it. If the CMS shows "Not yet deployed", press [Rebuild site]                                                              |
+| `answered 502`, after three tries            | Look for `media object missing` in the API's log: it names the asset. [Recover the image](#recovering-images), then [Rebuild site]. Without that line, the bucket did not answer: run it again |
+| `answered 401`                               | The export credential of the build and the API differ: see [the inventory](#secret-inventory-and-rotation)                                                                                     |
+| `could not be downloaded`, `arrived damaged` | A passing network fault: run it again                                                                                                                                                          |
+
+A later step can also refuse the release: "Verify gates" names Cloudflare Pages' limits of 20,000 files and 25 MiB per file. An image takes at most five files.
+
 ### CI's deploy permission
 
 `gha-deploy`, the account the "Staging deploy" job uses, reaches three things and holds no role on the project:
@@ -78,7 +91,17 @@ If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENI
 
 The staging site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access. In an emergency, add the stable hostname to the `portfolio-site-staging` application in the dashboard. Deployments keep working, and the next `provision.sh cloudflare` run removes the restriction.
 
-Removing content is not immediate: `pages.dev` has no purge, and edge copies can live for about seven days. That is why staging holds only synthetic content and the Owner's approved public identity.
+### Withdrawn content
+
+Text and images that you remove and publish again without are not gone at once:
+
+- They stay public until the next **successful** deployment. If that deployment fails, or a build that was already running deploys them once more, they stay until one succeeds. Check that the CMS shows Live.
+- After it, edge copies can live for about seven days: `pages.dev` has no purge.
+- Older deployments still hold them, behind Cloudflare Access, until the end of the next successful `deploy-site` run, which deletes them.
+
+Two manual actions can bring them back. Never promote an older deployment in Cloudflare's dashboard after a removal: revert the commit instead, which rebuilds from the current content. After restoring an older database, review the content before you press [Rebuild site] ([After every restore](#after-every-restore)).
+
+That is why staging holds only synthetic content and the Owner's approved public identity. Its images must be synthetic or disposable.
 
 ## Admin CLI
 
@@ -180,6 +203,8 @@ Never edit or delete an applied file: the runner compares checksums and refuses 
 Prefer a fix, or reverting only the visible part. A full revert needs the content cleaned first, because older code refuses content it does not know. Always keep the migration files; what they added is harmless to older code.
 
 ### Rolling back images
+
+Code older than Story 15.2 refuses an export with images: the site stops updating. Remove the images from every published item, publish, and wait for Live, then revert.
 
 An API older than Story 15.1 cannot open a draft that holds an image. Remove the images from every draft and save, or discard the changes, then revert. The bucket and `MEDIA_BUCKET` can stay. Media is never deleted by the application; if you empty the bucket by hand, delete the `media_asset` rows with it, or a repeated upload returns an image without its files.
 
@@ -445,6 +470,6 @@ What a new environment needs, by name and never by value:
 
 ## Cost
 
-Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. The backup images in the registry are not cleaned up; delete old ones by hand if it grows. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. Neon stops when its free allowance is used up, which costs availability, not money.
+Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. The backup images in the registry are not cleaned up; delete old ones by hand if it grows. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. Neon stops when its free allowance is used up, which costs availability, not money.
 
 After a quiet period the first request takes a few seconds, because Cloud Run and Neon both start from zero.

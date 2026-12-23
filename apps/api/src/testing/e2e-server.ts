@@ -27,6 +27,9 @@
 //   Project in a published state with a given slug, and its registered ADR
 //   numbers if any (story 14.2), through `seedProject`, so the Preview parity
 //   specs can mirror the site fixture's addresses;
+// - its twin for images, `POST /__test/e2e/seed-media` (story 15.2): a ready
+//   asset with a given id and hash and its variants' bytes, so Preview shows
+//   the fixture's own images; repeating it changes nothing;
 // - `--public-site-origin` (default `TEST_PUBLIC_SITE_ORIGIN`): Preview's
 //   public origin, the static site host in the browser tests;
 // - the stub GitHub and public site (story 9.12, site-stub.ts), with no
@@ -45,6 +48,8 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  mediaAssetIdSchema,
+  mediaRefSchema,
   projectItemSchema,
   projectSaveSchema,
   slugSchema,
@@ -66,12 +71,18 @@ import {
 import { loadCmsExport } from "#api/adapters/http/cms-static.js";
 import { sendProblem } from "#api/adapters/http/problem.js";
 import { createOwner } from "#api/cli/owner-admin.js";
+import { variantKey } from "#api/application/media.js";
 import {
   AUTH_RATE_LIMIT,
   authOrigin,
   publicSiteOrigin,
 } from "#api/production.js";
-import { seedProject, type SeededState } from "./lifecycle-seed.js";
+import {
+  seedMediaAsset,
+  seedProject,
+  type SeededState,
+} from "./lifecycle-seed.js";
+import { MemoryMediaStore } from "./media-store.js";
 import {
   adminHandle,
   enrolmentCode,
@@ -243,6 +254,35 @@ function seedRequest(value: unknown) {
   };
 }
 
+/** The image probe's request: a media ref and each variant's bytes, base64. */
+function mediaSeedRequest(value: unknown) {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { ref, files, ...rest } = value as Record<string, unknown>;
+  const parsed = mediaRefSchema.safeParse(ref);
+  if (
+    Object.keys(rest).length > 0 ||
+    !parsed.success ||
+    !mediaAssetIdSchema.safeParse(parsed.data.assetId).success ||
+    typeof files !== "object" ||
+    files === null
+  ) {
+    return undefined;
+  }
+  const variants = parsed.data.variantWidths.map((width) => ({
+    width,
+    bytes: (files as Record<string, unknown>)[width],
+  }));
+  return variants.every(({ bytes }) => typeof bytes === "string")
+    ? {
+        ref: parsed.data,
+        variants: variants.map(({ width, bytes }) => ({
+          width,
+          bytes: Buffer.from(bytes as string, "base64"),
+        })),
+      }
+    : undefined;
+}
+
 /** The stub control's request, or `undefined` when it is not one. */
 function stubUpdate(
   value: unknown,
@@ -293,6 +333,7 @@ function probes(
   enrolment: Enrolment,
   db: TestDatabase,
   stub: SiteStub,
+  store: MemoryMediaStore,
   desired: () => Promise<number>,
 ): FastifyPluginAsync {
   const used = new Set<string>([enrolment.claimed]);
@@ -336,6 +377,22 @@ function probes(
           .code(201)
           .header("cache-control", "no-store")
           .send({ id: seeded.id });
+      },
+    );
+    app.post(
+      "/e2e/seed-media",
+      { config: { policy: "public" } },
+      async (request, reply) => {
+        const parsed = mediaSeedRequest(request.body);
+        if (parsed === undefined) {
+          return sendProblem(reply, "validation_failed");
+        }
+        const { assetId: id, sha256: contentHash } = parsed.ref;
+        for (const { width, bytes } of parsed.variants) {
+          await store.put(variantKey({ id, contentHash }, width), bytes);
+        }
+        await seedMediaAsset(db.as(MIGRATOR_ROLE), parsed.ref);
+        return reply.code(204).header("cache-control", "no-store").send();
       },
     );
     app.get(
@@ -397,6 +454,7 @@ export async function startE2eServer(
     const apiDatabase = createDatabase(db.url(API_ROLE));
     database = apiDatabase;
     const stub = siteStubFor(apiDatabase);
+    const store = new MemoryMediaStore();
     const app = await buildTestApp({
       database,
       lookups: { count: 0 },
@@ -408,7 +466,8 @@ export async function startE2eServer(
       cms,
       siteStub: stub,
       siteCacheMs: 0,
-      extraProbes: probes(enrolment, db, stub, async () => {
+      mediaStorage: store,
+      extraProbes: probes(enrolment, db, stub, store, async () => {
         const { content_version } = await apiDatabase.db
           .selectFrom("site_state")
           .select("content_version")
