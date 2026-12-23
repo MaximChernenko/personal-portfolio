@@ -28,6 +28,11 @@ export async function readLiveProjects(
         .onRef("published_revision.id", "=", "content_item.live_revision_id")
         .onRef("published_revision.item_id", "=", "content_item.id"),
     )
+    .leftJoin(
+      "nda_confirmation",
+      "nda_confirmation.revision_id",
+      "published_revision.id",
+    )
     .select([
       "content_item.id as item_id",
       "content_item.live_content_version",
@@ -41,6 +46,8 @@ export async function readLiveProjects(
       "published_revision.slug",
       "published_revision.available_locales",
       "published_revision.nda_effective_sensitive",
+      // Its NDA approval, in the same snapshot (story 16.1).
+      "nda_confirmation.checklist_version",
       // The ADRs' permanent numbers, in the same snapshot (story 14.2).
       ADR_NUMBERS.as("adr_numbers"),
       mediaOf("live").as("media"),
@@ -62,6 +69,7 @@ export async function readLiveProjects(
     slug: row.slug,
     availableLocales: row.available_locales,
     ndaEffectiveSensitive: row.nda_effective_sensitive,
+    approvedChecklistVersion: row.checklist_version,
     firstPublishedAt: row.first_published_at,
     adrNumbers: row.adr_numbers,
     media: row.media,

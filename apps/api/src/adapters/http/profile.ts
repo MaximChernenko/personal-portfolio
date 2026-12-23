@@ -29,7 +29,7 @@ import {
   sendStaleWriteProblem,
   sendValidationProblem,
 } from "./problem.js";
-import { jsonBodiesOnly, sendItem } from "./projects.js";
+import { jsonBodiesOnly, publishConfirmation, sendItem } from "./projects.js";
 import { dispatchAfterPublish } from "./site.js";
 
 export interface ProfileDeps {
@@ -47,7 +47,10 @@ export interface ProfileHandlers {
   readonly save: RouteHandlerMethod;
   /** `POST …/profile/discard` with `If-Match`, no body read. */
   readonly discard: RouteHandlerMethod;
-  /** `POST …/profile/publish` with `If-Match`, no body read. */
+  /**
+   * `POST …/profile/publish` with `If-Match` and, when needed, the NDA
+   * checklist's confirmation, as for a Project.
+   */
   readonly publish: RouteHandlerMethod;
   /**
    * `GET …/profile/preview`: 200 with the saved Working Copy's render model
@@ -126,7 +129,15 @@ export function profileHandlers({
       if (expected === undefined) {
         return sendProblem(reply, "precondition_required");
       }
-      const outcome = await publishProfile(database.db, expected);
+      const confirmation = publishConfirmation(request.body);
+      if (!confirmation.ok) {
+        return sendValidationProblem(reply, confirmation.issues);
+      }
+      const outcome = await publishProfile(
+        database.db,
+        expected,
+        confirmation.value,
+      );
       switch (outcome.kind) {
         case "not_found":
           return sendProblem(reply, "not_found");

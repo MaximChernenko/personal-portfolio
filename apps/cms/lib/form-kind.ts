@@ -5,7 +5,7 @@
 // publish-flow.ts) are built from one `FormKind`; the Project's is
 // `PROJECT_FORM_KIND` (project-form.ts), the Profile's `PROFILE_FORM_KIND`
 // (profile-form.ts). No registry: each editor uses its own.
-import type { ContentState, FieldError } from "@portfolio/contracts";
+import type { ContentState, FieldError, ItemNda } from "@portfolio/contracts";
 
 /** A Working Copy as the API stores it: body and governance. */
 export interface Content {
@@ -20,6 +20,8 @@ export interface ItemOf<C extends Content> {
   readonly body: C["body"];
   readonly governance: C["governance"];
   readonly savedAt: string | null;
+  /** What a Publish needs, and the live version's approval (story 16.1). */
+  readonly nda: ItemNda;
   /** A Project's permanent ADR numbers, by ADR id (story 14.2). */
   readonly adrNumbers?: Readonly<Record<string, number>>;
 }
@@ -64,11 +66,6 @@ export interface FormKind<C extends Content, F, Id extends string> {
   };
   /** A publish-tier message (the contracts' text) as Draft copy. */
   publishMessage(text: string): string;
-  /**
-   * The 409 `nda_publish_blocked` refusal, when the type words it its own
-   * way (the Profile, story 13.3); the Project's by default.
-   */
-  readonly ndaBlockedMessage?: string;
   /**
    * The fields whose rules depend on `field` (refinement 2026-12-21): an
    * edit to `field` re-checks them too after a failed attempt

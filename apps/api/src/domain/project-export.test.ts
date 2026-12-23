@@ -397,6 +397,37 @@ describe("failures (criterion 10)", () => {
       },
     );
 
+    it("an approval of exactly this revision lets it through, and nothing of it is exported (story 16.1)", () => {
+      const governance = { evidenceLabel: "commercial", ndaSensitive: true };
+      const approved = row("a", {
+        governance,
+        ndaEffectiveSensitive: true,
+        approvedChecklistVersion: 1,
+      });
+      const result = fold([approved]);
+      expect(result.ok).toBe(true);
+      expect(JSON.stringify(result)).not.toMatch(/nda|checklist|confirm/i);
+    });
+
+    it.each([
+      ["none", undefined],
+      ["an unknown checklist version", 2],
+    ])(
+      "a sensitive revision whose approval is %s fails",
+      (_name, approvedChecklistVersion) => {
+        const refused = row("a", {
+          governance: { evidenceLabel: "commercial", ndaSensitive: true },
+          ndaEffectiveSensitive: true,
+          approvedChecklistVersion,
+        });
+        expectFailure(fold([refused]), {
+          reason: "nda_snapshot_sensitive",
+          itemId: refused.itemId,
+          revisionId: refused.revisionId as string,
+        });
+      },
+    );
+
     it("runs before the builder: a sensitive and malformed revision is an NDA failure", () => {
       const both = row("a", {
         governance: { evidenceLabel: "commercial", employer: SENTINEL },

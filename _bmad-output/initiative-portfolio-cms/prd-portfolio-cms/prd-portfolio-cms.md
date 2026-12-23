@@ -212,14 +212,8 @@ Personas and their locations or industries are only examples. The product does n
 - **Slug** — The human-readable part of an item's public URL. It is generated from the English title at first Publish and then stays unchanged (FR-4); a Slug change is deferred until after Launch.
 - **Dependant** — Content that refers to another item, for example a featured reference from the Profile's Homepage fields to a Project. Case Studies and Public ADRs are parts of their Project, not separate Dependants. *[Simplification 2, Owner-approved 2026-12-09.]*
 - **Media Asset** — An image the Owner uploads for use in content.
-- **NDA-Sensitive Content** — Content whose disclosure is governed by NDA or employer rules. This covers:
-  - every Project whose Case Study Class or Evidence Label is Commercial
-  - every Project whose Evidence Label is *Commercial* (FR-9), and any other Project the Owner marks as NDA-Sensitive
-  - any Experience Entry the Owner marks as disclosure-sensitive
-  - any Project containing an NDA-Sensitive Case Study or ADR section
-  - any Media Asset attached to NDA-Sensitive Content
-
-  Sensitivity depends on disclosure risk, not on whether an employer name is visible. Personal and other non-commercial content is not NDA-Sensitive.
+- **Confidential source material** — What an NDA or employer rules protect: code, internal documents, restricted screenshots, and names or metrics without permission. It is never published, and no mark or checklist makes it publishable. *[Added, Owner-approved 2026-12-23, PRD-H7.]*
+- **NDA-Sensitive Content** — Content about work that an NDA or employer rules cover: a Project whose Evidence Label is *Commercial* (FR-9), any other Project the Owner marks, and the Profile while one of its Experience Entries is marked. The mark covers the whole item, its images included (FR-35). It is a classification that says a review is needed before each Publish, not that the content is secret and not that it may be published. *[Shortened, Owner-approved 2026-12-23, PRD-H7.]*
 - **NDA-safe Publishing Checklist** — A fixed set of acknowledgements the Owner confirms manually before each Publish of NDA-Sensitive Content (FR-36). It records the Owner's own check. It is not an automated verification and does not replace any external authorization or legal obligation.
 - **Technical MVP** / **Professional Launch** — The two delivery milestones defined in §6.
 
@@ -585,14 +579,15 @@ This table consolidates FR-24, FR-25 and FR-29 to FR-32. A Publish of NDA-Sensit
 **Description:** Commercial work is shown as outcome-first, NDA-safe narratives. Before each Publish of NDA-Sensitive Content, the Owner confirms a simple, mandatory, manual checklist in the CMS. The product does not analyse content automatically and has no approval workflow. The automated disclosure-status gate is Could (§6). Realizes UJ-5.
 
 #### FR-35: Mark NDA-Sensitive Content
-The Owner can mark Projects, Case Study and Public ADR sections and Experience Entries as NDA-Sensitive Content. A Commercial Project or Case Study is always NDA-Sensitive. *Launch · Must.* Realizes UJ-5. *[Simplification 2, Owner-approved 2026-12-09.]*
+The Owner can mark Projects and Experience Entries as NDA-Sensitive Content. A Commercial Project is always NDA-Sensitive. The mark means that the content needs a review before each Publish. It is not a permission to publish. *Launch · Must.* Realizes UJ-5. *[Amended, Owner-approved 2026-12-23, PRD-H7.]*
 
 **Consequences (testable):**
-- A Project whose Case Study Class or Evidence Label is *Commercial* is NDA-Sensitive, and the Owner cannot change that independently.
-- A Project containing an NDA-Sensitive Case Study or Public ADR section is itself NDA-Sensitive; publishing it requires the checklist. Anything that cannot be evaluated is treated as sensitive.
-- A Media Asset attached to NDA-Sensitive Content is covered by that content's checklist.
-- Publishing the Profile while it contains an NDA-Sensitive Experience Entry triggers the checklist (FR-36); a Profile with none does not.
-- Personal and non-commercial content never triggers the checklist. Ordinary validation (FR-26, FR-18, FR-33) still applies.
+- A Project whose Evidence Label is *Commercial* is NDA-Sensitive, and the Owner cannot change that independently.
+- The mark covers the whole item. For a Project this includes its Case Study, its Public ADRs and its images. One marked Experience Entry makes the whole Profile NDA-Sensitive.
+- A Publish requires the checklist (FR-36) if the version being published is NDA-Sensitive, or if the item's last published version was. Changing the label to *Personal* or clearing the mark therefore does not skip the review: the Publish that makes this change still requires it. Later Publishes do not.
+- Content requires no NDA checklist only when neither the revision being published nor its last published revision is NDA-Sensitive. Ordinary validation (FR-26, FR-18, FR-33) still applies.
+- Anything that cannot be evaluated is treated as NDA-Sensitive, and completing the checklist does not make it publishable.
+- Confidential source material is never published, whether or not the content is marked. If the Owner finds some during the review, they cancel and remove it.
 
 #### FR-36: Mandatory NDA-safe Publishing Checklist
 Before each Publish of new or updated NDA-Sensitive Content, the Owner must confirm every item of the NDA-safe Publishing Checklist. *Launch · Must.* Realizes UJ-5.
@@ -605,12 +600,12 @@ Before each Publish of new or updated NDA-Sensitive Content, the Owner must conf
 5. Every example is classified with the correct Evidence Label: Commercial, Personal or Illustrative.
 6. No fabricated outcomes, and no reconstructed details presented as verified.
 7. Evidence Links point only to permitted public resources.
-8. External disclosure approval from the PM or employer has been obtained where applicable.
+8. All required approvals for public disclosure have been obtained from the authorized parties. *[Reworded, Owner-approved 2026-12-23.]*
 
 **Consequences (testable):**
 - Publishing NDA-Sensitive Content is blocked until every item is confirmed. Confirming only some items does not enable Publish.
 - Cancelling the checklist leaves the item's Content State and live version unchanged.
-- The checklist appears on every Publish of new or updated NDA-Sensitive Content, including Pending Changes. It never appears on Save.
+- The checklist appears on every Publish of new or updated NDA-Sensitive Content, including Pending Changes, and on a Publish whose item's last published version was NDA-Sensitive (FR-35). It never appears on Save.
 - The checklist states in plain language that it does not replace external authorization or legal disclosure obligations.
 
 #### FR-37: Checklist confirmation record
@@ -671,7 +666,7 @@ The Homepage, or profile context, provides minimal, accurate machine-readable st
 **Out of Scope:** a CMS feature for managing structured data. The schema implementation is technical.
 
 #### FR-42: Non-indexable staging with restricted data and deployments
-The Technical MVP staging environment and any later non-production environment cannot be indexed, and their content data, CMS and per-deployment hostnames are restricted to authorized access. The stable staging site's pages and assets may be public, so the Owner can open them on any device, share links and test link previews; they then hold only synthetic content and content the Owner approved as public, never NDA-sensitive content. *MVP · Must. Revised by the Owner on 2026-12-19: the stable staging site was previously restricted too.*
+The Technical MVP staging environment and any later non-production environment cannot be indexed, and their content data, CMS and per-deployment hostnames are restricted to authorized access. The stable staging site's pages and assets may be public, so the Owner can open them on any device, share links and test link previews; they then hold only synthetic content and content the Owner approved as public, never confidential source material or real NDA-Sensitive Content; invented Commercial examples are allowed. *MVP · Must. Revised by the Owner on 2026-12-19: the stable staging site was previously restricted too.*
 
 **Consequences (testable):**
 - An unauthenticated request to a staging per-deployment, preview or alias URL, to the deployed `version.json`, or for content data or the CMS is denied.

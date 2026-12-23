@@ -4,26 +4,40 @@
 // READ COMMITTED transaction that starts with the same row lock and ETag
 // comparison (`lockForWrite`), raises `edit_version` by exactly 1, and
 // rolls back on every rejection. A `ContentTypeSpec` supplies what differs
-// by type: the schema version, the publish tier, effective NDA sensitivity,
-// the available Locales, the slug a revision snapshots, the section numbers a
-// Publish assigns (story 14.2), the items its body refers to (story 14.3), the
-// rich text that may place media assets (story 15.1) and how the item is read;
-// nothing else is parameterized. Queries run as portfolio_api, within the
-// column grants of migrations 0003, 0005, 0006, 0012 and 0013.
+// by type: the schema version, the publish tier, the available Locales, the
+// slug a revision snapshots, the section numbers a Publish assigns (story
+// 14.2), the items its body refers to (story 14.3), the rich text that may
+// place media assets (story 15.1) and how the item is read; the NDA rule
+// (domain/nda.ts) goes by the type itself; nothing else is parameterized.
+// Queries run as portfolio_api, within the column grants of migrations 0003,
+// 0005, 0006, 0012, 0013 and 0015.
 import type {
   ContentState,
+  ItemNda,
   LocatedRichText,
   Locale,
+  NdaConfirmation,
 } from "@portfolio/contracts";
-import { contentStateSchema } from "@portfolio/contracts";
+import {
+  confirmsNdaChecklist,
+  contentStateSchema,
+  NDA_CHECKLIST_VERSION,
+} from "@portfolio/contracts";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB, Json } from "#api/adapters/db/database.js";
+import { effectiveSensitivity } from "#api/domain/nda.js";
 import type { ReadinessIssue } from "#api/domain/publish-readiness.js";
 import {
   clearAssets,
   insertAssets,
   unknownAssetIssues,
 } from "./media-references.js";
+import {
+  itemNda,
+  PUBLISHED_REVISIONS,
+  reviewOf,
+  type PublishedRevision,
+} from "./nda-standing.js";
 
 /** An item with the two halves of its ETag, read in one snapshot. */
 export interface ItemRecord<Body, Governance> {
@@ -38,6 +52,11 @@ export interface ItemRecord<Body, Governance> {
    * and `body` and `governance` are its live revision's.
    */
   readonly savedAt: string | null;
+  /**
+   * What a Publish of this content needs, and when the live revision was
+   * approved (story 16.1).
+   */
+  readonly nda: ItemNda;
   /** `site_state.db_epoch`. */
   readonly dbEpoch: string;
   /** The `bigint` edit_version as its decimal string. */
@@ -54,6 +73,8 @@ export interface ItemRow {
   working_schema_version: number | null;
   working_saved_at: Date | null;
   db_epoch: string;
+  /** `PUBLISHED_REVISIONS`; `[]` for an item just created. */
+  published_revisions: readonly PublishedRevision[];
 }
 
 /**
@@ -135,6 +156,7 @@ function currentContent(
  */
 export function recordFrom<Body, Governance>(
   row: ItemRow & Partial<LiveRevisionColumns>,
+  type: ContentType,
   schemaVersion: number,
   unreadable: Unreadable,
 ): ItemRecord<Body, Governance> {
@@ -150,6 +172,7 @@ export function recordFrom<Body, Governance>(
     body: content.body as Body,
     governance: content.governance as Governance,
     savedAt: content.savedAt === null ? null : toSavedAt(content.savedAt),
+    nda: itemNda(type, content, row.published_revisions),
     dbEpoch: row.db_epoch,
     editVersion: row.edit_version,
   };
@@ -223,7 +246,8 @@ export type PublishOutcome<R> =
   // The Working Copy fails the publish tier, or refers to an item that is
   // not live.
   | { readonly kind: "invalid"; readonly issues: readonly ReadinessIssue[] }
-  // The Working Copy or the live revision is Commercial or NDA-sensitive.
+  // The NDA checklist is needed and not confirmed, or the item cannot be
+  // verified (story 16.1).
   | { readonly kind: "nda_blocked" }
   | StaleOutcome;
 
@@ -316,13 +340,6 @@ export interface ContentTypeSpec<Body, Governance, R> {
   ) =>
     | { readonly ready: true }
     | { readonly ready: false; readonly issues: readonly ReadinessIssue[] };
-  /**
-   * Effective NDA sensitivity (AD-9, `domain/nda.ts`) of stored governance
-   * with its body, the Working Copy's or the live revision's, read as
-   * stored. The Profile matches its Experience flags to the body's entry
-   * ids (story 13.3); a Project reads governance only.
-   */
-  readonly sensitive: (governance: unknown, body: unknown) => boolean;
   /** The shared availability function of the type (AD-6). */
   readonly availableLocales: (body: Body) => readonly Locale[];
   /** The slug the new revision snapshots, inside the Publish transaction. */
@@ -746,13 +763,15 @@ export async function discardItem<Body, Governance, R>(
  *
  * 1. `lockForWrite`: `lock_timeout`, the item row `FOR UPDATE`, 404, then 412
  *    (`restored`, else the latest change's reason);
- * 2. under that lock, the Working Copy and the live revision's governance:
- *    no Working Copy is 409 `conflict` (Owner D2); an unknown schema version
- *    is the type's unreadable error (500);
+ * 2. under that lock, the Working Copy, and the last published and the live
+ *    revision with their NDA approvals: no Working Copy is 409 `conflict`
+ *    (Owner D2); an unknown schema version is the type's unreadable error
+ *    (500);
  * 3. the publish tier, on that Working Copy: 422 with its issues;
- * 4. the type's effective NDA sensitivity on the Working Copy's governance,
- *    and on the live revision's when there is one: 409
- *    `nda_publish_blocked` (Owner D7);
+ * 4. the NDA rule on all three (`domain/nda.ts`, story 16.1): 409
+ *    `nda_publish_blocked` when any of them cannot be verified, whatever was
+ *    confirmed, and otherwise when a review is needed and `confirmation` does
+ *    not hold the whole current checklist;
  * 5. the references: a type with them locks its Working Copy's targets `FOR
  *    SHARE` and refuses one that is not live (422, on its entry), then empties
  *    both slots and rebuilds the live one from that same Working Copy; for any
@@ -765,7 +784,9 @@ export async function discardItem<Body, Governance, R>(
  *    (Project: its ADRs, story 14.2);
  * 7. the revision, copied in SQL from the persisted Working Copy, with the
  *    item's next revision number, the available Locales, the effective-NDA
- *    snapshot and the slug; `published_at` is the database's;
+ *    snapshot and the slug; `published_at` is the database's. When step 4
+ *    needed a review, its approval right after it, bound to that revision and
+ *    the checklist version, timed by the database;
  * 8. `site_state.content_version` raised by 1 in one atomic statement, the
  *    last lock taken (C1);
  * 9. the item: live pointer, `live_content_version` (step 8's value),
@@ -783,6 +804,7 @@ export async function publishItem<Body, Governance, R>(
   spec: ContentTypeSpec<Body, Governance, R>,
   id: string,
   expected: ExpectedVersion,
+  confirmation?: NdaConfirmation,
 ): Promise<PublishOutcome<R>> {
   try {
     return await db
@@ -793,21 +815,11 @@ export async function publishItem<Body, Governance, R>(
         // row as the last write committed it, held stable by the lock.
         const current = await trx
           .selectFrom("content_item")
-          .leftJoin("published_revision", (join) =>
-            join
-              .onRef(
-                "published_revision.id",
-                "=",
-                "content_item.live_revision_id",
-              )
-              .onRef("published_revision.item_id", "=", "content_item.id"),
-          )
           .select([
             "content_item.working_body",
             "content_item.working_governance",
             "content_item.working_schema_version",
-            "published_revision.governance as live_governance",
-            "published_revision.body as live_body",
+            PUBLISHED_REVISIONS.as("published_revisions"),
           ])
           .where("content_item.id", "=", id)
           .executeTakeFirstOrThrow();
@@ -833,14 +845,16 @@ export async function publishItem<Body, Governance, R>(
           });
         }
 
-        const sensitive = spec.sensitive(
-          workingCopy.governance,
-          workingCopy.body,
+        const review = reviewOf(
+          spec.type,
+          workingCopy,
+          current.published_revisions,
         );
-        const liveSensitive =
-          current.live_governance !== null &&
-          spec.sensitive(current.live_governance, current.live_body);
-        if (sensitive || liveSensitive) {
+        // Unverifiable first: no confirmation can settle that.
+        if (
+          review === "unverifiable" ||
+          (review !== "none" && !confirmsNdaChecklist(confirmation))
+        ) {
           throw new RejectedWrite({ kind: "nda_blocked" });
         }
 
@@ -910,15 +924,27 @@ export async function publishItem<Body, Governance, R>(
                 >`${[...spec.availableLocales(workingCopy.body)]}::text[]`.as(
                   "available_locales",
                 ),
-                sql<boolean>`${sensitive}::boolean`.as(
-                  "nda_effective_sensitive",
-                ),
+                sql<boolean>`${effectiveSensitivity(
+                  workingCopy.governance,
+                  spec.type,
+                  workingCopy.body,
+                )}::boolean`.as("nda_effective_sensitive"),
                 sql<string>`${slug}::text`.as("slug"),
               ])
               .where("content_item.id", "=", id),
           )
           .returning("id")
           .executeTakeFirstOrThrow();
+
+        if (review !== "none") {
+          await trx
+            .insertInto("nda_confirmation")
+            .values({
+              revision_id: revision.id,
+              checklist_version: NDA_CHECKLIST_VERSION,
+            })
+            .execute();
+        }
 
         // One atomic statement, the last lock taken: concurrent Publishes
         // queue on the row and each re-reads the committed value, so none is

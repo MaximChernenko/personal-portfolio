@@ -12,7 +12,7 @@ risk: high
 
 ## Description
 
-Sensitive flags on Projects, sections and Experience entries; effectiveSensitivity over the item, its nested sections and media, failing closed; the eight-item checklist at Publish, bound to the exact revision and checklist version; visibility derived from the deployed version; replaces the MVP backend block only once verified (Simplification 2).
+One NDA mark per Project and per Experience entry; one rule over the item's version and its published revisions, failing closed on what cannot be verified; the eight-item checklist at Publish, its approval bound to the exact revision and checklist version; visibility derived from the deployed version; replaces the MVP backend block only once verified (Simplification 2).
 
 ## Outcome
 
@@ -20,7 +20,7 @@ No unconfirmed NDA-sensitive content becomes publicly visible, and only revision
 
 ## Done when
 
-- The three-level chain test, NDA-1..NDA-3 and the authorized-vs-visible rules pass (a retry of the same revision needs no new confirmation; a revision never visible is never evidence); the MVP backend block is replaced; PRD-H7 landed with the Owner's approved wording.
+- The gate, the export and the image route each refuse an unapproved or unverifiable revision, and the authorized-vs-visible rules pass (a retry of the same revision needs no new confirmation; a revision never visible is never evidence); the MVP backend block is replaced; PRD-H7 landed with the Owner's approved wording.
 
 ## Boundaries
 
@@ -35,5 +35,6 @@ No unconfirmed NDA-sensitive content becomes publicly visible, and only revision
 
 - Waits on epic-case-studies-adrs because: Case Study and ADR parent chains.
 - Waits on epic-media because: media covered by the checklist.
+- Decision: 2026-12-23, Owner (story 16.1, D2): no marks on Case Study or ADR sections; the Project's mark covers them.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Exposure records and confirmations effective only at Live are replaced by authorized vs visible (AD-9 amended; R39 re-derived).

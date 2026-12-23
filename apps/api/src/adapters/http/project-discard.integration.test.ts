@@ -450,6 +450,7 @@ describe("discard with the current ETag (AC1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      nda: { review: "none", confirmedAt: null },
       adrNumbers: {},
       ...LIVE,
     });
@@ -491,6 +492,7 @@ describe("discard with the current ETag (AC1)", () => {
       id,
       contentState: "published",
       savedAt: null,
+      nda: { review: "none", confirmedAt: null },
       adrNumbers: {},
       ...LIVE,
     });
@@ -673,6 +675,7 @@ describe("after a Discard (AC4)", () => {
     expect(expectItem(await read(id), 200)).toMatchObject({
       contentState: "published",
       savedAt: null,
+      nda: { review: "none", confirmedAt: null },
       adrNumbers: {},
       ...LIVE,
     });
@@ -936,6 +939,11 @@ describe("check beyond: random Save, Discard, Read and reload in two tabs", () =
                 ? "published_with_pending_changes"
                 : "published",
               savedAt: model.pending ? model.latest.at : null,
+              nda: {
+                // A saved edit has no Evidence Label (story 16.1).
+                review: model.pending ? "unverifiable" : "none",
+                confirmedAt: null,
+              },
               adrNumbers: {},
               ...model.body,
             });
@@ -974,6 +982,7 @@ describe("check beyond: random Save, Discard, Read and reload in two tabs", () =
                 id,
                 contentState: "published",
                 savedAt: null,
+                nda: { review: "none", confirmedAt: null },
                 adrNumbers: {},
                 ...LIVE,
               });

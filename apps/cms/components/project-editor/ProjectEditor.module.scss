@@ -89,6 +89,12 @@
   font-weight: 600;
 }
 
+// The NDA checklist's line (story 16.1), on a row of its own.
+.ndaLine {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
 .rebuildFailed {
   color: var(--color-error);
   font-weight: 600;

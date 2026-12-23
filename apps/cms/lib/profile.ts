@@ -11,6 +11,7 @@ import {
   type ProfileItem,
   type ProfilePreview,
   type ProfileSave,
+  type PublishRequest,
   type RouteRef,
 } from "@portfolio/contracts";
 import type { Theme } from "@portfolio/public-ui/theme";
@@ -56,7 +57,7 @@ export function httpProfileApi(
     method: "PUT" | "POST",
     path: string,
     ifMatch: string,
-    body?: ProfileSave,
+    body?: ProfileSave | PublishRequest,
   ): Promise<ApiResult<ProfileItem>> =>
     apiRequest(
       {
@@ -77,7 +78,13 @@ export function httpProfileApi(
     save: (_id, ifMatch, payload) =>
       write("PUT", "/api/profile", ifMatch, payload),
     discard: (_id, ifMatch) => write("POST", "/api/profile/discard", ifMatch),
-    publish: (_id, ifMatch) => write("POST", "/api/profile/publish", ifMatch),
+    publish: (_id, ifMatch, ndaConfirmation) =>
+      write(
+        "POST",
+        "/api/profile/publish",
+        ifMatch,
+        ndaConfirmation === undefined ? undefined : { ndaConfirmation },
+      ),
   };
 }
 

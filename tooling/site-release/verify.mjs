@@ -167,7 +167,8 @@ export function checkLimits(dir, limits = PAGES_LIMITS) {
  * (AD-24): every Project field outside the public render model, the
  * Profile's Owner-only keys (story 13.3: an Experience entry's employer
  * name, Employer Disclosure, descriptor source and NDA flag), a media
- * asset's file name and upload time (story 15.2), plus the Owner-only and
+ * asset's file name and upload time (story 15.2), an NDA approval and its
+ * time (story 16.1), plus the Owner-only and
  * internal names of the data model in both spellings.
  */
 export function ownerOnlyMarkers() {
@@ -195,6 +196,11 @@ export function ownerOnlyMarkers() {
     "fileName",
     "file_name",
     "uploadedAt",
+    "nda",
+    "checklistVersion",
+    "checklist_version",
+    "confirmedAt",
+    "confirmed_at",
   ];
   return [...new Set([...fields, ...PROFILE_OWNER_ONLY_KEYS, ...internal])];
 }

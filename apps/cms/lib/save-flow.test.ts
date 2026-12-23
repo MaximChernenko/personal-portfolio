@@ -78,6 +78,7 @@ const item = (
   contentState: "draft",
   ...content,
   savedAt,
+  nda: { review: "none", confirmedAt: null },
   adrNumbers: {},
 });
 

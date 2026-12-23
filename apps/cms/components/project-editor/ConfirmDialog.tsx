@@ -15,9 +15,11 @@
 // busy label and both buttons are `aria-disabled` (Escape does nothing: the
 // request cannot be called back); a refusal stays inside as a message that
 // takes focus. As a sheet, below 720px it fills the screen and offers
-// Cancel at the top too.
+// Cancel at the top too. Story 16.1: Publish Review puts the NDA checklist
+// under the text, and an item that cannot be published leaves the confirm
+// button visibly unavailable, with the reason in the text.
 import { clsx } from "clsx";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { focusFor } from "@/lib/focus";
 import { useModalDialog } from "@/lib/modal-dialog";
 import styles from "./ProjectEditor.module.scss";
@@ -27,6 +29,8 @@ export interface ConfirmDialogProps {
   readonly title: string;
   /** The consequence: one paragraph per entry. */
   readonly body: readonly string[];
+  /** A section under the text, above the refusal and the buttons. */
+  readonly children?: ReactNode;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
   /** The confirm button's style; destructive unless nothing is lost. */
@@ -36,6 +40,14 @@ export interface ConfirmDialogProps {
   /** The request runs: the confirm button reads `busyLabel`. */
   readonly busy?: boolean;
   readonly busyLabel?: string;
+  /** Nothing can be confirmed; `body` says why. */
+  readonly unavailable?: boolean;
+  /**
+   * Something above must be done first: the id of the text that says how far
+   * it is. The button looks and reads as disabled and keeps its focus; a press
+   * still reaches `onConfirm`, which confirms nothing and shows what is missing.
+   */
+  readonly waitingFor?: string;
   /** A refusal shown inside the dialog; a new `key` takes focus. */
   readonly notice?: { readonly key: number; readonly text: string } | null;
   /** A full-screen sheet below 720px, with Cancel at the top as well. */
@@ -48,12 +60,15 @@ export function ConfirmDialog({
   open,
   title,
   body,
+  children,
   cancelLabel,
   confirmLabel,
   confirmTone = "destructive",
   initialFocus = "cancel",
   busy = false,
   busyLabel,
+  unavailable = false,
+  waitingFor,
   notice = null,
   sheet = false,
   onCancel,
@@ -115,6 +130,7 @@ export function ConfirmDialog({
           <p key={paragraph}>{paragraph}</p>
         ))}
       </div>
+      {children}
       {notice !== null && (
         <p
           key={notice.key}
@@ -130,12 +146,15 @@ export function ConfirmDialog({
         {cancelButton(false)}
         <button
           type="button"
-          aria-disabled={busy ? true : undefined}
+          aria-disabled={
+            busy || unavailable || waitingFor !== undefined ? true : undefined
+          }
+          aria-describedby={unavailable ? bodyId : waitingFor}
           className={
             confirmTone === "primary" ? styles.primary : styles.destructive
           }
           onClick={() => {
-            if (!busy) onConfirm();
+            if (!busy && !unavailable) onConfirm();
           }}
         >
           {busy && busyLabel !== undefined ? busyLabel : confirmLabel}

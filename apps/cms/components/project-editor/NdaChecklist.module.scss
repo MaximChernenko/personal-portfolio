@@ -1,0 +1,71 @@
+@use "../../styles/cms";
+
+// DESIGN.md `nda-checklist`: a section of Publish Review under a hairline;
+// Checkbox rows of at least 44px in `body` text with `line` dividers; the
+// progress in `label-mono`, the items left in `signal-text`.
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  border: 0;
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}
+
+.title {
+  // A legend sits on its fieldset's edge; floated, it is an ordinary block.
+  float: left;
+  width: 100%;
+  padding: 0;
+  @include cms.role(heading-item);
+
+  // The next block starts under it.
+  & + * {
+    clear: both;
+  }
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    border-block-end: var(--border-width-hairline) solid var(--color-line);
+  }
+
+  // Several lines of text start beside the box, not around its middle; the
+  // padding keeps a single line at the 44px target.
+  .item {
+    align-items: flex-start;
+    padding-block: var(--space-3);
+  }
+}
+
+.progressRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.progress {
+  @include cms.role(label-mono);
+  font-weight: 600;
+}
+
+.left {
+  color: var(--color-signal-text);
+  font-weight: 600;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.disclaimer {
+  @include cms.role(body-sm);
+  color: var(--color-ink-muted);
+}

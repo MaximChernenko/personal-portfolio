@@ -194,6 +194,19 @@ INSERT INTO media_asset (id, content_hash, state, file_name, width, height, vari
 VALUES ${assets} (gen_random_uuid(), repeat('a', 64), 'processing', 'half.jpg', 640, 400, '{320}', NULL);
 INSERT INTO content_item (type, working_body, working_governance, working_schema_version, working_saved_at)
 VALUES ('project', '{"title": "$CANARY"}', '{}', 1, now());
+-- An approved NDA-sensitive revision (story 16.1): both must come back.
+WITH item AS (
+  INSERT INTO content_item (type, working_body, working_governance, working_schema_version, working_saved_at)
+  VALUES ('project', '{"title": "$CANARY"}', '{"evidenceLabel": "commercial", "ndaSensitive": true}', 1, now())
+  RETURNING id
+), revision AS (
+  INSERT INTO published_revision (item_id, revision_no, schema_version, body, governance,
+                                  available_locales, nda_effective_sensitive, slug)
+  SELECT id, 1, 1, '{"title": "$CANARY"}', '{"evidenceLabel": "commercial", "ndaSensitive": true}',
+         '{en}', true, 'approved' FROM item
+  RETURNING id
+)
+INSERT INTO nda_confirmation (revision_id, checklist_version) SELECT id, 1 FROM revision;
 INSERT INTO "user" (id, name, email, "emailVerified") VALUES ('owner', 'Owner', '$CANARY@example.org', true);
 INSERT INTO "twoFactor" (id, secret, "backupCodes", "userId") VALUES ('factor', 'x', 'x', 'owner');
 INSERT INTO "session" (id, "expiresAt", token, "updatedAt", "userId") VALUES ('s', now() + '1 day', 'token', now(), 'owner');
@@ -275,7 +288,7 @@ check "it logs the marker's SHA-256" test "$(logged normal marker_sha256)" = \
   "$(shasum -a 256 "$(marker_of normal "$FULL")" | cut -d' ' -f1)"
 check "it logs the marker's run id" test "$(logged normal run_id)" = "$(jq -r .run_id "$(marker_of normal "$FULL")")"
 check "the marker holds the restored values and only ready images" jq -e \
-  '.content_version == 45 and (.last_migration | startswith("0014_")) and .images.count == 6' "$(marker_of normal "$FULL")"
+  '.content_version == 45 and (.last_migration | startswith("0015_")) and .images.count == 6' "$(marker_of normal "$FULL")"
 for name in truncated everything; do
   check "$name dump: the run fails" exited "$name" 1
   check "$name dump: nothing is uploaded" no_dump "$name"
@@ -402,7 +415,8 @@ roles() {
 }
 content() {
   psql_on "$1" postgres portfolio -c "SELECT * FROM content_item ORDER BY id" \
-    -c "SELECT * FROM published_revision ORDER BY id" -c "SELECT * FROM media_asset ORDER BY id" \
+    -c "SELECT * FROM published_revision ORDER BY id" \
+    -c "SELECT * FROM nda_confirmation ORDER BY revision_id" -c "SELECT * FROM media_asset ORDER BY id" \
     -c 'SELECT * FROM "user"' -c "SELECT * FROM site_state" \
     -c "SELECT * FROM portfolio_migrations.applied ORDER BY name"
 }
@@ -416,6 +430,9 @@ for server in target rehearsal; do
   check "$server: same four roles and database rights" cmp "$TMP/out/roles-of-source" "$TMP/out/roles-of-$server"
   check "$server: same content" cmp "$TMP/content-source" "$TMP/content-$server"
 done
+check "an NDA approval comes back with its revision" test 1 = "$(psql_on target postgres portfolio -c \
+  "SELECT count(*) FROM nda_confirmation n JOIN published_revision r ON r.id = n.revision_id
+    WHERE r.nda_effective_sensitive AND n.checklist_version = 1")"
 check "a column setting of our own is restored" has "$TMP/out/schema-target" "n_distinct=10"
 check "four roles were compared" test "$(grep -c '^portfolio_' "$TMP/out/roles-of-source")" -ge 4
 psql_on target neondb_owner postgres -f - <"$ROOT/tooling/staging/neon-roles.sql" >"$TMP/out/roles-after"

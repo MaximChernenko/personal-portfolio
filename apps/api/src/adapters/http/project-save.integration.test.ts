@@ -285,6 +285,7 @@ describe("save with the current ETag", () => {
       id,
       contentState: "draft",
       savedAt: row.working_saved_at.toISOString(),
+      nda: { review: "content", confirmedAt: null },
       adrNumbers: {},
       ...FULL,
     });

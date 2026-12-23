@@ -131,6 +131,12 @@ describe("scanFiles", () => {
     expect(markers).not.toContain("title");
   });
 
+  it("covers an item's NDA approval and its time (story 16.1)", () => {
+    expect(markers).toEqual(
+      expect.arrayContaining(["nda", "checklistVersion", "confirmedAt"]),
+    );
+  });
+
   it("covers the Profile's Owner-only keys (story 13.3)", () => {
     for (const key of [
       "employerName",

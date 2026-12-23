@@ -94,6 +94,7 @@ describe("projectItemSchema", () => {
     body: { title: { en: "Portfolio CMS", uk: "Портфоліо 🚀" } },
     governance: { evidenceLabel: "commercial", ndaSensitive: true },
     savedAt: "2026-11-19T10:15:30.123Z",
+    nda: { review: "content", confirmedAt: null },
     adrNumbers: { "11111111-1111-4111-8111-111111111111": 3 },
   } as const;
 
@@ -125,6 +126,15 @@ describe("projectItemSchema", () => {
     ["an unknown member", { ...item, etag: '"x"' }],
     ["an unknown body field", { ...item, body: { slug: "x" } }],
     ["a missing savedAt", { ...item, savedAt: undefined }],
+    ["a missing NDA standing", { ...item, nda: undefined }],
+    [
+      "an unknown NDA review",
+      { ...item, nda: { review: "maybe", confirmedAt: null } },
+    ],
+    [
+      "an NDA standing with more in it",
+      { ...item, nda: { ...item.nda, checklistVersion: 1 } },
+    ],
     ["missing ADR numbers", { ...item, adrNumbers: undefined }],
     ["an ADR number under no id", { ...item, adrNumbers: { x: 1 } }],
     [

@@ -10,6 +10,12 @@
 //   publish tier on the saved version, in the browser → the error summary,
 //   nothing opens; (3) Publish Review; (4) one Publish request with the
 //   reviewed ETag, never repeated on its own.
+// - Publish Review shows the NDA checklist when the API says the saved
+//   version needs it (story 16.1), and the one request carries its
+//   confirmation. The ticks belong to one saved version (its ETag) and live
+//   only while the review is open; nothing stores them. A refusal that says
+//   nothing about them (a lock timeout, 429) keeps them; a 409
+//   `nda_publish_blocked` clears them.
 // - Its answer: published; refused with nothing changed (422 → the error
 //   summary, 409 `nda_publish_blocked` or any other refusal → the message in
 //   Publish Review, 412 → the stale-write conflict); or unknown after a lost
@@ -28,11 +34,15 @@
 // (`publishFlowFor`), so the Profile editor publishes the same way; the
 // exports below are the Project's, unchanged.
 import {
+  NDA_CHECKLIST,
+  NDA_CHECKLIST_VERSION,
   routePath,
   VISIBILITY_PRESENTATION,
   offersRebuild,
   type ContentState,
   type FieldError,
+  type ItemNda,
+  type NdaConfirmation,
   type PreconditionReason,
   type PublicationItem,
   type ProjectSave,
@@ -91,12 +101,28 @@ export const PUBLISH_COPY = {
     "Nothing to publish: the published version matches your saved version.",
   /** Refusals in Publish Review. */
   refused: "Not published. Nothing changed and your content is kept.",
+  /** Owner-approved copy (2026-12-23): the checklist sent was not accepted. */
   ndaBlocked:
-    "Not published. NDA-sensitive and Commercial content cannot be published in this version of the CMS.",
+    "Not published. The NDA-safe Publishing Checklist was not accepted and your confirmations were cleared. Reload the page, then review again.",
   /** A lost response the item's read could not resolve (Draft copy). */
   unresolved:
     "Could not confirm whether Publish went through, and the item could not be read. Nothing is sent again on its own.",
   checkAgain: "Check again",
+} as const;
+
+/** Owner-approved copy (2026-12-23, story 16.1): the NDA part of Publish Review and state block. */
+export const NDA_COPY = {
+  title: "NDA-safe Publishing Checklist",
+  why: {
+    content: "This version is NDA-sensitive.",
+    previous_version:
+      "The last published version was NDA-sensitive, so this change is reviewed too.",
+  },
+  disclaimer:
+    "This records your own review. It does not replace any required approval from your employer or client, or compliance with your confidentiality obligations.",
+  unverifiable:
+    "Not published. The CMS cannot verify the NDA status of this item or its last published version. The checklist cannot resolve this; see the operations runbook.",
+  pendingNotConfirmed: "Not confirmed yet for your pending changes.",
 } as const;
 
 /** EXPERIENCE.md "Publish validation", the error summary's title. */
@@ -166,6 +192,24 @@ const PUBLISHED_AT = new Intl.DateTimeFormat("en-GB", {
 /** "Live · published ‹date time›", before "· View live page". */
 export function liveText(publishedAt: string): string {
   return `Live · published ${PUBLISHED_AT.format(new Date(publishedAt))}`;
+}
+
+/**
+ * The state block's NDA line: when the checklist was confirmed for the
+ * published version, and that Pending Changes are not covered by it; `null`
+ * without a confirmation. Whether that version is public is the status's to
+ * say.
+ */
+export function ndaStateLine(
+  nda: ItemNda,
+  contentState: ContentState,
+): string | null {
+  if (nda.confirmedAt === null) return null;
+  const confirmed = `${NDA_COPY.title} confirmed ${PUBLISHED_AT.format(new Date(nda.confirmedAt))} for the published version.`;
+  return contentState === "published_with_pending_changes" &&
+    nda.review !== "none"
+    ? `${confirmed} ${NDA_COPY.pendingNotConfirmed}`
+    : confirmed;
 }
 
 /** The item's English public page on the public site. */
@@ -275,6 +319,51 @@ export function unavailableReasons(
   return [preview, publish].filter((reason) => reason !== "").join(" ");
 }
 
+// ------------------------------------------------- the NDA checklist's ticks
+
+/** The items ticked in one review, for the saved version it opened on. */
+export interface NdaTicks {
+  /** The reviewed version's ETag; `null` before any tick. */
+  readonly etag: string | null;
+  readonly items: readonly string[];
+}
+
+export const NO_TICKS: NdaTicks = { etag: null, items: [] };
+
+/** The ticked items of this version: another version's ticks are none. */
+export const tickedFor = (
+  ticks: NdaTicks,
+  etag: string | null,
+): readonly string[] => (ticks.etag === etag ? ticks.items : []);
+
+export function tick(
+  ticks: NdaTicks,
+  etag: string | null,
+  item: string,
+  checked: boolean,
+): NdaTicks {
+  const others = tickedFor(ticks, etag).filter((id) => id !== item);
+  return { etag, items: checked ? [...others, item] : others };
+}
+
+/** The checklist's items not ticked yet, in its order. */
+export const openItems = (ticked: readonly string[]): readonly string[] =>
+  NDA_CHECKLIST.map(({ id }) => id).filter((id) => !ticked.includes(id));
+
+/** EXPERIENCE.md: the fieldset's progress. */
+export const progressText = (ticked: readonly string[]) =>
+  `${NDA_CHECKLIST.length - openItems(ticked).length} of ${NDA_CHECKLIST.length} confirmed`;
+
+/** EXPERIENCE.md: an attempt to publish with items open. */
+export const incompleteText = (open: number) =>
+  `Confirm all ${NDA_CHECKLIST.length} items – ${open} left`;
+
+/** What the Publish request says about a completed checklist. */
+export const confirmationOf = (ticked: readonly string[]): NdaConfirmation => ({
+  checklistVersion: NDA_CHECKLIST_VERSION,
+  confirmedItems: [...ticked],
+});
+
 // ------------------------------------------- gates (2) and (4), by content type
 
 export type PublishOutcomeOf<C extends Content, F, Id extends string> =
@@ -283,7 +372,12 @@ export type PublishOutcomeOf<C extends Content, F, Id extends string> =
   /** 422: the publish tier refused; nothing changed. */
   | { readonly kind: "invalid"; readonly issues: readonly FieldIssueOf<Id>[] }
   /** Refused with nothing changed; `message` shows in Publish Review. */
-  | { readonly kind: "refused"; readonly message: string }
+  | {
+      readonly kind: "refused";
+      readonly message: string;
+      /** 409 `nda_publish_blocked`: the ticks no longer hold. */
+      readonly ndaBlocked?: true;
+    }
   /** 412: the item changed since the review. */
   | {
       readonly kind: "stale";
@@ -365,8 +459,9 @@ export function publishFlowFor<C extends Content, F, Id extends string>(
     id: string,
     etag: string,
     api: Pick<ItemApi<C>, "publish" | "read">,
+    ndaConfirmation?: NdaConfirmation,
   ): Promise<Outcome> {
-    const result = await api.publish(id, etag);
+    const result = await api.publish(id, etag, ndaConfirmation);
     if (confirmable(result)) {
       return {
         kind: "published",
@@ -398,7 +493,8 @@ export function publishFlowFor<C extends Content, F, Id extends string>(
         if (result.code === "nda_publish_blocked") {
           return {
             kind: "refused",
-            message: kind.ndaBlockedMessage ?? PUBLISH_COPY.ndaBlocked,
+            message: PUBLISH_COPY.ndaBlocked,
+            ndaBlocked: true,
           };
         }
         if (result.code === "conflict") {
@@ -438,6 +534,7 @@ export const runPublish: (
   id: string,
   etag: string,
   api: Pick<EditorApi, "publish" | "read">,
+  ndaConfirmation?: NdaConfirmation,
 ) => Promise<PublishOutcome> = project.runPublish;
 
 // ------------------------------------------------------ polling and changes

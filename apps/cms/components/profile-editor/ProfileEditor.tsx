@@ -18,6 +18,7 @@ import {
   REQUEST_BODY_LIMIT_BYTES,
   routePath,
   type Locale,
+  type NdaConfirmation,
   type PreconditionReason,
   type ProfileSave,
 } from "@portfolio/contracts";
@@ -116,6 +117,7 @@ import {
 import {
   hasVisibility,
   liveText,
+  ndaStateLine,
   publishAction,
   publishLabel,
   publishSummaryTitle,
@@ -227,6 +229,7 @@ const NOT_LOADED: Confirmed = {
   etag: null,
   contentState: "published",
   savedAt: null,
+  nda: { review: "none", confirmedAt: null },
   content: EMPTY_PROFILE,
   form: toProfileForm(EMPTY_PROFILE),
 };
@@ -342,6 +345,7 @@ export function ProfileEditor() {
   const [refusal, setRefusal] = useState<{
     readonly key: number;
     readonly text: string;
+    readonly ndaBlocked: boolean;
   } | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
   const [rebuildFailed, setRebuildFailed] = useState(false);
@@ -933,7 +937,11 @@ export function ProfileEditor() {
         await published(outcome.confirmed);
         return;
       case "refused":
-        setRefusal({ key: nextKey(), text: outcome.message });
+        setRefusal({
+          key: nextKey(),
+          text: outcome.message,
+          ndaBlocked: outcome.ndaBlocked === true,
+        });
         return;
       case "invalid":
         setDialog(null);
@@ -961,12 +969,12 @@ export function ProfileEditor() {
     }
   }
 
-  async function publish() {
+  async function publish(ndaConfirmation?: NdaConfirmation) {
     const id = confirmed.id;
     const etag = confirmed.etag;
     if (id === null || etag === null) return;
     await run("publish", async () => {
-      await publishedOutcome(await runPublish(id, etag, api));
+      await publishedOutcome(await runPublish(id, etag, api, ndaConfirmation));
     });
   }
 
@@ -1133,6 +1141,7 @@ export function ProfileEditor() {
     confirmed.id !== null &&
     hasVisibility(confirmed.contentState) &&
     publication.state.kind === "loading";
+  const ndaLine = ndaStateLine(confirmed.nda, confirmed.contentState);
   const publicOrigin =
     publication.state.kind === "ready"
       ? publication.state.publication.publicOrigin
@@ -1224,6 +1233,7 @@ export function ProfileEditor() {
               )}
             </div>
           )}
+          {ndaLine !== null && <p className={styles.ndaLine}>{ndaLine}</p>}
           {pending && (
             <div className={styles.stateAction}>
               <button
@@ -1610,10 +1620,12 @@ export function ProfileEditor() {
         title={reviewName}
         noun="profile"
         contentState={confirmed.contentState}
+        nda={confirmed.nda.review}
+        etag={confirmed.etag}
         publishing={busy === "publish"}
         refusal={refusal}
         onCancel={() => setDialog(null)}
-        onConfirm={() => void publish()}
+        onConfirm={(ndaConfirmation) => void publish(ndaConfirmation)}
       />
     </div>
   );

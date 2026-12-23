@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { contentItemIdSchema } from "./content-item-id.js";
 import { entryIdSchema } from "./entry-id.js";
+import { ndaReviewSchema } from "./nda-checklist.js";
 import { profileBodySchema, profileGovernanceSchema } from "./profile.js";
 import { projectBodySchema, projectGovernanceSchema } from "./project.js";
 
@@ -31,6 +32,19 @@ export const contentStateSchema = z.enum(CONTENT_STATES);
 export const savedAtSchema = z.iso.datetime({ precision: 3 });
 
 /**
+ * An item's NDA standing (story 16.1; AD-9), Owner-only and decided by the
+ * API: what a Publish of the content in this response needs, and when the
+ * checklist was confirmed for the live revision (the database's clock), or
+ * `null` without a live revision or a valid approval of it.
+ */
+export const itemNdaSchema = z.strictObject({
+  review: ndaReviewSchema,
+  confirmedAt: savedAtSchema.nullable(),
+});
+
+export type ItemNda = z.infer<typeof itemNdaSchema>;
+
+/**
  * A Project as the API returns it: its id, its Content State, its Working
  * Copy and when that Working Copy was last saved, or, for an item without a
  * Working Copy, its live revision. The item's version travels in the
@@ -52,6 +66,7 @@ export const projectItemSchema = z.strictObject({
   body: projectBodySchema,
   governance: projectGovernanceSchema,
   savedAt: savedAtSchema.nullable(),
+  nda: itemNdaSchema,
   adrNumbers: z.record(entryIdSchema, z.int().positive()),
 });
 
@@ -69,6 +84,7 @@ export const profileItemSchema = z.strictObject({
   body: profileBodySchema,
   governance: profileGovernanceSchema,
   savedAt: savedAtSchema.nullable(),
+  nda: itemNdaSchema,
 });
 
 export type ProfileItem = z.infer<typeof profileItemSchema>;

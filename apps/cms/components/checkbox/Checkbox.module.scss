@@ -56,6 +56,10 @@
   color: var(--color-surface);
 }
 
+.input[aria-invalid="true"] + .box {
+  border-color: var(--color-signal-text);
+}
+
 // The ring goes on the row (the input is invisible).
 .row:has(.input:focus-visible) {
   outline: var(--border-width-focus) solid var(--color-focus);
@@ -64,4 +68,8 @@
 
 .label {
   @include cms.field-label;
+}
+
+.plain {
+  font-weight: 400;
 }

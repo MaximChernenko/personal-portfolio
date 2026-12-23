@@ -18,13 +18,16 @@ import {
   pageAlert,
   publishElsewhere,
   readProject,
+  saveElsewhere,
   seedProject,
   useOwnClient,
   watchPage,
   type ProjectContent,
 } from "@e2e/support/cms";
 import { field } from "@e2e/support/editor";
+import { seedInState } from "@e2e/support/preview";
 import { reflowProblems } from "@e2e/support/reflow";
+import { expectTheme, storeTheme } from "@e2e/support/theme";
 
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: EDITOR_STATE });
@@ -370,32 +373,11 @@ test("the publish tier: missing fields show the summary, nothing opens or is sen
   await expectNoBlockingViolations(page);
 });
 
-test("refusals: the NDA block stays in Publish Review; a Publish elsewhere is the stale-write conflict", async ({
+test("a Publish elsewhere is the stale-write conflict", async ({
   page,
   request,
 }) => {
   const before = await stubState(request);
-  const commercialTitle = uniqueTitle("commercial");
-  const commercial = await seedProject(request, {
-    ...publishable(commercialTitle),
-    governance: { evidenceLabel: "commercial", ndaSensitive: true },
-  });
-  await openEditor(page, commercial.id);
-  await publishButton(page).click();
-  const dialog = review(page);
-  await dialog.getByRole("button", { name: "Publish project" }).click();
-  const refusal = dialog.getByRole("alert");
-  await expect(refusal).toHaveText(
-    "Not published. NDA-sensitive and Commercial content cannot be published in this version of the CMS.",
-  );
-  await expect(refusal).toBeFocused();
-  await expectNoBlockingViolations(page);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
-  expect((await readProject(request, commercial.id)).contentState).toBe(
-    "draft",
-  );
-
   const title = uniqueTitle("stale");
   const draft = await seedProject(request, publishable(title));
   await openEditor(page, draft.id);
@@ -407,7 +389,7 @@ test("refusals: the NDA block stays in Publish Review; a Publish elsewhere is th
   await expect(
     stateBlock(page).getByText("Published", { exact: true }),
   ).toBeVisible();
-  // One dispatch: the Publish elsewhere; the refused ones sent none.
+  // One dispatch: the Publish elsewhere; the refused one sent none.
   expect((await stubState(request)).dispatches).toBe(before.dispatches + 1);
 });
 
@@ -600,3 +582,338 @@ test("Publish Review is a full-screen sheet below 720px with Cancel at the top",
   await expect(publishButton(page)).toBeFocused();
   expect((await readProject(request, draft.id)).contentState).toBe("draft");
 });
+
+// ------------------------------------------- the NDA checklist (story 16.1)
+
+const NDA_TITLE = "NDA-safe Publishing Checklist";
+
+/** Invented content, labelled Commercial. */
+const commercial = (title: string): ProjectContent => ({
+  ...publishable(title),
+  governance: { evidenceLabel: "commercial", ndaSensitive: true },
+});
+
+const checklist = (page: Page) =>
+  review(page).getByRole("group", { name: NDA_TITLE });
+const boxes = (page: Page) => checklist(page).getByRole("checkbox");
+const confirmButton = (page: Page) =>
+  review(page).getByRole("button", { name: /^Publish (project|changes)$/ });
+
+/** Opens the review and waits for its title. */
+async function openReview(page: Page) {
+  await publishButton(page).click();
+  await expect(review(page)).toBeVisible();
+}
+
+async function tickAll(page: Page) {
+  for (const box of await boxes(page).all()) await box.check();
+  await expect(checklist(page)).toContainText("8 of 8 confirmed");
+}
+
+/** Counts the page's own Publish requests. */
+function publishRequests(page: Page): string[] {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/publish")) sent.push(request.url());
+  });
+  return sent;
+}
+
+test("a Commercial Project is published once all eight items are confirmed, and its new version needs a new checklist", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const before = await siteBehind(request);
+  const title = uniqueTitle("commercial");
+  const draft = await seedProject(request, commercial(title));
+  await openEditor(page, draft.id);
+  const sent = publishRequests(page);
+
+  await openReview(page);
+  await expect(checklist(page)).toContainText("This version is NDA-sensitive.");
+  await expect(checklist(page)).toContainText(
+    "This records your own review. It does not replace any required approval from your employer or client, or compliance with your confidentiality obligations.",
+  );
+  await expect(boxes(page)).toHaveCount(8);
+  for (const box of await boxes(page).all())
+    await expect(box).not.toBeChecked();
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+  await expectNoBlockingViolations(page);
+
+  // Disabled until all eight are confirmed. A press before that sends nothing
+  // and moves focus to the first open item.
+  await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(confirmButton(page)).toHaveAccessibleDescription(
+    "0 of 8 confirmed",
+  );
+  await boxes(page).first().check();
+  await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for a disabled button; a person can press it.
+  await confirmButton(page).click({ force: true });
+  await expect(checklist(page)).toContainText("Confirm all 8 items – 7 left");
+  await expect(boxes(page).nth(1)).toBeFocused();
+  await expect(boxes(page).nth(1)).toHaveAttribute("aria-invalid", "true");
+  await expect(boxes(page).nth(1)).toHaveAccessibleDescription(
+    "Confirm all 8 items – 7 left",
+  );
+  await expect(boxes(page).first()).not.toHaveAttribute("aria-invalid", "true");
+  await expect(boxes(page).first()).toBeChecked();
+  await expectNoBlockingViolations(page);
+  expect(sent).toEqual([]);
+  expect((await readProject(request, draft.id)).contentState).toBe("draft");
+
+  // Cancel forgets the ticks.
+  await review(page).getByRole("button", { name: "Cancel" }).click();
+  await openReview(page);
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+  await expect(checklist(page)).not.toContainText("left");
+
+  // The eighth tick enables it, and taking any one back disables it again.
+  for (const box of (await boxes(page).all()).slice(0, 7)) await box.check();
+  await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
+  await boxes(page).last().check();
+  await expect(confirmButton(page)).not.toHaveAttribute("aria-disabled");
+  await boxes(page).first().uncheck();
+  await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
+  await boxes(page).first().check();
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+  await expect(statusText(page)).toBeFocused();
+  expect(sent).toHaveLength(1);
+  expect((await stubState(request)).dispatches).toBe(before.dispatches + 1);
+  await expect(stateBlock(page)).toContainText(
+    /NDA-safe Publishing Checklist confirmed \d.* for the published version\./,
+  );
+  await expect(stateBlock(page)).not.toContainText("Not confirmed yet");
+  await expectNoBlockingViolations(page);
+
+  // A newer draft: the approval stays the live version's.
+  await field(page, "Title EN").fill(`${title} two`);
+  await publishButton(page).click();
+  await page
+    .getByRole("dialog", { name: "Save before publishing?" })
+    .getByRole("button", { name: "Save and review publish" })
+    .click();
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+  await review(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(stateBlock(page)).toContainText(
+    /for the published version\. Not confirmed yet for your pending changes\./,
+  );
+  await watch.expectClean();
+});
+
+test("relabelled as Personal: one more review, then none", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("relabel");
+  const draft = await seedProject(request, commercial(title));
+  await openEditor(page, draft.id);
+  await openReview(page);
+  await tickAll(page);
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+
+  const live = await readProject(request, draft.id);
+  await saveElsewhere(request, draft.id, live.etag, publishable(title));
+  await openEditor(page, draft.id);
+  await openReview(page);
+  await expect(checklist(page)).toContainText(
+    "The last published version was NDA-sensitive, so this change is reviewed too.",
+  );
+  await tickAll(page);
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+
+  const personal = await readProject(request, draft.id);
+  await saveElsewhere(request, draft.id, personal.etag, publishable(title));
+  await openEditor(page, draft.id);
+  await openReview(page);
+  await expect(checklist(page)).toHaveCount(0);
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+  await expect(stateBlock(page)).not.toContainText(NDA_TITLE);
+});
+
+test("a temporary failure keeps the ticks and sends nothing again; a refused checklist clears them; a conflict starts over", async ({
+  page,
+  request,
+}) => {
+  const title = uniqueTitle("ticks");
+  const draft = await seedProject(request, commercial(title));
+  await openEditor(page, draft.id);
+  const sent = publishRequests(page);
+  const answer = (status: number, code: string) =>
+    page.route(
+      "**/api/projects/*/publish",
+      (route) =>
+        route.fulfill({
+          status,
+          contentType: "application/problem+json",
+          body: JSON.stringify({ title: "Refused", status, code }),
+        }),
+      { times: 1 },
+    );
+
+  await openReview(page);
+  await tickAll(page);
+  for (const [status, code] of [
+    [503, "lock_timeout"],
+    [429, "rate_limited"],
+  ] as const) {
+    await answer(status, code);
+    const count = sent.length;
+    await confirmButton(page).click();
+    await expect(review(page).getByRole("alert")).toHaveText(
+      "Not published. Nothing changed and your content is kept.",
+    );
+    await expect(review(page).getByRole("alert")).toBeFocused();
+    await expect(checklist(page)).toContainText("8 of 8 confirmed");
+    await page.clock.fastForward(30_000);
+    expect(sent).toHaveLength(count + 1);
+  }
+
+  await answer(409, "nda_publish_blocked");
+  await confirmButton(page).click();
+  await expect(review(page).getByRole("alert")).toHaveText(
+    "Not published. The NDA-safe Publishing Checklist was not accepted and your confirmations were cleared. Reload the page, then review again.",
+  );
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+  await expectNoBlockingViolations(page);
+
+  // Saved in another tab after the review opened.
+  await tickAll(page);
+  await saveElsewhere(
+    request,
+    draft.id,
+    draft.etag,
+    commercial(`${title} elsewhere`),
+  );
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+  await expect(field(page, "Title EN")).toHaveValue(`${title} elsewhere`);
+  expect((await readProject(request, draft.id)).contentState).toBe("draft");
+  await openReview(page);
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+});
+
+test("a lost answer closes the review and shows the actual state; Rebuild site needs no new checklist", async ({
+  page,
+  request,
+}) => {
+  await siteBehind(request);
+  const before = await stub(request, { dispatch: "refused" });
+  const title = uniqueTitle("nda-lost");
+  const draft = await seedProject(request, commercial(title));
+  await openEditor(page, draft.id);
+  const sent = publishRequests(page);
+  // The Publish reaches the API; its answer never reaches the page.
+  await page.route("**/api/projects/*/publish", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await openReview(page);
+  await tickAll(page);
+  await confirmButton(page).click();
+  await expect(review(page)).toBeHidden();
+  expect(sent).toHaveLength(1);
+  const confirmed = /NDA-safe Publishing Checklist confirmed .* version\./;
+  await expect(stateBlock(page)).toContainText(confirmed);
+  await expect(statusText(page)).toContainText("Not yet deployed");
+  const live = await readProject(request, draft.id);
+  expect(live.contentState).toBe("published");
+
+  await stub(request, { dispatch: "ok" });
+  await stateBlock(page).getByRole("button", { name: "Rebuild site" }).click();
+  await expect(statusText(page)).toContainText("Deploying");
+  await expect(review(page)).toHaveCount(0);
+  await expect(stateBlock(page)).toContainText(confirmed);
+  expect((await stubState(request)).dispatches).toBe(before.dispatches + 2);
+
+  // The ticks went with the dialog.
+  await saveElsewhere(request, draft.id, live.etag, commercial(`${title} two`));
+  await openEditor(page, draft.id);
+  await openReview(page);
+  await expect(checklist(page)).toContainText("0 of 8 confirmed");
+});
+
+test("an item whose NDA status cannot be verified: the reason in place of the checklist, and no way to publish", async ({
+  page,
+  request,
+}) => {
+  // Out of band: a live Commercial version nobody confirmed.
+  const title = uniqueTitle("unverifiable");
+  const id = await seedInState(
+    request,
+    "published_with_pending_changes",
+    `unverifiable-${Date.now().toString(36)}`,
+    commercial(title),
+  );
+  await openEditor(page, id);
+  const sent = publishRequests(page);
+  await openReview(page);
+  await expect(review(page)).toContainText(
+    "Not published. The CMS cannot verify the NDA status of this item or its last published version. The checklist cannot resolve this; see the operations runbook.",
+  );
+  await expect(checklist(page)).toHaveCount(0);
+  await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
+  await confirmButton(page).click({ force: true });
+  await expectNoBlockingViolations(page);
+  await review(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(review(page)).toBeHidden();
+  expect(sent).toEqual([]);
+});
+
+for (const theme of ["dark", "light"] as const) {
+  for (const enlarged of [false, true]) {
+    test(`at 320px${enlarged ? " with 200% text" : ""} in ${theme} the checklist scrolls, fits and works by keyboard`, async ({
+      page,
+      request,
+    }) => {
+      await storeTheme(page, theme);
+      await page.setViewportSize({ width: 320, height: 640 });
+      const title = uniqueTitle("narrow");
+      const draft = await seedProject(request, commercial(title));
+      await openEditor(page, draft.id);
+      await expectTheme(page, theme);
+      if (enlarged) {
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+      }
+      await publishButton(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(review(page)).toBeVisible();
+      expect(await reflowProblems(page)).toEqual([]);
+      const scrolls = await review(page).evaluate(
+        (dialog) => dialog.scrollHeight > dialog.clientHeight,
+      );
+      expect(scrolls).toBe(true);
+      const rows = await boxes(page).evaluateAll((inputs) =>
+        inputs.map(
+          (input) => input.parentElement!.getBoundingClientRect().height,
+        ),
+      );
+      for (const height of rows) expect(height).toBeGreaterThanOrEqual(44);
+
+      // Title, the top Cancel behind it, then the eight in order.
+      for (let index = 0; index < 8; index += 1) {
+        await page.keyboard.press("Tab");
+        await expect(boxes(page).nth(index)).toBeFocused();
+        await expect(boxes(page).nth(index)).toBeInViewport();
+        await page.keyboard.press("Space");
+      }
+      await expect(checklist(page)).toContainText("8 of 8 confirmed");
+      await expectNoBlockingViolations(page);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(confirmButton(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(review(page)).toBeHidden();
+      expect((await readProject(request, draft.id)).contentState).toBe(
+        "published",
+      );
+    });
+  }
+}

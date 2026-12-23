@@ -26,11 +26,14 @@
 // publication status from the API beside its Content State, with Live's
 // link, the failed run's link and [Rebuild site] where they apply. Focus
 // moves to the status after Publish and Rebuild; a status that changes on
-// its own is announced (assertively for a failure) and focus stays.
+// its own is announced (assertively for a failure) and focus stays. Story
+// 16.1: the review carries the NDA checklist when the API asks for it, and the
+// state block says when it was confirmed for the published version.
 import {
   contentItemIdSchema,
   REQUEST_BODY_LIMIT_BYTES,
   type Locale,
+  type NdaConfirmation,
   type PreconditionReason,
   type RichText,
 } from "@portfolio/contracts";
@@ -115,6 +118,7 @@ import {
   hasVisibility,
   livePageUrl,
   liveText,
+  ndaStateLine,
   publishAction,
   publishLabel,
   publishSummaryTitle,
@@ -386,6 +390,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   const [refusal, setRefusal] = useState<{
     readonly key: number;
     readonly text: string;
+    readonly ndaBlocked: boolean;
   } | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
   const [rebuildFailed, setRebuildFailed] = useState(false);
@@ -1023,7 +1028,11 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         await published(outcome.confirmed);
         return;
       case "refused":
-        setRefusal({ key: nextKey(), text: outcome.message });
+        setRefusal({
+          key: nextKey(),
+          text: outcome.message,
+          ndaBlocked: outcome.ndaBlocked === true,
+        });
         return;
       case "invalid":
         setDialog(null);
@@ -1051,12 +1060,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   }
 
   /** The confirmed Publish: one request with the reviewed ETag. */
-  async function publish() {
+  async function publish(ndaConfirmation?: NdaConfirmation) {
     const id = confirmed.id;
     const etag = confirmed.etag;
     if (id === null || etag === null) return;
     await run("publish", async () => {
-      await publishedOutcome(await runPublish(id, etag, api));
+      await publishedOutcome(await runPublish(id, etag, api, ndaConfirmation));
     });
   }
 
@@ -1251,6 +1260,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     confirmed.id !== null &&
     hasVisibility(confirmed.contentState) &&
     publication.state.kind === "loading";
+  const ndaLine = ndaStateLine(confirmed.nda, confirmed.contentState);
   const publicOrigin =
     publication.state.kind === "ready"
       ? publication.state.publication.publicOrigin
@@ -1347,6 +1357,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               )}
             </div>
           )}
+          {ndaLine !== null && <p className={styles.ndaLine}>{ndaLine}</p>}
           {pending && (
             <div className={styles.stateAction}>
               <button
@@ -1764,10 +1775,12 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         open={dialog === "publish"}
         title={storedTitleOrUntitled}
         contentState={confirmed.contentState}
+        nda={confirmed.nda.review}
+        etag={confirmed.etag}
         publishing={busy === "publish"}
         refusal={refusal}
         onCancel={() => setDialog(null)}
-        onConfirm={() => void publish()}
+        onConfirm={(ndaConfirmation) => void publish(ndaConfirmation)}
       />
     </div>
   );
