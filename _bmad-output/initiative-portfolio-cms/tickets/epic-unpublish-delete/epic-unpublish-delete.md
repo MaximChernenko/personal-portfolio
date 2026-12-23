@@ -45,6 +45,7 @@ The Owner withdraws or removes a Project without leaving it reachable through ou
 
 ## Notes
 
+- Decision: 2026-12-24, Owner. 12.1 does not start before the Cloudflare 500s after site deployments are investigated and resolved (`../../deferred-work.md`). Removal verification needs reliable answers from the same host.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.
 - Waits on epic-publish-project because: the Publish transaction, purge and catch-up (9.5, 9.11, 9.18), the CMS status block (9.12) and the preflight (9.17).
 - Waits on epic-project-content-api because: slug tombstones and reference constraints (5.5).

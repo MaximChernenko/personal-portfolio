@@ -326,5 +326,22 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
   evidence: `main` run 51249488329, attempt 1, "Build regression": `CmsStaticError: unsafe file name: "_next/-vc4oLcI80xiyM15M4uRu"`. Next.js names a folder of the export after a random id of 21 characters that may start with `-`; `SAFE_SEGMENT` in `apps/api/src/adapters/http/cms-static.ts` does not allow it. The API runs the same check when it starts, so an image built with such an id would not start, and its deployment would fail while the old revision keeps serving. Make the generator (`generateBuildId` in `apps/cms/next.config.ts`) and the check agree, without allowing anything else new, and add a focused test with a fixed id that starts with `-`.
 
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-media/tickets/story-media-in-builds-preview-and-backups-plan.md`
-  summary: Pre-launch reliability investigation (Owner, 2026-12-23), before 19.2's launch checks: after a `deploy-site` run, some requests to the staging site can answer Cloudflare's 500 for about a minute, on pages as well as images. The root cause is not established.
-  evidence: Seen on staging 2026-12-23 after run 51426089219 (superseded deployment deleted 20:05:18 UTC, last error 20:06:29, then 35 s without one); not seen in the six minutes after run 51428580565, sampled every 2 s. Unconfirmed hypothesis: the step "Delete superseded deployments" (story 9.15) runs within seconds of the switch, so edge servers may still route to the deleted deployment. Against it: the same step ran after run 51428580565 without an error; other causes at the host are not ruled out. To settle it, sample several deployments with and without a delay before the deletion. A delay would keep the old deployment, behind Access, that much longer.
+  summary: **Next work, no longer deferred (Owner, 2026-12-24):** investigate and resolve this before story 12.1 or any other roadmap story, in its own session. After some `deploy-site` runs, requests to the staging site answer Cloudflare's 500 for up to about a minute, on pages as well as images. **The root cause is not established.** (Recorded on 2026-12-23 as a pre-launch investigation.)
+  evidence: |
+    Observed on `portfolio-site-staging.pages.dev`, 2026-12-23, times in UTC. Every affected run ended in success, and every address answered normally afterwards.
+
+    Story 15.2, one of its three publishes:
+    - Run 51426089219: errors. Superseded deployment deleted 20:05:18, last error 20:06:29 (about 70 s), then 35 s without one.
+    - Run 51428580565: none in the six minutes after it, sampled every 2 s. The same deletion step ran.
+
+    Story 16.1, three of six deployments (five publishes and one rebuild by hand; before sampling, one copy of the 12 pages and their images, 26 when all pages answered):
+    - Run 51450204146 (deploy job ended 22:12:20): one page and one image failed; both answered by 22:12:46.
+    - Run 51452392380 (ended 22:24:18): four pages and five images in the first copy; two pages and three images at 22:24:46 to 22:24:51; five images at 22:25:00; none in three samples of all addresses from 22:25:13. So up to about 55 s.
+    - Run 51453110512 (ended 22:28:01): two pages and one image in the copy at once after it; none in three samples from 22:28:20.
+    - Runs 51449798138, 51450571642 and 51452024726: none seen, but copied only once each, so a short failure could have been missed.
+
+    What the failures looked like: status 500 with Cloudflare's own "Internal Error" HTML page (21,269 bytes), without the site's headers; different addresses at each moment, some of them unchanged by the deployment. The 16.1 requests carried a cache-busting query, so they say little about answers served from the edge cache.
+
+    Unconfirmed hypothesis: the step "Delete superseded deployments" (story 9.15) runs within seconds of the switch, so edge servers may still route to the deleted deployment. Against it: the same step ran after run 51428580565 without an error. Other causes at the host are not ruled out.
+
+    To settle it: sample several deployments with and without a delay before the deletion. A delay would keep the old deployment, behind Access, that much longer (AD-10, AD-12 and the removal rules of AD-11).

@@ -6,6 +6,7 @@ covers: [R37, R38, R39]
 after: []
 refined: true
 risk: high
+status: done
 ---
 
 # NDA-sensitive content is published only after the checklist
@@ -35,6 +36,11 @@ No unconfirmed NDA-sensitive content becomes publicly visible, and only revision
 
 - Waits on epic-case-studies-adrs because: Case Study and ADR parent chains.
 - Waits on epic-media because: media covered by the checklist.
+- Closed 2026-12-24. Its only story, 16.1 (f67511f), is done. Each criterion:
+  - *Refusals:* Publish, the export and the image route each refuse an unapproved or unverifiable revision (integration tests; each safeguard was removed once by hand and a test failed).
+  - *Authorized and visible kept apart:* a rebuild of the same revision needed no new confirmation and a new revision did (tests and staging). Whether a revision is public is derived from the deployed version; nothing in the product reports a revision as published evidence, so one that was never visible cannot be reported as such.
+  - *MVP block:* replaced after the checks behind it existed.
+  - *PRD-H7:* FR-35 has the Owner's approved wording (2026-12-23).
 - Decision: 2026-12-23, Owner (story 16.1, D2): no marks on Case Study or ADR sections; the Project's mark covers them.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification; REPLAN by Sofia). Exposure records and confirmations effective only at Live are replaced by authorized vs visible (AD-9 amended; R39 re-derived).
