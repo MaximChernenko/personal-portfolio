@@ -127,12 +127,13 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 | API and CMS   | Cloud Run, `europe-west3`: one image serves the CMS at `/` and `/api/`      |
 | Database      | Neon PostgreSQL 18, Frankfurt                                               |
 | Images        | A private Cloud Storage bucket                                              |
+| Backups       | Encrypted, in a Cloudflare R2 bucket of a separate account                  |
 | Public site   | Cloudflare Pages, public but `noindex`                                      |
 | Configuration | GitHub environments and Secret Manager; nothing secret is in the repository |
 
-Until backups work, staging holds only synthetic content and the owner's approved public identity.
+Until a backup has been restored ([checklist](docs/staging-checklist.md)), staging holds only synthetic content and the owner's approved public identity.
 
-[docs/operations.md](docs/operations.md) covers provisioning, the admin CLI, secrets and their rotation, incidents, failed migrations, rollbacks and cost.
+[docs/operations.md](docs/operations.md) covers provisioning, the admin CLI, secrets and their rotation, backup and restore, incidents, failed migrations, rollbacks and cost.
 
 To check the API image locally, without a database or any cloud access:
 
