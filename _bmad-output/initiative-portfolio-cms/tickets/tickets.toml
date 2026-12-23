@@ -161,7 +161,7 @@ after = [{ epic = 14, needs = "case-study and ADR sections (14.2)" }, { epic = 1
 id = 16
 slug = "epic-nda-publishing"
 title = "NDA-sensitive content is published only after the checklist"
-description = "Sensitive flags on Projects, sections and Experience entries; effectiveSensitivity over the item, its nested sections and media, failing closed; the eight-item checklist at Publish, bound to the exact revision and checklist version; visibility derived from the deployed version; replaces the MVP backend block only once verified (Simplification 2)."
+description = "One NDA mark per Project and per Experience entry; one rule over the item's version and its published revisions, failing closed on what cannot be verified; the eight-item checklist at Publish, its approval bound to the exact revision and checklist version; visibility derived from the deployed version; replaces the MVP backend block only once verified (Simplification 2)."
 covers = ["R37", "R38", "R39"]
 milestone = "Launch"
 after = [{ epic = 14, needs = "case-study and ADR sections (14.2)" }, { epic = 15, needs = "media in builds (15.2)" }]

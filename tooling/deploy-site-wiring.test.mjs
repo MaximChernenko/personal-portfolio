@@ -223,6 +223,7 @@ describe("the deploy job", () => {
       "Check that Access refuses the new deployment's URL",
       "Verify the served version",
       "Check the stable origin's exposure",
+      "Wait before deleting superseded deployments",
       "Delete superseded deployments",
       "Purge the cache",
       "Record the deployment",
@@ -252,6 +253,22 @@ describe("the deploy job", () => {
     expect(step.run).toContain("node_modules/.bin/wrangler pages deploy");
     const runs = deploy.steps.map((s) => s.run ?? "").join("\n");
     expect(runs).not.toContain("GITHUB_PATH");
+  });
+
+  // Provisional (2026-12-24, deferred-work.md): the delay is an experiment.
+  it("waits 180 s after the served checks, directly before the deletion", () => {
+    const wait = stepIndex(
+      deploy,
+      "Wait before deleting superseded deployments",
+    );
+    expect(deploy.steps[wait]).toEqual({
+      name: "Wait before deleting superseded deployments",
+      run: "sleep 180",
+    });
+    expect(deploy.steps[wait - 1].name).toBe(
+      "Check the stable origin's exposure",
+    );
+    expect(deploy.steps[wait + 1].name).toBe("Delete superseded deployments");
   });
 
   it("deletes superseded deployments only while the serving one is unchanged", () => {

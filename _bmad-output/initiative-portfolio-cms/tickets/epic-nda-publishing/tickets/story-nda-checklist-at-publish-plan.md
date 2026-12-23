@@ -3,7 +3,7 @@ title: 'Story 16.1: NDA checklist at Publish'
 type: 'feature'
 ticket: '1'
 created: '2026-12-23'
-status: 'built'
+status: 'done'
 baseline_revision: '9cdf67e090ef8b1114838a46cb657e97b1aa525b'
 route: 'full'
 route_source: 'auto'
@@ -226,4 +226,28 @@ Quick review, 2026-12-23, one independent reviewer. No loopback; nothing deferre
 - No cross-engine run: the public site did not change.
 - After the Owner's approvals (new disclaimer, item 8, disabled button), targeted runs only, as the Owner asked: contracts and CMS unit tests (1482), the approval's integration tests (33), typecheck, lint, format, and the `cms-profile` project with everything it depends on, the publish tests included (188). All passed.
 - Owner copy approval and visual review: passed, 2026-12-23.
-- Open: the staging checks above, after the merge.
+- Staging, after the merge: every check above passed (see "Closure").
+
+## Closure (2026-12-24)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's copy approval, visual review and merge approval (2026-12-23), and the Owner's final staging approval (2026-12-24). Merged as **f67511f** (PR #74, merge commit pinned to head 6fe9b6e; the branch also carried the closure of 15.2 and the Media epic, `9cdf67e`). Run times below are UTC, 2026-12-23.
+
+- **PR checks:** CI run 51446133557 passed on the final head. CI runs no browser or accessibility tests; the local results are under "Verification".
+- **`main` run 51447192647:** every job passed on the first attempt. Migration `0015_nda_confirmation.sql` was applied, the only one. API revision `portfolio-api-staging-00030-r7c` serves all traffic; the site was deployed at content version 15; Staging smoke 7 of 7. No cloud configuration changed.
+- **NDA checklist at Publish,** invented content only, published by the Owner from the CMS (details in `docs/staging-checklist.md`):
+  - *Gate:* Publish stayed disabled at 7 of 8 items. With all eight, the Commercial Project reached Live in both languages with its image (site run 51449798138).
+  - *Approval kept:* beside a saved draft, a Personal Project was published without a checklist (51450204146) and the site was rebuilt by hand (51450571642). The approved pages did not change and the draft's text was not public.
+  - *One version only:* the second version started at 0 of 8 (51452024726). Relabelled as Personal it needed one more checklist (51452392380); the next Publish had none (51453110512).
+  - *Owner-only values:* no mark, approval or its time in any public page or in the builds' scans.
+- **Proven by tests, not on staging:** the API's own refusal of an incomplete checklist and of unverifiable items, and an approval surviving a restore.
+
+**Known limitations, accepted by the Owner:**
+- Real Commercial content waits for 19.3's removal drill. This is an Owner operational rule that no code enforces.
+- The checklist records the Owner's own review; nothing analyses content.
+- After an NDA-sensitive item is live, an API older than this story refuses the whole export. Roll forward.
+- A restore can bring back an approved version withdrawn since; the runbook has the Owner check NDA-sensitive items first.
+- A draft of an unknown schema version answers 500, not 409.
+- Checklist version 1 may no longer be reworded: it has been confirmed on staging. A new wording is version 2.
+- The invented "Synthetic NDA Check" stays public on staging until Unpublish exists (12.1).
+
+**Not this story's, but seen during its checks:** Cloudflare answered 500 for up to about a minute after three of six deployments. The cause is not established. By the Owner's decision (2026-12-24) this is resolved before 12.1 or any other roadmap story (`deferred-work.md`).
