@@ -3,7 +3,7 @@ title: 'Story 15.1: Media upload and processing'
 type: 'feature'
 ticket: '1'
 created: '2026-12-22'
-status: 'built'
+status: 'done'
 baseline_revision: '5743f37062328c9ae73be7a461f669b9fff0b6fc'
 route: 'full'
 route_source: 'auto'
@@ -177,6 +177,7 @@ context:
 - *Second round (2026-12-23):* a press outside a modal dialog cancels it as Escape does (the pop-ups already closed that way; Preview's View options keeps story 17.1's rule); three alignment buttons in the image's top right corner, by keyboard reached with Tab from the selected image (the one exception to "Tab leaves the field"); no ring around a dialog whose text was clicked. Escape is handled by the shared dialog hook itself, because the browser's own handling does nothing when anything else has claimed the key (the Owner reported a dialog that stayed open; not reproduced otherwise, and confirmed fixed by the Owner).
 - *Owner approval, 2026-12-23:* the implementation and every refinement reviewed by hand and accepted.
 - *Provisioned, 2026-12-23, with the Owner's approval:* `provision.sh media` on staging. Verified: the bucket in `europe-west3`, public access prevention and uniform access on, 7-day soft delete; `api-staging` with create, get and delete on this bucket only and no project role; no public binding, no service account key; `MEDIA_BUCKET` set; nothing else in the project changed. The first run stopped at the role binding, because the new role had not propagated; the same command, run again, finished. Deferred: the default compute service account's Editor role (`deferred-work.md`).
+- *Merged, 2026-12-23:* PR #68, merge commit 4f68e6a; `main` run 51198488441 green, staging included. The automated staging checks passed on the real bucket, the 404 for a missing object among them (`docs/staging-checklist.md`, "Media upload"). The Owner approved staging the same day: see "Closure".
 
 **Results on the final tree, after the Owner refinements (2026-12-23):**
 - *Gate:* every command passed: 3,091 unit, 697 integration and 11 build-regression tests, and 530 Chromium browser tests with axe in both themes.
@@ -186,7 +187,7 @@ context:
 - *Races:* three guards were removed one at a time (new id, claim lifetime at the finish, check before each write), and each removal failed a test.
 - *Quality:* 13 px text in a 1,400 px diagram is as legible in its own-width variant as in the source.
 - *Setup command:* run only against stubbed `gcloud` and `gh`; flags checked against the installed CLI's help. Run for real on 2026-12-23 (above).
-- *Not run:* the staging checks (after merge), a screen-reader pass, and touch scrolling behind a dialog on a real phone.
+- *Not run before the merge:* the staging checks (see "Closure"), a screen-reader pass, and touch scrolling behind a dialog on a real phone.
 
 ## Plan Change Log
 
@@ -252,3 +253,24 @@ So all three are needed: 1 GiB, one slot, and in the `Dockerfile` `MALLOC_ARENA_
 - The built API image at 1 CPU and 1 GiB, over HTTP: the worst file 20 times in a row, two at once, and a disconnect during processing -- expected: no kill, peak under 700 MB, one 429. Results recorded here.
 - Editor, dialog and Preview at 320 and 1280 px, both themes; variant quality on one photo and one diagram with small text.
 - Staging, after merge: an upload at the limit; Cloud Run's memory graph; the bucket's object list holds only expected keys; an anonymous read is refused; deleting a missing object answers 404 with the three-permission role.
+
+## Closure (2026-12-23)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's merge approval and the Owner's staging approval (2026-12-23). Merged as **4f68e6a** (PR #68, merge commit pinned to head 5610c46; the branch also carried the closure of 14.3 and the phone action bar).
+
+- **PR checks:** CI run 51197482578 passed on the final head. CI runs no browser or accessibility tests; the local results are above.
+- **`main` run 51198488441:** every job passed: Staging migrate applied `0013_media_asset.sql`, Staging deploy (API revision `portfolio-api-staging-00023-27f`, 1 GiB, 120 s, `MEDIA_BUCKET` set), Deploy site and Staging smoke (7 of 7).
+- **Existing content:** the 11 public staging pages kept their text and links, and hold no image.
+- **Real Cloud Storage,** with the deployed image run as `api-staging` in a one-off job, synthetic images only:
+  - *Upload:* a 40 MP photo (5.9 MiB) with GPS data was processed in 5.2 s and stored as six objects, which read back unchanged.
+  - *Metadata:* none in any of the six.
+  - *Deduplication:* the same file again returned the same asset.
+  - *Memory:* the job, which also made the photo, peaked at 449 MB of 1 GiB.
+  - *Access:* anonymous reads refused; the account holds create, get and delete on this bucket and nothing else.
+  - *Missing objects:* deleting or reading one answers 404, and the clean-up removed a half-written upload.
+- **Owner's manual pass:** the upload and processing work on staging. One finding, about touch: a tap on an image could start the system's own text or image selection, and the alignment buttons on the image are hard to use with a finger. Fixed after the story as a small refinement: by touch an image shows no frame, handles or buttons, and a tap opens the dialog, which has every setting.
+- **Found while verifying that refinement:** a dialog opened again within milliseconds of closing could have its focus moved back to its first control by the browser's late `close` event (3 of 90 tries). Fixed with the refinement (0 of 240), with a test.
+- **Local Node version:** the local results above were measured on Node 24.12.0, the shell's default, not on the pinned 26.13.0. CI, the image and staging ran 26.13.0; the refinement was verified locally on it too.
+- **Open before Launch:** a screen-reader pass, and the image dialog and its scroll lock on a real iPhone and Android phone.
+- **Deferred** (`deferred-work.md`): the default compute service account's Editor role, before any real media; the six development-only audit findings, in a separate pre-launch review; the README's container recipe, corrected in the README simplification that follows this closure.
+- **Next:** 15.2 delivers images to the public site and lifts the publication gate. Until media backup and restore works (11.7, 15.2), staging holds only synthetic or disposable images.
