@@ -72,7 +72,7 @@
   --type-display-title-font-family: var(--font-display);
   --type-display-title-font-weight: 800;
   --type-display-title-font-size: 3.5rem;
-  --type-display-title-fluid: clamp(3.5rem, 2.456rem + 6.3vw, 7.5rem);
+  --type-display-title-fluid: clamp(3.5rem, min(2.456rem + 6.3vw, 17.5vw), 7.5rem);
   --type-display-title-line-height: 0.82;
   --type-display-title-letter-spacing: -0.01em;
   --type-display-plate-font-family: var(--font-display);

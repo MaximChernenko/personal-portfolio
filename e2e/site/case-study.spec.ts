@@ -387,6 +387,17 @@ test("the rail keeps its layout whichever section is current, long titles includ
   }
 });
 
+test("six stations and the current title stay close on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(routePath(CASE_STUDY.locales.en.route));
+  const nav = rail(page, "en");
+  await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  // The 44px targets, one 18px line and the row's own 8px above and below.
+  expect((await nav.boundingBox())!.height).toBeLessThanOrEqual(82);
+});
+
 for (const theme of ["dark", "light"] as const) {
   test(`the ADR link's face changes under the pointer in Light only (${theme})`, async ({
     page,

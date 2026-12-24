@@ -3,6 +3,9 @@
 @use "../../styles/states";
 @use "../../styles/type";
 
+// The narrowest row with room for the current title beside six squares.
+$beside-min: 26rem;
+
 // Component-intrinsic (DESIGN.md case-study-rail and mobile-toc): the
 // station squares, the current station's tick, and the shortest viewport the
 // rail sticks in, so a zoomed or landscape window keeps it in the flow.
@@ -25,8 +28,8 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 .inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  gap: 0 var(--space-3);
   padding-block: var(--space-2);
   border-block: var(--border-width-hairline) solid var(--color-line);
 }
@@ -127,7 +130,9 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
   }
 }
 
-// Its place is kept before scripts name the station, so nothing moves.
+// Its place is kept before scripts name the station, so nothing moves: beside
+// the squares, or, where they leave it no room (six stations on a phone), one
+// line close under them.
 .current {
   @include type.role(body-sm);
 
@@ -135,10 +140,27 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
   flex: 1 1 8rem;
   align-items: center;
   min-width: 0;
-  min-height: var(--space-target);
+  min-height: 1lh;
   color: var(--color-ink);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+@media not all and (min-width: breakpoints.$bp-wide) {
+  .rail {
+    container: section-rail / inline-size;
+  }
+
+  // Beside the squares: level with them, whatever marker is under one.
+  @container section-rail (min-width: #{$beside-min}) {
+    .inner {
+      align-items: flex-start;
+    }
+
+    .current {
+      min-height: var(--space-target);
+    }
+  }
 }
 
 // ------------------------------------------------ the rail, from bp-wide

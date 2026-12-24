@@ -77,7 +77,8 @@ $reading-width: var(--space-reading-max);
 // item.
 .list {
   max-width: $reading-width;
-  margin: 0;
+  // No `margin` here: it would undo the flow's gap above the list (base.css
+  // has reset the browser's own).
   padding-inline-start: var(--space-6);
   color: var(--color-ink);
   @include type.role(body-long, var(--type-body-long-fluid));
@@ -92,6 +93,16 @@ $reading-width: var(--space-reading-max);
 
   li > * + * {
     margin-block-start: $item-gap;
+  }
+
+  // The same markers wherever the text stands: a browser starts one level in
+  // inside a page's own list (Work rows, featured Projects, Experience).
+  @at-root ul#{&} {
+    list-style-type: disc;
+  }
+
+  @at-root #{&} ul#{&} {
+    list-style-type: circle;
   }
 
   // A paragraph inside an item keeps the item's width, not its own.

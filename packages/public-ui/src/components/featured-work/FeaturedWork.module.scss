@@ -237,16 +237,6 @@ $row-min: 72rem;
     @include type.role(body);
   }
 
-  // The platforms are a list themselves, so a browser would start one level
-  // in: the same markers as on the Project page.
-  ul {
-    list-style-type: disc;
-  }
-
-  :is(ul, ol) ul {
-    list-style-type: circle;
-  }
-
   @include in-row {
     align-self: start;
   }

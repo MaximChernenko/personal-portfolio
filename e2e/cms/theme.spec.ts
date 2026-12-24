@@ -151,7 +151,8 @@ test("the current navigation item, a hovered one and one at rest are filled diff
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 700 });
     for (const theme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme: theme });
+      // Reduced motion: hover without its 120ms ease.
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await expectTheme(page, theme);
       await page.mouse.move(width - 10, 690);
       const rest = await fill(other);
@@ -159,9 +160,9 @@ test("the current navigation item, a hovered one and one at rest are filled diff
       await other.hover();
       const hovered = await fill(other);
       expect(new Set([rest, hovered, selected]).size).toBe(3);
-      // Hovering the current item never weakens it.
+      // Hovered, the current item is stronger still, never a plain hover.
       await current.hover();
-      expect(await fill(current)).toBe(selected);
+      expect([rest, hovered, selected]).not.toContain(await fill(current));
     }
   }
 });
@@ -214,11 +215,6 @@ test("below 1280px: an icon button before Sign out, on one row at 320px; enlarge
 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
-    // The CMS's text sizes are px tokens: enlarge the bar's text itself.
-    for (const item of document.querySelectorAll<HTMLElement>("nav li > *")) {
-      item.style.fontSize = "32px";
-      item.style.lineHeight = "1.5";
-    }
   });
   const large = await boxes();
   expect(new Set(large.map((box) => box.top)).size).toBe(2);

@@ -82,7 +82,7 @@ export const tokens = {
       "fontFamily": "Fira Sans Extra Condensed",
       "fontWeight": "800",
       "fontSize": "56px",
-      "fluid": "clamp(3.5rem, 2.456rem + 6.3vw, 7.5rem)",
+      "fluid": "clamp(3.5rem, min(2.456rem + 6.3vw, 17.5vw), 7.5rem)",
       "lineHeight": "0.82",
       "letterSpacing": "-0.01em",
     },

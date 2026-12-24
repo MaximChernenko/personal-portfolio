@@ -310,8 +310,10 @@ test.describe("rich text renders every D17 node (story 8.3)", () => {
       const headings = await role
         .locator("h2, h3, h4, h5, h6")
         .evaluateAll((els) => els.map((el) => el.tagName));
-      expect(headings).toEqual(["H2", "H3", "H4"]);
-      await expect(role.locator("h3")).toHaveAttribute("lang", PAGE.lang);
+      expect(headings).toEqual(["H2", "H3", "H4", "H3"]);
+      for (const heading of await role.locator("h3").all()) {
+        await expect(heading).toHaveAttribute("lang", PAGE.lang);
+      }
 
       await expect(role.locator("strong").first()).toBeVisible();
       await expect(role.locator("em").first()).toBeVisible();
@@ -444,6 +446,49 @@ test("desktop text runs to the reading width, Technologies to the column, on the
   }
   await page.emulateMedia({ forcedColors: "active" });
   expect(await ground("main")).toBe("none");
+});
+
+// Story 17.2: the list's own margins no longer undo the flow's gap, and its
+// markers do not depend on the lists a page itself is built of.
+test("a list keeps the block gap after a paragraph and a subheading, and one marker on every page", async ({
+  page,
+}) => {
+  await page.goto(routePath(BILINGUAL_PROJECT.locales.en.route));
+  const gaps = await page
+    .getByRole("main")
+    .locator("section > div > :is(ul, ol)")
+    .evaluateAll((lists) =>
+      lists.map((list) => {
+        const before = list.previousElementSibling!;
+        const size = parseFloat(getComputedStyle(list).fontSize);
+        return {
+          after: before.tagName,
+          gap:
+            (list.getBoundingClientRect().top -
+              before.getBoundingClientRect().bottom) /
+            size,
+        };
+      }),
+    );
+  expect(gaps.map(({ after }) => after).sort()).toEqual(["H3", "P"]);
+  for (const { after, gap } of gaps) expect(gap, after).toBeCloseTo(0.75, 1);
+
+  for (const path of [
+    routePath(BILINGUAL_PROJECT.locales.en.route),
+    "/en/profile/",
+  ]) {
+    await page.goto(path);
+    // An authored list, not one of the page's own.
+    const markers = await page
+      .getByRole("main")
+      .locator("ul")
+      .evaluateAll((lists) =>
+        lists
+          .map((list) => getComputedStyle(list).listStyleType)
+          .filter((type) => type !== "none"),
+      );
+    expect(new Set(markers), path).toEqual(new Set(["disc"]));
+  }
 });
 
 // The Launch effects (story 17.2; DESIGN.md Elevation & Depth): drawn, and

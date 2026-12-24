@@ -157,7 +157,10 @@ $nav-width: 14rem;
   padding: 0;
   list-style: none;
 
+  // Each control fills its item, so the icon button is level with the labels
+  // whatever the text size.
   > li {
+    display: flex;
     flex: none;
   }
 
