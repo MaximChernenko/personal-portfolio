@@ -38,3 +38,6 @@ after = [1, "17.2", "18.1", 3]
 hitl = true
 risk = "high"
 refine = false
+notes = [
+  "Owner, 2026-12-24: resolve the intermittent TOTP failure of owner-admin.integration.test.ts before the production launch (deferred-work.md, seen twice that day, once holding back a staging deployment). The step-boundary cause is confirmed; the fix belongs in the test helpers.",
+]
