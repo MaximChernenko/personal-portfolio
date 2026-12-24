@@ -3,7 +3,7 @@ title: 'Story 18.1: SEO metadata, sitemap, structured data and link previews'
 type: 'feature'
 ticket: '1'
 created: '2026-12-24'
-status: 'built'
+status: 'done'
 baseline_revision: 'a01b770c5c8b93f9f2b7fe50fe921cf6e110def7'
 route: 'full'
 route_source: 'auto'
@@ -174,8 +174,27 @@ Quick lens, 2026-12-24: every acceptance criterion met, four findings, all patch
 - Release and Verify: the fixture as production (indexable, 21 pages, 16 in the sitemap) and as staging (`noindex`, nothing listed) pass; an indexable build for staging and a `pages.dev` build for production are refused.
 - Browser and accessibility: Chromium 617 passed, Firefox 127 passed, WebKit 127 passed.
 - After the Owner refinements (site, tests and docs only, so the integration, CMS, Firefox and WebKit results above were not rerun): format, lint, types, workflows, 3,481 unit tests, 15 build tests, site build, bundle check, the production-form release and Verify, and 350 Chromium site tests passed.
-- Not checked: anything on the real host (the staging and production rows above).
+- The real host was checked after the merge (see "Closure").
 
-## Owner Learning Summary
+## Owner Learning Summary (AI-generated)
 
-AI-generated. A page tells search engines which address is the real one (canonical) and which addresses hold the same page in another language (`hreflang`). Both must agree in both directions, or they are ignored, so one function decides them for the pages and the sitemap alike. `noindex` works only when a crawler may fetch the page, which is why staging's `robots.txt` allows crawling.
+- **Canonical and `hreflang` answer two questions.** Canonical: which address is the real one for this content? `hreflang`: where is the same page in another language? The answers must agree in both directions, or search engines ignore them. So one function decides both, and the sitemap uses it too.
+- **An English Fallback is not a translation.** `/uk/…` with English text is the English page at a second address. Calling it Ukrainian would offer Ukrainian readers a page they did not search for.
+- **`noindex` works only when a crawler may fetch the page.** Blocking crawlers in `robots.txt` hides the `noindex` from them, and the bare address can still be listed. Staging therefore allows crawling and says `noindex`.
+- **The safe state is the one nobody has to set.** Without `SITE_INDEXABLE` the site stays out of search, and a contradiction stops the build. A forgotten setting costs visibility for a while; the opposite default could publish staging.
+- **A library can make requests you never asked for.** The image renderer fetches fonts from Google for characters it lacks. The card now gets only characters it can draw, and every request is refused while it is drawn.
+- **A link preview is a copy in someone else's cache.** Telegram showed the Nexus preview from before this story while the site was already right. Compare the served page first, then refresh the copy.
+
+## Closure (2026-12-24)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's approvals of the cards and copy, the merge and staging, all on 2026-12-24. Merged as **430492d** (PR #79, merge commit pinned to head 4dd2a38; three commits, 69ff093 to 4dd2a38, after the 17.2 closure a01b770). Times are UTC.
+
+- **PR checks:** CI run 51652206994 passed on the final head, integration tests on PostgreSQL 18 included. CI runs no browser or accessibility tests; the local results are under "Verification".
+- **`main` run 51653646147** (19:33 to 19:43): all 12 jobs passed on the first attempt. No migration; API revision `portfolio-api-staging-00035-t8l`; the site deployed at content version 23; Staging smoke passed.
+- **Staging, automated:** all 13 pages, 12 preview images, `robots.txt`, `sitemap.xml` and the not-found paths passed, again after the withdrawal below. validator.schema.org: one `Person` on each Homepage, no errors, no warnings.
+- **Staging, the Owner:** Telegram previews; a new Project with an ADR published (run 51658767621, content version 24, 17 pages) with its cards; its withdrawal (run 51659425914, content version 25), which reached "Removed — verified" in the CMS; then its deletion. All staging checks are complete. Details in `docs/staging-checklist.md`, row "Search engines and link previews".
+- **The old Nexus preview in Telegram** was Telegram's own cache: the served page and image were right, and `?v=2` showed the new card. No code change.
+
+**Not seen on the real host:** `hreflang` on the Homepages and the Profile page, because the staging Profile has no Ukrainian version; tests and builds cover it, and the production row of the checklist checks it on real content.
+
+**Handed on:** production settings to 19.1, turning indexing on to 20.2 (their tickets and the checklist).
