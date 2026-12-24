@@ -326,7 +326,7 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
   evidence: `main` run 51249488329, attempt 1, "Build regression": `CmsStaticError: unsafe file name: "_next/-vc4oLcI80xiyM15M4uRu"`. Next.js names a folder of the export after a random id of 21 characters that may start with `-`; `SAFE_SEGMENT` in `apps/api/src/adapters/http/cms-static.ts` does not allow it. The API runs the same check when it starts, so an image built with such an id would not start, and its deployment would fail while the old revision keeps serving. Make the generator (`generateBuildId` in `apps/cms/next.config.ts`) and the check agree, without allowing anything else new, and add a focused test with a fixed id that starts with `-`.
 
 - source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-media/tickets/story-media-in-builds-preview-and-backups-plan.md`
-  summary: **Next work, no longer deferred (Owner, 2026-12-24):** investigate and resolve this before story 12.1 or any other roadmap story, in its own session. After some `deploy-site` runs, requests to the staging site answer Cloudflare's 500 for up to about a minute, on pages as well as images. **The root cause is not established.** (Recorded on 2026-12-23 as a pre-launch investigation.)
+  summary: **Resolved (Owner, 2026-12-24).** After some `deploy-site` runs, requests to the staging site answered Cloudflare's 500, up to 79 s after the upload, on pages, images, JavaScript and fonts. **Strongly supported likely cause:** the superseded deployment was deleted within seconds of the switch, while parts of the edge still served it. `deploy-site` now waits 180 s before the deletion (PR #75, `a174bae`; AD-12). Seven sampled deployments with the wait had no error. The cause is inside Cloudflare and not proven, and Cloudflare guarantees no upper bound for the switch.
   evidence: |
     Observed on `portfolio-site-staging.pages.dev`, 2026-12-23, times in UTC. Every affected run ended in success, and every address answered normally afterwards.
 
@@ -363,7 +363,25 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
 
     Does not prove it: in run 51457390955 old pages kept answering 200 for 9 s after the deletion, without an error. The deletion always followed the switch within seconds, so the switch itself is not ruled out. One reproduction in three, seen from one location. Cloudflare documents neither how long a switch takes to reach every server nor when a deletion is safe.
 
-    **Provisional mitigation, a controlled experiment (Owner, 2026-12-24).** `deploy-site` waits 180 s between its last check of the served site and the deletion. 180 s is a margin of about two over the 79 s above, not a documented limit. It separates the switch from the deletion, so the sampling can tell which of them the errors follow. To settle it: six sampled rebuilds after the merge (at least 5 of the 12 publishes and rebuilds observed had errors, so six clean ones would be chance about 4% of the time). The Owner then keeps, adjusts or reverts the wait on the full evidence. Errors before the delayed deletion would show that the deletion is not the only cause, not that the wait has no benefit.
+    **The wait (Owner, 2026-12-24).** `deploy-site` waits 180 s between its last check of the served site and the deletion: about twice the 79 s above, not a documented limit. It was merged as an experiment and is kept after the results below.
+
+    **Seven sampled deployments with the wait, 2026-12-23 and 24,** the same method: the merge deployment and six rebuilds of unchanged `main` (`a174bae`), one at a time. 38,216 requests, every answer 200.
+
+    | Run | Upload step ended | Superseded deployment deleted | Last old page seen after the upload | Requests |
+    | --- | --- | --- | --- | --- |
+    | 51460328455 | 23:14:22 | 23:17:24 | none | 5,602 |
+    | 51462483362 | 23:22:19 | 23:25:21 | 17.0 s | 5,367 |
+    | 51463735478 | 23:30:12 | 23:33:14 | 1.0 s | 5,544 |
+    | 51465044336 | 23:37:55 | 23:40:57 | 43.3 s | 5,434 |
+    | 51466297005 | 23:45:32 | 23:48:34 | 4.7 s | 5,358 |
+    | 51467519979 | 23:53:18 | 23:56:20 | 4.8 s | 5,443 |
+    | 51468702703 | 00:01:04 | 00:04:08 | 14.7 s | 5,468 |
+
+    - The switch alone caused no error: in five of the seven runs old pages were served beyond the 2 s after the upload at which the old workflow deleted, and all 893 requests in those periods answered 200. In run 51455734655, without the wait, 17 of 158 requests in the same kind of period failed.
+    - The late deletion caused no error, and no old page appeared after it.
+    - Every run waited 180 s directly before the deletion, deleted one deployment, and found Access refusing `version.json` and the new deployment's own address.
+
+    Limits: one network, and only Cloudflare's Warsaw and Kyiv locations. Seven clean runs could be chance, about 2% at the earlier rate of 5 in 12. A switch slower than the wait could still cause errors. If the 500s return, record the `cf-ray` ids and the old and new build ids first, and do not only lengthen the wait.
 
     Cost: a deployment queued behind another, and Staging smoke in the `main` pipeline, start about three minutes later. The new version is served, and the CMS shows Live, as before. The superseded deployment stays, behind Access, for those three minutes; if a run stops during the wait, until the next run.
 

@@ -484,14 +484,13 @@ jobs:
             exit 1
           fi
 
-      # PROVISIONAL (2026-12-24): a controlled mitigation experiment, to be kept,
-      # adjusted or reverted after six sampled staging rebuilds. After some
-      # runs Cloudflare answered 500 for up to 79 s after the upload, while
-      # the edge still served the old deployment in places, and it was deleted
-      # within seconds of the switch. That the deletion is the cause is
-      # suspected, not proven (deferred-work.md). The old deployment stays
-      # behind Access while this waits; if the run stops here, the next run
-      # deletes it.
+      # Parts of Cloudflare's edge keep serving the old deployment for a while
+      # after the switch. Deleting it within seconds is the strongly supported
+      # likely cause of Cloudflare's 500s seen after some runs, the last one
+      # 79 s after the upload; with this wait, seven sampled deployments had
+      # none (AD-12; deferred-work.md, 2026-12-24). Cloudflare documents no
+      # upper bound, so do not shorten it. The old deployment stays behind
+      # Access while this waits; if the run stops here, the next run deletes it.
       - name: Wait before deleting superseded deployments
         run: sleep 180
 
