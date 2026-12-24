@@ -255,7 +255,7 @@ describe("the deploy job", () => {
     expect(runs).not.toContain("GITHUB_PATH");
   });
 
-  // Provisional (2026-12-24, deferred-work.md): the delay is an experiment.
+  // The edge can still serve the old deployment after the switch (AD-12).
   it("waits 180 s after the served checks, directly before the deletion", () => {
     const wait = stepIndex(
       deploy,
