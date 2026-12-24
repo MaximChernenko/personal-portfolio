@@ -56,6 +56,8 @@ import {
 import { profileRoutes } from "#api/adapters/http/profile.js";
 import { projectRoutes } from "#api/adapters/http/projects.js";
 import { siteRoutes } from "#api/adapters/http/site.js";
+import { createRemovalProbe } from "#api/adapters/removal-probe.js";
+import type { Ask, CheckLimits } from "#api/domain/removal-check.js";
 
 export const DATABASE_URL_VARIABLE = "DATABASE_URL";
 export const API_COMMIT_VARIABLE = "API_COMMIT_SHA";
@@ -405,6 +407,10 @@ export interface ProductionDeps {
   readonly github: GitHubPort;
   /** The public site's served `version.json` (story 9.12). */
   readonly siteVersion: SiteVersionPort;
+  /** One anonymous question to the public site (story 12.1). */
+  readonly askSite: Ask;
+  /** For tests: shorter pauses in a removal's check. */
+  readonly removalCheckLimits?: CheckLimits;
   /** The private media bucket (story 15.1). */
   readonly mediaStorage: MediaStorage;
   /** For tests: a stand-in for the image processing. */
@@ -426,6 +432,8 @@ export function productionRoutes({
   publicSiteOrigin,
   github,
   siteVersion,
+  askSite,
+  removalCheckLimits,
   mediaStorage,
   imageProcessor = processImage,
   siteCacheMs,
@@ -448,6 +456,8 @@ export function productionRoutes({
         database,
         github,
         siteVersion,
+        askSite,
+        checkLimits: removalCheckLimits,
         publicSiteOrigin,
         cacheMs: siteCacheMs,
       }),
@@ -506,6 +516,7 @@ export async function buildProductionApp({
         publicSiteOrigin: siteOrigin,
         github: createGitHub({ repository, token }),
         siteVersion: createSiteVersion({ origin: siteOrigin, access }),
+        askSite: createRemovalProbe({ origin: siteOrigin }),
         mediaStorage: createMediaStorage({ bucket }),
         cms,
       }),

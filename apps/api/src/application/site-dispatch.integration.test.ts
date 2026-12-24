@@ -347,6 +347,7 @@ describe("the attempt record", () => {
         new Promise<DispatchResult>((resolve) => pending.push(resolve)),
       readRun: async () => ({ kind: "unavailable", cause: "network" }),
       runUrl: (id) => `https://github.com/o/r/actions/runs/${id}`,
+      takedownUrl: () => "https://github.com/o/r",
     };
     return { github, pending };
   }

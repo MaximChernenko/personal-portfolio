@@ -46,8 +46,10 @@ import {
   jsonBodiesOnly,
   projectHandlers,
 } from "#api/adapters/http/projects.js";
+import { siteHandlers } from "#api/adapters/http/site.js";
 import type { ImageProcessor } from "#api/adapters/image-processing.js";
 import type { MediaStorage } from "#api/adapters/media-storage.js";
+import { CHECK_LIMITS } from "#api/domain/removal-check.js";
 import { ownerAuth, productionRoutes } from "#api/production.js";
 import { MemoryMediaStore } from "./media-store.js";
 import {
@@ -292,6 +294,16 @@ function publicProjectRoutes(
       { config: { policy: "public" } },
       handlers.publish,
     );
+    app.post(
+      "/projects/:id/unpublish",
+      { config: { policy: "public" } },
+      handlers.unpublish,
+    );
+    app.delete(
+      "/projects/:id",
+      { config: { policy: "public" } },
+      handlers.remove,
+    );
   };
 }
 
@@ -331,6 +343,20 @@ function probeRoutes(
 ): FastifyPluginAsync {
   const { lookups } = options;
   return async (app) => {
+    // The removal check's production handler, as a `public` route (12.1).
+    app.post(
+      "/api/site/removals/:id/check",
+      { config: { policy: "public" } },
+      siteHandlers({
+        database: options.database,
+        github: stub.githubPort(),
+        siteVersion: stub.siteVersionPort(TEST_PUBLIC_SITE_ORIGIN),
+        askSite: stub.removalProbe(TEST_PUBLIC_SITE_ORIGIN),
+        checkLimits: { ...CHECK_LIMITS, pauseMs: 20 },
+        publicSiteOrigin: TEST_PUBLIC_SITE_ORIGIN,
+        cacheMs: 0,
+      }).checkRemoval,
+    );
     await app.register(publicProjectRoutes(options, stub), { prefix: "/api" });
     await app.register(publicProfileRoutes(options, stub), { prefix: "/api" });
 
@@ -512,6 +538,9 @@ export async function buildTestApp(options: TestAppOptions) {
           publicSiteOrigin,
           github: stub.githubPort(),
           siteVersion: stub.siteVersionPort(publicSiteOrigin),
+          askSite: stub.removalProbe(publicSiteOrigin),
+          // The approved limits (story 12.1), but for the pause.
+          removalCheckLimits: { ...CHECK_LIMITS, pauseMs: 20 },
           siteCacheMs: options.siteCacheMs ?? 0,
           mediaStorage: options.mediaStorage ?? new MemoryMediaStore(),
           imageProcessor: options.imageProcessor,

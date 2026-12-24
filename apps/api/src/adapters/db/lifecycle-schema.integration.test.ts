@@ -400,11 +400,8 @@ describe("the live pointer and LC-1, LC-2 (AC2)", () => {
     });
   });
 
-  it("deleting a whole live item cascades its revisions and subtype row in one statement", async () => {
-    const { id } = await seedProject(
-      migrator(),
-      "published_with_pending_changes",
-    );
+  it("deleting a whole withdrawn item cascades its revisions and subtype row in one statement", async () => {
+    const { id } = await seedProject(migrator(), "unpublished");
     await query(migrator(), "DELETE FROM content_item WHERE id = $1", [id]);
     const { rows } = await query(
       db.admin(),
@@ -541,7 +538,7 @@ describe("uniqueness and slug tombstones (AC3)", () => {
 
   it("refuses a second (type, slug), also over a tombstone", async () => {
     const live = await seedProject(migrator(), "published", { slug: "taken" });
-    const gone = await seedProject(migrator(), "published", {
+    const gone = await seedProject(migrator(), "unpublished", {
       slug: "tombstoned",
     });
     await query(migrator(), "DELETE FROM content_item WHERE id = $1", [
@@ -562,11 +559,9 @@ describe("uniqueness and slug tombstones (AC3)", () => {
   });
 
   it("keeps a deleted item's slug reserved as a tombstone, cascading its revisions and subtype row", async () => {
-    const { id, revisionId } = await seedProject(
-      migrator(),
-      "published_with_pending_changes",
-      { slug: "kept-forever" },
-    );
+    const { id, revisionId } = await seedProject(migrator(), "unpublished", {
+      slug: "kept-forever",
+    });
     await query(migrator(), "DELETE FROM content_item WHERE id = $1", [id]);
     const { rows } = await query(
       db.admin(),
@@ -617,7 +612,7 @@ describe("content_reference (AC4)", () => {
     "a %s reference RESTRICTs deleting its target, for the owner and a superuser",
     async (slot) => {
       const source = await insertDraft();
-      const target = await seedProject(migrator(), "published");
+      const target = await seedProject(migrator(), "unpublished");
       await query(
         migrator(),
         "INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES ($1, $2, $3)",
@@ -845,7 +840,7 @@ describe("check-beyond matrix", () => {
       slug: "cb-unpublished",
     });
     const draft = await insertDraft();
-    const gone = await seedProject(migrator(), "published", {
+    const gone = await seedProject(migrator(), "unpublished", {
       slug: "cb-tombstone",
     });
     await query(migrator(), "DELETE FROM content_item WHERE id = $1", [
@@ -1084,21 +1079,46 @@ describe("check-beyond matrix", () => {
     [
       "DELETE a live item",
       (f) => [`DELETE FROM content_item WHERE id = ${f.pending.id}`],
+      // Since 0016 (story 12.1): refused for every role.
+      "23001 content_item_delete_guard",
+      "23001 content_item_delete_guard",
+      "23001 content_item_delete_guard",
+    ],
+    [
+      "DELETE a live item under replica mode",
+      (f) => [REPLICA, `DELETE FROM content_item WHERE id = ${f.pending.id}`],
       "42501",
+      "42501",
+      "23001 content_item_delete_guard",
+    ],
+    [
+      "DELETE the Profile",
+      () => ["DELETE FROM content_item WHERE type = 'profile'"],
+      "23001 content_item_delete_guard",
+      "23001 content_item_delete_guard",
+      "23001 content_item_delete_guard",
+    ],
+    [
+      "DELETE a Draft",
+      (f) => [`DELETE FROM content_item WHERE id = ${f.draft}`],
+      "ok",
       "ok",
       "ok",
     ],
     [
       "DELETE an item a working reference targets",
-      (f) => [`DELETE FROM content_item WHERE id = ${f.published.id}`],
-      "42501",
+      (f) => [
+        `INSERT INTO content_reference (source_item_id, slot, target_item_id) VALUES (${f.published.id}, 'working', ${f.draft})`,
+        `DELETE FROM content_item WHERE id = ${f.draft}`,
+      ],
+      "RESTRICT content_reference_target_item_id_fkey",
       "RESTRICT content_reference_target_item_id_fkey",
       "RESTRICT content_reference_target_item_id_fkey",
     ],
     [
       "DELETE an item a live reference targets",
       (f) => [`DELETE FROM content_item WHERE id = ${f.unpublished.id}`],
-      "42501",
+      "RESTRICT content_reference_target_item_id_fkey",
       "RESTRICT content_reference_target_item_id_fkey",
       "RESTRICT content_reference_target_item_id_fkey",
     ],

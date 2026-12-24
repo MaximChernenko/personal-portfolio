@@ -43,7 +43,7 @@ import {
   type ProjectItem,
   type ProjectSave,
 } from "@portfolio/contracts";
-import { apiRequest, type ApiResult } from "./api";
+import { apiRequest, NO_CONTENT, type ApiResult } from "./api";
 import type { Content, FieldIssueOf, FormKind, ItemOf } from "./form-kind";
 import {
   contentEqual,
@@ -120,10 +120,14 @@ export interface ItemApi<C extends Content, I extends ItemOf<C> = ItemOf<C>> {
   ): Promise<ApiResult<I>>;
 }
 
-/** The Project editor's calls to the API: an item's, plus list and create. */
+/** The Project editor's calls to the API: an item's, plus list, create, unpublish and delete. */
 export interface EditorApi extends ItemApi<ProjectSave, ProjectItem> {
   list(): Promise<ApiResult<readonly string[]>>;
   create(payload: ProjectSave): Promise<ApiResult<ProjectItem>>;
+  /** Unpublish (story 12.1): a bodyless POST with If-Match. */
+  unpublish(id: string, ifMatch: string): Promise<ApiResult<ProjectItem>>;
+  /** Delete (story 12.1): a DELETE with If-Match, answered without a body. */
+  remove(id: string, ifMatch: string): Promise<ApiResult<null>>;
 }
 
 /** The real API, same-origin (lib/api.ts). */
@@ -188,6 +192,26 @@ export function httpEditorApi(fetchImpl: typeof fetch = fetch): EditorApi {
           ...(ndaConfirmation === undefined
             ? {}
             : { body: { ndaConfirmation } }),
+        },
+        fetchImpl,
+      ),
+    unpublish: (id, ifMatch) =>
+      apiRequest(
+        {
+          method: "POST",
+          path: `/api/projects/${encodeURIComponent(id)}/unpublish`,
+          schema: projectItemSchema,
+          headers: { "if-match": ifMatch },
+        },
+        fetchImpl,
+      ),
+    remove: (id, ifMatch) =>
+      apiRequest(
+        {
+          method: "DELETE",
+          path: `/api/projects/${encodeURIComponent(id)}`,
+          schema: NO_CONTENT,
+          headers: { "if-match": ifMatch },
         },
         fetchImpl,
       ),

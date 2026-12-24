@@ -29,9 +29,17 @@
 // its own is announced (assertively for a failure) and focus stays. Story
 // 16.1: the review carries the NDA checklist when the API asks for it, and the
 // state block says when it was confirmed for the published version.
+//
+// Story 12.1: [Unpublish] and [Delete] at the end of the editor
+// (ItemActions.tsx, lib/removal-flow.ts), each confirmed. An Unpublish keeps
+// the unsaved edits: the stored content is the same, so they still apply to
+// it. The state block then shows the removal's status, from the API. A Delete
+// leaves for the Projects list. Other content that prevents either is named in
+// a dialog of its own.
 import {
   contentItemIdSchema,
   REQUEST_BODY_LIMIT_BYTES,
+  type ItemReferrer,
   type Locale,
   type NdaConfirmation,
   type PreconditionReason,
@@ -64,7 +72,11 @@ import {
   MonthYearPicker,
 } from "@/components/month-year-picker/MonthYearPicker";
 import { Select } from "@/components/select/Select";
-import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
+import {
+  RemovalChip,
+  StateChip,
+  VisibilityChip,
+} from "@/components/state-chip/StateChip";
 import { TechnologiesInput } from "@/components/technologies-input/TechnologiesInput";
 import { EditorSection } from "@/components/section-nav/EditorSection";
 import { PRODUCT_NAME } from "@/lib/copy";
@@ -131,6 +143,21 @@ import {
   type PublishOutcome,
   type StatusChange,
 } from "@/lib/publish-flow";
+import {
+  checkDelete,
+  checkUnpublish,
+  DELETE_COPY,
+  itemActions,
+  REMOVAL_COPY,
+  removalNeedsFollowing,
+  removalText,
+  runDelete,
+  runUnpublish,
+  UNPUBLISH_COPY,
+  type DeleteOutcome,
+  type UnpublishOutcome,
+  type WithdrawRefusal,
+} from "@/lib/removal-flow";
 import { usePublication } from "@/lib/use-publication";
 import { editorPath, UNTITLED } from "@/lib/projects";
 import { focusFor } from "@/lib/focus";
@@ -145,7 +172,12 @@ import {
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
 import { useSessionExpired } from "@/lib/session-expired";
-import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
+import {
+  isPlainClick,
+  useLeaveGuard,
+  useUnsavedChanges,
+} from "@/lib/unsaved-guard";
+import { BlockedDialog } from "./BlockedDialog";
 import { CaseStudyFields } from "./CaseStudyFields";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CONFLICT_COPY, ConflictBanner } from "./ConflictBanner";
@@ -157,6 +189,7 @@ import {
 } from "./EditorActions";
 import { EditorField } from "./EditorField";
 import { ErrorSummary, focusField } from "./ErrorSummary";
+import { ItemActions } from "./ItemActions";
 import { LocalizedField } from "./LocalizedField";
 import { PublishReview } from "./PublishReview";
 import { SessionBanner } from "./SessionBanner";
@@ -263,7 +296,12 @@ type Load =
   | { readonly kind: "loading" }
   | { readonly kind: "ready" }
   | { readonly kind: "failed" }
-  | { readonly kind: "not_found" };
+  | { readonly kind: "not_found" }
+  /** Deleted here: the page is on its way to the list. */
+  | { readonly kind: "deleted" };
+
+/** The item actions, as requests (story 12.1). */
+type Withdrawal = "unpublish" | "delete";
 
 type Alert =
   | { readonly kind: "failure"; readonly key: number }
@@ -276,6 +314,14 @@ type Alert =
     }
   /** A Publish whose answer was lost and whose item could not be read. */
   | { readonly kind: "publish_unresolved"; readonly key: number }
+  /** An Unpublish or a Delete whose outcome is unknown: only a check follows. */
+  | {
+      readonly kind: "withdrawal_unknown";
+      readonly key: number;
+      readonly action: Withdrawal;
+      /** The ETag it was sent with. */
+      readonly ifMatch: string;
+    }
   | {
       /** A Discard known not to have happened: [Try again] sends it again. */
       readonly kind: "discard_refused" | "discard_unknown";
@@ -308,10 +354,16 @@ interface Conflict extends Stale {
   readonly notice: { readonly key: number; readonly text: string } | null;
 }
 
-type Busy = "save" | "keep" | "load" | "discard" | "publish";
+type Busy = "save" | "keep" | "load" | "discard" | "publish" | Withdrawal;
 type ConflictMode = "choice" | "reloaded" | "unloaded";
 type DialogKind =
-  "keep" | "load" | "discard" | "preview" | "publish-save" | "publish";
+  | "keep"
+  | "load"
+  | "discard"
+  | "preview"
+  | "publish-save"
+  | "publish"
+  | Withdrawal;
 
 /** A status change to announce; `key` repeats an announcement. */
 interface Announcement {
@@ -392,6 +444,15 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     readonly text: string;
     readonly ndaBlocked: boolean;
   } | null>(null);
+  // An item action's refusal, in its confirmation, and what blocks it.
+  const [withdrawRefusal, setWithdrawRefusal] = useState<{
+    readonly key: number;
+    readonly text: string;
+  } | null>(null);
+  const [blocked, setBlocked] = useState<{
+    readonly action: Withdrawal;
+    readonly referrers: readonly ItemReferrer[];
+  } | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
   const [rebuildFailed, setRebuildFailed] = useState(false);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
@@ -441,6 +502,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     previewAfterSave.current = null;
     if (!dirty) guard.go(previewPath({ id: saved, theme }));
   });
+
+  // After a Delete: the editor is clean by now (nothing is left to save), so
+  // this leaves without asking.
+  const deleted = load.kind === "deleted";
+  const { go } = guard;
+  useEffect(() => {
+    if (deleted) go("/projects/");
+  }, [deleted, go]);
 
   // D8: the title is "Portfolio CMS", marked "• " only while unsaved.
   useEffect(() => {
@@ -1078,6 +1147,128 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     });
   }
 
+  /**
+   * The item the API confirmed after an Unpublish (or its check). The stored
+   * content is what the editor already had, so unsaved edits stay and the next
+   * Save writes them; only a check can find other content (saved elsewhere
+   * meanwhile), which is the stale-write conflict.
+   */
+  async function unpublished(next: Confirmed) {
+    setDialog(null);
+    if (!formsEqual(next.form, confirmed.form)) {
+      adopt(next, confirmed.form, "reload", {
+        reason: "saved_elsewhere",
+        savedAt: next.savedAt,
+      });
+      await publication.refresh();
+      return;
+    }
+    setConfirmed(next);
+    setUnknown(null);
+    setAttempt(null);
+    setAlert(null);
+    setConflict(null);
+    setExpired(0);
+    setSavedTime(null);
+    setRebuildFailed(false);
+    await publication.refresh();
+    focusNext(statusTextRef);
+  }
+
+  /** What both item actions can end in besides their success. */
+  async function withdrawalRefused(
+    action: Withdrawal,
+    outcome: WithdrawRefusal,
+    ifMatch: string,
+  ) {
+    switch (outcome.kind) {
+      case "refused":
+        if (dialog === action) {
+          setWithdrawRefusal({ key: nextKey(), text: outcome.message });
+          return;
+        }
+        // The check after a lost answer: its dialog is long closed.
+        setAlert(null);
+        setWithdrawRefusal({ key: nextKey(), text: outcome.message });
+        setDialog(action);
+        return;
+      case "blocked":
+        setDialog(null);
+        setBlocked({ action, referrers: outcome.referrers });
+        return;
+      case "stale":
+        setDialog(null);
+        setAlert(null);
+        await conflicted(outcome, outcome.current);
+        return;
+      case "expired":
+        setDialog(null);
+        setExpired((count) => count + 1);
+        focusNext(bannerRef);
+        return;
+      case "unknown":
+        setDialog(null);
+        setAlert({
+          kind: "withdrawal_unknown",
+          key: nextKey(),
+          action,
+          ifMatch,
+        });
+        focusNext(alertRef);
+        return;
+    }
+  }
+
+  /** What one Unpublish or Delete, or its check, ended in. */
+  async function withdrawn(
+    action: Withdrawal,
+    outcome: UnpublishOutcome | DeleteOutcome,
+    ifMatch: string,
+  ) {
+    switch (outcome.kind) {
+      case "unpublished":
+        await unpublished(outcome.confirmed);
+        return;
+      case "deleted":
+        setDialog(null);
+        setLoad({ kind: "deleted" });
+        return;
+      case "not_found":
+        setDialog(null);
+        apply({ kind: "not_found" }, true);
+        return;
+      default:
+        await withdrawalRefused(action, outcome, ifMatch);
+    }
+  }
+
+  /** Opens an item action's confirmation, without an earlier refusal. */
+  function askWithdrawal(action: Withdrawal) {
+    setWithdrawRefusal(null);
+    setDialog(action);
+  }
+
+  /** The confirmed Unpublish or Delete: one request with the shown version. */
+  async function withdraw(action: Withdrawal) {
+    const { id, etag } = confirmed;
+    if (id === null || etag === null) return;
+    setWithdrawRefusal(null);
+    await run(action, async () => {
+      const send = action === "unpublish" ? runUnpublish : runDelete;
+      await withdrawn(action, await send(id, etag, api), etag);
+    });
+  }
+
+  /** [Check again] after a lost answer: a read, never the request again. */
+  async function checkWithdrawal(action: Withdrawal, ifMatch: string) {
+    const id = confirmed.id;
+    if (id === null) return;
+    await run(action, async () => {
+      const check = action === "unpublish" ? checkUnpublish : checkDelete;
+      await withdrawn(action, await check(id, ifMatch, api), ifMatch);
+    });
+  }
+
   /** [Rebuild site]: one request; focus then moves to the status. */
   async function rebuild() {
     if (rebuilding) return;
@@ -1091,6 +1282,21 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       setAnnouncement((current) => ({
         key: (current?.key ?? 0) + 1,
         text: REBUILD_COPY.failed,
+        assertive: false,
+      }));
+    }
+    focusNext(statusTextRef);
+  }
+
+  /** [Check again]: one request; focus then moves to the status. */
+  async function checkRemovalAgain() {
+    const { id } = confirmed;
+    if (id === null || publication.checking !== null) return;
+    const answered = await publication.check(id);
+    if (!answered) {
+      setAnnouncement((current) => ({
+        key: (current?.key ?? 0) + 1,
+        text: REMOVAL_COPY.checkUnconfirmed,
         assertive: false,
       }));
     }
@@ -1253,18 +1459,73 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           : (publication.state.publication.items.find(
               (item) => item.id === confirmed.id,
             ) ?? null);
+  // An Unpublished item's removal (story 12.1), read the same way.
+  const isUnpublished =
+    confirmed.id !== null && confirmed.contentState === "unpublished";
+  const removal =
+    !isUnpublished || publication.state.kind === "loading"
+      ? undefined
+      : publication.state.kind === "unavailable"
+        ? null
+        : (publication.state.publication.removals.find(
+            (entry) => entry.id === confirmed.id,
+          ) ?? null);
+  const shownRemoval = removal === undefined ? null : removalText(removal);
+  // The item changed elsewhere (a conflict's reload, Load, or a Keep over it):
+  // the statuses read before then do not know its state yet. Read once more
+  // for each version, so one that is truly unknown is not asked for forever.
+  const unknownStatus =
+    publication.state.kind === "ready" &&
+    (isUnpublished
+      ? removal === null
+      : visibility === null && hasVisibility(confirmed.contentState));
+  const version = `${confirmed.id} ${confirmed.contentState} ${confirmed.etag}`;
+  const readFor = useRef<string | null>(null);
+  const { refresh } = publication;
+  useEffect(() => {
+    if (!unknownStatus || readFor.current === version) return;
+    readFor.current = version;
+    void refresh();
+  }, [unknownStatus, version, refresh]);
   const shownStatus = visibility === undefined ? null : statusText(visibility);
   // The status is being read (on arrival, and after Publish): the chip and
   // the line hold its places, so it arrives in place (refinement 2026-12-21).
   const checking =
     confirmed.id !== null &&
-    hasVisibility(confirmed.contentState) &&
+    (hasVisibility(confirmed.contentState) || isUnpublished) &&
     publication.state.kind === "loading";
+  const available = itemActions({
+    contentState: confirmed.contentState,
+    removal: removal ?? undefined,
+    busy: busy !== null,
+  });
   const ndaLine = ndaStateLine(confirmed.nda, confirmed.contentState);
   const publicOrigin =
     publication.state.kind === "ready"
       ? publication.state.publication.publicOrigin
       : null;
+
+  // [Rebuild site], for a visibility or a removal status that offers it, and
+  // the message of one that did not answer.
+  const rebuildFailure = rebuildFailed && (
+    <p className={styles.rebuildFailed}>{REBUILD_COPY.failed}</p>
+  );
+  const rebuildAction = (
+    <>
+      {rebuildFailure}
+      <div className={styles.stateAction}>
+        <button
+          type="button"
+          aria-disabled={rebuilding ? true : undefined}
+          className={styles.secondary}
+          onClick={() => void rebuild()}
+        >
+          {rebuilding ? REBUILD_COPY.rebuilding : REBUILD_COPY.rebuild}
+        </button>
+        <p className={styles.hint}>{REBUILD_COPY.consequence}</p>
+      </div>
+    </>
+  );
 
   // One heading for every state, so the focus it takes on arrival stays.
   const header = (
@@ -1288,12 +1549,20 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               <VisibilityChip status={shownStatus.status} />
             )
           )}
+          {shownRemoval !== null &&
+            (shownRemoval.status === null ? (
+              <VisibilityChip status="status_unavailable" />
+            ) : (
+              <RemovalChip status={shownRemoval.status} />
+            ))}
           <p ref={stateTextRef} tabIndex={-1} className={styles.stateText}>
             {state.explanation}
           </p>
           {checking && (
             <div className={styles.visibility}>
-              <p className={styles.statusText}>{CHECKING_COPY.text}</p>
+              <p className={styles.statusText}>
+                {isUnpublished ? REMOVAL_COPY.reading : CHECKING_COPY.text}
+              </p>
             </div>
           )}
           {shownStatus !== null && visibility !== undefined && (
@@ -1337,24 +1606,71 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
                   </ExternalLink>
                 </p>
               )}
-              {rebuildFailed && (
-                <p className={styles.rebuildFailed}>{REBUILD_COPY.failed}</p>
+              {shownStatus.rebuild ? rebuildAction : rebuildFailure}
+            </div>
+          )}
+          {shownRemoval !== null && (
+            <div className={styles.visibility}>
+              <p
+                ref={statusTextRef}
+                tabIndex={-1}
+                className={styles.statusText}
+              >
+                <span className={styles.statusLabel}>{shownRemoval.label}</span>
+                {` ${shownRemoval.explanation}`}
+              </p>
+              {removal?.takedownUrl !== undefined && (
+                <p>
+                  <ExternalLink
+                    href={removal.takedownUrl}
+                    newTab={REBUILD_COPY.newTab}
+                  >
+                    {REMOVAL_COPY.takedown}
+                  </ExternalLink>
+                </p>
               )}
-              {shownStatus.rebuild && (
+              {removal?.runUrl !== undefined && (
+                <p>
+                  <ExternalLink
+                    href={removal.runUrl}
+                    newTab={REBUILD_COPY.newTab}
+                  >
+                    {REBUILD_COPY.viewRun}
+                  </ExternalLink>
+                </p>
+              )}
+              {publication.stoppedFollowing &&
+                removal !== undefined &&
+                removalNeedsFollowing(removal) && (
+                  <p>{REMOVAL_COPY.notFollowed}</p>
+                )}
+              {publication.unanswered === confirmed.id && (
+                <p className={styles.rebuildFailed}>
+                  {REMOVAL_COPY.checkUnconfirmed}
+                </p>
+              )}
+              {shownRemoval.check && (
                 <div className={styles.stateAction}>
                   <button
                     type="button"
-                    aria-disabled={rebuilding ? true : undefined}
+                    aria-disabled={
+                      publication.checking !== null ? true : undefined
+                    }
                     className={styles.secondary}
-                    onClick={() => void rebuild()}
+                    onClick={() => void checkRemovalAgain()}
                   >
-                    {rebuilding
-                      ? REBUILD_COPY.rebuilding
-                      : REBUILD_COPY.rebuild}
+                    {publication.checking === confirmed.id
+                      ? REMOVAL_COPY.checking
+                      : REMOVAL_COPY.checkAgain}
                   </button>
-                  <p className={styles.hint}>{REBUILD_COPY.consequence}</p>
+                  <p className={styles.hint}>
+                    {publication.checking === confirmed.id
+                      ? REMOVAL_COPY.checkRunning
+                      : REMOVAL_COPY.checkHint}
+                  </p>
                 </div>
               )}
+              {shownRemoval.rebuild ? rebuildAction : rebuildFailure}
             </div>
           )}
           {ndaLine !== null && <p className={styles.ndaLine}>{ndaLine}</p>}
@@ -1407,6 +1723,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   if (load.kind === "loading") {
     return <PageLoading label={EDITOR_COPY.loading} />;
   }
+  if (deleted) return <PageLoading label={DELETE_COPY.done} />;
 
   if (load.kind !== "ready") {
     return (
@@ -1521,6 +1838,24 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
                   onClick={() => void checkPublished()}
                 >
                   {PUBLISH_COPY.checkAgain}
+                </button>
+              </div>
+            )}
+            {alert.kind === "withdrawal_unknown" && (
+              <div className={styles.inline}>
+                <p className={styles.alertText}>
+                  {alert.action === "unpublish"
+                    ? UNPUBLISH_COPY.unknown
+                    : DELETE_COPY.unknown}
+                </p>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() =>
+                    void checkWithdrawal(alert.action, alert.ifMatch)
+                  }
+                >
+                  {EDITOR_COPY.checkAgain}
                 </button>
               </div>
             )}
@@ -1714,6 +2049,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         </EditorSection>
       </form>
 
+      {confirmed.id !== null && (
+        <ItemActions
+          actions={available}
+          onUnpublish={() => askWithdrawal("unpublish")}
+          onDelete={() => askWithdrawal("delete")}
+        />
+      )}
+
       {!wide && actions}
 
       <ConfirmDialog
@@ -1770,6 +2113,56 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         confirmTone="primary"
         onCancel={() => setDialog(null)}
         onConfirm={() => void saveAndReview()}
+      />
+      <ConfirmDialog
+        open={dialog === "unpublish"}
+        title={UNPUBLISH_COPY.title(storedTitleOrUntitled)}
+        body={[
+          UNPUBLISH_COPY.body,
+          UNPUBLISH_COPY.check,
+          UNPUBLISH_COPY.cached,
+          ...(pending ? [UNPUBLISH_COPY.pending] : []),
+          ...(dirty ? [UNPUBLISH_COPY.dirty] : []),
+        ]}
+        cancelLabel={CONFLICT_COPY.cancel}
+        confirmLabel={UNPUBLISH_COPY.confirm}
+        busy={busy === "unpublish"}
+        busyLabel={UNPUBLISH_COPY.busy}
+        notice={dialog === "unpublish" ? withdrawRefusal : null}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void withdraw("unpublish")}
+      />
+      <ConfirmDialog
+        open={dialog === "delete"}
+        title={DELETE_COPY.title(storedTitleOrUntitled)}
+        body={[
+          confirmed.contentState === "draft"
+            ? DELETE_COPY.draftBody
+            : DELETE_COPY.body,
+          ...(dirty ? [DELETE_COPY.dirty] : []),
+        ]}
+        cancelLabel={CONFLICT_COPY.cancel}
+        confirmLabel={DELETE_COPY.confirm}
+        busy={busy === "delete"}
+        busyLabel={DELETE_COPY.busy}
+        notice={dialog === "delete" ? withdrawRefusal : null}
+        onCancel={() => setDialog(null)}
+        onConfirm={() => void withdraw("delete")}
+      />
+      <BlockedDialog
+        open={blocked !== null}
+        title={(blocked?.action === "delete"
+          ? DELETE_COPY
+          : UNPUBLISH_COPY
+        ).blockedTitle(storedTitleOrUntitled)}
+        referrers={blocked?.referrers ?? []}
+        onClose={() => setBlocked(null)}
+        onOpen={(event, href) => {
+          // Closed first: the leave dialog, if it asks, opens over the page.
+          if (!isPlainClick(event)) return;
+          setBlocked(null);
+          guard.onLinkClick(event, href);
+        }}
       />
       <PublishReview
         open={dialog === "publish"}

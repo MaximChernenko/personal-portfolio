@@ -13,6 +13,8 @@ import {
   problemDocumentSchema,
   problemStatus,
   type FieldError,
+  type ItemReferencedProblem,
+  type ItemReferrer,
   type PreconditionReason,
   type ProblemCode,
   type StaleWriteProblem,
@@ -163,6 +165,26 @@ export function sendStaleWriteProblem(
     .header("etag", formatEtag(current.dbEpoch, current.editVersion))
     .type(PROBLEM_CONTENT_TYPE)
     .send(staleWriteProblemBody(reason, savedAt));
+}
+
+/**
+ * Sends the 409 `item_referenced` of an Unpublish or a Delete (story 12.1),
+ * naming each referring item by type and id, never by its content.
+ */
+export function sendReferencedProblem(
+  reply: FastifyReply,
+  referrers: readonly ItemReferrer[],
+): FastifyReply {
+  const problem: ItemReferencedProblem = {
+    title: STATUS_CODES[409] ?? "Conflict",
+    status: 409,
+    code: "item_referenced",
+    referrers: [...referrers],
+  };
+  return reply
+    .code(problemStatus("item_referenced"))
+    .type(PROBLEM_CONTENT_TYPE)
+    .send(JSON.stringify(problem));
 }
 
 // PostgreSQL SQLSTATEs of a lock wait that ended without a write: the

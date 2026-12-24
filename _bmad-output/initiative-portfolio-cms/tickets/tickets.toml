@@ -121,7 +121,7 @@ after = [{ epic = 4, needs = "the staging database and secret inventory" }, { ep
 id = 12
 slug = "epic-unpublish-delete"
 title = "The Owner unpublishes and deletes Projects safely"
-description = "Unpublish and Delete for Projects with verified removal through a deploy-site removal run (12.1); moved to Launch, before real production publication (Simplification 2, 2026-12-09)."
+description = "Unpublish and Delete for Projects with verified removal: a deploy-site run, then a check from outside by the API (12.1); moved to Launch, before real production publication (Simplification 2, 2026-12-09)."
 covers = ["R32", "R33", "R36"]
 milestone = "Launch"
 after = [{ epic = 9, needs = "Publish status and deploy-site (9.12)" }, { epic = 5, needs = "slug tombstones and reference constraints (5.5)" }]

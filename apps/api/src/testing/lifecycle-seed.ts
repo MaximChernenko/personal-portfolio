@@ -81,7 +81,8 @@ const READD_WORKING_COPY = `
  * `project` row, revision 1 copied from the Working Copy, then Published
  * (pointer set, first published, Working Copy cleared). From there,
  * Published with Pending Changes re-adds the Working Copy, and Unpublished
- * re-adds it and then clears the pointer. Each UPDATE raises edit_version by 1.
+ * re-adds it, clears the pointer and records the removal (without the
+ * `unpublished_at` marker, as if saved since). Each UPDATE raises edit_version by 1.
  */
 export async function seedProject(
   connection: pg.ClientConfig,
@@ -162,6 +163,16 @@ export async function seedProject(
             SET live_revision_id = NULL, edit_version = edit_version + 1
           WHERE id = $1`,
         [id],
+      );
+      // Its removal, unverified, as a real Unpublish leaves it (story 12.1).
+      await client.query(
+        `WITH site AS (
+           UPDATE site_state SET content_version = content_version + 1
+           RETURNING content_version
+         )
+         INSERT INTO item_removal (item_id, revision_id, content_version)
+         SELECT $1, $2, content_version FROM site`,
+        [id, revisionId],
       );
     }
     const slots = {

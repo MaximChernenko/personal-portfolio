@@ -34,11 +34,12 @@
 //   public origin, the static site host in the browser tests;
 // - the stub GitHub and public site (story 9.12, site-stub.ts), with no
 //   cache of external reads, and its controls: `POST /__test/e2e/site-stub`
-//   with any of `{dispatch, site, run}` (or `{reset: true}`) sets the
+//   with any of `{dispatch, site, run, pages}` (or `{reset: true}`) sets the
 //   dispatch's mode (`ok`, `refused`, `timeout`, `server_error`,
 //   `no_content`, `invalid_body`), the served version (`"follow"`,
 //   `"unreadable"` or a number) and every run's state (`{status,
-//   conclusion}` or `"unreadable"`); `GET` answers how many dispatch
+//   conclusion}` or `"unreadable"`), and how every other address of the site
+//   answers (`PAGE_MODES`, story 12.1); `GET` answers how many dispatch
 //   requests reached the stub and the desired content version.
 //
 // Startup failure prints one line and exits 1. Nothing here is reachable
@@ -94,6 +95,7 @@ import {
 } from "./owner-fixture.js";
 import {
   DISPATCH_MODES,
+  PAGE_MODES,
   type SiteStub,
   type SiteStubState,
 } from "./site-stub.js";
@@ -288,7 +290,7 @@ function stubUpdate(
   value: unknown,
 ): Partial<SiteStubState> | "reset" | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { dispatch, site, run, reset, ...rest } = value as Record<
+  const { dispatch, site, run, pages, reset, ...rest } = value as Record<
     string,
     unknown
   >;
@@ -300,6 +302,11 @@ function stubUpdate(
     const mode = DISPATCH_MODES.find((candidate) => candidate === dispatch);
     if (mode === undefined) return undefined;
     update.dispatch = mode;
+  }
+  if (pages !== undefined) {
+    const mode = PAGE_MODES.find((candidate) => candidate === pages);
+    if (mode === undefined) return undefined;
+    update.pages = mode;
   }
   if (site !== undefined) {
     if (site === "follow") update.site = { kind: "follow" };

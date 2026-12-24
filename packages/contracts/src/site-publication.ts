@@ -2,7 +2,9 @@ import { z } from "zod";
 import { contentItemIdSchema } from "./content-item-id.js";
 import { savedAtSchema } from "./content-item.js";
 import { webOriginSchema } from "./preview.js";
+import { removalItemSchema } from "./removal.js";
 import { slugSchema } from "./routes.js";
+import { runUrlSchema } from "./run-url.js";
 
 /*
  * Publication visibility (story 9.12; AD-11, Consistency Conventions
@@ -79,16 +81,6 @@ export function offersRebuild(item: {
   );
 }
 
-/**
- * A `deploy-site` run on GitHub, as the API builds the link: the configured
- * repository and a numeric run id, never a URL copied from a response.
- */
-export const runUrlSchema = z
-  .string()
-  .regex(
-    /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/actions\/runs\/[1-9][0-9]{0,18}$/,
-  );
-
 /** One live item's status. */
 export const publicationItemSchema = z
   .strictObject({
@@ -114,11 +106,13 @@ export type PublicationItem = z.infer<typeof publicationItemSchema>;
 
 /**
  * `GET /api/site/publication` and `POST /api/site/rebuild`: the public
- * site's origin and the status of every live item, in no particular order.
+ * site's origin, the status of every live item, and the removal of every
+ * Unpublished one (story 12.1), in no particular order.
  */
 export const sitePublicationSchema = z.strictObject({
   publicOrigin: webOriginSchema,
   items: z.array(publicationItemSchema),
+  removals: z.array(removalItemSchema),
 });
 
 export type SitePublication = z.infer<typeof sitePublicationSchema>;

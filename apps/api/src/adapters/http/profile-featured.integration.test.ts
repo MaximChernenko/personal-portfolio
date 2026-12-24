@@ -319,9 +319,14 @@ describe("the reference lifecycle", () => {
   });
 
   it("a referenced Project cannot be deleted, from either slot", async () => {
-    const [a, b] = [await project("A"), await project("B")];
+    const [a, b] = [await project("A"), await project("B", "unpublished")];
+    // B only in the draft; A withdrawn out of band: a live item's Delete is
+    // refused before its references are (0016).
     await publishFeaturing(a);
     await ok(save(b));
+    const client = await unpublishing(a);
+    await client.query("COMMIT");
+    await client.end();
     for (const id of [a, b]) {
       await expect(
         query(db.as(MIGRATOR_ROLE), "DELETE FROM content_item WHERE id = $1", [

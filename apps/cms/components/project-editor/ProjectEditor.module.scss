@@ -627,6 +627,21 @@ $metadata-two-columns: 880px;
   }
 }
 
+// ------------------------------------------------------------- item actions
+
+// Unpublish and Delete (story 12.1), after the form and apart from it.
+.itemActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block-start: var(--space-6);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
+}
+
+.itemActionsTitle {
+  @include cms.role(heading-item);
+}
+
 // ------------------------------------------------------------------ dialog
 
 .dialog {
@@ -647,6 +662,41 @@ $metadata-two-columns: 880px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+
+// What blocks an Unpublish or a Delete (story 12.1): each referring item with
+// its state and [Open], its reason on a row below.
+.referrers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.referrer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.referrerName {
+  font-weight: 600;
+}
+
+.referrerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-target);
+  color: var(--color-data);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.referrerText {
+  flex-basis: 100%;
 }
 
 // Publish Review's refusal (story 9.12): inside the dialog, above its

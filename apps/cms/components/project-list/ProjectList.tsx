@@ -12,7 +12,8 @@
 // second chip beside its Content State, for every status but Live (which
 // the editor's state block shows); a status that changes while the list is
 // open (lib/publish-flow.ts polling) is announced with the item's title,
-// assertively for a failure, and focus stays.
+// assertively for a failure, and focus stays. Story 12.1: an Unpublished
+// item's removal is shown the same way, for every status, verified included.
 import type { ContentState, VisibilityStatus } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import Link from "next/link";
@@ -22,7 +23,11 @@ import {
   PageLoadError,
   PageLoading,
 } from "@/components/delayed-loading/DelayedLoading";
-import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
+import {
+  RemovalChip,
+  StateChip,
+  VisibilityChip,
+} from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
 import {
   editorPath,
@@ -35,6 +40,7 @@ import {
   statusText,
   type StatusChange,
 } from "@/lib/publish-flow";
+import { REMOVAL_COPY, removalNeedsFollowing } from "@/lib/removal-flow";
 import { useSession } from "@/lib/session";
 import { usePublication } from "@/lib/use-publication";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
@@ -77,7 +83,7 @@ export function ProjectList() {
     useCallback(
       () =>
         (items ?? [])
-          .filter((item) => hasVisibility(item.contentState))
+          .filter(({ contentState }) => contentState !== "draft")
           .map((item) => item.id),
       [items],
     ),
@@ -116,6 +122,42 @@ export function ProjectList() {
         : null;
     const text = statusText(item);
     return text.status === "live" ? null : text.status;
+  }
+
+  // Some removal shown here could still change, but the page reads no more.
+  const stopped =
+    publication.stoppedFollowing &&
+    (items ?? []).some(
+      ({ id, contentState }) =>
+        contentState === "unpublished" &&
+        removalNeedsFollowing(
+          publication.state.kind === "ready"
+            ? (publication.state.publication.removals.find(
+                (entry) => entry.id === id,
+              ) ?? null)
+            : null,
+        ),
+    );
+
+  /**
+   * An Unpublished item's removal chip, for every status (Owner, 2026-12-24);
+   * Status unavailable when the API could not answer; `null` for any other
+   * item and until the first answer.
+   */
+  function removalChip(id: string, contentState: ContentState) {
+    if (contentState !== "unpublished") return null;
+    if (publication.state.kind === "loading") return null;
+    const removal =
+      publication.state.kind === "ready"
+        ? publication.state.publication.removals.find(
+            (entry) => entry.id === id,
+          )
+        : undefined;
+    return removal === undefined ? (
+      <VisibilityChip status="status_unavailable" />
+    ) : (
+      <RemovalChip status={removal.status} />
+    );
   }
 
   useEffect(() => {
@@ -199,6 +241,9 @@ export function ProjectList() {
       )}
       {state.kind === "loaded" && state.items.length > 0 && (
         <div className={styles.list}>
+          {stopped && (
+            <p className={styles.notice}>{REMOVAL_COPY.notFollowed}</p>
+          )}
           <table
             role="table"
             aria-labelledby={headingId}
@@ -240,6 +285,7 @@ export function ProjectList() {
                       <VisibilityChip
                         status={shownStatus(item.id, item.contentState)}
                       />
+                      {removalChip(item.id, item.contentState)}
                     </span>
                   </td>
                   <td role="cell" className={clsx(styles.cell, styles.fit)}>

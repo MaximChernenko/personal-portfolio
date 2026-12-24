@@ -1101,7 +1101,7 @@ describe("the slug (criteria 7 and 8)", () => {
   it("takes the smallest free suffix past live, unpublished and tombstoned slugs", async () => {
     const base = slugify(unique("Collide"));
     await seedProject(migrator(), "published", { slug: base });
-    const gone = await seedProject(migrator(), "published", {
+    const gone = await seedProject(migrator(), "unpublished", {
       slug: `${base}-2`,
     });
     await admin("DELETE FROM content_item WHERE id = $1", [gone.id]);

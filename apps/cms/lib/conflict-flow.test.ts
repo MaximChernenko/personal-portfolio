@@ -55,6 +55,12 @@ function scripted(answers: {
     publish: async () => {
       throw new Error("unexpected publish");
     },
+    unpublish: async () => {
+      throw new Error("unexpected unpublish");
+    },
+    remove: async () => {
+      throw new Error("unexpected remove");
+    },
     discard: async (_id, ifMatch) => {
       calls.push({ op: "discard", ifMatch });
       return next(answers.discard, "discard");

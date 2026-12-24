@@ -11,15 +11,18 @@
 // out (404 for any other id), or 503 when `run` is unreadable. The site:
 // `GET <origin>/version.json` serves `site`: the desired content version as
 // it is in the database (`follow`, the default), a fixed version, or a 403
-// (unreadable). Anything else is a 404. Every request is recorded, headers
+// (unreadable). Every other address answers by `pages` (story 12.1). Every request is recorded, headers
 // and body included, for the tests' assertions; nothing is logged.
 import { randomBytes } from "node:crypto";
 import { createGitHub, type GitHubPort } from "#api/adapters/github.js";
+import { createRemovalProbe } from "#api/adapters/removal-probe.js";
 import {
   createSiteVersion,
   type SiteAccessCredentials,
   type SiteVersionPort,
 } from "#api/adapters/site-version.js";
+
+import type { Ask } from "#api/domain/removal-check.js";
 
 /** The repository the stub GitHub serves; run links name it. */
 export const TEST_GITHUB_REPOSITORY = "portfolio-owner/portfolio-test";
@@ -59,13 +62,30 @@ export type RunMode =
     }
   | { readonly kind: "unreadable" };
 
+/**
+ * How the stub site answers every address but `version.json` (story 12.1),
+ * plain and past the cache: gone (404), an old copy in the edge cache (200,
+ * and 404 past it), served, a 500, Access's login, or no answer.
+ */
+export const PAGE_MODES = [
+  "gone",
+  "cached",
+  "served",
+  "error",
+  "access",
+  "timeout",
+] as const;
+export type PageMode = (typeof PAGE_MODES)[number];
+
 export interface SiteStubState {
+  readonly pages: PageMode;
   readonly dispatch: DispatchMode;
   readonly site: SiteMode;
   readonly run: RunMode;
 }
 
 export const DEFAULT_STUB_STATE: SiteStubState = {
+  pages: "gone",
   dispatch: "ok",
   site: { kind: "follow" },
   run: { kind: "run", status: "queued", conclusion: null },
@@ -135,8 +155,30 @@ export class SiteStub {
     if (url.pathname === "/version.json" && method === "GET") {
       return this.answerSite();
     }
-    return json(404, { message: UPSTREAM_BODY_SENTINEL });
+    return this.answerPage(url);
   };
+
+  private answerPage(url: URL): Response {
+    const gone = () => new Response(UPSTREAM_BODY_SENTINEL, { status: 404 });
+    const page = () => new Response(UPSTREAM_BODY_SENTINEL, { status: 200 });
+    switch (this.state.pages) {
+      case "gone":
+        return gone();
+      case "cached":
+        return url.search === "" ? page() : gone();
+      case "served":
+        return page();
+      case "error":
+        return new Response(UPSTREAM_BODY_SENTINEL, { status: 500 });
+      case "access":
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://team.cloudflareaccess.com/login" },
+        });
+      case "timeout":
+        throw new DOMException("The operation timed out.", "TimeoutError");
+    }
+  }
 
   private async answerGitHub(url: URL, method: string): Promise<Response> {
     if (method === "POST" && url.pathname === DISPATCH_PATH) {
@@ -196,6 +238,11 @@ export class SiteStub {
       token: TEST_GITHUB_TOKEN,
       fetch: this.fetch,
     });
+  }
+
+  /** The real removal probe on the stub. */
+  removalProbe(origin: string): Ask {
+    return createRemovalProbe({ origin, fetch: this.fetch });
   }
 
   /** The real site adapter on the stub, with the test Access pair. */

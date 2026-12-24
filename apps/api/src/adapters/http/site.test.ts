@@ -3,6 +3,7 @@
 // version re-read before a success could contradict it, and the response
 // built from the record (run link from the id only). The database read is
 // replaced; the integration test covers it.
+import { removalItemSchema } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import type { Database } from "#api/adapters/db/client.js";
 import type { GitHubPort, RunRead } from "#api/adapters/github.js";
@@ -10,8 +11,14 @@ import type {
   SiteVersionPort,
   SiteVersionRead,
 } from "#api/adapters/site-version.js";
-import type { PublicationRecord } from "#api/application/site-dispatch.js";
+import type {
+  PublicationRecord,
+  RemovalRecord,
+} from "#api/application/site-dispatch.js";
 import { publicationReader } from "./site.js";
+
+const TAKEDOWN =
+  "https://github.com/owner/repo/blob/main/docs/operations.md#emergency-takedown";
 
 const ITEM = {
   id: "3",
@@ -37,6 +44,7 @@ function setup(options: {
     dispatch: async () => ({ kind: "unknown", cause: "network" }),
     readRun: async () => runs[Math.min(reads.run++, runs.length - 1)]!,
     runUrl: (id) => `https://github.com/owner/repo/actions/runs/${id}`,
+    takedownUrl: () => TAKEDOWN,
   };
   const reader = publicationReader(
     {
@@ -65,16 +73,18 @@ const served = (contentVersion: number): SiteVersionRead => ({
 });
 
 const dispatched = {
+  number: "12",
   contentVersion: 5n,
   outcome: "dispatched" as const,
   pendingExpired: false,
+  sameEpoch: true,
   runId: "77",
 };
 
 describe("publicationReader", () => {
   it("answers Live from the served version without reading GitHub", async () => {
     const { reader, reads } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(5)],
     });
     expect(await reader.read()).toEqual({
@@ -87,13 +97,14 @@ describe("publicationReader", () => {
           slug: "sample",
         },
       ],
+      removals: [],
     });
     expect(reads).toEqual({ site: 1, run: 0 });
   });
 
   it("reuses the external reads within the cache window, then reads again", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "in_progress", conclusion: null }],
     });
@@ -107,7 +118,7 @@ describe("publicationReader", () => {
 
   it("never reports a stale status once the served version reaches L", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4), served(5)],
       run: [
         { kind: "run", status: "in_progress", conclusion: null },
@@ -127,7 +138,7 @@ describe("publicationReader", () => {
 
   it("forces a fresh site read when only the run is new", async () => {
     let siteReads = 0;
-    const record = { attempt: dispatched, items: [ITEM] };
+    const record = { attempt: dispatched, items: [ITEM], removals: [] };
     const sites = [served(4), served(5)];
     const runs: RunRead[] = [
       { kind: "run", status: "completed", conclusion: "success" },
@@ -139,6 +150,7 @@ describe("publicationReader", () => {
           dispatch: async () => ({ kind: "unknown", cause: "network" }),
           readRun: async () => runs[0]!,
           runUrl: (id) => `https://github.com/owner/repo/actions/runs/${id}`,
+          takedownUrl: () => TAKEDOWN,
         },
         siteVersion: { read: async () => sites[Math.min(siteReads++, 1)]! },
         publicSiteOrigin: "https://site.example",
@@ -157,7 +169,7 @@ describe("publicationReader", () => {
 
   it("forces at most one site read per run read in a lasting contradiction", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "completed", conclusion: "success" }],
     });
@@ -174,7 +186,7 @@ describe("publicationReader", () => {
 
   it("links a failed run by its id and shows the unconfirmed dispatch", async () => {
     const failed = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "completed", conclusion: "failure" }],
     });
@@ -189,6 +201,7 @@ describe("publicationReader", () => {
       record: {
         attempt: { ...dispatched, outcome: "unknown", runId: null },
         items: [ITEM],
+        removals: [],
       },
       site: [served(4)],
     });
@@ -204,10 +217,126 @@ describe("publicationReader", () => {
 
   it("answers an empty list without reading GitHub", async () => {
     const { reader, reads } = setup({
-      record: { attempt: dispatched, items: [] },
+      record: { attempt: dispatched, items: [], removals: [] },
       site: [served(0)],
     });
     expect((await reader.read()).items).toEqual([]);
     expect(reads.run).toBe(0);
+  });
+
+  describe("removals (story 12.1)", () => {
+    const REMOVAL: RemovalRecord = {
+      id: "9",
+      contentVersion: 5n,
+      requestedAt: "2026-12-24T10:00:00.000Z",
+      check: null,
+    };
+    const { id, requestedAt } = REMOVAL;
+    const at = "2026-12-24T11:00:00.000Z";
+    const removalWith = async (
+      record: Partial<PublicationRecord>,
+      run: RunRead[] = [],
+    ) => {
+      const { reader, reads } = setup({
+        record: {
+          attempt: dispatched,
+          items: [],
+          removals: [REMOVAL],
+          ...record,
+        },
+        site: [served(5)],
+        run,
+      });
+      const [removal] = (await reader.read()).removals;
+      expect(removalItemSchema.safeParse(removal).success).toBe(true);
+      return { removal, reads };
+    };
+
+    it("a successful run and a served newer version only make a check due, never verified", async () => {
+      const { removal, reads } = await removalWith({}, [
+        { kind: "run", status: "completed", conclusion: "success" },
+      ]);
+      expect(removal).toEqual({
+        id,
+        status: "requested",
+        reason: "check_due",
+        requestedAt,
+      });
+      expect(reads.run).toBe(1);
+    });
+
+    it("a failed run: failed, with the run and the takedown procedure", async () => {
+      const { removal } = await removalWith({}, [
+        { kind: "run", status: "completed", conclusion: "failure" },
+      ]);
+      expect(removal).toEqual({
+        id,
+        status: "failed",
+        reason: "deployment_failed",
+        requestedAt,
+        takedownUrl: TAKEDOWN,
+        runUrl: "https://github.com/owner/repo/actions/runs/77",
+      });
+    });
+
+    it("a refused dispatch: failed without a run; an earlier attempt: not started, GitHub unread", async () => {
+      const refused = await removalWith({
+        attempt: { ...dispatched, outcome: "failed", runId: null },
+      });
+      expect(refused.removal).toEqual({
+        id,
+        status: "failed",
+        reason: "dispatch_refused",
+        requestedAt,
+        takedownUrl: TAKEDOWN,
+      });
+      const earlier = await removalWith({
+        attempt: { ...dispatched, contentVersion: 4n },
+      });
+      expect(earlier.removal).toEqual({
+        id,
+        status: "requested",
+        reason: "not_started",
+        requestedAt,
+      });
+      expect(earlier.reads.run).toBe(0);
+    });
+
+    it("a recorded check: its result, cause and time, without reading GitHub", async () => {
+      const removed = await removalWith({
+        removals: [
+          { ...REMOVAL, check: { result: "removed", at, attempt: "3" } },
+        ],
+      });
+      expect(removed.removal).toEqual({
+        id,
+        status: "verified",
+        requestedAt,
+        checkedAt: at,
+      });
+      const cached = await removalWith({
+        removals: [
+          {
+            ...REMOVAL,
+            check: {
+              result: "reachable",
+              cause: "cached_copy",
+              at,
+              attempt: "12",
+            },
+          },
+        ],
+      });
+      expect(cached.removal).toEqual({
+        id,
+        status: "failed",
+        reason: "still_reachable",
+        cause: "cached_copy",
+        requestedAt,
+        checkedAt: at,
+        takedownUrl: TAKEDOWN,
+      });
+      for (const { reads } of [removed, cached]) expect(reads.run).toBe(0);
+    });
   });
 });

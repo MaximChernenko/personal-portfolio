@@ -50,6 +50,7 @@ export interface ContentItem {
   live_content_version: Int8 | null;
   live_revision_id: Int8 | null;
   type: string;
+  unpublished_at: Timestamp | null;
   working_body: Json | null;
   working_governance: Json | null;
   working_saved_at: Timestamp | null;
@@ -60,6 +61,18 @@ export interface ContentReference {
   slot: string;
   source_item_id: Int8;
   target_item_id: Int8;
+}
+
+export interface ItemRemoval {
+  check_cause: string | null;
+  check_result: string | null;
+  checked_at: Timestamp | null;
+  checked_attempt: Int8 | null;
+  checked_db_epoch: string | null;
+  content_version: Int8;
+  item_id: Int8;
+  requested_at: Generated<Timestamp>;
+  revision_id: Int8;
 }
 
 export interface MediaAsset {
@@ -141,6 +154,7 @@ export interface SiteState {
   dispatch_attempt: Generated<Int8>;
   last_dispatch_at: Timestamp | null;
   last_dispatch_content_version: Int8 | null;
+  last_dispatch_db_epoch: string | null;
   last_dispatch_outcome: string | null;
   last_dispatch_run_id: Int8 | null;
   singleton: Generated<boolean>;
@@ -193,6 +207,7 @@ export interface DB {
   account: Account;
   content_item: ContentItem;
   content_reference: ContentReference;
+  item_removal: ItemRemoval;
   media_asset: MediaAsset;
   media_reference: MediaReference;
   nda_confirmation: NdaConfirmation;

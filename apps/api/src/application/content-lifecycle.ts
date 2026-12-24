@@ -9,14 +9,17 @@
 // 14.2), the items its body refers to (story 14.3), the rich text that may
 // place media assets (story 15.1) and how the item is read; the NDA rule
 // (domain/nda.ts) goes by the type itself; nothing else is parameterized.
-// Queries run as portfolio_api, within the column grants of migrations 0003,
-// 0005, 0006, 0012, 0013 and 0015.
+// Unpublish and Delete (story 12.1) start the same way; only Projects have
+// them. Queries run as portfolio_api, within the grants of migrations 0003,
+// 0005, 0006, 0012, 0013, 0015 and 0016.
 import type {
   ContentState,
   ItemNda,
+  ItemReferrer,
   LocatedRichText,
   Locale,
   NdaConfirmation,
+  ReferenceSlot,
 } from "@portfolio/contracts";
 import {
   confirmsNdaChecklist,
@@ -196,10 +199,10 @@ export type ExpectedVersion = ItemVersion;
  * Why a write's expected version no longer names the stored item: the
  * database was restored from another epoch (`restored`), or the item changed
  * since, its latest change being a Save (`saved_elsewhere`), a Discard
- * (`discarded`) or a Publish (`published`).
+ * (`discarded`), an Unpublish (`unpublished`) or a Publish (`published`).
  */
 export type StaleReason =
-  "restored" | "saved_elsewhere" | "discarded" | "published";
+  "restored" | "saved_elsewhere" | "discarded" | "unpublished" | "published";
 
 /**
  * A Save's, Discard's or Publish's 412: its ETag names an older version of
@@ -210,9 +213,9 @@ export interface StaleOutcome {
   readonly reason: StaleReason;
   /**
    * The instant of the item's latest change, RFC 3339 UTC, from the
-   * database clock: its Working Copy's `working_saved_at`; else, after a
-   * Discard, its `discarded_at`; else its current live revision's
-   * `published_at`.
+   * database clock: after an Unpublish, its `unpublished_at`; else its
+   * Working Copy's `working_saved_at`; else, after a Discard, its
+   * `discarded_at`; else its current live revision's `published_at`.
    */
   readonly savedAt: string;
   /**
@@ -251,7 +254,36 @@ export type PublishOutcome<R> =
   | { readonly kind: "nda_blocked" }
   | StaleOutcome;
 
-type RejectedOutcome = Exclude<PublishOutcome<never>, { kind: "published" }>;
+/** Other items refer to this one (story 12.1); nothing changed. */
+export interface ReferencedOutcome {
+  readonly kind: "referenced";
+  readonly referrers: readonly ItemReferrer[];
+}
+
+export type UnpublishOutcome<R> =
+  | { readonly kind: "unpublished"; readonly record: R }
+  | { readonly kind: "not_found" }
+  // The item is not live: a Draft, or already Unpublished.
+  | { readonly kind: "conflict" }
+  // The published version of another item refers to it.
+  | ReferencedOutcome
+  | StaleOutcome;
+
+export type DeleteOutcome =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "not_found" }
+  // The item is live: it must be unpublished first.
+  | { readonly kind: "conflict" }
+  // Another item's published version or saved draft refers to it.
+  | ReferencedOutcome
+  // It was published, and its removal from the public site is not verified.
+  | { readonly kind: "removal_unverified" }
+  | StaleOutcome;
+
+type RejectedOutcome =
+  | Exclude<PublishOutcome<never>, { kind: "published" }>
+  | Exclude<UnpublishOutcome<never>, { kind: "unpublished" }>
+  | Exclude<DeleteOutcome, { kind: "deleted" }>;
 
 /**
  * How long a Save, Discard or Publish waits for a lock (the item's row lock,
@@ -262,9 +294,9 @@ type RejectedOutcome = Exclude<PublishOutcome<never>, { kind: "published" }>;
 export const WRITE_LOCK_TIMEOUT = "2s";
 
 /**
- * Thrown inside a Save, Discard or Publish transaction for a rejected
- * outcome (404, 409, 412, 422), so Kysely rolls the transaction back;
- * `saveItem`, `discardItem` and `publishItem` catch it and return the
+ * Thrown inside a write transaction for a rejected outcome (404, 409, 412,
+ * 422), so Kysely rolls the transaction back; `saveItem`, `discardItem`,
+ * `publishItem`, `unpublishItem` and `deleteItem` catch it and return the
  * outcome. Module-private: it never leaves this file.
  */
 class RejectedWrite extends Error {
@@ -365,7 +397,7 @@ export interface ContentTypeSpec<Body, Governance, R> {
 }
 
 /**
- * The start of every Save, Discard and Publish transaction (READ COMMITTED):
+ * The start of every write transaction of an item (READ COMMITTED):
  *
  * 1. `lock_timeout` for this transaction only;
  * 2. the item row (only it: `published_revision` is immutable), of the
@@ -437,7 +469,10 @@ async function lockForWrite(
 }
 
 /**
- * The item's latest change, for a 412: a Working Copy means a Save
+ * The item's latest change, for a 412: an Unpublish marker means an
+ * Unpublish (`unpublished`, its `unpublished_at`; story 12.1: the item then
+ * always has a Working Copy, and the next Save or Publish clears the marker);
+ * else a Working Copy means a Save
  * (`saved_elsewhere`, its `working_saved_at`); else a Discard marker means a
  * Discard (`discarded`, its `discarded_at`); else the content dates from the
  * current live revision, whose Publish was the latest change (`published`,
@@ -458,7 +493,7 @@ async function latestChange(
   id: string,
   unreadable: Unreadable,
 ): Promise<{
-  reason: "saved_elsewhere" | "discarded" | "published";
+  reason: Exclude<StaleReason, "restored">;
   at: Date;
 }> {
   const row = await trx
@@ -472,15 +507,19 @@ async function latestChange(
       eb("content_item.working_body", "is not", null).as("has_working_copy"),
       "content_item.working_saved_at",
       "content_item.discarded_at",
+      "content_item.unpublished_at",
       "published_revision.published_at",
     ])
     .where("content_item.id", "=", id)
     .executeTakeFirstOrThrow();
-  const latest = row.has_working_copy
-    ? { reason: "saved_elsewhere" as const, at: row.working_saved_at }
-    : row.discarded_at !== null
-      ? { reason: "discarded" as const, at: row.discarded_at }
-      : { reason: "published" as const, at: row.published_at };
+  const latest =
+    row.unpublished_at !== null
+      ? { reason: "unpublished" as const, at: row.unpublished_at }
+      : row.has_working_copy
+        ? { reason: "saved_elsewhere" as const, at: row.working_saved_at }
+        : row.discarded_at !== null
+          ? { reason: "discarded" as const, at: row.discarded_at }
+          : { reason: "published" as const, at: row.published_at };
   if (latest.at === null) {
     throw unreadable("no Working Copy or live revision");
   }
@@ -492,8 +531,8 @@ async function latestChange(
  * stored item still has the expected version. On a Published item this
  * creates the Working Copy, which makes it Published with Pending Changes
  * (the generated `content_state`); on any other state it replaces it. Only
- * the Working Copy columns, `discarded_at` (cleared: the latest change is now
- * this Save) and `edit_version` change: the live revision, the live pointer
+ * the Working Copy columns, `discarded_at` and `unpublished_at` (cleared: the
+ * latest change is now this Save) and `edit_version` change: the live revision, the live pointer
  * and `first_published_at` are never written (only Publish writes them, under
  * 0006's grants). One READ COMMITTED transaction: `lockForWrite`, then the
  * UPDATE, raising `edit_version` by exactly 1 (the 0003 trigger refuses
@@ -553,6 +592,7 @@ export async function saveItem<Body, Governance, R>(
             working_saved_at: sql<Date>`statement_timestamp()`,
             // 0005's CHECK allows a Discard marker only without a Working Copy.
             discarded_at: null,
+            unpublished_at: null,
             edit_version: sql<string>`edit_version + 1`,
           })
           .where("id", "=", id)
@@ -624,8 +664,6 @@ function rejectTargets(
   );
   if (issues.length > 0) throw new RejectedWrite({ kind: "invalid", issues });
 }
-
-type ReferenceSlot = "working" | "live";
 
 /** Deletes the item's own references in `slots`. */
 async function clearReferences(
@@ -791,7 +829,9 @@ export async function discardItem<Body, Governance, R>(
  *    last lock taken (C1);
  * 9. the item: live pointer, `live_content_version` (step 8's value),
  *    `first_published_at` kept or set from the database clock, Working Copy
- *    cleared, `edit_version` + 1;
+ *    and `unpublished_at` cleared, `edit_version` + 1; the item's removal
+ *    row, if it was Unpublished, is deleted: it is meant to be public again,
+ *    so no check of the earlier removal concerns it any more (story 12.1);
  * 10. the item as Read returns it, in the same transaction.
  *
  * Lock order: item row, referenced items by ascending id (Profile), slug
@@ -966,10 +1006,12 @@ export async function publishItem<Body, Governance, R>(
             working_governance: null,
             working_schema_version: null,
             working_saved_at: null,
+            unpublished_at: null,
             edit_version: sql<string>`edit_version + 1`,
           })
           .where("id", "=", id)
           .execute();
+        await clearRemoval(trx, id);
 
         const record = await spec.read(trx, id);
         // Unreachable: the row is locked by this transaction.
@@ -979,7 +1021,261 @@ export async function publishItem<Body, Governance, R>(
         return { kind: "published", record };
       });
   } catch (error) {
-    if (error instanceof RejectedWrite) return error.outcome;
+    if (
+      error instanceof RejectedWrite &&
+      error.outcome.kind !== "referenced" &&
+      error.outcome.kind !== "removal_unverified"
+    ) {
+      return error.outcome;
+    }
+    throw error;
+  }
+}
+
+/** Forgets the item's removal, verified or not. */
+async function clearRemoval(trx: Transaction<DB>, id: string): Promise<void> {
+  await trx.deleteFrom("item_removal").where("item_id", "=", id).execute();
+}
+
+/**
+ * Rejects (409 `item_referenced`) while another item refers to this one from
+ * one of `slots`, naming each with the slots it does so from. The referring
+ * items are read, never locked (AD-5: a Profile write locks the Profile
+ * first, then its Projects). That is enough: this transaction holds the item
+ * `FOR UPDATE`, and a Save or Publish must lock a target before it writes the
+ * reference, so none can appear before this one ends; and this statement's
+ * snapshot is taken after the lock was granted, so it sees every reference
+ * committed until then.
+ */
+async function refuseReferrers(
+  trx: Transaction<DB>,
+  id: string,
+  slots: readonly ReferenceSlot[],
+): Promise<void> {
+  const rows = await trx
+    .selectFrom("content_reference")
+    .innerJoin(
+      "content_item",
+      "content_item.id",
+      "content_reference.source_item_id",
+    )
+    .select([
+      "content_item.id",
+      "content_item.type",
+      "content_item.content_state",
+      sql<
+        ReferenceSlot[]
+      >`array_agg(content_reference.slot ORDER BY content_reference.slot)`.as(
+        "slots",
+      ),
+    ])
+    .where("content_reference.target_item_id", "=", id)
+    .where("content_reference.slot", "in", [...slots])
+    .groupBy([
+      "content_item.id",
+      "content_item.type",
+      "content_item.content_state",
+    ])
+    .orderBy("content_item.id")
+    .execute();
+  if (rows.length === 0) return;
+  throw new RejectedWrite({
+    kind: "referenced",
+    referrers: rows.map((row) => ({
+      id: row.id,
+      type: row.type as ContentType,
+      contentState: contentStateSchema.parse(row.content_state),
+      slots: row.slots,
+    })),
+  });
+}
+
+/**
+ * Withdraws a live item if, and only if, the stored item still has the
+ * expected version (story 12.1; AD-4, AD-7, AD-11). One READ COMMITTED
+ * transaction, which every rejection or error rolls back:
+ *
+ * 1. `lockForWrite`: 404, then 412;
+ * 2. 409 `conflict` unless the item is live;
+ * 3. 409 `item_referenced` while another item's published version refers to
+ *    it. A saved draft does not block: publishing that draft is refused later;
+ * 4. without a Working Copy, the live revision becomes it, copied in SQL, with
+ *    the assets it places in the working slot; an existing one is kept with
+ *    its `working_saved_at`. The live media slot is emptied, so the export and
+ *    the build no longer have the item's images on its account;
+ * 5. `site_state.content_version` raised by 1, the last shared lock taken;
+ * 6. the item: live pointer cleared, `unpublished_at` set, `edit_version` + 1.
+ *    `first_published_at` stays (0006), and so do its slug and ADR numbers;
+ * 7. its removal: the withdrawn revision and step 5's version, unverified.
+ *
+ * Nothing of another item changes. Returns the item as Read would. The caller
+ * dispatches the deployment after the commit. Only a type without references
+ * of its own can be unpublished. `id` must be a valid decimal `bigint`.
+ */
+export async function unpublishItem<Body, Governance, R>(
+  db: Kysely<DB>,
+  spec: ContentTypeSpec<Body, Governance, R> & { readonly references: null },
+  id: string,
+  expected: ExpectedVersion,
+): Promise<UnpublishOutcome<R>> {
+  try {
+    return await db
+      .transaction()
+      .execute(async (trx): Promise<UnpublishOutcome<R>> => {
+        await lockForWrite(trx, spec, id, expected);
+        // A fresh snapshot, after the lock was granted.
+        const current = await trx
+          .selectFrom("content_item")
+          .select((eb) => [
+            "live_revision_id",
+            eb("working_body", "is not", null).as("has_working_copy"),
+          ])
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+        const revisionId = current.live_revision_id;
+        if (revisionId === null) throw new RejectedWrite({ kind: "conflict" });
+        await refuseReferrers(trx, id, ["live"]);
+
+        if (!current.has_working_copy) {
+          await trx
+            .insertInto("media_reference")
+            .columns(["source_item_id", "slot", "asset_id"])
+            .expression((eb) =>
+              eb
+                .selectFrom("media_reference")
+                .select([
+                  "source_item_id",
+                  sql<string>`'working'`.as("slot"),
+                  "asset_id",
+                ])
+                .where("source_item_id", "=", id)
+                .where("slot", "=", "live"),
+            )
+            .execute();
+        }
+        await clearAssets(trx, id, ["live"]);
+
+        const site = await trx
+          .updateTable("site_state")
+          .set({ content_version: sql<string>`content_version + 1` })
+          .returning("content_version")
+          .executeTakeFirstOrThrow();
+
+        // The revision's column, for a Working Copy made from it.
+        const fromRevision = <T>(column: string) =>
+          sql<T>`(SELECT ${sql.ref(column)} FROM published_revision WHERE id = ${revisionId})`;
+        await trx
+          .updateTable("content_item")
+          .set({
+            live_revision_id: null,
+            ...(current.has_working_copy
+              ? {}
+              : {
+                  working_body: fromRevision<string>("body"),
+                  working_governance: fromRevision<string>("governance"),
+                  working_schema_version:
+                    fromRevision<number>("schema_version"),
+                  working_saved_at: sql<Date>`statement_timestamp()`,
+                }),
+            // 0005's CHECK allows a Discard marker only without a Working Copy.
+            discarded_at: null,
+            unpublished_at: sql<Date>`statement_timestamp()`,
+            edit_version: sql<string>`edit_version + 1`,
+          })
+          .where("id", "=", id)
+          .execute();
+
+        // A row can only be left by an API older than this story (0016).
+        await clearRemoval(trx, id);
+        await trx
+          .insertInto("item_removal")
+          .values({
+            item_id: id,
+            revision_id: revisionId,
+            content_version: site.content_version,
+          })
+          .execute();
+
+        const record = await spec.read(trx, id);
+        // Unreachable: the row is locked by this transaction.
+        if (record === undefined) {
+          throw new Error(`unpublished ${spec.type} not found`);
+        }
+        return { kind: "unpublished", record };
+      });
+  } catch (error) {
+    if (
+      error instanceof RejectedWrite &&
+      (error.outcome.kind === "not_found" ||
+        error.outcome.kind === "conflict" ||
+        error.outcome.kind === "referenced" ||
+        error.outcome.kind === "stale")
+    ) {
+      return error.outcome;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Deletes an item for good if, and only if, the stored item still has the
+ * expected version (story 12.1; AD-4, Owner decision D2, 2026-12-24). One READ
+ * COMMITTED transaction: `lockForWrite` (404, 412), then 409 `conflict` for a
+ * live item, 409 `item_referenced` while any other item refers to it, from its
+ * published version or its saved draft, and, for an item that was ever
+ * published, 409 `removal_unverified` unless its removal row holds a
+ * verification of the current `db_epoch`; a missing row is no verification.
+ * Then one DELETE, whose cascades take the item's revisions and approvals, ADR
+ * numbers, own references and removal; its slug stays reserved (0004) and its
+ * media assets stay.
+ *
+ * Nothing public changes, so `content_version` does not either and nothing is
+ * deployed. The database refuses a live or referenced item on its own (0016,
+ * 0004). `id` must be a valid decimal `bigint`.
+ */
+export async function deleteItem(
+  db: Kysely<DB>,
+  spec: Pick<
+    ContentTypeSpec<unknown, unknown, unknown>,
+    "type" | "subtype" | "unreadable"
+  >,
+  id: string,
+  expected: ExpectedVersion,
+): Promise<DeleteOutcome> {
+  try {
+    return await db.transaction().execute(async (trx) => {
+      const { contentState } = await lockForWrite(trx, spec, id, expected);
+      if (contentState !== "draft" && contentState !== "unpublished") {
+        throw new RejectedWrite({ kind: "conflict" });
+      }
+      await refuseReferrers(trx, id, ["working", "live"]);
+      if (contentState === "unpublished") {
+        const verified = await trx
+          .selectFrom("item_removal")
+          .innerJoin(
+            "site_state",
+            "site_state.db_epoch",
+            "item_removal.checked_db_epoch",
+          )
+          .select("item_removal.item_id")
+          .where("item_removal.item_id", "=", id)
+          .where("item_removal.check_result", "=", "removed")
+          .executeTakeFirst();
+        if (verified === undefined) {
+          throw new RejectedWrite({ kind: "removal_unverified" });
+        }
+      }
+      await trx.deleteFrom("content_item").where("id", "=", id).execute();
+      return { kind: "deleted" as const };
+    });
+  } catch (error) {
+    if (
+      error instanceof RejectedWrite &&
+      error.outcome.kind !== "invalid" &&
+      error.outcome.kind !== "nda_blocked"
+    ) {
+      return error.outcome;
+    }
     throw error;
   }
 }

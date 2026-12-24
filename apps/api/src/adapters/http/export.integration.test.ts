@@ -784,8 +784,9 @@ describe("the live set (criteria 5, 6 and 8)", () => {
       projects: [],
       featured: [],
     });
-    // The 0010 Profile seed's version, then the seeded Project's.
-    expect(body.contentVersion).toBe(2);
+    // The 0010 Profile seed's version, then the seeded Project's Publish and
+    // Unpublish.
+    expect(body.contentVersion).toBe(3);
   });
 
   it("carries the 0010 seed's Profile: exactly the identity the site showed before (story 13.1)", async () => {

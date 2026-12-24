@@ -106,6 +106,9 @@ const TEST_PUBLIC = [
   "PUT /__test/api/projects/:id",
   "POST /__test/api/projects/:id/discard",
   "POST /__test/api/projects/:id/publish",
+  "POST /__test/api/projects/:id/unpublish",
+  "DELETE /__test/api/projects/:id",
+  "POST /__test/api/site/removals/:id/check",
   "GET /__test/api/profile",
   "HEAD /__test/api/profile",
   "PUT /__test/api/profile",
@@ -256,6 +259,7 @@ describe("route enumeration (AC6)", () => {
       "GET /api/projects owner",
       "HEAD /api/projects owner",
       "POST /api/projects owner",
+      "DELETE /api/projects/:id owner",
       "GET /api/projects/:id owner",
       "HEAD /api/projects/:id owner",
       "PUT /api/projects/:id owner",
@@ -263,6 +267,7 @@ describe("route enumeration (AC6)", () => {
       "GET /api/projects/:id/preview owner",
       "HEAD /api/projects/:id/preview owner",
       "POST /api/projects/:id/publish owner",
+      "POST /api/projects/:id/unpublish owner",
     ]);
     await assertRoutePolicies(app, PRODUCTION_PUBLIC);
     await app.close();
@@ -351,7 +356,7 @@ describe("route enumeration (AC6)", () => {
     // Save, Discard, Publish) and the five media routes (story 15.1).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(34);
+    ).toHaveLength(37);
     await app.close();
   });
 });

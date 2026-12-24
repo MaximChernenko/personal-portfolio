@@ -179,3 +179,8 @@ $table-min: 900px;
 .visuallyHidden {
   @include cms.visually-hidden;
 }
+
+// The page has stopped following a removal (story 12.1).
+.notice {
+  margin-block-end: var(--space-4);
+}

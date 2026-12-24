@@ -1,17 +1,18 @@
 // Project create and read (story 5.2), Save (story 5.3; on every Content
-// State since story 5.6), Discard (story 5.7), Publish (story 9.5) and the
-// list (story 5.4; AD-3, AD-4, AD-5, AD-10). Queries run as portfolio_api.
+// State since story 5.6), Discard (story 5.7), Publish (story 9.5), Unpublish
+// and Delete (story 12.1) and the list (story 5.4; AD-3, AD-4, AD-5, AD-10). Queries run as portfolio_api.
 // Content State is only ever read from the generated `content_state` column,
 // and stored content is returned as stored, never re-validated: a rule
-// tightened later must not make an existing item unreadable. Only Publish
-// writes live state (a new revision, a slug registry row, the live pointer,
+// tightened later must not make an existing item unreadable. Only Publish and
+// Unpublish write live state (a new revision, a slug registry row, the live pointer,
 // first_published_at, live_content_version, site_state.content_version and
 // the numbers of new ADRs), within the column grants of migrations 0006 and
-// 0011; nothing ever updates or deletes a revision, a slug row or an ADR
-// number, and a Project never writes content_reference: it refers to no other
+// 0011; nothing ever updates a revision, a slug row or an ADR number, only
+// the Delete of the whole Project removes its revisions and ADR numbers (its
+// slug stays reserved), and a Project never writes content_reference: it refers to no other
 // item.
 //
-// Save, Discard and Publish run the lifecycle shared with the Profile
+// The writes run the lifecycle shared with the Profile
 // (./content-lifecycle.ts, story 13.1) with the Project spec below: the
 // `project` subtype row, the Project tiers and sensitivity, the slug registry
 // and the ADR number registry (story 14.2), which stay here.
@@ -41,13 +42,16 @@ import {
   type ReadinessIssue,
 } from "#api/domain/publish-readiness.js";
 import {
+  deleteItem,
   discardItem,
   ITEM_COLUMNS,
   publishItem,
   recordFrom,
   saveItem,
   toSavedAt,
+  unpublishItem,
   type ContentTypeSpec,
+  type DeleteOutcome,
   type DiscardOutcome as ItemDiscardOutcome,
   type ExpectedVersion,
   type ItemRecord,
@@ -55,6 +59,7 @@ import {
   type LiveRevisionColumns,
   type PublishOutcome as ItemPublishOutcome,
   type SaveOutcome as ItemSaveOutcome,
+  type UnpublishOutcome as ItemUnpublishOutcome,
 } from "./content-lifecycle.js";
 import { insertAssets, unknownAssetIssues } from "./media-references.js";
 import { mediaOf } from "./media.js";
@@ -353,6 +358,7 @@ export async function listProjects(
 export type SaveOutcome = ItemSaveOutcome<ProjectRecord>;
 export type DiscardOutcome = ItemDiscardOutcome<ProjectRecord>;
 export type PublishOutcome = ItemPublishOutcome<ProjectRecord>;
+export type UnpublishOutcome = ItemUnpublishOutcome<ProjectRecord>;
 
 /**
  * The Project's lifecycle spec (story 13.1): its subtype row, its schema
@@ -363,7 +369,7 @@ const PROJECT_SPEC: ContentTypeSpec<
   ProjectBody,
   ProjectGovernance,
   ProjectRecord
-> = {
+> & { readonly references: null } = {
   type: "project",
   schemaVersion: PROJECT_BODY_SCHEMA_VERSION,
   subtype: "project",
@@ -428,6 +434,33 @@ export function publishProject(
   confirmation?: NdaConfirmation,
 ): Promise<PublishOutcome> {
   return publishItem(db, PROJECT_SPEC, id, expected, confirmation);
+}
+
+/**
+ * Withdraws a live Project from the public site (story 12.1; `unpublishItem`:
+ * 404, 412, 409 `conflict`, 409 `item_referenced`, then the writes). It keeps
+ * its content as its Working Copy, its slug and its ADR numbers. `id` must be
+ * a valid decimal `bigint`.
+ */
+export function unpublishProject(
+  db: Kysely<DB>,
+  id: string,
+  expected: ExpectedVersion,
+): Promise<UnpublishOutcome> {
+  return unpublishItem(db, PROJECT_SPEC, id, expected);
+}
+
+/**
+ * Deletes a Draft, or an Unpublished Project whose removal is verified (story
+ * 12.1; `deleteItem`: 404, 412, 409 `conflict`, `item_referenced` or
+ * `removal_unverified`). `id` must be a valid decimal `bigint`.
+ */
+export function deleteProject(
+  db: Kysely<DB>,
+  id: string,
+  expected: ExpectedVersion,
+): Promise<DeleteOutcome> {
+  return deleteItem(db, PROJECT_SPEC, id, expected);
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { LOCALES, PAGE_DATA_FILES } from "@portfolio/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 
 const SITE_DIR = path.resolve(__dirname, "..");
@@ -338,5 +339,41 @@ describe("finalize-export", () => {
     expect(result.status, result.stderr).not.toBe(0);
     expect(result.stderr).toMatch(/uk\/404\/index\.html is missing/);
     expect(existsSync(out), "out/ after a failed finalize").toBe(false);
+  });
+});
+
+describe("the files of a page (story 12.1)", () => {
+  it("are the ones a removal's check asks for, on every Project and ADR page", () => {
+    const { status, output } = buildWith("pages", () => undefined);
+    expect(status, output).toBe(0);
+    const found = { project: 0, adr: 0 };
+    for (const locale of LOCALES) {
+      const work = path.join(OUT_DIR, locale, "work");
+      const folders = (parent: string) =>
+        existsSync(parent)
+          ? readdirSync(parent, { withFileTypes: true })
+              .filter((entry) => entry.isDirectory())
+              .map((entry) => path.join(parent, entry.name))
+          : [];
+      const files = (folder: string) =>
+        readdirSync(folder, { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => entry.name)
+          .sort();
+      for (const project of folders(work)) {
+        found.project += 1;
+        expect(files(project)).toEqual(
+          ["index.html", ...PAGE_DATA_FILES.project].sort(),
+        );
+        for (const adr of folders(path.join(project, "adr"))) {
+          found.adr += 1;
+          expect(files(adr)).toEqual(
+            ["index.html", ...PAGE_DATA_FILES.adr].sort(),
+          );
+        }
+      }
+    }
+    expect(found.project).toBeGreaterThan(0);
+    expect(found.adr).toBeGreaterThan(0);
   });
 });

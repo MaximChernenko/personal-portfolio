@@ -7,6 +7,8 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   apiRequest,
+  checkRemoval,
+  NO_CONTENT,
   readPublication,
   rebuildSite,
   requestHeaders,
@@ -261,6 +263,47 @@ describe("apiRequest for the editor (story 8.3)", () => {
   });
 });
 
+describe("Unpublish and Delete answers (story 12.1)", () => {
+  const request = { method: "DELETE", path: "/x", schema: NO_CONTENT } as const;
+
+  it("a 204 is a success without data; any body is not", async () => {
+    const { impl, calls } = fakeFetch(204, "");
+    expect(await apiRequest(request, impl)).toMatchObject({
+      kind: "ok",
+      data: null,
+    });
+    expect(calls[0]?.init.headers).toEqual({
+      [CSRF_HEADER.name]: CSRF_HEADER.value,
+    });
+    expect(await apiRequest(request, fakeFetch(200, "{}").impl)).toEqual({
+      kind: "unavailable",
+    });
+  });
+
+  it("an item_referenced 409 carries its referrers, and none when they are malformed", async () => {
+    const referrer = {
+      id: "1",
+      type: "profile",
+      contentState: "published",
+      slots: ["live"],
+    };
+    const body = (referrers: unknown) =>
+      JSON.stringify({
+        title: "Conflict",
+        status: 409,
+        code: "item_referenced",
+        referrers,
+      });
+    const refused = { kind: "rejected", status: 409, code: "item_referenced" };
+    expect(
+      await apiRequest(request, fakeFetch(409, body([referrer])).impl),
+    ).toEqual({ ...refused, referrers: [referrer] });
+    expect(await apiRequest(request, fakeFetch(409, body([])).impl)).toEqual(
+      refused,
+    );
+  });
+});
+
 describe("the publication calls (story 9.12)", () => {
   const body = JSON.stringify({
     publicOrigin: "https://site.example",
@@ -272,6 +315,7 @@ describe("the publication calls (story 9.12)", () => {
         slug: "sample",
       },
     ],
+    removals: [],
   });
 
   it("reads the statuses with a GET", async () => {
@@ -291,6 +335,15 @@ describe("the publication calls (story 9.12)", () => {
     expect(calls[0]?.init.headers).toEqual({
       [CSRF_HEADER.name]: CSRF_HEADER.value,
     });
+  });
+
+  it("asks for a removal's check with one bodyless POST naming only the item (story 12.1)", async () => {
+    const { impl, calls } = fakeFetch(200, body);
+    expect(await checkRemoval("7", impl)).toMatchObject({ kind: "ok" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/site/removals/7/check");
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(calls[0]?.init.body).toBeUndefined();
   });
 
   it("treats a status body that fails validation as unavailable", async () => {

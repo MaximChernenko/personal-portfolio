@@ -59,6 +59,19 @@
   color: var(--color-ink-muted);
 }
 
+// A removal's chips (story 12.1) are as wide as their label, also in a list
+// column that sizes to its content, and wrap only where the page is narrower.
+.removal {
+  inline-size: max-content;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+// "Removal requested — still publicly reachable" on two lines.
+.removal.sentence {
+  inline-size: 35ch;
+}
+
 // The status being read (refinement 2026-12-21): an ellipsis chip exactly as
 // wide as "Live" (mono, so `ch` is the advance of every glyph, and the
 // letter spacing follows each), so Live arrives without re-wrapping the chips.

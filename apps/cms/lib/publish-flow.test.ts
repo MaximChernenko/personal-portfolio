@@ -474,6 +474,10 @@ describe("statuses", () => {
     expect(
       shouldPoll([{ status: "not_yet_deployed" as const }], 0, 1_000, true),
     ).toBe(false);
+    // A removal that can still change on its own (story 12.1).
+    expect(shouldPoll([], 0, 1_000, true, true)).toBe(true);
+    expect(shouldPoll([], 0, 1_000, true, false)).toBe(false);
+    expect(shouldPoll([], 0, POLL_LIMIT_MS, true, true)).toBe(false);
   });
 
   it("reports the items whose status changed between two reads", () => {

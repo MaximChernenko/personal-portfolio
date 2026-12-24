@@ -26,6 +26,10 @@ This PRD turns the final Product Brief (`../brief-portfolio-cms/`) into testable
 
 ### 0.1 Change log
 
+- **2026-12-24 — Story 12.1, Owner-approved.** The PRD stays final.
+  - FR-31: removal is checked from outside only while the CMS is open; a check that did not pass is shown in the CMS, without an automatic e-mail or other alert. This replaces "a failed removal raises an alert" (2026-11-07).
+  - FR-32: an Unpublished item can be deleted only once its removal is verified.
+
 - **2026-12-09 — Simplification 2, Owner-approved** (decision record: `../simplification-proposal-2026-12-09.md`, including the Owner approval section). The PRD stays final; these changes are approved:
   - NFR-PUB-1: a non-gating expectation of about 5 minutes replaces the provisional 1-minute target (V2 measured p50 136 s). PRD-H6 closed.
   - FR-29: no automatic retry; the CMS distinguishes a deployment not started, in progress and failed, offers Rebuild site, and shows *Live* only against the deployed version.
@@ -519,7 +523,7 @@ The Owner can Unpublish a Published item. The CMS blocks Unpublishing a parent t
 **Consequences (testable):**
 - After Unpublish, the item is kept in the CMS as *Unpublished*. Its removal from the Public Site becomes visible after the public site update is deployed and verified. *[Amended, Owner-approved 2026-11-07.]*
 - The CMS separates *removal requested*, while the item may still be publicly reachable, from *removal verified*. Removal is verified when every public URL of the item, in every Locale and including earlier Slugs, returns a not-found response, and no earlier published copy of the Public Site still serves it at a historical URL. *[Amended, Owner-approved 2026-11-07.]*
-- A failed removal raises an alert and points the Owner to the documented emergency takedown procedure. *[Amended, Owner-approved 2026-11-07.]*
+- A failed removal is shown in the CMS as needing action now, with its reason, and points the Owner to the documented emergency takedown procedure. Removal is checked only while the CMS is open: there is no automatic e-mail or other alert for a check that did not pass, and nothing is checked while the CMS is closed. A failed deployment still sends GitHub's notification. *[Amended, Owner-approved 2026-12-24, story 12.1.]*
 - A Project's Case Study and Public ADR sections are removed with it; their public URLs are part of its removal. *[Simplification 2, Owner-approved 2026-12-09.]*
 - Unpublish is also blocked while other live content references the item, for example a Homepage featured reference. The CMS names each referencing item. This prevents dangling references (LR-3).
 - The CMS never Unpublishes or Deletes Dependants automatically.
@@ -529,7 +533,7 @@ The Owner can Unpublish a Published item. The CMS blocks Unpublishing a parent t
 The Owner can permanently Delete Draft or Unpublished items after explicit confirmation. *Launch · Must.* *[Simplification 2, Owner-approved 2026-12-09.]*
 
 **Consequences (testable):**
-- Delete is unavailable for Published items, including Published with Pending Changes, and for the Profile Singleton.
+- Delete is unavailable for Published items, including Published with Pending Changes, and for the Profile Singleton. An Unpublished item can be deleted only once its removal is verified (FR-31). *[Amended, Owner-approved 2026-12-24, story 12.1.]*
 - Delete requires an explicit confirmation step that names the item.
 - Delete is blocked when other content still links to the item. The CMS names the linking items.
 

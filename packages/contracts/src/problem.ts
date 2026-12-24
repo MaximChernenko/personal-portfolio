@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { savedAtSchema } from "./content-item.js";
+import { contentItemIdSchema } from "./content-item-id.js";
+import { contentStateSchema, savedAtSchema } from "./content-item.js";
 
 /**
  * The closed set of machine-readable problem codes (architecture, Consistency
@@ -24,6 +25,8 @@ export const PROBLEM_CODE_VALUES = [
   "upstream_unavailable",
   "lock_timeout",
   "nda_publish_blocked",
+  "item_referenced",
+  "removal_unverified",
 ] as const;
 
 export type ProblemCode = (typeof PROBLEM_CODE_VALUES)[number];
@@ -124,6 +127,16 @@ export const PROBLEM_CODES = {
     description:
       "Publish is refused: the NDA-safe Publishing Checklist is needed and not fully confirmed in its current version, or the item's NDA status cannot be verified (FR-36; AD-9).",
   },
+  item_referenced: {
+    status: 409,
+    description:
+      "Unpublish or Delete is refused: other content refers to the item; the problem names each referring item (FR-31, FR-32; AD-7).",
+  },
+  removal_unverified: {
+    status: 409,
+    description:
+      "Delete is refused: the item was published and its removal from the public site is not verified (FR-32; AD-4, AD-11).",
+  },
 } as const satisfies Record<ProblemCode, ProblemCodeInfo>;
 
 /** The HTTP status a response with this problem code must carry. */
@@ -220,6 +233,38 @@ export const staleWriteProblemSchema = z.looseObject({
 });
 
 export type StaleWriteProblem = z.infer<typeof staleWriteProblemSchema>;
+
+/** Which of an item's two contents a reference comes from (AD-7). */
+export const REFERENCE_SLOTS = ["working", "live"] as const;
+
+export type ReferenceSlot = (typeof REFERENCE_SLOTS)[number];
+
+/**
+ * One item that refers to another (story 12.1): `working` from its saved
+ * draft, `live` from its published version. No title: the Profile, the only
+ * source today, has none.
+ */
+export const itemReferrerSchema = z.strictObject({
+  id: contentItemIdSchema,
+  type: z.enum(["project", "profile"]),
+  contentState: contentStateSchema,
+  slots: z.array(z.enum(REFERENCE_SLOTS)).min(1),
+});
+
+export type ItemReferrer = z.infer<typeof itemReferrerSchema>;
+
+/**
+ * The 409 `item_referenced` problem of an Unpublish or a Delete (story 12.1;
+ * FR-31, FR-32): the items that refer to this one, in `referrers`.
+ */
+export const itemReferencedProblemSchema = z.looseObject({
+  title: z.string().min(1),
+  status: z.literal(409),
+  code: z.literal("item_referenced"),
+  referrers: z.array(itemReferrerSchema).min(1),
+});
+
+export type ItemReferencedProblem = z.infer<typeof itemReferencedProblemSchema>;
 
 /**
  * One field error of a 422 `validation_failed` problem, carried in its

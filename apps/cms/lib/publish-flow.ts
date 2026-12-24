@@ -554,11 +554,14 @@ export function shouldPoll(
   since: number,
   now: number,
   visible: boolean,
+  /** Some removal's status can still change on its own (story 12.1). */
+  removalMayChange = false,
 ): boolean {
   return (
     visible &&
     now - since < POLL_LIMIT_MS &&
     (items === null ||
+      removalMayChange ||
       items.some(
         (item) =>
           item.status === "deploying" || item.status === "status_unavailable",
@@ -566,10 +569,10 @@ export function shouldPoll(
   );
 }
 
-/** A status that changed between two reads. */
+/** A status, or a removal's, that changed between two reads. */
 export interface StatusChange {
   readonly id: string;
-  readonly text: StatusText;
+  readonly text: Pick<StatusText, "label" | "assertive">;
 }
 
 /**

@@ -30,7 +30,7 @@ import {
   sendValidationProblem,
 } from "./problem.js";
 import { jsonBodiesOnly, publishConfirmation, sendItem } from "./projects.js";
-import { dispatchAfterPublish } from "./site.js";
+import { dispatchAfterCommit } from "./site.js";
 
 export interface ProfileDeps {
   readonly database: Database;
@@ -157,7 +157,7 @@ export function profileHandlers({
         case "published":
           // Committed: the dispatch runs outside the transaction, inside
           // the request (Cloud Run throttles the CPU once it is answered).
-          await dispatchAfterPublish(database, github, request.log);
+          await dispatchAfterCommit(database, github, request.log);
           return sendItem(reply, 200, outcome.record);
       }
     },
