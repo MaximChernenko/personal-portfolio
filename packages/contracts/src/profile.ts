@@ -441,22 +441,36 @@ function tier1Values(body: ProfileBody): {
 }
 
 /**
- * The Locales a Profile body is available in (AD-6): English when the name,
- * the professional title and the introduction have text in it; Ukrainian
- * when they do in Ukrainian and every other Tier-1 value present in English
- * (primary expertise, Experience, Skills, Education) has Ukrainian text too.
- * Ordered as `LOCALES`. A Locale outside it is a whole-item English
- * Fallback. Zero entries, groups or Education entries are valid.
+ * The paths, from the body, of the Tier-1 values that keep a Profile out of
+ * `locale` (story 18.2; AD-6): the name, professional title and introduction
+ * without text in it, and every other public Tier-1 value (primary expertise,
+ * Experience, Skills, Education) that has English text but none in `locale`.
+ * The one rule behind availability, so what the CMS names is what the public
+ * site decides on.
+ */
+export function profileMissingTier1(
+  body: ProfileBody,
+  locale: Locale,
+): (string | number)[][] {
+  return [
+    ...PROFILE_REQUIRED_FIELDS.filter(
+      (field) => !fieldHasText(body, field, locale),
+    ).map((field) => [field]),
+    ...tier1Values(body)
+      .filter(({ map }) => hasText(map, "en") && !hasText(map, locale))
+      .map(({ path }) => path),
+  ];
+}
+
+/**
+ * The Locales a Profile body is available in (AD-6): those no Tier-1 value is
+ * missing in (`profileMissingTier1`). Ordered as `LOCALES`. A Locale outside
+ * it is a whole-item English Fallback. Zero entries, groups or Education
+ * entries are valid.
  */
 export function profileAvailableLocales(body: ProfileBody): Locale[] {
-  const values = tier1Values(body);
   return LOCALES.filter(
-    (locale) =>
-      PROFILE_REQUIRED_FIELDS.every((field) =>
-        fieldHasText(body, field, locale),
-      ) &&
-      (locale === "en" ||
-        values.every(({ map }) => !hasText(map, "en") || hasText(map, locale))),
+    (locale) => profileMissingTier1(body, locale).length === 0,
   );
 }
 

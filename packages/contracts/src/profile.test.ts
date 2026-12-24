@@ -8,6 +8,7 @@ import {
   PROFILE_OWNER_ONLY_KEYS,
   profileAvailableLocales,
   profileBodySchema,
+  profileMissingTier1,
   profilePublishSchema,
   profileSaveSchema,
   ANONYMIZED_NAME_MESSAGE,
@@ -15,7 +16,9 @@ import {
   type ProfileBody,
   type ProfileSave,
 } from "./profile.js";
-import type { RichText } from "./rich-text.js";
+import { LOCALES } from "./locale.js";
+import { richTextHasText, type RichText } from "./rich-text.js";
+import { hasVisibleText } from "./text.js";
 
 const COMPLETE: ProfileBody = {
   name: { en: "Synthetic Owner", uk: "Синтетичний Власник" },
@@ -581,6 +584,149 @@ describe("Tier-1 availability of the new sections (AD-6)", () => {
         education: [],
       }),
     ).toEqual(["en", "uk"]);
+  });
+});
+
+describe("profileMissingTier1 (story 18.2)", () => {
+  it("names nothing for a complete Profile", () => {
+    expect(profileMissingTier1(FULL, "uk")).toEqual([]);
+  });
+
+  it("names every value without Ukrainian text by its path", () => {
+    const body = clone(FULL);
+    body.name = { en: "X" };
+    body.introduction = { en: ["X"], uk: ["Так", " "] };
+    body.primaryExpertise = { en: "X", uk: " " };
+    body.experience![0]!.summary = { en: doc("X"), uk: doc("") };
+    body.experience![1]!.employerDescriptor = { en: "X" };
+    body.skills![0]!.name = { en: "X" };
+    body.skills![0]!.skills[1] = { en: "SQL" };
+    body.education![0]!.qualification = { en: "X" };
+    expect(profileMissingTier1(body, "uk")).toEqual([
+      ["name"],
+      ["introduction"],
+      ["primaryExpertise"],
+      ["experience", 0, "summary"],
+      ["experience", 1, "employerDescriptor"],
+      ["skills", 0, "name"],
+      ["skills", 0, "skills", 1],
+      ["education", 0, "qualification"],
+    ]);
+  });
+
+  it("ignores a value empty in both languages, and a Named descriptor", () => {
+    const body = clone(FULL);
+    delete body.primaryExpertise;
+    body.experience![0]!.employerDescriptor = { en: "Not shown" };
+    expect(profileMissingTier1(body, "uk")).toEqual([]);
+    expect(profileMissingTier1({}, "uk")).toEqual([
+      ["name"],
+      ["professionalTitle"],
+      ["introduction"],
+    ]);
+  });
+
+  type Text = string | RichText | string[];
+  type Texts = Partial<Record<"en" | "uk", Text>>;
+
+  /** The availability rule as it stood before story 18.2, copied. */
+  function availableBefore(body: ProfileBody) {
+    const has = (map: Texts | undefined, locale: "en" | "uk") => {
+      const value = map?.[locale];
+      if (value === undefined) return false;
+      if (Array.isArray(value))
+        return value.length > 0 && value.every(hasVisibleText);
+      return typeof value === "string"
+        ? hasVisibleText(value)
+        : richTextHasText(value);
+    };
+    const values: (Texts | undefined)[] = [
+      body.primaryExpertise,
+      ...(body.experience ?? []).flatMap((entry) => [
+        entry.roleTitle,
+        entry.summary,
+        entry.employerDisclosure === "anonymized"
+          ? entry.employerDescriptor
+          : undefined,
+      ]),
+      ...(body.skills ?? []).flatMap((group) => [group.name, ...group.skills]),
+      ...(body.education ?? []).flatMap((entry) => [
+        entry.institution,
+        entry.qualification,
+      ]),
+    ];
+    return LOCALES.filter(
+      (locale) =>
+        [body.name, body.professionalTitle, body.introduction].every((map) =>
+          has(map, locale),
+        ) &&
+        (locale === "en" ||
+          values.every((map) => !has(map, "en") || has(map, locale))),
+    );
+  }
+
+  /** `base`-4 digit `index` of `code` as a text's present Locales. */
+  const texts = (code: number, index: number, value: Text): Texts => {
+    const state = Math.floor(code / 4 ** index) % 4;
+    return {
+      ...(state === 1 || state === 3 ? { en: value } : {}),
+      ...(state === 2 || state === 3 ? { uk: value } : {}),
+    };
+  };
+
+  const differs = (body: ProfileBody) => {
+    const now = profileAvailableLocales(body);
+    return (
+      now.join() !== availableBefore(body).join() ||
+      now.includes("uk") !== (profileMissingTier1(body, "uk").length === 0)
+    );
+  };
+
+  // The identity texts and the other values are independent parts of the
+  // rule: each part in every combination, the other in its extremes.
+  it("leaves availability as it was for every combination of present and missing texts", () => {
+    const summary = doc("T");
+    const identity = (code: number) => ({
+      name: texts(code, 0, "T"),
+      professionalTitle: texts(code, 1, "T"),
+      introduction: texts(code, 2, ["T"]),
+    });
+    const rest = (code: number, disclosure: "named" | "anonymized") => ({
+      primaryExpertise: texts(code, 0, "T"),
+      experience: [
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          employerDisclosure: disclosure,
+          roleTitle: texts(code, 1, "T"),
+          summary: texts(code, 2, summary),
+          employerDescriptor: texts(code, 3, "T"),
+        },
+      ],
+      skills: [{ name: texts(code, 4, "T"), skills: [texts(code, 5, "T")] }],
+      education: [
+        {
+          institution: texts(code, 6, "T"),
+          qualification: texts(code, 7, "T"),
+        },
+      ],
+    });
+    const different: string[] = [];
+    const compare = (body: unknown) => {
+      if (differs(body as ProfileBody)) different.push(JSON.stringify(body));
+    };
+    const all = 4 ** 8;
+    for (const disclosure of ["named", "anonymized"] as const) {
+      for (let code = 0; code < all; code += 1) {
+        compare({ ...identity(4 ** 3 - 1), ...rest(code, disclosure) });
+      }
+      for (let code = 0; code < 4 ** 3; code += 1) {
+        // Nothing, English only everywhere, and both everywhere.
+        for (const others of [0, (all - 1) / 3, all - 1]) {
+          compare({ ...identity(code), ...rest(others, disclosure) });
+        }
+      }
+    }
+    expect(different).toEqual([]);
   });
 });
 

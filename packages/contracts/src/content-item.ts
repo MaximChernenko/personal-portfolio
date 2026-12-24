@@ -3,7 +3,11 @@ import { contentItemIdSchema } from "./content-item-id.js";
 import { entryIdSchema } from "./entry-id.js";
 import { ndaReviewSchema } from "./nda-checklist.js";
 import { profileBodySchema, profileGovernanceSchema } from "./profile.js";
-import { projectBodySchema, projectGovernanceSchema } from "./project.js";
+import {
+  PROJECT_TIER1_FIELDS,
+  projectBodySchema,
+  projectGovernanceSchema,
+} from "./project.js";
 
 /*
  * Content items as the API returns them (story 5.2; AD-3, AD-4, AD-5).
@@ -97,12 +101,18 @@ export type ProfileItem = z.infer<typeof profileItemSchema>;
  * with the same meaning as a Read's: `null` only for an item without a
  * Working Copy, never a stand-in timestamp. No version travels here: the
  * editor reads the item for its ETag.
+ *
+ * `missingUkrainian` (story 18.2, FR-17) names the Tier-1 fields that content
+ * lacks in Ukrainian (`projectMissingTier1`), in the editor's order: empty
+ * means complete. It describes the content the row shows, so with Pending
+ * Changes those, never the published version.
  */
 export const projectListItemSchema = z.strictObject({
   id: contentItemIdSchema,
   contentState: contentStateSchema,
   title: projectBodySchema.shape.title,
   savedAt: savedAtSchema.nullable(),
+  missingUkrainian: z.array(z.enum(PROJECT_TIER1_FIELDS)),
 });
 
 export type ProjectListItem = z.infer<typeof projectListItemSchema>;

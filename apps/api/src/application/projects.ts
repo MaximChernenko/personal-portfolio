@@ -20,6 +20,7 @@ import {
   PROJECT_BODY_SCHEMA_VERSION,
   contentStateSchema,
   projectAvailableLocales,
+  projectMissingTier1,
   projectRichTexts,
   slugCandidate,
   slugify,
@@ -297,12 +298,14 @@ export type ProjectListRecord = ProjectListItem;
  * millisecond `savedAt` of two neighbours may be equal; `id DESC` settles
  * exact ties.
  *
- * Each row carries the generated `content_state` as stored and only the
- * `title` of its current editorial content (the Working Copy when present,
- * else the current live revision, as `findProject` reads it); the bodies
- * themselves never leave the database. A row whose current content has a
- * schema version this code does not know throws `UnreadableProjectError`, as
- * a Read does.
+ * Each row carries the generated `content_state` as stored and, of its
+ * current editorial content (the Working Copy when present, else the current
+ * live revision, as `findProject` reads it), only the `title` and the names of
+ * the Tier-1 fields missing in Ukrainian (story 18.2; contracts'
+ * `projectMissingTier1`, the rule availability uses). The bodies are read for
+ * that and never leave the API. A row whose current content has a schema
+ * version this code does not know throws `UnreadableProjectError`, as a Read
+ * does.
  */
 export async function listProjects(
   db: Kysely<DB>,
@@ -328,7 +331,7 @@ export async function listProjects(
         .as("schema_version"),
       sql<Json | null>`CASE WHEN ${eb.ref("content_item.working_body")} IS NOT NULL
         THEN ${eb.ref("content_item.working_body")}
-        ELSE ${eb.ref("published_revision.body")} END -> 'title'`.as("title"),
+        ELSE ${eb.ref("published_revision.body")} END`.as("body"),
     ])
     .orderBy("content_item.working_saved_at", (ob) => ob.desc().nullsLast())
     .orderBy("content_item.id", "desc")
@@ -341,16 +344,17 @@ export async function listProjects(
     if (row.schema_version !== PROJECT_BODY_SCHEMA_VERSION) {
       throw new UnreadableProjectError("unknown schema version");
     }
+    // Stored as validated at save or publish time; deliberately not
+    // re-validated.
+    const body = row.body as unknown as ProjectBody;
     return {
       id: row.id,
       contentState: contentStateSchema.parse(row.content_state),
-      // Stored as validated at save or publish time; deliberately not
-      // re-validated. Absent, not null, when the body has no title.
-      ...(row.title === null
-        ? {}
-        : { title: row.title as ProjectBody["title"] }),
+      // Absent, not undefined, when the body has no title.
+      ...(body.title === undefined ? {} : { title: body.title }),
       savedAt:
         row.working_saved_at === null ? null : toSavedAt(row.working_saved_at),
+      missingUkrainian: projectMissingTier1(body, "uk"),
     };
   });
 }

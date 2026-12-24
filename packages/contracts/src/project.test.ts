@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   PROJECT_BODY_SCHEMA_VERSION,
   PROJECT_FIELDS,
+  PROJECT_TIER1_FIELDS,
   type ProjectBody,
   type ProjectFieldClassification,
   type ProjectFieldName,
@@ -12,10 +13,13 @@ import {
   projectBodySchema,
   projectHasCaseStudy,
   projectGovernanceSchema,
+  projectMissingTier1,
   projectPublishSchema,
   projectSaveSchema,
 } from "./project.js";
-import type { RichText } from "./rich-text.js";
+import { LOCALES } from "./locale.js";
+import { richTextHasText, type RichText } from "./rich-text.js";
+import { hasVisibleText } from "./text.js";
 
 function doc(...paragraphs: string[]): RichText {
   return {
@@ -1187,5 +1191,152 @@ describe("case-study and ADR sections (story 14.2)", () => {
         adrLocale({ ...adr(2, true), consequences: rich("C.") }, "uk"),
       ).toBe("en");
     });
+  });
+});
+
+describe("projectMissingTier1 (story 18.2)", () => {
+  const both = (text: string) => ({ en: doc(text), uk: doc(text) });
+  const complete: ProjectBody = {
+    title: { en: "A", uk: "А" },
+    summary: both("S"),
+    role: both("R"),
+    keyOutcomes: both("K"),
+  };
+
+  it("lists the Tier-1 fields in the classification's order", () => {
+    expect(PROJECT_TIER1_FIELDS).toEqual([
+      "title",
+      "summary",
+      "role",
+      "keyOutcomes",
+      "problem",
+      "commercialStatement",
+    ]);
+  });
+
+  it("names nothing for a complete body", () => {
+    expect(projectMissingTier1(complete, "uk")).toEqual([]);
+  });
+
+  it("names every required field without visible Ukrainian text", () => {
+    expect(
+      projectMissingTier1(
+        {
+          ...complete,
+          summary: { en: doc("S") },
+          role: { en: doc("R"), uk: doc(" ") },
+          keyOutcomes: { en: doc("K"), uk: doc("") },
+        },
+        "uk",
+      ),
+    ).toEqual(["summary", "role", "keyOutcomes"]);
+    expect(projectMissingTier1({}, "uk")).toEqual([
+      "title",
+      "summary",
+      "role",
+      "keyOutcomes",
+    ]);
+  });
+
+  it("counts the problem only with a case study", () => {
+    expect(
+      projectMissingTier1({ ...complete, problem: { en: doc("P") } }, "uk"),
+    ).toEqual(["problem"]);
+    // A Tier-2 part alone makes a case study, whose problem then counts.
+    expect(
+      projectMissingTier1({ ...complete, constraints: { en: doc("C") } }, "uk"),
+    ).toEqual(["problem"]);
+    expect(
+      projectMissingTier1({ ...complete, problem: { en: doc(" ") } }, "uk"),
+    ).toEqual([]);
+  });
+
+  it("counts a customized Commercial statement, not an empty one", () => {
+    const study = { ...complete, problem: both("P") };
+    expect(
+      projectMissingTier1({ ...study, commercialStatement: { en: "X" } }, "uk"),
+    ).toEqual(["commercialStatement"]);
+    expect(
+      projectMissingTier1({ ...study, commercialStatement: {} }, "uk"),
+    ).toEqual([]);
+  });
+
+  it("never counts Tier-2 content", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    expect(
+      projectMissingTier1(
+        {
+          ...complete,
+          problem: both("P"),
+          constraints: { en: doc("C") },
+          architecture: { en: doc("A") },
+          keyDecisions: [{ id, title: { en: "D" }, rationale: { en: "R" } }],
+          evidence: [{ id, label: { en: "E" } }],
+          adrs: [{ id, title: { en: "ADR" }, context: { en: doc("C") } }],
+        },
+        "uk",
+      ),
+    ).toEqual([]);
+  });
+
+  /** The availability rule as it stood before story 18.2, copied. */
+  function availableBefore(body: ProjectBody) {
+    type Text = Partial<Record<"en" | "uk", string | RichText>> | undefined;
+    const has = (map: Text, locale: "en" | "uk") => {
+      const value = map?.[locale];
+      if (value === undefined) return false;
+      return typeof value === "string"
+        ? hasVisibleText(value)
+        : richTextHasText(value);
+    };
+    const caseStudy = projectHasCaseStudy(body);
+    return LOCALES.filter(
+      (locale) =>
+        (
+          [body.title, body.summary, body.role, body.keyOutcomes] as const
+        ).every((map) => has(map, locale)) &&
+        (!caseStudy ||
+          (has(body.problem, locale) &&
+            (!has(body.commercialStatement, "en") ||
+              has(body.commercialStatement, locale)))),
+    );
+  }
+
+  it("leaves availability as it was for every combination of present and missing texts", () => {
+    const states = [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const;
+    const id = "00000000-0000-4000-8000-000000000001";
+    const fields = [...PROJECT_TIER1_FIELDS, "constraints"] as const;
+    const plain = new Set<string>(["title", "commercialStatement"]);
+    const text = doc("T");
+    const different: string[] = [];
+    let compared = 0;
+    for (let code = 0; code < states.length ** fields.length; code += 1) {
+      const maps = fields.map((field, index) => {
+        const [en, uk] = states[Math.floor(code / 4 ** index) % 4]!;
+        const value = plain.has(field) ? "T" : text;
+        return [
+          field,
+          { ...(en ? { en: value } : {}), ...(uk ? { uk: value } : {}) },
+        ];
+      });
+      for (const extra of [{}, { keyDecisions: [{ id }] }]) {
+        const body = { ...Object.fromEntries(maps), ...extra } as ProjectBody;
+        const now = projectAvailableLocales(body);
+        compared += 1;
+        if (
+          now.join() !== availableBefore(body).join() ||
+          now.includes("uk") !== (projectMissingTier1(body, "uk").length === 0)
+        ) {
+          different.push(JSON.stringify(body));
+        }
+      }
+    }
+    expect(compared).toBe(2 * 4 ** 7);
+    expect(different).toEqual([]);
   });
 });
