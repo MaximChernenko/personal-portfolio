@@ -762,6 +762,8 @@ async function move(scope: Locator, page: Page, action: string) {
     .first()
     .click();
   await page.getByRole("menuitem", { name: action }).click();
+  // Faded away, so that the next menu is the only one.
+  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 interface StoredSections {

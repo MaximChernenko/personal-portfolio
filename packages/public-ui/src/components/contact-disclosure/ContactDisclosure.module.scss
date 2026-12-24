@@ -1,12 +1,15 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
+@use "../../styles/motion";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // DESIGN.md typography.nav: the 320px fit exception for Contact.
 $trigger-size-narrow: 0.875rem; // 14px
 $trigger-tracking-narrow: 0.03em;
-// The panel's width beside the header's end, from bp-medium.
+// The panel's width at the one-row header's end.
 $panel-width: 26rem;
 // Rows put the key beside the value from this panel width (as the Contact
 // plate's key-value rows, refinement 2026-12-20): wider than the desktop
@@ -34,6 +37,8 @@ $chevron: 6px;
     $width: var(--border-width-hairline)
   );
 
+  @include states.secondary-plate(var(--color-surface-chrome));
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -56,11 +61,7 @@ $chevron: 6px;
 }
 
 .expanded {
-  color: var(--color-surface);
-
-  &::after {
-    background: var(--color-ink);
-  }
+  @include states.inverted-plate;
 }
 
 .chevron {
@@ -68,8 +69,8 @@ $chevron: 6px;
   width: $chevron;
   height: $chevron;
   margin-block-start: calc(-0.5 * #{$chevron});
-  border-inline-end: var(--border-width-focus) solid currentcolor;
-  border-block-end: var(--border-width-focus) solid currentcolor;
+  border-inline-end: var(--border-width-rule) solid currentcolor;
+  border-block-end: var(--border-width-rule) solid currentcolor;
   transform: rotate(45deg);
 }
 
@@ -79,8 +80,8 @@ $chevron: 6px;
 }
 
 // The panel (DESIGN.md Contact disclosure): surface-raised under the header,
-// a line-strong edge; full width below bp-medium, at the header's end from
-// it. It overlays the page below, never the header, so no focused control
+// a line-strong edge; full width, or at the header's end in the one-row
+// header. It overlays the page below, never the header, so no focused control
 // is obscured; it grows with zoom and text spacing (no fixed height).
 .panel {
   position: absolute;
@@ -94,16 +95,45 @@ $chevron: 6px;
   border: var(--border-width-hairline) solid var(--color-line-strong);
   border-block-start: 0;
   color: var(--color-ink);
+  @include effects.panel-slab(0);
+
   container: contact-panel / inline-size;
 
   &[hidden] {
     display: none;
   }
 
+  // The page's gutter, while the narrow header is that wide.
   @media (min-width: breakpoints.$bp-medium) {
+    padding-inline: var(--space-gutter-desktop);
+  }
+
+  // Under the compact bar it is as tall as the viewport leaves it.
+  :global([data-compact]) & {
+    max-height: calc(100dvh - var(--sticky-header));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  @include layout.header-row {
+    @include effects.panel-slab;
+
     inset-inline: auto layout.content-inset-size(var(--space-gutter-desktop));
     width: min(#{$panel-width}, 100% - 2 * var(--space-gutter-desktop));
     padding-inline: var(--space-5);
+  }
+}
+
+// It drops from the header and goes back up (EXPERIENCE.md Motion).
+.moves {
+  $up: translateY(calc(-1 * var(--space-1)));
+
+  &:not([hidden]) {
+    @include motion.enters($up);
+  }
+
+  &[hidden] {
+    @include motion.leaves($up);
   }
 }
 
@@ -188,8 +218,7 @@ $chevron: 6px;
   background: none;
   color: var(--color-ink);
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
+  @include states.underlined-link(var(--color-line-strong), var(--color-ink));
   text-underline-offset: var(--space-1);
   cursor: pointer;
 }
@@ -202,7 +231,7 @@ $chevron: 6px;
   }
 }
 
-@media (min-width: breakpoints.$bp-medium) {
+@include layout.header-row {
   .trigger {
     padding-inline: var(--space-4) var(--space-3_5);
     font-size: var(--type-nav-font-size-desktop);

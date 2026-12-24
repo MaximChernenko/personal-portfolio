@@ -1,4 +1,5 @@
 @use "../../styles/geometry";
+@use "../../styles/states";
 
 // Component-intrinsic sizes (DESIGN.md theme-switch.iconSize; the tile is the
 // CMS navigation's).
@@ -10,10 +11,34 @@ $ring-width: 1.5px;
 // with each theme's roles, so the look is right before hydration and follows
 // the nearest theme (a previewed page inside the CMS). Dark is the pressed
 // state: an ink plate with a surface glyph (DESIGN.md Button, pressed).
-$edge: light-dark(var(--color-line-strong), var(--color-ink));
+$edge: light-dark(
+  #{states.eased(var(--color-line-strong), states.$hover-edge)},
+  #{states.eased(var(--color-ink), states.$inverted-hover)}
+);
 $glyph: light-dark(var(--color-ink), var(--color-surface));
 
+// Its hover and press are a secondary control's in Light and an inverted one's
+// in Dark, on the surface $on.
+@function face($on) {
+  @return light-dark(
+    #{states.eased($on, states.hover-fill($on))},
+    #{states.eased(var(--color-ink), states.$inverted-hover)}
+  );
+}
+
+@mixin pressed-face($on) {
+  &::before {
+    background: light-dark(var(--color-ink), states.$inverted-press);
+  }
+
+  &::after {
+    background: light-dark(states.press-fill($on), states.$inverted-press);
+  }
+}
+
 .switch {
+  @include states.hoverable;
+
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -35,21 +60,30 @@ $glyph: light-dark(var(--color-ink), var(--color-surface));
 }
 
 .plate {
+  $on: var(--header-control-face, var(--color-surface-chrome));
   @include geometry.chamfer-frame(
     var(--chamfer-md),
     $edge,
-    light-dark(var(--color-surface-chrome), var(--color-ink)),
+    face($on),
     $width: var(--border-width-hairline)
   );
+
+  &:active {
+    @include pressed-face($on);
+  }
 }
 
 .tile {
   @include geometry.chamfer-frame(
     var(--chamfer-sm),
     $edge,
-    light-dark(var(--color-surface-raised), var(--color-ink)),
+    face(var(--color-surface-raised)),
     $width: var(--border-width-hairline)
   );
+
+  .switch:active & {
+    @include pressed-face(var(--color-surface-raised));
+  }
 
   display: inline-grid;
   flex: none;

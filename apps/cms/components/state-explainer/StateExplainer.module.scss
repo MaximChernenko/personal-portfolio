@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // `body` 600 summary over a `line` hairline, then a definition list.
@@ -20,9 +21,19 @@
   background: transparent;
   color: var(--color-ink);
   cursor: pointer;
+  @include states.hoverable;
   @include cms.role(body);
   font-weight: 600;
   text-align: start;
+}
+
+// The words alone are underlined, not the plus or minus before them.
+.text {
+  @include cms.label-line;
+
+  .toggle:active & {
+    @include states.underlined-pressed(var(--color-ink));
+  }
 }
 
 .marker {
@@ -39,6 +50,8 @@
   &[hidden] {
     display: none;
   }
+
+  @include cms.panel-enters(translateY(calc(-1 * var(--space-1))));
 }
 
 .row {

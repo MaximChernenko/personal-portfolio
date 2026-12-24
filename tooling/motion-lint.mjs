@@ -5,9 +5,9 @@
 //   transition and transition-*, animation and animation-* (also vendor-
 //   prefixed), @keyframes, and scroll-behavior: smooth.
 // Every declaration counts, including `none` resets, so a reviewer sees each
-// one. A functional exception goes in ALLOWLIST with a reason (two so far:
-// the CMS loading fade and the CMS nav slide). e2e/site/motion.spec.ts checks the
-// computed result in browsers.
+// one. A functional exception goes in ALLOWLIST with a reason: two CMS
+// transitions, and the tiers EXPERIENCE.md "Motion" names (M1).
+// e2e/site/motion.spec.ts checks the computed result in browsers.
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,30 @@ export const ALLOWLIST = [
     property: "transition",
     reason:
       "Maintenance 2026-12-16 (Owner request): hiding or showing the desktop CMS nav slides the column (grid columns and the nav's transform) in 180 ms, so the change of layout is followed; `none` under prefers-reduced-motion.",
+  },
+  {
+    file: "packages/public-ui/src/styles/_states.scss",
+    property: "transition",
+    reason:
+      "Story 17.2 (Owner-approved 2026-12-24): the hover ease, 120 ms on colour only, in both apps; only under prefers-reduced-motion: no-preference.",
+  },
+  {
+    file: "packages/public-ui/src/styles/_motion.scss",
+    property: "transition",
+    reason:
+      "Story 17.2, EXPERIENCE.md M1 (Owner, 2026-12-24): what opens and closes in both apps (dialogs, popups, panels, the Menu) fades and moves a little, 160 ms in and 120 ms away; only under prefers-reduced-motion: no-preference.",
+  },
+  {
+    file: "packages/public-ui/src/styles/_motion.scss",
+    property: "animation",
+    reason:
+      "Story 17.2, EXPERIENCE.md M1: the compact header's swap (160 ms), only under prefers-reduced-motion: no-preference.",
+  },
+  {
+    file: "packages/public-ui/src/components/site-header/SiteHeader.module.scss",
+    property: "@keyframes",
+    reason:
+      "Story 17.2, EXPERIENCE.md M1: the compact header slides in, and the full one's row fades back in; opacity and transform only.",
   },
 ];
 

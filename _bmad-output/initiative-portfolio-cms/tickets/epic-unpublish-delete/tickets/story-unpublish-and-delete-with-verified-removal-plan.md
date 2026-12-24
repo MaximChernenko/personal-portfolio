@@ -3,7 +3,7 @@ title: 'Unpublish and Delete with verified removal'
 type: 'feature'
 ticket: '1'
 created: '2026-12-24'
-status: 'in-review'
+status: 'done'
 baseline_revision: 'a174baef4f91eab4cbfaa50919456adc69557161'
 route: 'full'
 route_source: 'auto'
@@ -124,9 +124,16 @@ context: []
 - **Verified locally on the final tree, 2026-12-24** (Node 26.13.0, PostgreSQL 18.6): every step of the gate passes. Unit 3,337, integration 790 (in three shards, each on its own server), build tests 13; browser: Chromium 565 with axe, Firefox and WebKit 114 each (the site's `@cross-engine` tests). The CMS suite runs on Chromium only, so Unpublish, a failed check, [Check again], verified and Delete were also run once by hand-written script on Firefox and WebKit, without a page error.
 - **Owner's visual review, passed 2026-12-24,** with three refinements: the Unpublished explanation, a line on cached copies in the Unpublish confirmation, and the removal status of every Unpublished Project in the list. The last was a real gap: the list left out Removed — verified, by an assumption in EXPERIENCE.md, and a status that could not be read.
   Afterwards, targeted: types, lint, format, CMS unit tests (346), the Chromium specs of the list, the shell and Unpublish/Delete (69). The backup and restore rehearsal, due after a new migration, passes (91 checks); its expected last migration is now `0016`.
-- **Open:** the check on staging (`docs/staging-checklist.md`, "Verified removal"), which needs the Owner's approval, a merge and a deployment.
+- **Staging, after the merge:** passed, with the accepted limit on cached copies (see "Closure").
 
-**Owner Learning Summary (AI-generated).** A deployment proves what was uploaded, not what visitors get: an edge cache can keep serving a removed page. So "removed" needs its own evidence, gathered where a visitor stands, in the form a visitor asks. The evidence is then tied to one removal by numbers that only rise, so a late answer cannot be credited to a newer state. And whoever may write the word "verified" is narrowed twice, in the code and in the database, because that word unlocks a permanent Delete.
+**Owner Learning Summary (AI-generated).**
+
+- **A deployment proves what was uploaded, not what visitors get.** A cache between them can keep serving a removed page. So "removed" needs evidence of its own, gathered from outside, in the plain form a visitor uses.
+- **Where you ask from is part of the answer.** On staging the check in Frankfurt found every address gone while Kyiv still served every one of them, because each Cloudflare location keeps its own copies. Both answers were right. A check supports a claim about its place and time, and the wording should not promise more.
+- **A cache-busted request answers another question:** whether the site still has the page, not whether a visitor can still get it. Only both forms together tell an old copy from a page that was never removed.
+- **Clearing beats checking.** No number of checks removes a copy; a purge does, and only production's own domain has one. That is why 19.3 has to prove the purge.
+- **Tie evidence to one event.** Numbers that only rise, one per Unpublish and one per deployment, keep a late answer from being credited to a newer state.
+- **Guard the word that unlocks something permanent.** "Verified" allows a Delete that cannot be undone, so both the code and the database decide who may write it.
 
 ## Plan Change Log
 
@@ -192,3 +199,24 @@ Mine, found on the screenshots: the squeezed removal chip in the list, and "wait
 - While building: the affected gate or spec. On the stable tree: the full gate of CLAUDE.md "Local verification", with PostgreSQL 18, once -- expected: all steps pass
 - `pnpm test:e2e:cross-engine` -- only if the new dialogs or layout prove engine-sensitive
 - Part B, after separate Owner approval -- one Unpublish on staging, recorded in `docs/staging-checklist.md`
+
+## Closure (2026-12-24)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, the Owner's visual review and merge approval, and the Owner's final staging approval, all on 2026-12-24. Merged as **c912124** (PR #77, merge commit pinned to head e90d72d; commits 3a6c14b for Part A and e90d72d for Part B and the review). Times are UTC.
+
+- **PR checks:** CI run 51479341550 passed on the final head. CI runs no browser or accessibility tests; the local results are under "Implementation Notes".
+- **`main` run 51480199971:** every job passed on the first attempt. Migration `0016_unpublish_delete.sql` was applied, the only one. API revision `portfolio-api-staging-00033-47x`; the site was deployed at content version 21, and the superseded deployment deleted 181 s after the last served check. No cloud configuration changed.
+- **Verified removal,** with an invented Project, by the Owner from the CMS (details in `docs/staging-checklist.md`):
+  - *Removal:* Unpublish, site run 51483851076 with the 180 s wait, then the check, sent by the open CMS. Recorded 4 min 39 s after the Unpublish: 24 addresses, each 404 plain and with a query, twice in a row, asked from Frankfurt.
+  - *Kyiv, at the same time:* the same 24 addresses answered 404 with a query and 200 from Cloudflare's cache at the plain address. Not counted as removed.
+  - *Shared image:* used by the live Profile too; not asked, and served throughout.
+  - *Delete:* unavailable before the Unpublish and until the verification; then 204, without a deployment or a check. Everything else on the site was unchanged.
+  - *Logs:* the item, the result and the number of addresses; no address and no slug.
+- **Proven by tests, not on staging:** a check that finds a cached copy or gets no clear answer, [Check again], the refusal for a featured Project, late results after a republish, a second Unpublish, a newer deployment and a restore.
+
+**Known limitations, accepted by the Owner:**
+- **Cached copies.** "Removed — verified" covers the asked addresses from one place. Cloudflare caches per location and `pages.dev` has no purge, so copies can stay public elsewhere for up to about 7 days. Accepted on 2026-12-24 as the documented limit of staging, after the Kyiv result.
+- The check runs only while the Projects list or an editor is open in the foreground. A check that did not pass sends no e-mail.
+- Real Commercial content waits for 19.3's removal drill. No code enforces it.
+
+**For 19.3** (recorded in the production-launch epic): verify the production cache purge explicitly, from at least two locations, and consider renaming "Removed — verified" to "Removal check passed". The "Emergency takedown" section of the runbook is a first version that 19.3 completes and rehearses.

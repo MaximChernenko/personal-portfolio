@@ -6,6 +6,7 @@ covers: [R32, R33, R36]
 after: []
 refined: true
 risk: medium
+status: done
 ---
 
 # The Owner unpublishes and deletes Projects safely (MVP, cuttable)
@@ -45,6 +46,11 @@ The Owner withdraws or removes a Project without leaving it reachable through ou
 
 ## Notes
 
+- Closed 2026-12-24. Its only story, 12.1 (c912124), is done, with one removal on staging recorded in `docs/staging-checklist.md` ("Verified removal"). Each requirement:
+  - *R1:* removal is verified only when every address answers 404 from outside, plain and past the cache; a failure names its reason and links the emergency takedown; nothing cascades (tests; staging: 24 addresses from Frankfurt).
+  - *R2:* Delete takes Drafts, and Unpublished items after the verification, once confirmed by name and with nothing referring to them; the slug stays reserved (tests and staging; the reserved slug by tests).
+  - *R3:* the Unpublish and Delete rows of the transitions table hold (tests and staging).
+  - *Accepted by the Owner:* the check covers one place. Cloudflare Kyiv still served cached copies after the verification, for up to about 7 days. 19.3 verifies the production purge and decides on the name "Removal check passed".
 - For 12.1 (2026-12-24, from the 500s investigation, `../../deferred-work.md`):
   - A removal is verified only by a 404. Cloudflare can answer 500 for a while after a deployment: never count it as removed, and check again instead of failing on the first one.
   - `deploy-site` waits 180 s before it deletes superseded deployments and purges (AD-12, kept by the Owner on 2026-12-24), so after an Unpublish both come that much later. The Owner keeps the wait there too (12.1, 2026-12-24).

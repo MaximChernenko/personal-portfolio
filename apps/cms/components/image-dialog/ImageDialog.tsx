@@ -30,6 +30,7 @@ import {
 import { Checkbox } from "@/components/checkbox/Checkbox";
 import { IMAGE_ALIGNS } from "@/components/icons/Icons";
 import { focusFor } from "@/lib/focus";
+import { Held } from "@/components/held/Held";
 import { useModalDialog } from "@/lib/modal-dialog";
 import {
   addMedia,
@@ -111,7 +112,10 @@ export interface ImageDialogProps {
   onExpired(): void;
 }
 
-/** The dialog exists always; its content only while it is open. */
+/**
+ * The dialog exists always; its content only while it is open, and as it was
+ * for as long as the dialog may take to fade away.
+ */
 export function ImageDialog(props: ImageDialogProps) {
   const { open, onCancel } = props;
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -119,6 +123,19 @@ export function ImageDialog(props: ImageDialogProps) {
   // Content first (EXPERIENCE.md Dialogs): the title, not the sheet's Cancel
   // above it, which the browser would choose.
   const ref = useModalDialog(open, titleRef);
+
+  // Each opening has a form of its own, also one right after a closing.
+  const [opening, setOpening] = useState({ open, count: 0 });
+  if (opening.open !== open) {
+    setOpening({ open, count: opening.count + (open ? 1 : 0) });
+  }
+  const [gone, setGone] = useState(true);
+  if (open && gone) setGone(false);
+  useEffect(() => {
+    if (open) return undefined;
+    const timer = setTimeout(() => setGone(true), LEAVING_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
 
   return (
     <dialog
@@ -133,10 +150,22 @@ export function ImageDialog(props: ImageDialogProps) {
         onCancel();
       }}
     >
-      {open && <ImageForm {...props} titleId={titleId} titleRef={titleRef} />}
+      <Held held={!open && !gone}>
+        {open && (
+          <ImageForm
+            key={opening.count}
+            {...props}
+            titleId={titleId}
+            titleRef={titleRef}
+          />
+        )}
+      </Held>
     </dialog>
   );
 }
+
+/** A little more than a dialog takes to fade away (motion.scss `$away`). */
+const LEAVING_MS = 200;
 
 type UploadState =
   | { readonly kind: "idle" }

@@ -1,3 +1,4 @@
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // Technologies chips (story 8.3): `sm`-chamfered chips on surface-sunken
@@ -38,6 +39,12 @@
   touch-action: manipulation;
   user-select: none;
   cursor: grab;
+  // Its edge answers for [Remove] alone.
+  @include states.hoverable-within(".remove");
+
+  &::before {
+    background: states.eased(var(--color-line-strong), var(--color-error));
+  }
 }
 
 // The menu renders in place (no portal): the open chip rises above the rest.
@@ -72,17 +79,15 @@
   text-align: start;
   overflow-wrap: anywhere;
   cursor: inherit;
-
-  @include cms.hover {
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
-    }
-  }
+  @include states.hoverable;
+  @include cms.label-line;
 
   &[aria-expanded="true"] {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-decoration-color: var(--color-ink);
+  }
+
+  @include states.pressed {
+    @include states.underlined-pressed(var(--color-ink));
   }
 
   &:focus-visible {
@@ -105,7 +110,8 @@
   border: 0;
   border-inline-start: var(--border-width-hairline) solid var(--color-line);
   background: transparent;
-  color: var(--color-ink-muted);
+  @include states.hoverable;
+  color: states.eased(var(--color-ink-muted), var(--color-error));
   cursor: pointer;
 
   &::before {
@@ -124,18 +130,8 @@
       calc(100% - #{$inner}) 100%,
       0 100%
     );
-    opacity: 0;
+    opacity: var(--hover);
     pointer-events: none;
-  }
-
-  @include cms.hover {
-    &:hover {
-      color: var(--color-error);
-
-      &::before {
-        opacity: 1;
-      }
-    }
   }
 
   &:active {
@@ -151,12 +147,6 @@
   }
 }
 
-@include cms.hover {
-  .chip:has(.remove:hover)::before {
-    background: var(--color-error);
-  }
-}
-
 .chip:has(.remove:active)::before {
   background: var(--color-error);
 }
@@ -165,7 +155,7 @@
   @include cms.popover-surface;
   display: flex;
   flex-direction: column;
-  min-width: 12rem;
+  min-width: min(12rem, 100vw - 2 * var(--space-gutter-mobile));
 }
 
 .menuItem {
@@ -182,6 +172,7 @@
 .addControl {
   @include cms.input-frame;
   flex: 1 1 14rem;
+  min-width: 0;
 }
 
 .invalid::before {

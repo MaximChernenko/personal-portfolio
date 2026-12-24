@@ -58,7 +58,9 @@ import {
   CONTACT_PANEL_ID,
   contactContent,
   fallbackNotice,
+  HEADER_MENU_ID,
   identity,
+  surnameOf,
 } from "./identity";
 
 /**
@@ -148,7 +150,8 @@ export function siteHeaderProps(
     );
   }
   return {
-    name: page.name,
+    name: page.name.trim(),
+    surname: surnameOf(page.name),
     // An English Fallback names the Owner in English (story 13.1).
     nameLang: page.fallback ? page.lang : undefined,
     monogram: identity.monogram,
@@ -185,6 +188,7 @@ export function siteHeaderProps(
       name,
     },
     themeSwitch: dict.themeSwitch,
+    menu: { ...dict.menu, id: HEADER_MENU_ID, lang: locale },
   };
 }
 

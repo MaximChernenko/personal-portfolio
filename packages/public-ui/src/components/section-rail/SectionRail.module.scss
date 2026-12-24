@@ -1,6 +1,10 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
+@use "../../styles/states";
 @use "../../styles/type";
+
+// The narrowest row with room for the current title beside six squares.
+$beside-min: 26rem;
 
 // Component-intrinsic (DESIGN.md case-study-rail and mobile-toc): the
 // station squares, the current station's tick, and the shortest viewport the
@@ -8,6 +12,8 @@
 $square-rail: 30px;
 $square-row: 26px;
 $tick: 18px;
+// DESIGN.md effects.dark-glow, the 2px it starts inside the plate added.
+$glow-blur: 14px;
 $title-stroke: 0.04em;
 $sticky-min-height: 30rem;
 // The row's square is centred in its 44px target.
@@ -22,8 +28,8 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 .inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  gap: 0 var(--space-3);
   padding-block: var(--space-2);
   border-block: var(--border-width-hairline) solid var(--color-line);
 }
@@ -124,7 +130,9 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
   }
 }
 
-// Its place is kept before scripts name the station, so nothing moves.
+// Its place is kept before scripts name the station, so nothing moves: beside
+// the squares, or, where they leave it no room (six stations on a phone), one
+// line close under them.
 .current {
   @include type.role(body-sm);
 
@@ -132,10 +140,27 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
   flex: 1 1 8rem;
   align-items: center;
   min-width: 0;
-  min-height: var(--space-target);
+  min-height: 1lh;
   color: var(--color-ink);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+@media not all and (min-width: breakpoints.$bp-wide) {
+  .rail {
+    container: section-rail / inline-size;
+  }
+
+  // Beside the squares: level with them, whatever marker is under one.
+  @container section-rail (min-width: #{$beside-min}) {
+    .inner {
+      align-items: flex-start;
+    }
+
+    .current {
+      min-height: var(--space-target);
+    }
+  }
 }
 
 // ------------------------------------------------ the rail, from bp-wide
@@ -244,6 +269,20 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
     &::after {
       background-color: var(--color-signal-edge);
     }
+
+    // The glow behind the current station's plate, Dark only: the viewport's
+    // one glow. From a box inside the plate, so its cut corners stay dark
+    // shapes and no text is near it.
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(50% - #{$square-rail} / 2 + var(--space-0_5));
+      inset-inline-start: var(--space-0_5);
+      width: calc(#{$square-rail} - 2 * var(--space-0_5));
+      height: calc(#{$square-rail} - 2 * var(--space-0_5));
+      box-shadow: 0 0 $glow-blur var(--color-lit-glow);
+      pointer-events: none;
+    }
   }
 
   .current {
@@ -254,26 +293,49 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 @media (min-width: breakpoints.$bp-wide) and (min-height: $sticky-min-height) {
   .inner {
     position: sticky;
-    inset-block-start: var(--space-5);
+    // Below the compact header, whose height it publishes (0 without one).
+    inset-block-start: calc(var(--sticky-header, 0px) + var(--space-5));
   }
 }
 
 // A pointer, a press or the keyboard underlines the title; the colour alone
 // never marks a state.
-@mixin title-cue {
-  color: var(--color-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-1);
-}
+.link {
+  @include states.hoverable;
 
-.link:focus-visible .title,
-.link:active .title {
-  @include title-cue;
-}
+  .title {
+    color: states.eased(var(--color-ink-muted), var(--color-ink));
+    text-decoration: underline;
+    text-decoration-color: states.eased(transparent, var(--color-line-strong));
+    text-underline-offset: var(--space-1);
+  }
 
-@media (hover: hover) and (pointer: fine) {
-  .link:hover .title {
-    @include title-cue;
+  &:is(:focus-visible, :active) .title {
+    color: var(--color-ink);
+    text-decoration-color: var(--color-line-strong);
+  }
+
+  &:active .title {
+    text-decoration-color: var(--color-ink);
+  }
+
+  &[aria-current] .title {
+    color: var(--color-ink);
+  }
+
+  // The row's squares hide their titles, so there the square answers; the
+  // current one stays a signal plate.
+  @media not all and (min-width: breakpoints.$bp-wide) {
+    &:not([aria-current]) {
+      @include states.secondary-part(".square", var(--color-surface));
+    }
+
+    &[aria-current] .square::after {
+      background: states.eased(var(--color-signal), states.$signal-hover);
+    }
+
+    &[aria-current]:active .square::after {
+      background: states.$signal-press;
+    }
   }
 }

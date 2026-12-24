@@ -741,9 +741,12 @@ test("the metadata stands in two top-aligned columns once its block is 880px wid
   const layouts = new Set<string>();
 
   async function check(label: string, reflow = true) {
-    // The nav's slide (180ms) and the column change settle first.
+    // The nav's slide (180ms) and the column change settle first; a hover
+    // that ends meanwhile cancels its ease.
     await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((motion) => motion.finished)),
+      Promise.allSettled(
+        document.getAnimations().map((motion) => motion.finished),
+      ),
     );
     const [t, p, e, n] = await Promise.all(
       [technologies, period, evidence, nda].map(async (part) => {
@@ -1237,6 +1240,8 @@ test("a dropdown in an entity card opens above the cards after it", async ({
     .getByRole("group")
     .getByRole("button");
   await expect(days).toHaveCount(31);
-  expect(await uncovered(days)).toBe(true);
+  // Once the card just opened has faded in: until then its fields are a layer
+  // of their own, under its header.
+  await expect.poll(() => uncovered(days)).toBe(true);
   await watch.expectClean();
 });

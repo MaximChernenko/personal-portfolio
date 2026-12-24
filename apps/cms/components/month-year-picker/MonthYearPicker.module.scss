@@ -1,3 +1,4 @@
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // The month-and-year picker (story 8.3): a Field-frame trigger with a
@@ -43,15 +44,9 @@
   min-width: var(--space-target);
   min-height: var(--space-target);
   border: 0;
-  background: transparent;
+  @include states.plain-fill(var(--color-surface-raised));
   color: var(--color-ink);
   cursor: pointer;
-
-  @include cms.hover {
-    &:hover {
-      background: var(--color-surface);
-    }
-  }
 
   &[aria-disabled="true"] {
     color: var(--color-line-strong);
@@ -77,15 +72,10 @@
 
 button.heading {
   cursor: pointer;
+  @include states.plain-fill(var(--color-surface-raised));
   text-decoration: underline;
   text-decoration-color: var(--color-line-strong);
   text-underline-offset: 0.2em;
-
-  @include cms.hover {
-    &:hover {
-      background: var(--color-surface);
-    }
-  }
 }
 
 .grid {
@@ -104,18 +94,22 @@ button.heading {
   min-width: 0;
   min-height: var(--space-target);
   padding: var(--space-1);
-  border: var(--border-width-hairline) solid var(--color-line);
-  background: var(--color-surface-sunken);
+  @include states.hoverable;
+  border: var(--border-width-hairline) solid
+    states.eased(var(--color-line), var(--color-ink-muted));
+  background-color: states.eased(
+    var(--color-surface-sunken),
+    states.hover-fill(var(--color-surface-sunken))
+  );
   color: var(--color-ink);
   @include cms.role(body-sm);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   cursor: pointer;
 
-  @include cms.hover {
-    &:hover {
-      border-color: var(--color-ink-muted);
-    }
+  @include states.pressed {
+    border-color: var(--color-ink);
+    background-color: states.press-fill(var(--color-surface-sunken));
   }
 
   &[data-active-item] {
@@ -123,9 +117,7 @@ button.heading {
   }
 
   &[aria-pressed="true"] {
-    border-color: var(--color-ink);
-    background: var(--color-ink);
-    color: var(--color-surface);
+    @include cms.chosen-fill;
     font-weight: 600;
   }
 }

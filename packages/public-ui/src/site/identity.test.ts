@@ -7,7 +7,7 @@ import type { ProfileRenderModel } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import { dictionary } from "./dictionaries";
 import { homePageProps } from "./compose";
-import { contactContent } from "./identity";
+import { contactContent, surnameOf } from "./identity";
 
 const PROFILE: ProfileRenderModel = {
   kind: "profile",
@@ -135,5 +135,17 @@ describe("homePageProps", () => {
       languageNotice: { plate: "EN", text: uk.englishFallbackNotice },
       contact: { heading: "Контакти" },
     });
+  });
+});
+
+describe("surnameOf (story 17.2)", () => {
+  it.each([
+    ["Maksym Chernenko", "Chernenko"],
+    ["Максим Черненко", "Черненко"],
+    ["Anna Maria  van der Berg ", "Berg"],
+    ["Anna Ostrowska-Kowalczyk", "Ostrowska-Kowalczyk"],
+    ["Madonna", "Madonna"],
+  ])("%s: %s", (name, surname) => {
+    expect(surnameOf(name)).toBe(surname);
   });
 });

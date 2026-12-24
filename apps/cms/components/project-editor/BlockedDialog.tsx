@@ -8,6 +8,7 @@ import type { ItemReferrer } from "@portfolio/contracts";
 import Link from "next/link";
 import { useId, useRef, type MouseEvent } from "react";
 import { StateChip } from "@/components/state-chip/StateChip";
+import { Held } from "@/components/held/Held";
 import { useModalDialog } from "@/lib/modal-dialog";
 import {
   BLOCKED_COPY,
@@ -51,44 +52,46 @@ export function BlockedDialog({
         onClose();
       }}
     >
-      <h2
-        ref={titleRef}
-        id={titleId}
-        tabIndex={-1}
-        className={styles.dialogTitle}
-      >
-        {title}
-      </h2>
-      <ul className={styles.referrers}>
-        {referrers.map((referrer) => {
-          const href = referrerPath(referrer);
-          const name =
-            referrer.type === "profile"
-              ? BLOCKED_COPY.profile
-              : `${BLOCKED_COPY.project} ${referrer.id}`;
-          return (
-            <li key={referrer.id} className={styles.referrer}>
-              <span className={styles.referrerName}>{name}</span>
-              <StateChip state={referrer.contentState} />
-              <Link
-                href={href}
-                aria-label={`${BLOCKED_COPY.open} ${name}`}
-                className={styles.referrerLink}
-                onClick={(event) => onOpen(event, href)}
-              >
-                {BLOCKED_COPY.open}
-              </Link>
-              <p className={styles.referrerText}>{referrerText(referrer)}</p>
-            </li>
-          );
-        })}
-      </ul>
-      <p id={bodyId}>{blockedBody(referrers)}</p>
-      <div className={styles.dialogActions}>
-        <button type="button" className={styles.secondary} onClick={onClose}>
-          {BLOCKED_COPY.close}
-        </button>
-      </div>
+      <Held held={!open}>
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className={styles.dialogTitle}
+        >
+          {title}
+        </h2>
+        <ul className={styles.referrers}>
+          {referrers.map((referrer) => {
+            const href = referrerPath(referrer);
+            const name =
+              referrer.type === "profile"
+                ? BLOCKED_COPY.profile
+                : `${BLOCKED_COPY.project} ${referrer.id}`;
+            return (
+              <li key={referrer.id} className={styles.referrer}>
+                <span className={styles.referrerName}>{name}</span>
+                <StateChip state={referrer.contentState} />
+                <Link
+                  href={href}
+                  aria-label={`${BLOCKED_COPY.open} ${name}`}
+                  className={styles.referrerLink}
+                  onClick={(event) => onOpen(event, href)}
+                >
+                  {BLOCKED_COPY.open}
+                </Link>
+                <p className={styles.referrerText}>{referrerText(referrer)}</p>
+              </li>
+            );
+          })}
+        </ul>
+        <p id={bodyId}>{blockedBody(referrers)}</p>
+        <div className={styles.dialogActions}>
+          <button type="button" className={styles.secondary} onClick={onClose}>
+            {BLOCKED_COPY.close}
+          </button>
+        </div>
+      </Held>
     </dialog>
   );
 }

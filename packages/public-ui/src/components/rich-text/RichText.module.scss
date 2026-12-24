@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/image-placement";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Rich text on public pages (AD-18, story 8.3 D17): body-long at the
@@ -76,7 +77,8 @@ $reading-width: var(--space-reading-max);
 // item.
 .list {
   max-width: $reading-width;
-  margin: 0;
+  // No `margin` here: it would undo the flow's gap above the list (base.css
+  // has reset the browser's own).
   padding-inline-start: var(--space-6);
   color: var(--color-ink);
   @include type.role(body-long, var(--type-body-long-fluid));
@@ -91,6 +93,16 @@ $reading-width: var(--space-reading-max);
 
   li > * + * {
     margin-block-start: $item-gap;
+  }
+
+  // The same markers wherever the text stands: a browser starts one level in
+  // inside a page's own list (Work rows, featured Projects, Experience).
+  @at-root ul#{&} {
+    list-style-type: disc;
+  }
+
+  @at-root #{&} ul#{&} {
+    list-style-type: circle;
   }
 
   // A paragraph inside an item keeps the item's width, not its own.
@@ -141,10 +153,7 @@ $reading-width: var(--space-reading-max);
 
 // Links in text: data, underlined (never colour-only), at the text's size.
 .link {
-  color: var(--color-data);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.data-link;
   text-underline-offset: var(--space-1);
   overflow-wrap: anywhere;
 }

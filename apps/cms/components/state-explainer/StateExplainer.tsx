@@ -37,7 +37,7 @@ export function StateExplainer() {
           <span aria-hidden="true" className={styles.marker}>
             {open ? "−" : "+"}
           </span>
-          What the states mean
+          <span className={styles.text}>What the states mean</span>
         </button>
       </h2>
       <dl id={panelId} hidden={!open} className={styles.list}>

@@ -1,13 +1,20 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
+@use "../../styles/motion";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Component-intrinsic sizes (DESIGN.md header.identitySize*, monogramSize*).
 // Text sizes in rem so they follow the reader's font size; 16px root shown.
 $identity-size-narrow: 1.09375rem; // 17.5px, below bp-small
+$identity-tracking-narrow: 0.045em; // the Owner's name on one line at 320px
 $identity-size-mobile: 1.25rem; // 20px
 $identity-size-desktop: 1.5625rem; // 25px, from bp-medium
+$identity-alone-max: 15rem;
+$menu-icon-size: 0.875rem; // 14px (V2 06b)
+$menu-row: 3.75rem; // 60px
 $monogram-size-mobile: 28px;
 $monogram-size-desktop: 32px;
 $monogram-text-mobile: 0.84375rem; // 13.5px
@@ -16,39 +23,51 @@ $monogram-text-desktop: 0.9375rem; // 15px
 $switch-weight: 600;
 $switch-tracking: 0.08em;
 
-// Mobile first: row 1 = identity + Contact (56px minimum); row 2 = the page
-// cells, then the Language and Theme switches at its end (56px minimum, so its
-// 44px controls get row 1's 6px above and below), present only with .hasRow2.
-// Each part has its own grid area, so the cells and the switches can never
-// overlap (story 13.2; at 320px in Ukrainian too). Heights are minimums.
-// Positioned (and above the level nav) so the Contact panel opens under it.
+// The <header> keeps the header's place in the page; the bar inside it is what
+// shows. Above the level nav, so the Contact panel opens over it. ./HeaderBar
+// sets the <header>'s height while the bar is out of the flow (compact).
 .header {
-  @include layout.content-inset(var(--space-gutter-mobile));
-
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "identity contact";
-  grid-template-rows: minmax(var(--space-14), auto);
+}
+
+.bar {
+  position: relative;
+  container: site-header / inline-size;
   background-color: var(--color-surface-chrome);
   border-block-end: var(--border-width-hairline) solid var(--color-line-strong);
   color: var(--color-ink);
+  @include effects.engraved;
 }
 
-.hasRow2 {
-  grid-template-areas:
-    "identity contact"
-    "cells tools";
-  grid-template-rows: minmax(var(--space-14), auto) minmax(
-      var(--space-14),
-      auto
-    );
+// Narrow first: row 1 = identity + Contact (56px minimum); row 2 = the page
+// cells, then the Language and Theme switches at its end (56px minimum, so its
+// 44px controls get row 1's 6px above and below). Each part has its own grid
+// area, so the cells and the switches can never overlap (story 13.2). Heights
+// are minimums. `--header-layout` tells ./HeaderBar which layout is drawn.
+.row {
+  @include layout.content-inset(var(--space-gutter-mobile));
+  --header-layout: narrow;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(var(--space-14), auto);
+  align-items: center;
+
+  @media (min-width: breakpoints.$bp-medium) {
+    @include layout.content-inset(var(--space-gutter-desktop));
+  }
+}
+
+.links {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: var(--space-14);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
 }
 
 .identity {
-  grid-area: identity;
-  align-self: center;
   justify-self: start;
   display: inline-flex;
   align-items: center;
@@ -58,6 +77,7 @@ $switch-tracking: 0.08em;
   padding-block: var(--space-1);
   color: var(--color-ink);
   text-decoration: none;
+  @include type.title-link(".name");
 }
 
 // Signal plate (DESIGN.md Signal plate): amber fill, signal-ink text,
@@ -88,93 +108,145 @@ $switch-tracking: 0.08em;
 .name {
   min-width: 0;
   @include type.role(nav, $identity-size-narrow);
+  letter-spacing: $identity-tracking-narrow;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
-// Row 2: a line top edge across the cells and the switch.
 .nav {
-  grid-area: cells;
   display: flex;
   align-items: stretch;
   min-width: 0;
-  border-block-start: var(--border-width-hairline) solid var(--color-line);
 }
 
+// Work and Profile share the free width equally, their labels centred, each
+// cell a target as a whole (Owner, 2026-12-22). Enlarged labels that no
+// longer fit side by side take a row each.
 .cells {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: stretch;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 
   li {
     display: flex;
+    flex: 1 1 0;
+    min-width: max-content;
   }
 }
 
 // Page cell: nav type, line dividers, 3px signal-edge bar on the current
-// page, on the header's bottom edge (the cell fills its row). In row 2 the
-// bar spans the label: the first cell has no start padding (its label sits on
-// the gutter), so a bar across the cell would start flush with the label and
-// overhang its end. In the one-row header every cell has equal padding and a
-// divider on both sides, and the bar fills the cell.
+// page, on the header's bottom edge (the cell fills its row): under the label
+// in row 2, across the cell in the one-row header.
 .cell {
-  --bar-start: var(--space-3);
-  // The last letter's tracking is not part of the visible label.
-  --bar-end: calc(var(--space-3) + var(--type-nav-letter-spacing));
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+  min-height: var(--space-target);
+  padding-inline: var(--space-2);
+  color: var(--color-ink);
+  @include type.role(nav);
+  // A quiet fill, as a row of the CMS navigation; the current bar stays.
+  @include states.plain-fill(
+    var(--header-cell-ground, var(--color-surface-chrome))
+  );
+  text-decoration: none;
+  text-transform: uppercase;
+}
 
+.cellLabel {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: var(--space-target);
-  padding-inline: var(--space-3);
-  color: var(--color-ink);
-  @include type.role(nav);
-  text-decoration: none;
-  text-transform: uppercase;
-
-  &[aria-current]::after {
-    content: "";
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline: var(--bar-start) var(--bar-end);
-    height: var(--border-width-indicator);
-    background-color: var(--color-signal-edge);
-  }
 }
 
-li:first-child > .cell {
-  --bar-start: 0px;
+@mixin current-bar {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  height: var(--border-width-indicator);
+  background-color: var(--color-signal-edge);
+}
 
-  padding-inline-start: 0;
+.cell[aria-current] .cellLabel::after {
+  @include current-bar;
+
+  // The last letter's tracking is not part of the visible label.
+  inset-inline: 0 var(--type-nav-letter-spacing);
 }
 
 li + li > .cell {
   border-inline-start: var(--border-width-hairline) solid var(--color-line);
 }
 
-.contact {
-  grid-area: contact;
-  align-self: center;
-  justify-self: end;
+.narrowContact {
   padding-inline-start: var(--space-2);
 }
 
+.wideContact {
+  display: none;
+}
+
 .tools {
-  grid-area: tools;
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
   padding-inline-start: var(--space-2);
-  border-block-start: var(--border-width-hairline) solid var(--color-line);
 }
 
-// Without page cells, the switch has row 2 to itself.
-.hasRow2:not(.hasCells) .tools {
-  grid-column: 1 / -1;
+// The Menu's setting rows; elsewhere only their controls are drawn.
+.setting {
+  display: contents;
+}
+
+.settingText,
+.settingName {
+  display: none;
+}
+
+// The compact narrow bar's Menu button: a secondary icon button on the
+// chrome; expanded, it inverts as Contact does.
+.menuButton {
+  @include geometry.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-chrome),
+    $width: var(--border-width-hairline)
+  );
+
+  @include states.secondary-plate(var(--color-surface-chrome));
+
+  display: none;
+  place-items: center;
+  min-width: var(--space-target);
+  min-height: var(--space-target);
+  margin: 0;
+  margin-inline-start: var(--space-1_5);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.expanded {
+  @include states.inverted-plate;
+}
+
+.menuIcon {
+  width: $menu-icon-size;
+  height: $menu-icon-size;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: var(--border-width-rule);
 }
 
 // Language Switch (DESIGN.md language-switch): a chamfered link on the chrome,
@@ -184,11 +256,15 @@ li + li > .cell {
   @include geometry.chamfer-frame(
     var(--chamfer-md),
     var(--color-line-strong),
-    var(--color-surface-chrome),
+    var(--header-control-face, var(--color-surface-chrome)),
     $width: var(--border-width-hairline)
+  );
+  @include states.secondary-plate(
+    var(--header-control-face, var(--color-surface-chrome))
   );
 
   display: inline-grid;
+  flex: none;
   place-items: center;
   min-width: var(--space-12);
   min-height: var(--space-target);
@@ -206,19 +282,40 @@ li + li > .cell {
 @media (min-width: breakpoints.$bp-small) {
   .name {
     font-size: $identity-size-mobile;
+    letter-spacing: var(--type-nav-letter-spacing);
   }
 }
 
-// Desktop: one 72px row — identity, page cells, Contact, then the
-// switches.
-@media (min-width: breakpoints.$bp-medium) {
-  .header,
-  .hasRow2 {
-    @include layout.content-inset(var(--space-gutter-desktop));
+// Enlarged text on a phone (200% at 320 and 360px): the identity has the first
+// row to itself, so the name breaks between its words, not inside them.
+@container site-header (max-width: #{$identity-alone-max}) {
+  .identity {
+    grid-column: 1 / -1;
+  }
+
+  .narrowContact {
+    padding: 0;
+  }
+
+  .narrowContact,
+  .menuButton {
+    margin-block-end: var(--space-1);
+  }
+}
+
+// ------------------------------------------------------------- one row
+
+// Identity, page cells, Contact, then the switches (72px).
+@include layout.header-row {
+  .row {
+    --header-layout: row;
 
     grid-template-columns: minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "identity cells contact tools";
     grid-template-rows: minmax(var(--space-header-desktop), auto);
+  }
+
+  .links {
+    display: contents;
   }
 
   .identity {
@@ -236,24 +333,40 @@ li + li > .cell {
   }
 
   .nav {
-    border-block-start: 0;
+    grid-column: 2;
+    align-self: stretch;
   }
 
   .cells {
     flex-wrap: nowrap;
+
+    li {
+      flex: none;
+    }
   }
 
-  .cell,
-  li:first-child > .cell {
-    --bar-start: 0px;
-    --bar-end: 0px;
-
+  .cell {
     padding-inline: var(--space-4);
     font-size: var(--type-nav-font-size-desktop);
     border-inline-start: var(--border-width-hairline) solid var(--color-line);
+
+    &[aria-current]::after {
+      @include current-bar;
+
+      inset-inline: 0;
+    }
+
+    &[aria-current] .cellLabel::after {
+      content: none;
+    }
   }
 
-  .contact {
+  .narrowContact {
+    display: none;
+  }
+
+  .wideContact {
+    grid-column: 3;
     align-self: stretch;
     display: flex;
     align-items: center;
@@ -261,19 +374,16 @@ li + li > .cell {
     border-inline-start: var(--border-width-hairline) solid var(--color-line);
   }
 
-  // The switches end the row in their own area, 8px after Contact; with no
-  // Contact they open their own cell. The named area (not `grid-column: auto`)
-  // undoes the mobile full-width span without auto-placing it before Contact.
-  .tools,
-  .hasRow2:not(.hasCells) .tools {
-    grid-area: tools;
-    justify-content: flex-start;
+  // The switches end the row, 8px after Contact; with no Contact they open
+  // their own cell.
+  .tools {
+    grid-column: 4;
+    align-self: stretch;
     padding-inline-start: var(--space-5);
-    border-block-start: 0;
     border-inline-start: var(--border-width-hairline) solid var(--color-line);
   }
 
-  .contact + .tools {
+  .wideContact + .tools {
     padding-inline-start: var(--space-2);
     border-inline-start: 0;
   }
@@ -285,8 +395,211 @@ li + li > .cell {
 
 // From bp-wide the cells take their full V2 width.
 @media (min-width: breakpoints.$bp-wide) {
-  .cell,
-  li:first-child > .cell {
-    padding-inline: var(--space-6);
+  @include layout.header-row {
+    .cell {
+      padding-inline: var(--space-6);
+    }
+  }
+}
+
+// ------------------------------------------------ the compact bar (17.2)
+
+// The full header has scrolled away: the bar is fixed at the viewport's top
+// and the <header> keeps its place.
+.header[data-compact] {
+  .bar {
+    position: fixed;
+    inset: 0 0 auto;
+  }
+
+  // The surname; the link's name stays the whole name.
+  .given {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // DESIGN.md focus-ring.offsetCompact: whole inside the bar.
+  :focus-visible {
+    outline-offset: var(--border-width-focus-offset-compact);
+  }
+}
+
+// The swap while scrolling: the bar slides in; on the way back the full header's
+// row fades in, in the place the bar had.
+.header[data-compact="enter"] .bar {
+  @include motion.swap(compact-in);
+}
+
+.header[data-returned] .row {
+  @include motion.swap(full-in);
+}
+
+@keyframes compact-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes full-in {
+  from {
+    opacity: 0;
+  }
+}
+
+// One row: 56px, with the direct nav.
+@include layout.header-row {
+  .header[data-compact] {
+    .row {
+      grid-template-rows: minmax(var(--space-header-compact-desktop), auto);
+    }
+
+    // A cell fills the bar, so its ring is drawn inside it.
+    .cell:focus-visible {
+      outline-offset: calc(-1 * var(--border-width-focus));
+    }
+  }
+}
+
+// Narrow: 52px, the surname, Contact and Menu. Row 2 becomes the Menu's
+// sheet.
+@include layout.header-narrow {
+  .header[data-compact] {
+    .row {
+      grid-template-rows: minmax(var(--space-header-compact-mobile), auto);
+    }
+
+    .name {
+      font-size: $identity-size-mobile;
+    }
+
+    .menuButton {
+      display: grid;
+    }
+
+    // The bar's lower edge as a scale: 6px minor ticks (V2 06b).
+    .bar::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(100% + var(--border-width-hairline));
+      inset-inline: 0;
+      height: var(--space-tick-h-compact);
+      background: repeating-linear-gradient(
+        90deg,
+        var(--color-line) 0 1px,
+        transparent 1px var(--space-tick-minor)
+      );
+      pointer-events: none;
+    }
+
+    // The sheet, under the bar, as tall as the viewport leaves it (V2 06c).
+    .links {
+      @include effects.panel-slab(0);
+
+      position: absolute;
+      inset-block-start: calc(100% + var(--border-width-hairline));
+      inset-inline: 0;
+      z-index: 1;
+      display: none;
+      max-height: calc(100dvh - var(--sticky-header));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-block-start: 0;
+      border-block-end: var(--border-width-hairline) solid
+        var(--color-line-strong);
+      background-color: var(--color-surface-raised);
+      --header-control-face: var(--color-surface-raised);
+      --header-cell-ground: var(--color-surface-raised);
+    }
+
+    .open {
+      display: block;
+    }
+
+    // It drops from the bar and goes back up (EXPERIENCE.md Motion).
+    .moves {
+      $up: translateY(calc(-1 * var(--space-1)));
+
+      &.open {
+        @include motion.enters($up);
+      }
+
+      &:not(.open) {
+        @include motion.leaves($up);
+      }
+    }
+
+    .cells {
+      display: block;
+    }
+
+    .cell {
+      align-items: center;
+      justify-content: flex-start;
+      min-height: $menu-row;
+      padding-inline: var(--menu-inset);
+      border-inline-start: 0;
+      border-block-end: var(--border-width-hairline) solid var(--color-line);
+      @include type.role(heading-section, var(--type-heading-section-fluid));
+
+      // The current page's bar, at the row's start.
+      &[aria-current] .cellLabel::after {
+        content: none;
+      }
+
+      &[aria-current]::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: var(--border-width-indicator);
+        background-color: var(--color-signal-edge);
+      }
+
+      // A row runs to the sheet's edges, so its ring is drawn inside it.
+      &:focus-visible {
+        outline-offset: calc(-1 * var(--border-width-focus));
+      }
+    }
+
+    .links {
+      --menu-inset: var(--space-gutter-mobile);
+
+      @media (min-width: breakpoints.$bp-medium) {
+        --menu-inset: var(--space-gutter-desktop);
+      }
+    }
+
+    .tools {
+      display: block;
+      padding: 0;
+    }
+
+    .setting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-height: var(--space-16);
+      padding: var(--space-2_5) var(--menu-inset);
+
+      & + & {
+        border-block-start: var(--border-width-hairline) solid var(--color-line);
+      }
+    }
+
+    .settingText {
+      display: block;
+      min-width: 0;
+      @include type.role(body);
+      overflow-wrap: anywhere;
+    }
+
+    .settingName {
+      display: block;
+    }
   }
 }

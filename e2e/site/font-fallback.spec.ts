@@ -42,7 +42,7 @@ async function measure(
   await page.goto(path);
   // Hydrated, so both loads measure the same header (the Contact link
   // becomes the disclosure's button, story 13.2).
-  await page.locator("header button[aria-expanded]").waitFor();
+  await page.locator("header button[aria-expanded]:visible").waitFor();
   const measured = await page.evaluate(async () => {
     await document.fonts.ready;
     const key = (element: Element) =>

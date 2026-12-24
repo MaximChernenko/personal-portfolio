@@ -7,6 +7,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { LOCALES } from "@portfolio/contracts";
 import { hydrated } from "@e2e/support/page-health";
+import { setLayoutSize } from "@e2e/support/viewport";
 import { reflowProblems } from "@e2e/support/reflow";
 import { UI } from "./pages";
 
@@ -78,7 +79,7 @@ for (const locale of LOCALES) {
           element.textContent = value;
         }, text);
         for (const width of [320, 720, 1280]) {
-          await page.setViewportSize({ width, height: 800 });
+          await setLayoutSize(page, { width, height: 800 });
           const at = `${length} title, ${width}px`;
           const { height, cells } = await measure(nav);
           expect(cells, at).toHaveLength(

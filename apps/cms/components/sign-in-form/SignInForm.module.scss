@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // The sign-in gate: one raised plate on the ground, its fields and actions
@@ -72,15 +73,7 @@
     margin-block: calc(-1 * var(--space-3_5));
     margin-inline-end: calc(-1 * var(--space-2));
 
-    @include cms.hover {
-      &:hover {
-        background: cms.$state-fill;
-      }
-    }
-
-    &:active {
-      background: cms.$state-fill;
-    }
+    @include cms.plain-states;
 
     &:focus-visible {
       outline-offset: calc(-1 * var(--border-width-focus));
@@ -160,18 +153,15 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--color-ink-muted);
-  cursor: pointer;
+  @include states.hoverable;
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
 
-  @include cms.hover {
-    &:hover {
-      color: var(--color-ink);
-    }
-  }
-
+  // No fill: it would cover the frame's edge and cut corner.
   &:active {
     color: var(--color-ink);
   }
+
+  cursor: pointer;
 
   &:focus-visible {
     outline-offset: calc(-1 * var(--border-width-focus));
@@ -223,15 +213,8 @@
   @include cms.button-base;
   align-self: flex-start;
   padding-inline: 0;
-  color: var(--color-ink-muted);
+  @include states.underlined-link(var(--color-line-strong), var(--color-ink));
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
   @include cms.role(body);
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
   text-underline-offset: 0.25em;
-
-  @include cms.hover {
-    &:hover {
-      color: var(--color-ink);
-    }
-  }
 }

@@ -13,9 +13,11 @@ import {
   SelectItem,
   SelectPopover,
   SelectProvider,
+  useSelectStore,
 } from "@ariakit/react";
 import { clsx } from "clsx";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons/Icons";
+import { usePopupSide } from "@/lib/popup";
 import styles from "./Select.module.scss";
 
 export interface SelectOption<V extends string> {
@@ -49,12 +51,14 @@ export function Select<V extends string>({
   className,
 }: SelectProps<V>) {
   const selected = options.find((option) => option.value === value);
+  const select = useSelectStore({
+    value: value as string,
+    setValue: (next) => onChange(next as V),
+    placement: "bottom-start",
+  });
+  const popup = usePopupSide(select);
   return (
-    <SelectProvider
-      value={value}
-      setValue={(next) => onChange(next as V)}
-      placement="bottom-start"
-    >
+    <SelectProvider store={select}>
       <AriakitSelect
         id={id}
         aria-labelledby={labelledBy}
@@ -69,6 +73,7 @@ export function Select<V extends string>({
       {/* In place, not portaled: the list follows its trigger in the tab
           order, and no focusable aria-hidden sentinels are needed. */}
       <SelectPopover
+        {...popup}
         gutter={4}
         sameWidth
         portal={false}

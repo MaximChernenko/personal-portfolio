@@ -27,6 +27,8 @@ $contact-column: 392px;
 // more lines; `anywhere` is the last resort against horizontal scroll.
 .name {
   @include type.role(display-hero, var(--type-display-hero-fluid-stacked));
+  // Engraved in Light (DESIGN.md effects.light-engrave, monumental type).
+  text-shadow: 0 var(--border-width-hairline) 0 var(--color-engrave);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 

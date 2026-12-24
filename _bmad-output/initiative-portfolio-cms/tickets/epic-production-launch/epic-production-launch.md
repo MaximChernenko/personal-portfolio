@@ -39,6 +39,9 @@ Production is provisioned and every Launch gate is ready to run.
   - The emergency takedown stays a manual procedure and does not go through this wait: the runbook deletes and purges directly.
   - Count only a 404 (or Access's refusal, where Access is the measure) as unreachable, never a 500, and check from more than one network.
   - A deleted deployment's own address may keep answering for a while (community reports, unverified). Check it, and keep Access on every per-deployment address.
+- For 19.3 (2026-12-24, Owner, from the staging trial of 12.1, `docs/staging-checklist.md` "Verified removal"):
+  - Verify the production cache purge explicitly. On staging, which has none, the API's check in Frankfurt found all 24 addresses gone while Cloudflare Kyiv still served every one of them from its cache. In production: open the addresses from at least two locations, withdraw the item, and show that the plain addresses answer 404 in each of them after the purge.
+  - Consider renaming "Removed — verified" to "Removal check passed", which says better what one check from one place covers. Decide with the drill's result; it changes the contracts label, the CMS texts and EXPERIENCE.md.
 - Waits on epic-media because: media backups for the full restore drill.
 - Waits on epic-nda-publishing because: the NDA flows for ASVS and FR-34 review.
 - Waits on epic-design-system-themes because: the final design for performance and a11y verification.

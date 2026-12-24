@@ -1,10 +1,13 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
+@use "../../styles/states";
 @use "../../styles/type";
 
 .nav {
   margin-block-start: var(--space-12);
   padding-block-start: var(--space-4);
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 
   @media (min-width: breakpoints.$bp-medium) {
     margin-block-start: var(--space-16);
@@ -45,8 +48,8 @@
 }
 
 .link {
-  color: var(--color-data);
   text-decoration: none;
+  @include states.data-link(".name");
 }
 
 // No such record: plain muted text in the link's place.
@@ -66,8 +69,5 @@
 
 // The title only, not the space before its language tag.
 .name {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }

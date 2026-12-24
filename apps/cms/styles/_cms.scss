@@ -7,6 +7,8 @@
 
 @use "@portfolio/public-ui/breakpoints.scss";
 @use "@portfolio/public-ui/ground.scss" as shared-ground;
+@use "@portfolio/public-ui/motion.scss";
+@use "@portfolio/public-ui/states.scss";
 
 // A typography role's five tokens; $size defaults to the role's size token.
 @mixin role($role, $size: var(--type-#{$role}-font-size)) {
@@ -64,12 +66,16 @@ $ground-quiet: shared-ground.$quiet;
 }
 
 // ---------------------------------------------------- interaction states
-// Hover styling applies only where the primary pointer can hover (mouse,
-// trackpad). On a touch screen a `:hover` style stays after the finger
-// lifts, until something else is tapped. Touch gets transient `:active`
-// feedback where a control needs it. Persistent states (pressed, checked,
-// expanded, selected, current) never depend on hover or press. DESIGN.md
-// "Interaction states". Usage: `@include cms.hover { &:hover { … } }`.
+// The families, tones and timing are the public site's
+// (@portfolio/public-ui/states.scss; DESIGN.md "Interactive states", story
+// 17.2): hover eases over 120ms and only where the primary pointer can hover
+// (on a touch screen a `:hover` style stays after the finger lifts, until
+// something else is tapped); press is for touch and the keyboard too; both
+// are instant under reduced motion and absent from a disabled control.
+// Persistent states (pressed, checked, expanded, selected, current) never
+// depend on either. A control includes one family below; what has no family
+// uses `states.hoverable` and `states.eased`; a hover style that is not a
+// colour goes in `cms.hover`.
 @mixin hover {
   @media (hover: hover) and (pointer: fine) {
     @content;
@@ -78,18 +84,31 @@ $ground-quiet: shared-ground.$quiet;
 
 // Neighbouring surfaces are 1.04:1 apart in Light (1.06 to 1.13 in Dark), so
 // a state shown only by moving to the next surface, or by a slightly
-// stronger edge, cannot be seen there (story 17.1). These two mix existing
-// roles so that Dark keeps its approved colours (within a few steps of
+// stronger edge, cannot be seen there (story 17.1). These mix existing roles
+// so that Dark keeps its approved colours (within a few steps of
 // `surface-raised` and `ink-muted`) and Light gets a difference that shows.
 //
-// The fill of a hovered or pressed plain control, on any surface.
+// The fill of a hovered plain control, on any surface, and of a pressed one.
 $state-fill: color-mix(in srgb, var(--color-line) 40%, transparent);
-// The navigation's rows, on `surface-chrome`: a hovered or pressed one, and
-// the current one, clearly stronger, beside its `ink` bar.
+$press-fill: light-dark(
+  color-mix(in srgb, var(--color-line) 75%, transparent),
+  color-mix(in srgb, var(--color-line-strong) 40%, transparent)
+);
+// The navigation's rows, on `surface-chrome`: a hovered one, and the current
+// one, clearly stronger, beside its `ink` bar.
 $nav-hover-fill: color-mix(in srgb, var(--color-line) 25%, transparent);
 $nav-current-fill: color-mix(in srgb, var(--color-line) 60%, transparent);
+$nav-current-hover-fill: light-dark(
+  color-mix(in srgb, var(--color-line) 85%, transparent),
+  var(--color-line)
+);
+$nav-current-press-fill: color-mix(
+  in srgb,
+  var(--color-line-strong) 55%,
+  transparent
+);
 // The edge of a hovered field, checkbox or radio.
-$state-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
+$state-edge: states.$hover-edge;
 // The edge of a focused field and an open select or date picker. In Light
 // `ink` is too close to the `line-strong` at rest to be seen on a hairline,
 // so there it is the Focus ring's colour.
@@ -99,6 +118,54 @@ $active-edge: light-dark(var(--color-focus), var(--color-ink));
 $active-width: calc(
   2 * var(--border-width-frame) - var(--border-width-hairline)
 );
+
+// A control with no plate: a quiet fill, $rest at rest.
+@mixin plain-states($hover: $state-fill, $rest: transparent) {
+  @include states.hoverable;
+  background-color: states.eased($rest, $hover);
+
+  @include states.pressed {
+    background-color: $press-fill;
+  }
+}
+
+// The same in a hairline box of its own.
+@mixin framed-states {
+  @include plain-states;
+  border: var(--border-width-hairline) solid
+    states.eased(var(--color-line-strong), $state-edge);
+
+  @include states.pressed {
+    border-color: var(--color-ink);
+  }
+}
+
+// A plain label with no line at rest ($name, or the control itself): the
+// underline of a hovered, pressed or open one.
+@mixin label-line($full: var(--color-ink)) {
+  text-decoration: underline;
+  text-decoration-color: states.eased(transparent, $full);
+  text-decoration-thickness: states.$line-hover;
+  text-underline-offset: 0.2em;
+}
+
+// A `data` link's line, half strength at rest as on the public site.
+@mixin data-line {
+  @include states.data-link;
+  text-underline-offset: 0.2em;
+}
+
+// A chosen one of a set: an `ink` fill, with a hover and press of its own.
+@mixin chosen-fill {
+  border-color: var(--color-ink);
+  background-color: states.eased(var(--color-ink), states.$inverted-hover);
+  color: var(--color-surface);
+
+  @include states.pressed {
+    background-color: states.$inverted-press;
+    color: var(--color-surface);
+  }
+}
 
 // Top-left + bottom-right cut.
 @mixin chamfer-plate($size) {
@@ -232,21 +299,61 @@ $active-width: calc(
     var(--color-signal),
     var(--border-width-frame)
   );
+  @include states.primary-plate;
   color: var(--color-signal-ink);
   @include role(nav);
   text-transform: uppercase;
   @include button-unavailable;
 }
 
-// Secondary: transparent on the surface it sits on ($surface), `line-strong`
-// hairline, `body` 600 in the CMS.
-@mixin button-secondary($surface: var(--color-surface)) {
+// Secondary: transparent on the surface it sits on ($surface, or the one a
+// container names in `--button-surface`), `line-strong` hairline, `body` 600
+// in the CMS.
+@mixin button-secondary($on: var(--color-surface)) {
+  $surface: var(--button-surface, #{$on});
   @include button-base;
   @include chamfer-frame(var(--chamfer-md), var(--color-line-strong), $surface);
+  @include states.secondary-plate($surface);
   color: var(--color-ink);
   @include role(body);
   font-weight: 600;
   @include button-unavailable($surface);
+}
+
+// Destructive, on a dialog's raised plate: `error` outline and text. Hover
+// tints it, no further than its text stays readable, so a press doubles its
+// edge instead.
+@mixin button-destructive {
+  $tint: color-mix(
+    in srgb,
+    var(--color-error) 12%,
+    var(--color-surface-raised)
+  );
+  @include button-base;
+  @include chamfer-frame(
+    var(--chamfer-md),
+    var(--color-error),
+    var(--color-surface-raised)
+  );
+  @include states.hoverable;
+
+  &::after {
+    background: states.eased(var(--color-surface-raised), $tint);
+  }
+
+  @include states.pressed {
+    &::after {
+      background: $tint;
+      inset: var(--border-width-rule);
+      @include chamfer-plate(
+        calc(var(--chamfer-md) - var(--border-width-rule) * 0.586)
+      );
+    }
+  }
+
+  color: var(--color-error);
+  @include role(body);
+  font-weight: 600;
 }
 
 // A field's label: `body` 600.
@@ -260,6 +367,8 @@ $active-width: calc(
 @mixin field-hint {
   @include role(body-sm);
   color: var(--color-ink-muted);
+  // A sample address in a hint is one long word.
+  overflow-wrap: anywhere;
 }
 
 // The frame around an input: surface-sunken, `line-strong` edge (`error`
@@ -275,8 +384,13 @@ $active-width: calc(
 // invalid field shows the ring on any focus: its edge is taken.
 @mixin input-frame($edge: var(--color-line-strong)) {
   @include chamfer-frame(var(--chamfer-md), $edge, var(--color-surface-sunken));
+  @include states.hoverable;
   display: flex;
   min-height: var(--space-target);
+
+  &::before {
+    background: states.eased($edge, $state-edge);
+  }
 
   // `aria-invalid` sits on the input inside, or on a control trigger itself.
   &:focus-within:not([aria-invalid="true"], :has([aria-invalid="true"])) {
@@ -320,10 +434,18 @@ $active-width: calc(
     color: var(--color-ink-muted);
   }
 
+  // The edge's colour eases (input-frame); its width, 2px in Light, does not.
   @include hover {
-    &:hover {
-      @include chamfer-edge(var(--chamfer-md), $state-edge);
+    &:hover:not(:disabled, [aria-disabled="true"])::after {
+      inset: $active-width;
+      @include chamfer-plate(
+        calc(var(--chamfer-md) - #{$active-width} * 0.586)
+      );
     }
+  }
+
+  @include states.pressed {
+    @include chamfer-edge(var(--chamfer-md), var(--color-ink));
   }
 
   &[aria-invalid="true"]::before {
@@ -344,11 +466,18 @@ $active-width: calc(
     var(--color-surface-raised),
     var(--border-width-frame)
   );
+  @include motion.popup;
   z-index: 50;
   max-width: calc(100vw - 2 * var(--space-gutter-mobile));
   padding: var(--space-2);
   color: var(--color-ink);
   @include role(body);
+
+  // Focused while the popup is still on its way in, a control scrolled into
+  // view would end a few pixels short.
+  :where(button, a, input) {
+    scroll-margin: var(--space-2);
+  }
 }
 
 // One option or menu row: 44px, text left; hover and the active
@@ -362,22 +491,18 @@ $active-width: calc(
   min-height: var(--space-target);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  background: transparent;
   color: var(--color-ink);
   @include role(body);
   text-align: start;
   cursor: pointer;
   scroll-margin: var(--space-2);
 
-  @include hover {
-    &:hover {
-      background: linear-gradient(
-        to right,
-        var(--color-ink) var(--border-width-indicator),
-        var(--color-surface) 0
-      );
-    }
-  }
+  @include states.hoverable;
+  background: linear-gradient(
+    to right,
+    #{states.eased(transparent, var(--color-ink))} var(--border-width-indicator),
+    #{states.eased(transparent, var(--color-surface))} 0
+  );
 
   &[data-active-item] {
     background: linear-gradient(
@@ -387,12 +512,22 @@ $active-width: calc(
     );
   }
 
+  @include states.pressed {
+    background: linear-gradient(
+      to right,
+      var(--color-ink) var(--border-width-indicator),
+      states.press-fill(var(--color-surface-raised)) 0
+    );
+  }
+
   &[aria-selected="true"],
   &[aria-checked="true"] {
     font-weight: 600;
   }
 
+  // Reached by the keyboard, its Focus ring alone marks it.
   &[aria-disabled="true"] {
+    background: none;
     color: var(--color-ink-muted);
     cursor: default;
   }
@@ -429,6 +564,10 @@ $active-width: calc(
     cursor: pointer;
   }
 
+  .radioRow {
+    @include states.hoverable;
+  }
+
   .radioBox {
     display: inline-flex;
     flex: none;
@@ -436,7 +575,8 @@ $active-width: calc(
     justify-content: center;
     width: 22px;
     height: 22px;
-    border: var(--border-width-rule) solid var(--color-line-strong);
+    border: var(--border-width-rule) solid
+      states.eased(var(--color-line-strong), $state-edge);
     background: var(--color-surface-sunken);
   }
 
@@ -447,18 +587,21 @@ $active-width: calc(
     background: transparent;
   }
 
-  @include hover {
-    .radioRow:hover .radioBox {
-      border-color: $state-edge;
-    }
+  .radioRow:active .radioBox {
+    border-color: var(--color-ink);
+    background: states.press-fill(var(--color-surface-sunken));
   }
 
   .radioInput:checked + .radioBox {
-    border-color: var(--color-ink);
+    border-color: states.eased(var(--color-ink), states.$inverted-hover);
 
     &::after {
-      background: var(--color-ink);
+      background: states.eased(var(--color-ink), states.$inverted-hover);
     }
+  }
+
+  .radioRow:active .radioInput:checked + .radioBox {
+    border-color: states.$inverted-press;
   }
 
   .radioRow:has(.radioInput:focus-visible) {
@@ -474,6 +617,8 @@ $active-width: calc(
 // A modal `<dialog>`: on surface-raised, frame edge; backdrop surface at 80%.
 // Height is capped to the viewport with a scrolling body; no close icon.
 @mixin dialog($width: 32rem) {
+  --dialog-away: scale(0.98);
+  @include motion.modal;
   width: min(#{$width}, calc(100% - 2 * var(--space-gutter-mobile)));
   max-height: calc(100dvh - 2 * var(--space-4));
   padding: var(--space-6);
@@ -495,15 +640,28 @@ $active-width: calc(
     background-color: color-mix(in srgb, var(--color-surface) 80%, transparent);
   }
 
+  // Not only while `[open]`: it keeps its layout while it fades away.
+  flex-direction: column;
+  gap: var(--space-4);
+
   &[open] {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  }
+}
+
+// A panel in the page's flow (a disclosure's text, an entry card's fields),
+// hidden by `[hidden]`: it fades in, from $from. It goes at once, so that what
+// is below it moves up with the press, not after it.
+@mixin panel-enters($from: none) {
+  &:not([hidden]) {
+    @include motion.enters($from);
   }
 }
 
 // A dialog as a full-screen sheet; its user limits it to below bp-medium.
 @mixin dialog-sheet {
+  // Edge to edge, so it rises instead of growing.
+  --dialog-away: translateY(var(--space-2));
   width: 100%;
   max-width: none;
   height: 100dvh;

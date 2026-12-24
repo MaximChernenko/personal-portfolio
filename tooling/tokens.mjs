@@ -47,7 +47,7 @@ const PREFIXES = {
 };
 const META_KEYS = ["reconciledWith", "divergences"];
 // Sections whose theme-prefixed keys (`dark-surface`) also become a role.
-const THEMED_SECTIONS = ["colors", "borderWidth"];
+const THEMED_SECTIONS = ["colors", "borderWidth", "spacing"];
 // Dark is the default: a document with neither a `data-theme` nor a light
 // system setting shows it. Both themes give every role a value.
 const THEMES = ["dark", "light"];
@@ -77,6 +77,10 @@ const kebab = (key) =>
     .toLowerCase()
     .replace(/\./g, "_");
 const sameScssName = (name) => name.replace(/_/g, "-");
+// The root font size the design's px type sizes assume: the browsers' default.
+const ROOT_FONT_SIZE = 16;
+/** "11px" as "0.6875rem": the same at the default root, and it follows the reader's. */
+const toRem = (px) => `${parseFloat(px) / ROOT_FONT_SIZE}rem`;
 
 /**
  * Parses tokens.json text. Must be valid JSON; maps keep their file order (plain
@@ -229,6 +233,15 @@ export function buildModel(tokens) {
           continue;
         }
         cssValue = `var(${stack})`;
+      }
+      // Type sizes follow the reader's font size (WCAG 1.4.4; story 17.2).
+      // tokens.json, tokens.ts and DESIGN.md keep the design's px.
+      if (
+        section === "typography" &&
+        /^fontSize/.test(segments.at(-1)) &&
+        /^[\d.]+px$/.test(value)
+      ) {
+        cssValue = toRem(value);
       }
       if (section === "spacing" && top.startsWith("bp-")) {
         // Breakpoints cannot be custom properties inside media queries.
@@ -515,7 +528,7 @@ export function designDrift(tokens, designText) {
     }
 
     // DESIGN.md-only paths (Decision 7), independent of the hashes.
-    // Typography notes are prose; effects is not compared (story 17.2).
+    // Typography notes are prose; effects composes tokens and is not compared.
     for (const [segments, design] of designLeaves(data[section], [section])) {
       const where = segments.join(".");
       if (divergences.has(where)) continue;

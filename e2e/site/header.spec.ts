@@ -167,8 +167,9 @@ for (const { path, locale } of [
                 (el) =>
                   el.getAttribute("tabindex") !== "-1" &&
                   !(el as HTMLButtonElement).disabled &&
-                  // The closed Contact panel's controls (story 13.2).
-                  el.closest("[hidden]") === null,
+                  // Not the closed Contact panel's controls (story 13.2), nor
+                  // the other layout's Contact and the Menu (story 17.2).
+                  el.checkVisibility(),
               )
               .map(
                 (el) =>
@@ -517,7 +518,7 @@ test.describe("the Contact disclosure (story 13.2, D6)", () => {
     test(
       "fits the viewport with no horizontal scroll, each link a 44px target, and nothing focused obscured",
       CROSS_ENGINE,
-      async ({ page }) => {
+      async ({ page, browserName }) => {
         await page.goto("/uk/");
         await expect(contactButton(page, "uk")).toBeVisible();
         // Browser text zoom: the root font size doubled (every size is rem).
@@ -543,7 +544,8 @@ test.describe("the Contact disclosure (story 13.2, D6)", () => {
           expect(target.height).toBeGreaterThanOrEqual(44);
           expect(target.x + target.width).toBeLessThanOrEqual(320);
           // Scrolled to, every control is wholly visible (2.4.11).
-          await control.focus();
+          await page.keyboard.press(tabKey(browserName));
+          await expect(control).toBeFocused();
           await expect(control).toBeInViewport({ ratio: 1 });
         }
       },

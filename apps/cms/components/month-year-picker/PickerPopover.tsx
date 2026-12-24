@@ -16,7 +16,9 @@ import {
 import { clsx } from "clsx";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { CalendarIcon } from "@/components/icons/Icons";
+import { Held } from "@/components/held/Held";
 import { focusFor } from "@/lib/focus";
+import { usePopupSide } from "@/lib/popup";
 import { PICKER_COPY } from "./CalendarGrids";
 import styles from "./MonthYearPicker.module.scss";
 
@@ -93,15 +95,17 @@ export function PickerPopover({
         </span>
         <CalendarIcon />
       </PopoverDisclosure>
-      {open && (
-        <Popover
-          store={popover}
-          gutter={4}
-          portal={false}
-          aria-label={label}
-          className={clsx(styles.popover, className)}
-          initialFocus={initialFocus}
-        >
+      <Popover
+        store={popover}
+        {...usePopupSide(popover)}
+        unmountOnHide
+        gutter={4}
+        portal={false}
+        aria-label={label}
+        className={clsx(styles.popover, className)}
+        initialFocus={initialFocus}
+      >
+        <Held held={!open}>
           {children(() => popover.hide(), initialFocus)}
           {text !== null && (
             <div className={styles.footer}>
@@ -117,8 +121,8 @@ export function PickerPopover({
               </button>
             </div>
           )}
-        </Popover>
-      )}
+        </Held>
+      </Popover>
     </>
   );
 }

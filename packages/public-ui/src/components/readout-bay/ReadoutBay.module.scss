@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/type";
 
@@ -14,6 +15,10 @@ $tab-tracking: 0.14em;
 // the fill inset by the frame width; the inner cut is smaller by
 // width × (2 − √2), so the diagonal is as thick as the straight edges.
 .bay {
+  // No engraved highlight on the raised plate, whose scale stands on a line
+  // it would paint over.
+  --color-engrave: transparent;
+
   position: relative;
   isolation: isolate;
   color: var(--color-ink);
@@ -26,11 +31,12 @@ $tab-tracking: 0.14em;
     pointer-events: none;
   }
 
-  &::before {
-    inset: 0;
-    background: var(--color-frame);
-    @include geometry.chamfer-band(var(--chamfer-lg));
-  }
+  @include effects.slab(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--space-slab-sm),
+    band
+  );
 
   &::after {
     inset: 0 var(--border-width-frame) var(--border-width-frame);

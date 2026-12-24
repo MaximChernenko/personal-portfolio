@@ -6,6 +6,7 @@
 // or the one a `ThemeProvider` supplies (CMS Preview). Its look follows the
 // theme through CSS, so it is right before hydration, when `aria-pressed`
 // still has the static page's value. No motion (M0).
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { useTheme } from "#theme";
 import styles from "./ThemeSwitch.module.scss";
@@ -22,6 +23,8 @@ export interface ThemeSwitchProps {
   className?: string;
   /** The label's class; visually hidden when absent. */
   labelClassName?: string;
+  /** More of the name, after the label. */
+  children?: ReactNode;
 }
 
 export function ThemeSwitch({
@@ -29,6 +32,7 @@ export function ThemeSwitch({
   appearance = "plate",
   className,
   labelClassName = "visually-hidden",
+  children,
 }: ThemeSwitchProps) {
   const { theme, setTheme } = useTheme();
   const glyph = (
@@ -60,6 +64,19 @@ export function ThemeSwitch({
         glyph
       )}
       <span className={labelClassName}>{label}</span>
+      {children}
     </button>
   );
+}
+
+/** What the switch does now, in words: the theme it leads to. */
+export function ThemeAction({
+  toLight,
+  toDark,
+}: {
+  /** E.g. "Switch to light theme", while Dark is shown. */
+  toLight: string;
+  toDark: string;
+}) {
+  return useTheme().theme === "dark" ? toLight : toDark;
 }

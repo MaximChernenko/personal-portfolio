@@ -1,3 +1,4 @@
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // The H1 and [New project] (cms.list-header): one row from bp-medium,
@@ -23,7 +24,7 @@
 // table grid (DESIGN.md List table) once the list itself is 900px wide (a
 // container query, so the viewport, the nav column and its hidden state
 // all count): narrower, the longest state chip would squeeze the titles.
-$table-min: 900px;
+$table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 
 .list {
   container: projects / inline-size;
@@ -120,18 +121,18 @@ $table-min: 900px;
 }
 
 // The title is the row's link to its editor: `data`, a standalone table
-// title cell (DESIGN.md: no underline needed), underlined on hover (M0).
+// title cell (DESIGN.md: no underline needed), underlined on hover and press.
 .titleLink {
   display: inline-flex;
   align-items: center;
   min-height: var(--space-target);
-  color: var(--color-data);
-  text-decoration: none;
+  @include states.hoverable;
+  @include cms.label-line(states.$data-lit);
+  color: states.eased(var(--color-data), states.$data-lit);
 
-  @include cms.hover {
-    &:hover {
-      text-decoration: underline;
-    }
+  @include states.pressed {
+    @include states.underlined-pressed(states.$data-lit);
+    color: states.$data-lit;
   }
 }
 
@@ -174,6 +175,7 @@ $table-min: 900px;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
+  max-inline-size: 100%;
 }
 
 .visuallyHidden {

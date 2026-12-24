@@ -35,8 +35,7 @@
   color: var(--color-data);
   @include cms.role(body);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 
   svg {
     flex: none;
@@ -56,6 +55,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
+  // Never wider than the page for a chip's sake, at enlarged text.
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-3) var(--space-4);
 }
 
@@ -76,8 +78,7 @@
 
   a {
     color: var(--color-data);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    @include cms.data-line;
   }
 }
 
@@ -175,8 +176,7 @@
   background: none;
   color: var(--color-data);
   font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
   cursor: pointer;
 }
 
@@ -189,7 +189,7 @@
 // query, like the Project list's: the viewport, the nav column and its
 // hidden state all count). Narrower, the columns stack with the form's own
 // gap, which is the single-column layout unchanged.
-$metadata-two-columns: 880px;
+$metadata-two-columns: 55rem;
 
 // Fields that form a section without a heading of their own.
 .fieldGroup {
@@ -412,8 +412,7 @@ $metadata-two-columns: 880px;
   color: var(--color-data);
   @include cms.role(body);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 }
 
 // Preview, Publish and Save (story 9.12: three) on one row, at the end.
@@ -508,10 +507,12 @@ $metadata-two-columns: 880px;
     grid-column: 3;
   }
 
-  // Equal halves, unless a label needs more.
+  // Equal halves, unless a label needs more; enlarged labels that cannot
+  // share the row take one each.
   .openButtons {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
@@ -535,23 +536,14 @@ $metadata-two-columns: 880px;
 }
 
 // On raised plates it shows the plate, not the page ground, which reads as a
-// grey fill in Light. The fill alone, unavailable buttons included: the whole
-// mixin here would outrank a single class's layout (`.sheetCancel`).
-:is(.stateBlock, .banner, .dialog) .secondary::after {
-  background: var(--color-surface-raised);
+// grey fill in Light.
+:is(.stateBlock, .banner, .dialog) {
+  --button-surface: var(--color-surface-raised);
 }
 
 // Destructive: error outline and text, never filled; dialog confirms only.
 .destructive {
-  @include cms.button-base;
-  @include cms.chamfer-frame(
-    var(--chamfer-md),
-    var(--color-error),
-    var(--color-surface-raised)
-  );
-  color: var(--color-error);
-  @include cms.role(body);
-  font-weight: 600;
+  @include cms.button-destructive;
 }
 
 // ---------------------------------------------------------------- notices
@@ -622,9 +614,14 @@ $metadata-two-columns: 880px;
   padding-inline-start: var(--space-5);
 
   a {
-    color: var(--color-data);
     overflow-wrap: anywhere;
   }
+}
+
+// The text links of a summary or a banner.
+:is(.summaryList, .banner) a {
+  color: var(--color-data);
+  @include cms.data-line;
 }
 
 // ------------------------------------------------------------- item actions
@@ -691,8 +688,7 @@ $metadata-two-columns: 880px;
   align-items: center;
   min-height: var(--space-target);
   color: var(--color-data);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 }
 
 .referrerText {

@@ -40,9 +40,31 @@ function mix(top, base, share) {
     .join("")}`;
 }
 
-// DESIGN.md's text grounds are the worst case of the effects of story 17.2:
-// the Dark wash's peak and the Light sheen's darkest stop.
-const WORST_GROUND = { dark: "#11161a", light: "#d9dcdc" };
+/** A token's own alpha (its last two of eight digits). */
+const alpha = (hex) =>
+  hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1;
+
+/** `name` painted over `base`, by its own alpha. */
+function paint(theme, name, base) {
+  const top = colors.get(`${theme}-${name}`);
+  return mix(top, base, alpha(top));
+}
+
+// The page ground's extremes under the effects (story 17.2): the Dark wash's
+// peak; the Light sheen's darkest stop, and its lightest under the streak
+// (packages/public-ui/src/styles/_layout.scss: 34% of `engrave`). DESIGN.md's
+// text grounds are the worst case, the first of each.
+const GROUNDS = {
+  dark: [
+    paint("dark", "wash", colors.get("dark-surface")),
+    colors.get("dark-surface"),
+  ],
+  light: [
+    colors.get("light-sheen-bottom"),
+    mix(colors.get("light-engrave"), colors.get("light-sheen-top"), 0.34),
+  ],
+};
+const WORST_GROUND = { dark: GROUNDS.dark[0], light: GROUNDS.light[0] };
 
 function role(theme, name) {
   if (name === "worst-ground") return WORST_GROUND[theme];
@@ -73,8 +95,8 @@ const DESIGN_PAIRS = [
   ["line-strong", "surface-chrome", EDGE, 3.83, 5.33],
   ["line-strong", "surface-sunken", EDGE, 4.06, 5.33],
   ["frame", "worst-ground", EDGE, 3.71, 12.26],
-  ["focus", "worst-ground", EDGE, 11.67, 5.49],
-  ["focus", "surface-raised", EDGE, 11.32, 7.06],
+  ["focus", "worst-ground", EDGE, 11.67, 4.15],
+  ["focus", "surface-raised", EDGE, 11.32, 5.34],
   ["level-marker", "surface", EDGE, 6.15, 4.7],
 ];
 
@@ -123,6 +145,44 @@ describe.each(THEMES)("%s contrast", (theme) => {
     }
   });
 
+  it("what the page ground carries passes on its darkest and lightest point", () => {
+    for (const ground of GROUNDS[theme]) {
+      for (const [name, threshold] of [
+        ["ink", TEXT],
+        ["ink-muted", TEXT],
+        ["data", TEXT],
+        ["signal-text", TEXT],
+        ["label-personal", TEXT],
+        ["label-commercial", TEXT],
+        ["line-strong", EDGE],
+        ["frame", EDGE],
+        ["focus", EDGE],
+        ["signal-edge", EDGE],
+      ]) {
+        expect(
+          ratio(role(theme, name), ground),
+          `${name} on ${ground}`,
+        ).toBeGreaterThanOrEqual(threshold);
+      }
+    }
+  });
+
+  // Decoration, but a slab nobody sees is not worth its paint.
+  it("a plate's slab shows on the ground, and only one theme has each effect", () => {
+    const surface = colors.get(`${theme}-surface`);
+    expect(ratio(paint(theme, "slab", surface), surface)).toBeGreaterThan(1.05);
+    const own = {
+      dark: ["lit-edge", "lit-glow", "wash"],
+      light: ["engrave", "sheen-top", "sheen-bottom"],
+    };
+    const [mine, others] =
+      theme === "dark" ? [own.dark, own.light] : [own.light, own.dark];
+    for (const name of mine)
+      expect(alpha(colors.get(`${theme}-${name}`)), name).toBeGreaterThan(0);
+    for (const name of others)
+      expect(alpha(colors.get(`${theme}-${name}`)), name).toBe(0);
+  });
+
   it("every other pair in use passes", () => {
     for (const [text, ground, threshold] of USED_PAIRS) {
       expect(
@@ -169,6 +229,81 @@ it.each(THEMES)(
     expect(ratio(role(theme, "focus"), current)).toBeGreaterThanOrEqual(EDGE);
   },
 );
+
+// packages/public-ui/src/styles/_states.scss, in both apps (story 17.2): a
+// hovered or pressed fill stands out from its surface (1.15:1; in Light a
+// weaker one does not show) and from each other, and the text on it stays
+// readable.
+describe.each(THEMES)("%s interactive states", (theme) => {
+  const own = (name) => role(theme, name);
+
+  it("a secondary control's hover and press", () => {
+    const [hover, press] =
+      theme === "light"
+        ? [
+            ["line", 0.4],
+            ["line", 0.75],
+          ]
+        : [
+            ["line", 0.8],
+            ["line-strong", 0.4],
+          ];
+    // The Preview bar's buttons sit on Dark's band; their edges change too.
+    for (const surface of SURFACES) {
+      const base = own(surface);
+      const hovered = mix(own(hover[0]), base, hover[1]);
+      const pressed = mix(own(press[0]), base, press[1]);
+      expect(ratio(hovered, base), surface).toBeGreaterThanOrEqual(1.15);
+      expect(ratio(pressed, hovered), surface).toBeGreaterThanOrEqual(1.15);
+      expect(ratio(own("ink"), hovered)).toBeGreaterThanOrEqual(TEXT);
+      expect(ratio(own("ink"), pressed)).toBeGreaterThanOrEqual(TEXT);
+    }
+    const edge = mix(own("ink"), own("frame"), 0.4);
+    expect(ratio(edge, own("line-strong"))).toBeGreaterThan(1.5);
+  });
+
+  it("the signal plate's", () => {
+    const tone = (share) => mix(own("signal-ink"), own("signal"), share);
+    expect(ratio(tone(0.22), own("signal"))).toBeGreaterThanOrEqual(1.5);
+    expect(ratio(tone(0.34), tone(0.22))).toBeGreaterThanOrEqual(1.3);
+    expect(ratio(own("signal-ink"), tone(0.34))).toBeGreaterThanOrEqual(TEXT);
+    // The edge that closes around it.
+    expect(ratio(own("ink"), tone(0.22))).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it("an inverted plate's and a chosen fill's: still inverted", () => {
+    const tone = (share) => mix(own("ink"), own("surface"), share);
+    expect(ratio(tone(0.88), own("ink"))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(tone(0.78), tone(0.88))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(own("surface"), tone(0.78))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it("the CMS navigation's current row: its hover and press only strengthen it", () => {
+    const chrome = own("surface-chrome");
+    const current = mix(own("line"), chrome, 0.6);
+    const hovered = mix(own("line"), chrome, theme === "light" ? 0.85 : 1);
+    const pressed = mix(own("line-strong"), chrome, 0.55);
+    const steps = [current, hovered, pressed].map((fill) =>
+      ratio(fill, chrome),
+    );
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(ratio(hovered, current)).toBeGreaterThan(1.1);
+    expect(ratio(pressed, hovered)).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(own("ink"), pressed)).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it("the destructive button's tint and the ADR port's", () => {
+    const raised = own("surface-raised");
+    const tint = mix(own("error"), raised, 0.12);
+    // Dark's is 1.14:1 beside a 1px edge; a press doubles that edge.
+    expect(ratio(tint, raised)).toBeGreaterThanOrEqual(1.13);
+    expect(ratio(own("error"), tint)).toBeGreaterThanOrEqual(TEXT);
+    for (const face of ["surface", "surface-raised"]) {
+      const tinted = mix(own("data"), own(face), 0.14);
+      expect(ratio(own("data"), tinted), face).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+});
 
 // packages/public-ui/src/styles/_ground.scss: 35% of `grid-line`.
 it("the structural grid keeps `line` in Dark and paints V2's fainter colour in Light", () => {

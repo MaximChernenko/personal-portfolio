@@ -99,6 +99,16 @@ export interface Dictionary {
    * closes its panel.
    */
   close: string;
+  /**
+   * The compact header's Menu (story 17.2): the button, and what each of the
+   * two settings does (the theme's, by the theme it leads to).
+   */
+  menu: {
+    label: string;
+    switchLanguage: string;
+    switchToLight: string;
+    switchToDark: string;
+  };
   /** The Work index (story 13.2): its H1 and the line with no Project. */
   work: { heading: string; empty: string };
   /**
@@ -257,6 +267,12 @@ export const DICTIONARIES = {
     levelNav: { label: "Breadcrumb", levelKey: "Level", home: "Home" },
     nav: { work: "Work", profile: "Profile" },
     close: "Close",
+    menu: {
+      label: "Menu",
+      switchLanguage: "Switch to Ukrainian",
+      switchToLight: "Switch to light theme",
+      switchToDark: "Switch to dark theme",
+    },
     work: { heading: "Work", empty: "No projects are published yet." },
     home: {
       viewWork: "View work",
@@ -389,6 +405,12 @@ export const DICTIONARIES = {
     },
     nav: { work: "Роботи", profile: "Профіль" },
     close: "Закрити",
+    menu: {
+      label: "Меню",
+      switchLanguage: "Перейти на англійську",
+      switchToLight: "Перейти на світлу тему",
+      switchToDark: "Перейти на темну тему",
+    },
     work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
     home: {
       viewWork: "Переглянути роботи",

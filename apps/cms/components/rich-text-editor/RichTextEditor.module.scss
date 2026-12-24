@@ -1,4 +1,6 @@
 @use "@portfolio/public-ui/image-placement.scss";
+@use "@portfolio/public-ui/motion.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // The rich-text editor (story 8.3 D17; DESIGN.md Field): the Field input
@@ -59,25 +61,13 @@
   min-height: var(--space-target);
   padding: 0 var(--space-2);
   border: 0;
-  background: transparent;
+  @include cms.plain-states;
   color: var(--color-ink);
   cursor: pointer;
   @include cms.chamfer-plate(var(--chamfer-sm));
 
-  @include cms.hover {
-    &:hover {
-      background: cms.$state-fill;
-    }
-  }
-
-  // Touch: feedback while pressed only.
-  &:active {
-    background: cms.$state-fill;
-  }
-
   &[aria-pressed="true"] {
-    background: var(--color-ink);
-    color: var(--color-surface);
+    @include cms.chosen-fill;
   }
 
   &[aria-disabled="true"] {
@@ -326,23 +316,12 @@
   height: var(--space-8);
   padding: 0;
   border: 0;
-  background: transparent;
+  @include cms.plain-states;
   color: var(--color-ink);
   cursor: pointer;
 
-  @include cms.hover {
-    &:hover {
-      background: cms.$state-fill;
-    }
-  }
-
-  &:active {
-    background: cms.$state-fill;
-  }
-
   &[aria-pressed="true"] {
-    background: var(--color-ink);
-    color: var(--color-surface);
+    @include cms.chosen-fill;
   }
 
   // Above the next button's fill.
@@ -388,7 +367,7 @@
     position: absolute;
     inset-block: 0;
     width: var(--space-2);
-    height: min(100%, var(--space-10));
+    height: min(100%, var(--space-8) + var(--space-2));
     margin-block: auto;
     border: var(--border-width-hairline) solid var(--color-surface);
     background: var(--color-ink);
@@ -464,11 +443,11 @@
   font-weight: 600;
   cursor: pointer;
 
-  @include cms.hover {
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.15em;
-    }
+  @include states.hoverable;
+  @include cms.label-line(currentcolor);
+
+  &:active {
+    @include states.underlined-pressed(currentcolor);
   }
 }
 
@@ -543,6 +522,7 @@
 // body-sm 600, an optional one-line explanation, the shortcut in
 // label-mono. Narrow enough never to cross the viewport at 320.
 .tooltip {
+  @include motion.popup;
   z-index: 40;
   display: flex;
   flex-direction: column;

@@ -164,9 +164,9 @@ describe("motion lint", () => {
     });
   });
 
-  it("allows only the CMS loading fade and nav slide and passes on this repository", () => {
+  it("allows only the CMS's two transitions, the hover ease and the M1 entrances and passes on this repository", () => {
     // Story 8.1 follow-up and maintenance 2026-12-16 (Owner requests): the
-    // two functional exceptions.
+    // two functional exceptions. Story 17.2: EXPERIENCE.md's M1.
     expect(ALLOWLIST.map(({ file, property }) => ({ file, property }))).toEqual(
       [
         {
@@ -177,10 +177,28 @@ describe("motion lint", () => {
           file: "apps/cms/components/cms-shell/CmsShell.module.scss",
           property: "transition",
         },
+        {
+          file: "packages/public-ui/src/styles/_states.scss",
+          property: "transition",
+        },
+        {
+          file: "packages/public-ui/src/styles/_motion.scss",
+          property: "transition",
+        },
+        {
+          file: "packages/public-ui/src/styles/_motion.scss",
+          property: "animation",
+        },
+        {
+          file: "packages/public-ui/src/components/site-header/SiteHeader.module.scss",
+          property: "@keyframes",
+        },
       ],
     );
-    for (const entry of ALLOWLIST) {
-      expect(entry.reason).toMatch(/prefers-reduced-motion/);
+    for (const { property, reason } of ALLOWLIST) {
+      // Keyframes run only through the mixin, which has the condition.
+      if (property === "@keyframes") expect(reason).toMatch(/M1/);
+      else expect(reason).toMatch(/prefers-reduced-motion/);
     }
     expect(run(REPO, ALLOWLIST).code).toBe(0);
   });

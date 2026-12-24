@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // Mobile first: a top bar with the two nav items above full-width content,
@@ -119,20 +120,9 @@ $nav-width: 14rem;
   height: var(--space-target);
   padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--color-ink-muted);
+  @include cms.plain-states;
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
   cursor: pointer;
-
-  @include cms.hover {
-    &:hover {
-      color: var(--color-ink);
-      background: cms.$state-fill;
-    }
-  }
-
-  &:active {
-    background: cms.$state-fill;
-  }
 
   &:focus-visible {
     outline-offset: calc(-1 * var(--border-width-focus));
@@ -167,7 +157,10 @@ $nav-width: 14rem;
   padding: 0;
   list-style: none;
 
+  // Each control fills its item, so the icon button is level with the labels
+  // whatever the text size.
   > li {
+    display: flex;
     flex: none;
   }
 
@@ -198,7 +191,7 @@ $nav-width: 14rem;
   padding: var(--space-2) var(--space-4);
   border: 0;
   border-block-end: var(--border-width-indicator) solid transparent;
-  background: transparent;
+  @include cms.plain-states(cms.$nav-hover-fill);
   color: var(--color-ink);
   cursor: pointer;
   @include cms.role(body);
@@ -213,20 +206,17 @@ $nav-width: 14rem;
     border-inline-start: var(--border-width-indicator) solid transparent;
   }
 
-  @include cms.hover {
-    &:hover {
-      background-color: cms.$nav-hover-fill;
-    }
-  }
-
-  &:active {
-    background-color: cms.$nav-hover-fill;
-  }
-
   &[aria-current="page"],
   &[aria-current="true"] {
     border-color: var(--color-ink);
-    background-color: cms.$nav-current-fill;
+    background-color: states.eased(
+      cms.$nav-current-fill,
+      cms.$nav-current-hover-fill
+    );
+
+    @include states.pressed {
+      background-color: cms.$nav-current-press-fill;
+    }
   }
 
   &:focus-visible {
@@ -238,15 +228,7 @@ $nav-width: 14rem;
 // the others, its plate and its name, aligned with their text. (Under
 // `.items`, so it wins over the shared switch's own layout.)
 .items .theme {
-  @include cms.hover {
-    &:hover {
-      background-color: cms.$nav-hover-fill;
-    }
-  }
-
-  &:active {
-    background-color: cms.$nav-hover-fill;
-  }
+  @include cms.plain-states(cms.$nav-hover-fill);
 
   &:focus-visible {
     outline-offset: calc(-1 * var(--border-width-focus));

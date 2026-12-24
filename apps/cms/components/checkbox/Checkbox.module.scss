@@ -1,3 +1,4 @@
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // DESIGN.md Checkbox: 22px box, 2px `line-strong` edge on `surface-sunken`;
@@ -19,6 +20,7 @@
   padding-inline-end: var(--space-2);
   cursor: pointer;
   isolation: isolate;
+  @include states.hoverable;
 }
 
 .input {
@@ -39,21 +41,23 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border: var(--border-width-rule) solid var(--color-line-strong);
+  border: var(--border-width-rule) solid
+    states.eased(var(--color-line-strong), cms.$state-edge);
   background: var(--color-surface-sunken);
   color: transparent;
 }
 
-@include cms.hover {
-  .row:hover .box {
-    border-color: cms.$state-edge;
-  }
+.row:active .box {
+  border-color: var(--color-ink);
+  background: states.press-fill(var(--color-surface-sunken));
 }
 
 .input:checked + .box {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-surface);
+  @include cms.chosen-fill;
+}
+
+.row:active .input:checked + .box {
+  background: states.$inverted-press;
 }
 
 .input[aria-invalid="true"] + .box {

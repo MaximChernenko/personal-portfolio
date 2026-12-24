@@ -67,6 +67,31 @@
   line-gap-override: 0%;
 }
 
+/* How far a control is hovered, 0 to 1: the one thing the hover ease animates
+   (styles/_states.scss). Registered, so it can; inherited, so a control's
+   pseudo-elements and children follow it. */
+@property --hover {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* The Launch effects (DESIGN.md Elevation & Depth; styles/_effects.scss) are
+   dropped, all at once, under forced colours and a request for more contrast.
+   Doubled selectors: above every theme rule of tokens.css. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root:root,
+  [data-theme][data-theme] {
+    --color-slab: transparent;
+    --color-lit-edge: transparent;
+    --color-lit-glow: transparent;
+    --color-wash: transparent;
+    --color-engrave: transparent;
+    --color-sheen-top: transparent;
+    --color-sheen-bottom: transparent;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -111,10 +136,73 @@ body {
 
 /* Keyboard focus never lands flush against the viewport edge: a control
    scrolled into view keeps its focus ring (3px offset + 2px) on screen, and
-   sub-pixel layout cannot clip it (WCAG 2.4.11; story 8.8). The CMS sets
-   its own scroll padding for its sticky bars. */
+   sub-pixel layout cannot clip it (WCAG 2.4.11; story 8.8). Under the compact
+   header (story 17.2) nothing scrolled to, an anchor's section included, ends
+   behind the bar: the header publishes the bar's rendered height, 0 where it
+   does not stick. The CMS sets its own scroll padding for its sticky bars. */
 html {
-  scroll-padding-block: var(--space-2);
+  scroll-padding-block: calc(var(--sticky-header, 0px) + var(--space-2))
+    var(--space-2);
+}
+
+/* Scrollbars, everywhere in both apps (Owner, 2026-12-24): square, a
+   `line-strong` thumb on the chrome surface, `ink` while dragged. Two ways, so
+   that every browser has one:
+   - `scrollbar-color`, the standard: Firefox, and any touch screen or low
+     window (400% zoom, which would enlarge a drawn bar), where the bar keeps the system's shape and takes no more room than it does;
+   - `::-webkit-scrollbar`, for the shape: Chromium and Safari with a mouse or
+     trackpad. Chromium ignores it unless the standard property is `auto`.
+   The condition is a height, never a width: Safari leaves the bar's own width
+   out of a width query, so the bar could switch itself on and off.
+   12px: beside a wider one the hero name would no longer fit a 320px page.
+   Forced colours keep the system's own bars. */
+@media (forced-colors: none) {
+  * {
+    scrollbar-color: var(--color-line-strong) var(--color-surface-chrome);
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  @media (forced-colors: none) and (hover: hover) and (pointer: fine) and (min-height: 480px) {
+    * {
+      scrollbar-color: auto;
+    }
+
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background-color: var(--color-surface-chrome);
+    }
+
+    ::-webkit-scrollbar-track:vertical {
+      border-inline-start: var(--border-width-hairline) solid var(--color-line);
+    }
+
+    ::-webkit-scrollbar-track:horizontal {
+      border-block-start: var(--border-width-hairline) solid var(--color-line);
+    }
+
+    /* The clear border keeps the thumb off the track's edges. */
+    ::-webkit-scrollbar-thumb {
+      min-width: var(--space-target);
+      min-height: var(--space-target);
+      border: 3px solid transparent;
+      background-color: var(--color-line-strong);
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--color-ink-muted);
+    }
+
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--color-ink);
+    }
+  }
 }
 
 /* The skip-link target receives focus only as a landing point, not as a

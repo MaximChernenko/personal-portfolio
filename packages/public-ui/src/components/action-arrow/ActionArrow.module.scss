@@ -8,4 +8,19 @@ $unit: calc(1em / 15);
   width: calc(17 * #{$unit});
   height: calc(10 * #{$unit});
   margin-inline-start: calc(-2 * #{$unit});
+  overflow: visible;
+}
+
+// How far it has gone, 0 to 1: the host's eased hover, or its press and focus
+// (states.scss `arrow-host`). Drawn past its own box, so nothing moves.
+$gone: max(var(--hover), var(--engaged, 0));
+
+// In the drawing's units, 15 to the em.
+.mark {
+  transform: translateX(calc(#{$gone} * 5px));
+}
+
+.trail {
+  stroke-width: 1.25;
+  opacity: $gone;
 }

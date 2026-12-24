@@ -17,6 +17,8 @@ export async function reflowProblems(page: Page): Promise<string[]> {
     const name = (el: Element) =>
       `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(" ")[0]}` : ""}`;
     for (const el of document.body.querySelectorAll("*")) {
+      // A single-line field scrolls the text that is longer than it.
+      if (el instanceof HTMLInputElement) continue;
       const box = el.getBoundingClientRect();
       if (box.width <= 1 && box.height <= 1) continue;
       const style = getComputedStyle(el);
@@ -37,8 +39,13 @@ export async function reflowProblems(page: Page): Promise<string[]> {
       if (!node.textContent?.trim()) continue;
       const parent = node.parentElement;
       if (!parent || parent.closest("script, style, [hidden]")) continue;
-      const box = parent.getBoundingClientRect();
-      if (box.width <= 1 && box.height <= 1) continue;
+      // Inside a visually hidden box too, such as a field's label.
+      let hidden = false;
+      for (let each: Element | null = parent; each; each = each.parentElement) {
+        const { width: w, height: h } = each.getBoundingClientRect();
+        hidden ||= w <= 1 && h <= 1;
+      }
+      if (hidden) continue;
       range.selectNodeContents(node);
       for (const rect of range.getClientRects()) {
         if (rect.right > width + 0.5 || rect.left < -0.5) {

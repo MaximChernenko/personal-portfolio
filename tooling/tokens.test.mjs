@@ -190,6 +190,33 @@ describe("generated files", () => {
     expect(css.indexOf("--space-0_5")).toBeLessThan(css.indexOf("--space-4"));
   });
 
+  it("writes type sizes in rem, so text follows the reader's font size, and keeps px elsewhere", () => {
+    const files = generate(
+      tokens({
+        typography: {
+          body: {
+            fontFamily: "Fira Sans",
+            fontWeight: "400",
+            fontSize: "16px",
+            fontSizeDesktop: "17px",
+            fluid: "clamp(1rem, 2vw, 2rem)",
+          },
+        },
+      }),
+    );
+    const css = files[OUTPUTS.css];
+    expect(css).toContain("--type-body-font-size: 1rem;");
+    expect(css).toContain("--type-body-font-size-desktop: 1.0625rem;");
+    expect(css).toContain("--type-body-fluid: clamp(1rem, 2vw, 2rem);");
+    expect(css).toContain("--space-4: 16px;");
+    expect(files[OUTPUTS.ts]).toContain('"fontSize": "16px"');
+  });
+
+  it("the site's own tokens hold no type size in px", () => {
+    const css = generate(loadTokens(path.join(REPO, TOKENS_FILE)))[OUTPUTS.css];
+    expect(css).not.toMatch(/--type-[\w-]*font-size[\w-]*: [\d.]+px/);
+  });
+
   it("maps Dark roles under data-theme and keeps breakpoints out of CSS", () => {
     const files = generate(tokens());
     const css = files[OUTPUTS.css];
@@ -263,7 +290,8 @@ describe("committed tokens", () => {
     const keys = [...committed.get("colors").keys()].filter((k) =>
       k.startsWith(`${theme}-`),
     );
-    expect(keys).toHaveLength(22);
+    // 22 roles and the 7 effect colours (story 17.2).
+    expect(keys).toHaveLength(29);
     for (const key of keys) {
       const role = key.slice(theme.length + 1);
       expect(block).toContain(`--color-${role}: var(--color-${key});`);
@@ -271,6 +299,7 @@ describe("committed tokens", () => {
     expect(block).toContain(
       `--border-width-frame: var(--border-width-${theme}-frame);`,
     );
+    expect(block).toContain(`--space-slab-lg: var(--space-${theme}-slab-lg);`);
     expect(block).toContain(`color-scheme: ${theme};`);
   });
 });

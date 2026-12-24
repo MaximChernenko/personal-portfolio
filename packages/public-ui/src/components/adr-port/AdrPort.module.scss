@@ -1,27 +1,23 @@
 @use "../../styles/geometry";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // The port sits on the page ground, so its face is one tone off it
 // (DESIGN.md adr-port backgroundOnGround); a raised host names the other tone
-// in `--adr-port-face` (backgroundOnRaised). `--adr-port-edge` lets the
-// decision row light the edge with its wire. In Light that edge is as dark as
-// the one at rest, so there the face takes a `data` tint too.
+// in `--adr-port-face` (backgroundOnRaised). Hovered, focused or pressed, its
+// edge turns `data`, with the wire of the decision row that leads to it. In
+// Light that edge is as dark as the one at rest, so there the face takes a
+// `data` tint too; pressed, it does in both themes, and the edge doubles (a
+// stronger tint would take the id under 4.5:1).
 $face: var(--adr-port-face, var(--color-surface-raised));
-
-@mixin lit-face {
-  &::after {
-    background: light-dark(
-      color-mix(in srgb, var(--color-data) 14%, #{$face}),
-      #{$face}
-    );
-  }
-}
+$tint: color-mix(in srgb, var(--color-data) 14%, #{$face});
+$lit-face: light-dark($tint, #{$face});
 
 .port {
   @include geometry.chamfer-frame(
     var(--chamfer-md),
-    var(--adr-port-edge, var(--color-line-strong)),
-    $face,
+    states.eased(var(--color-line-strong), var(--color-data)),
+    states.eased($face, $lit-face),
     $width: var(--border-width-hairline)
   );
 
@@ -35,15 +31,22 @@ $face: var(--adr-port-face, var(--color-surface-raised));
   color: var(--color-data);
   text-decoration: none;
 
-  &:focus-visible,
-  &:active {
-    @include lit-face;
+  @include states.hoverable;
+
+  &:is(:focus-visible, :active)::before {
+    background: var(--color-data);
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      @include lit-face;
-    }
+  &:focus-visible::after {
+    background: $lit-face;
+  }
+
+  &:active::after {
+    inset: var(--border-width-rule);
+    background: $tint;
+    @include geometry.chamfer-plate(
+      calc(var(--chamfer-md) - var(--border-width-rule) * 0.586)
+    );
   }
 }
 

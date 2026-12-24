@@ -24,6 +24,17 @@ export const CONTACT_ID = "contact";
 /** The header's Contact panel (story 13.2): one id on every page. */
 export const CONTACT_PANEL_ID = "contact-panel";
 
+/** The compact header's Menu (story 17.2): one id on every page. */
+export const HEADER_MENU_ID = "header-menu";
+
+/**
+ * The part of the Owner's name the compact header shows (DESIGN.md Header,
+ * compact sticky): the last word, or the whole of a one-word name.
+ */
+export function surnameOf(name: string): string {
+  return name.trim().split(/\s+/).at(-1)!;
+}
+
 const CHANNELS = ["email", "github", "linkedin"] as const;
 
 /**

@@ -1,10 +1,13 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/type";
 
 // Component-intrinsic minimum height (DESIGN.md title-band.minHeight).
 $band-min-height: 66px;
+// DESIGN.md effects.dark-glow.
+$glow-blur: 12px;
 
 // Band ticks are band-ink at 40% (major) and 20% (minor), derived in DESIGN.md.
 $tick-major: color-mix(in srgb, var(--color-band-ink) 40%, transparent);
@@ -21,15 +24,19 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
   padding-block: var(--space-3) var(--space-4);
   color: var(--color-band-ink);
 
-  // The band surface, cut bottom-right.
+  // The band surface, cut bottom-right, on its slab.
   &::before {
     content: "";
     position: absolute;
-    inset: 0;
     z-index: -1;
-    background: var(--color-band);
-    @include geometry.chamfer-band(var(--chamfer-lg));
   }
+
+  @include effects.slab(
+    var(--chamfer-lg),
+    var(--color-band),
+    var(--space-slab-sm),
+    bleed
+  );
 
   // Band ticks along the bottom, inset to the content column.
   &::after {
@@ -56,6 +63,17 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
       inset-inline: layout.content-inset-size(var(--space-gutter-desktop));
     }
   }
+}
+
+// The lit edge along the band's top (V2 frame 02), Dark only: at alpha 0 in
+// Light, where the graphite band and its slab carry the title.
+.litEdge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--border-width-rule);
+  background-color: var(--color-lit-edge);
+  box-shadow: 0 0 $glow-blur var(--color-lit-glow);
+  pointer-events: none;
 }
 
 // Slim (Project): room for the display-title H1 above the band ticks.

@@ -1,4 +1,6 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Component-intrinsic (V2 frame 04a `.dec`): the numeral, wire and port
@@ -7,18 +9,26 @@ $numeral-column: 6rem;
 $wire-column: 54px;
 $port-column: 9.5rem;
 $node: 8px;
+// The narrowest list that holds the columns, in rem: enlarged text stacks a
+// decision instead of squeezing its words between them.
+$columns-min: 37rem;
 
-@mixin lit {
-  --decision-wire: var(--color-data);
-  --adr-port-edge: var(--color-data);
+@mixin in-columns {
+  @media (min-width: breakpoints.$bp-medium) {
+    @container decision-list (min-width: #{$columns-min}) {
+      @content;
+    }
+  }
 }
 
 .list {
+  container: decision-list / inline-size;
   max-width: var(--space-module-max);
   margin: 0;
   padding: 0;
   list-style: none;
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 }
 
 .item {
@@ -30,7 +40,7 @@ $node: 8px;
     border-block-start: var(--border-width-hairline) solid var(--color-line);
   }
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include in-columns {
     grid-template-columns:
       $numeral-column minmax(0, 1fr)
       $wire-column $port-column;
@@ -38,17 +48,14 @@ $node: 8px;
     align-items: center;
   }
 
-  // Only the ADR link is interactive, so only it lights its wire and edge:
-  // focused, pressed or, with a pointer that hovers, pointed at.
+  // Only the ADR link is interactive, so only it lights its wire: with its own
+  // edge (adr-port), focused, pressed or, with a pointer that hovers, pointed
+  // at.
+  @include states.hoverable-within("a");
+
   &:has(a:focus-visible),
   &:has(a:active) {
-    @include lit;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .item:has(a:hover) {
-    @include lit;
+    --decision-wire: var(--color-data);
   }
 }
 
@@ -57,7 +64,7 @@ $node: 8px;
 
   color: var(--color-ink);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include in-columns {
     align-self: start;
   }
 }
@@ -88,12 +95,15 @@ $node: 8px;
 .wire {
   display: none;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include in-columns {
     position: relative;
     display: block;
     margin-inline-start: var(--space-3_5);
     border-block-start: var(--border-width-hairline) solid
-      var(--decision-wire, var(--color-line-strong));
+      var(
+        --decision-wire,
+        #{states.eased(var(--color-line-strong), var(--color-data))}
+      );
 
     &::before {
       content: "";
@@ -111,7 +121,7 @@ $node: 8px;
 .port {
   justify-self: start;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include in-columns {
     justify-self: stretch;
   }
 }
