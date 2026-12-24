@@ -2,16 +2,40 @@
 @use "../../styles/geometry";
 @use "../../styles/type";
 
-// Component-intrinsic (V2 frame 02 `.feat`): the numeral's column, size and
-// stroke, the wire's node, and the least width of the text column, in rem so
-// enlarged text wraps the ports instead of squeezing the text.
-$numeral-column: 112px;
-$numeral-size: 92px;
+// Component-intrinsic (V2 frame 02 `.feat`): the numeral's column (112px) and
+// size (92px), its stroke, the wire's node, and the least width of the text
+// column, in rem so enlarged text wraps the ports instead of squeezing the
+// text.
+$numeral-column: 7rem;
+$numeral-size: 5.75rem;
 $numeral-stroke: 1.5px;
 $node: 8px;
 $text-min: 21rem;
+// The narrowest section that holds each layout, in rem: enlarged text takes
+// the narrower layout instead of pushing a column out of the plate.
+$beside-min: 37rem;
+$row-min: 72rem;
+
+// The numeral beside the text, from bp-medium.
+@mixin beside {
+  @media (min-width: breakpoints.$bp-medium) {
+    @container featured-work (min-width: #{$beside-min}) {
+      @content;
+    }
+  }
+}
+
+// Numeral, text, ports and link in one row, from bp-max.
+@mixin in-row {
+  @media (min-width: breakpoints.$bp-max) {
+    @container featured-work (min-width: #{$row-min}) {
+      @content;
+    }
+  }
+}
 
 .featured {
+  container: featured-work / inline-size;
   min-width: 0;
 }
 
@@ -48,7 +72,7 @@ $text-min: 21rem;
 
   // The four columns every platform shares, so ports and links line up from
   // one platform to the next: numeral, text, ports, link.
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     grid-template-columns:
       $numeral-column minmax($text-min, 1fr)
       minmax(0, auto) auto;
@@ -82,14 +106,14 @@ $text-min: 21rem;
   min-width: 0;
   padding: var(--space-5) var(--space-4);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     display: grid;
     grid-template-columns: $numeral-column minmax(0, 1fr);
     column-gap: var(--space-8);
     padding: var(--space-6) var(--space-8) var(--space-6) 0;
   }
 
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     grid-column: 1 / -1;
     grid-template-rows: auto auto 1fr;
     grid-template-columns: subgrid;
@@ -106,7 +130,7 @@ $text-min: 21rem;
   align-items: center;
   gap: var(--space-3) var(--space-4);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     display: contents;
   }
 }
@@ -118,7 +142,7 @@ $text-min: 21rem;
   color: transparent;
   -webkit-text-stroke: var(--border-width-hairline) var(--color-line-strong);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     grid-row: 1 / span 5;
     grid-column: 1;
     align-self: stretch;
@@ -129,7 +153,7 @@ $text-min: 21rem;
     -webkit-text-stroke-width: $numeral-stroke;
   }
 
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     grid-row: 1 / -1;
   }
 
@@ -147,7 +171,7 @@ $text-min: 21rem;
 .action {
   min-width: 0;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     grid-column: 2;
   }
 }
@@ -227,7 +251,7 @@ $text-min: 21rem;
     list-style-type: circle;
   }
 
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     align-self: start;
   }
 }
@@ -238,7 +262,7 @@ $text-min: 21rem;
   display: contents;
 }
 
-@media (min-width: breakpoints.$bp-max) {
+@include in-row {
   .tagged .side {
     grid-row: 1 / -1;
     grid-column: 3;
@@ -250,7 +274,7 @@ $text-min: 21rem;
 .records {
   margin-block-start: var(--space-5);
 
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     grid-row: 1 / -1;
     grid-column: 3;
     margin-block-start: 0;
@@ -272,7 +296,7 @@ $text-min: 21rem;
   padding: 0;
   list-style: none;
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     --port-gap: var(--space-3);
     --port-drop: var(--space-3);
     --port-lead: var(--space-4);
@@ -299,7 +323,7 @@ $text-min: 21rem;
 // The wire (V2 `.ports`): a `data` diamond, a line over the ports and a drop
 // to each. Each port draws its own stretch, so the wire follows any width.
 .port {
-  @media (min-width: breakpoints.$bp-medium) {
+  @include beside {
     position: relative;
 
     &::before,
@@ -336,7 +360,7 @@ $text-min: 21rem;
 .action {
   margin-block-start: var(--space-5);
 
-  @media (min-width: breakpoints.$bp-max) {
+  @include in-row {
     grid-row: 1 / -1;
     grid-column: 4;
     margin-block-start: 0;
@@ -344,14 +368,14 @@ $text-min: 21rem;
 }
 
 // One under the other, the link keeps its space after the ports.
-@media (min-width: breakpoints.$bp-max) {
+@include in-row {
   .tagged .records + .action {
     margin-block-start: var(--space-5);
   }
 }
 
 // Without ports, the text takes their column too.
-@media (min-width: breakpoints.$bp-max) {
+@include in-row {
   .platforms:not(.tagged) .platform:not(:has(.records)) {
     .meta,
     .title,

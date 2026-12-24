@@ -124,7 +124,7 @@
 
 .popover {
   @include cms.popover-surface;
-  min-width: 14rem;
+  min-width: min(14rem, 100vw - 2 * var(--space-gutter-mobile));
   // Taller than a short window's room: it scrolls on its own.
   max-height: var(--popover-available-height);
   overflow-y: auto;

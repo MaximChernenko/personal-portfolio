@@ -508,10 +508,12 @@ $metadata-two-columns: 880px;
     grid-column: 3;
   }
 
-  // Equal halves, unless a label needs more.
+  // Equal halves, unless a label needs more; enlarged labels that cannot
+  // share the row take one each.
   .openButtons {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 

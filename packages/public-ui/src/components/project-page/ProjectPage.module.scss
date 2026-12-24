@@ -46,11 +46,14 @@
 // ------------------------------------------------- the case study (14.2)
 
 // From bp-wide the station rail stands beside the article (V2 frame 04a);
-// below it the rail is a row at the article's start (05b).
+// below it the rail is a row at the article's start (05b). Enlarged text
+// widens the rail, so its titles never break inside a word.
+$rail-min: 10rem;
+
 .withRail {
   @media (min-width: breakpoints.$bp-wide) {
     display: grid;
-    grid-template-columns: var(--space-rail) minmax(0, 1fr);
+    grid-template-columns: max(var(--space-rail), #{$rail-min}) minmax(0, 1fr);
     column-gap: var(--space-14);
     margin-block-start: var(--space-12);
   }

@@ -60,6 +60,12 @@ $title-underline-offset: 0.25em;
   @media (min-width: breakpoints.$bp-medium) {
     flex: 1 1 auto;
   }
+
+  // Enlarged text: labels that no longer fit side by side take a row each.
+  // With a title in the row, the title wraps instead (`.title`).
+  &:not(:has(.title)) {
+    flex-wrap: wrap;
+  }
 }
 
 // A cell is as wide as its label, which stays on one line: the site's own

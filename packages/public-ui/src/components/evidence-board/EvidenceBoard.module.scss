@@ -5,6 +5,17 @@
 // Component-intrinsic columns (V2 frame 04a `.brow`), in rem: type,
 // evidence, destination.
 $columns: 10.5rem minmax(0, 1fr) 14rem;
+// The narrowest board that holds them, in rem: enlarged text stacks the rows
+// instead of pushing the columns off the page.
+$table-min: 37rem;
+
+@mixin as-table {
+  @media (min-width: breakpoints.$bp-medium) {
+    @container evidence-board (min-width: #{$table-min}) {
+      @content;
+    }
+  }
+}
 
 .board {
   @include geometry.chamfer-frame(
@@ -13,6 +24,7 @@ $columns: 10.5rem minmax(0, 1fr) 14rem;
     var(--color-surface-sunken)
   );
 
+  container: evidence-board / inline-size;
   max-width: var(--space-module-max);
   // The same 1px in both themes, so a theme switch moves nothing (story
   // 17.1); the Light frame is 1.5px.
@@ -60,7 +72,7 @@ $columns: 10.5rem minmax(0, 1fr) 14rem;
   overflow: hidden;
   clip-path: inset(50%);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include as-table {
     position: static;
     width: auto;
     height: auto;
@@ -83,7 +95,7 @@ $columns: 10.5rem minmax(0, 1fr) 14rem;
   align-items: center;
   padding: var(--space-3) var(--space-4);
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include as-table {
     grid-template-columns: $columns;
     column-gap: var(--space-5);
     padding: var(--space-1_5) var(--space-6);
@@ -97,7 +109,7 @@ $columns: 10.5rem minmax(0, 1fr) 14rem;
     border-block-start: 0;
   }
 
-  @media (min-width: breakpoints.$bp-medium) {
+  @include as-table {
     min-height: var(--space-14);
 
     &:first-child {

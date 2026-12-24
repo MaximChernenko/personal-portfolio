@@ -77,6 +77,10 @@ const kebab = (key) =>
     .toLowerCase()
     .replace(/\./g, "_");
 const sameScssName = (name) => name.replace(/_/g, "-");
+// The root font size the design's px type sizes assume: the browsers' default.
+const ROOT_FONT_SIZE = 16;
+/** "11px" as "0.6875rem": the same at the default root, and it follows the reader's. */
+const toRem = (px) => `${parseFloat(px) / ROOT_FONT_SIZE}rem`;
 
 /**
  * Parses tokens.json text. Must be valid JSON; maps keep their file order (plain
@@ -229,6 +233,15 @@ export function buildModel(tokens) {
           continue;
         }
         cssValue = `var(${stack})`;
+      }
+      // Type sizes follow the reader's font size (WCAG 1.4.4; story 17.2).
+      // tokens.json, tokens.ts and DESIGN.md keep the design's px.
+      if (
+        section === "typography" &&
+        /^fontSize/.test(segments.at(-1)) &&
+        /^[\d.]+px$/.test(value)
+      ) {
+        cssValue = toRem(value);
       }
       if (section === "spacing" && top.startsWith("bp-")) {
         // Breakpoints cannot be custom properties inside media queries.

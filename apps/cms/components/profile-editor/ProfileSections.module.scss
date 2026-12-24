@@ -48,7 +48,7 @@
   @include cms.popover-surface;
   display: flex;
   flex-direction: column;
-  min-width: 12rem;
+  min-width: min(12rem, 100vw - 2 * var(--space-gutter-mobile));
 }
 
 .menuItem {

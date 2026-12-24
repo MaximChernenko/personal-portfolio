@@ -260,6 +260,8 @@ $active-width: calc(
 @mixin field-hint {
   @include role(body-sm);
   color: var(--color-ink-muted);
+  // A sample address in a hint is one long word.
+  overflow-wrap: anywhere;
 }
 
 // The frame around an input: surface-sunken, `line-strong` edge (`error`
