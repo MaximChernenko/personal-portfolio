@@ -38,6 +38,8 @@ import styles from "./ProjectSections.module.scss";
 export interface ProjectSectionProps {
   readonly form: ProjectForm;
   readonly errors: ReadonlyMap<string, string>;
+  /** The missing Ukrainian inputs, by key (story 18.2). */
+  readonly missing: ReadonlySet<string>;
   /** The permanent ADR numbers, by ADR id. */
   readonly numbers: Readonly<Record<string, number>>;
   /** Each localized field's shown Locale, by field (default English). */

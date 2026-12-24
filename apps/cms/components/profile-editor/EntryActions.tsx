@@ -31,6 +31,8 @@ export const ENTRY_COPY = {
 export interface SectionProps {
   readonly form: ProfileForm;
   readonly errors: ReadonlyMap<string, string>;
+  /** The missing Ukrainian inputs, by key (story 18.2). */
+  readonly missing: ReadonlySet<string>;
   /** Each localized field's shown Locale, by field (default English). */
   readonly locales: Readonly<Record<string, Locale>>;
   onLocale(field: string, locale: Locale): void;

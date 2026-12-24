@@ -11,7 +11,11 @@ import {
   projectListSchema,
   savedAtSchema,
 } from "./content-item.js";
-import type { ProjectBody, ProjectGovernance } from "./project.js";
+import type {
+  ProjectBody,
+  ProjectGovernance,
+  ProjectTier1Field,
+} from "./project.js";
 
 describe("contentStateSchema", () => {
   it("lists the four Content States, each once", () => {
@@ -159,6 +163,7 @@ describe("projectListItemSchema", () => {
     contentState: "published_with_pending_changes",
     title: { en: "Portfolio CMS", uk: "Портфоліо 🚀" },
     savedAt: "2026-11-19T10:15:30.123Z",
+    missingUkrainian: ["summary", "problem"],
   } as const;
 
   it("accepts a row and returns it unchanged", () => {
@@ -167,6 +172,9 @@ describe("projectListItemSchema", () => {
       ProjectBody["title"]
     >();
     expectTypeOf<ProjectListItem["savedAt"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ProjectListItem["missingUkrainian"]>().toEqualTypeOf<
+      ProjectTier1Field[]
+    >();
   });
 
   it("accepts a null savedAt (an item without a Working Copy)", () => {
@@ -179,6 +187,7 @@ describe("projectListItemSchema", () => {
       id: row.id,
       contentState: "draft",
       savedAt: row.savedAt,
+      missingUkrainian: [],
     } as const;
     expect(projectListItemSchema.parse(untitled)).toEqual(untitled);
   });
@@ -195,6 +204,8 @@ describe("projectListItemSchema", () => {
       "a savedAt with an offset",
       { ...row, savedAt: "2026-11-19T12:15:30.123+02:00" },
     ],
+    ["no missing-Ukrainian list", { ...row, missingUkrainian: undefined }],
+    ["a Tier-2 field as missing", { ...row, missingUkrainian: ["adrs"] }],
   ])("rejects %s", (_name, value) => {
     expect(projectListItemSchema.safeParse(value).success).toBe(false);
   });

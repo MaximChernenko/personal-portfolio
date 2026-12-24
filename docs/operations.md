@@ -105,6 +105,7 @@ Two variables decide what a site tells search engines. Neither needs a code chan
 - **A wrong value stops the deployment**, and the site keeps serving. The log says which setting is wrong, or only that the build failed: then check both variables.
 - **Link previews** (`og.png` beside each page) are drawn during the build. Emoji are left out of the card and an arrow like → becomes ›; the page itself keeps the title as you wrote it. A title in a script other than Latin and Cyrillic gets a neutral card with the word "Portfolio".
 - **Messengers, LinkedIn and search engines keep their own copy** of a title, description and image. A removal on our side does not reach it.
+- **An old preview in Telegram** (no image, an old title or description) is usually such a copy. Open the page to see that it is right, then send its link to Telegram's [@WebpageBot](https://t.me/WebpageBot), which refreshes the copy, and share it again. To see at once whether the cache is to blame, add `?v=2` to the link: Telegram takes it for a new one. Messages already sent can keep the old preview.
 
 ### Withdrawn content
 

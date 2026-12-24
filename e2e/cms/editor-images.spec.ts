@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
+  CONFIRM_FALLBACK,
   EDITOR_STATE,
   readProject,
   seedProject,
@@ -698,7 +699,7 @@ test("Publish asks for alt text, then publishes the image; Preview shows it", as
   await openEditor(page, project.id);
   await publish.click();
   const review = page.getByRole("dialog", { name: /^Publish project/ });
-  await review.getByRole("button", { name: "Publish project" }).click();
+  await review.getByRole("button", { name: CONFIRM_FALLBACK }).click();
   await expect(review).toBeHidden();
   expect((await readProject(request, project.id)).contentState).toBe(
     "published",

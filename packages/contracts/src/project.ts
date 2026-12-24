@@ -480,6 +480,21 @@ type LocalizedBodyField = {
     : never;
 }[ProjectFieldName];
 
+/** A localized Tier-1 body field: one that can keep a Locale unavailable. */
+export type ProjectTier1Field = {
+  [
+    K in ProjectFieldName
+  ]: (typeof PROJECT_FIELDS)[K]["localization"] extends "tier1" ? K : never;
+}[ProjectFieldName];
+
+/** Every Tier-1 body field, in classification order (the editor's). */
+export const PROJECT_TIER1_FIELDS = (
+  Object.keys(PROJECT_FIELDS) as ProjectFieldName[]
+).filter(
+  (name): name is ProjectTier1Field =>
+    PROJECT_FIELDS[name].localization === "tier1",
+);
+
 /**
  * The Tier-1 body fields Publish requires in English and availability requires
  * in each Locale, in classification order.
@@ -530,19 +545,35 @@ const completeIn = (
 ) => maps.every((map) => !hasText(map, "en") || hasText(map, locale));
 
 /**
- * The Locales a body is available in (AD-6): a Locale is available when every
- * required Tier-1 field has visible text in it and, with a case study, so
- * have the problem and, when customized, the Commercial statement. Tier-2
- * texts never decide it. Ordered as `LOCALES`.
+ * The Tier-1 fields that keep a body out of `locale` (story 18.2; AD-6), in
+ * classification order: every required one without visible text in it and,
+ * with a case study, the problem and, when customized (it has English text),
+ * the Commercial statement. Tier-2 texts never count. The one rule behind
+ * availability, so what the CMS names is what the public site decides on.
+ */
+export function projectMissingTier1(
+  body: ProjectBody,
+  locale: Locale,
+): ProjectTier1Field[] {
+  const caseStudy = projectHasCaseStudy(body);
+  return PROJECT_TIER1_FIELDS.filter((field) => {
+    if ((REQUIRED_TIER1_FIELDS as readonly string[]).includes(field)) {
+      return !hasText(body[field], locale);
+    }
+    if (!caseStudy) return false;
+    return field === "problem"
+      ? !hasText(body.problem, locale)
+      : !completeIn([body[field]], locale);
+  });
+}
+
+/**
+ * The Locales a body is available in (AD-6): those no Tier-1 field is
+ * missing in (`projectMissingTier1`). Ordered as `LOCALES`.
  */
 export function projectAvailableLocales(body: ProjectBody): Locale[] {
-  const caseStudy = projectHasCaseStudy(body);
   return LOCALES.filter(
-    (locale) =>
-      REQUIRED_TIER1_FIELDS.every((field) => hasText(body[field], locale)) &&
-      (!caseStudy ||
-        (hasText(body.problem, locale) &&
-          completeIn([body.commercialStatement], locale))),
+    (locale) => projectMissingTier1(body, locale).length === 0,
   );
 }
 

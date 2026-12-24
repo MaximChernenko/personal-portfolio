@@ -72,6 +72,7 @@ export function ExperienceFields(props: SectionProps) {
   const {
     form,
     errors,
+    missing,
     locales,
     onLocale,
     onValue,
@@ -114,6 +115,7 @@ export function ExperienceFields(props: SectionProps) {
         onLocale={(locale) => onLocale(field, locale)}
         form={form}
         errors={errors}
+        missing={missing}
         onText={onValue}
         onRichText={onRichText}
         onReveal={onReveal}

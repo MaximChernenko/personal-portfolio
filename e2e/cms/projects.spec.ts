@@ -87,6 +87,19 @@ test("lists each seeded Project with its Content State", async ({ page }) => {
   });
   await expect(published).toContainText("Not edited since publishing");
   await expect(page.locator("tbody time")).toHaveCount(3);
+  // Story 18.2: what each row's own content lacks in Ukrainian.
+  const all = "Title, Summary, Role, Key outcomes";
+  const cell = (title: string) =>
+    page
+      .getByRole("row", { name: new RegExp(`^${title}`) })
+      .getByRole("cell")
+      .nth(1);
+  await expect(cell("Sample published project")).toContainText(
+    `4 missing ${all}`,
+  );
+  await expect(cell("Sample project with pending changes")).toContainText(
+    `Pending Changes: 4 missing ${all}`,
+  );
 
   const toggle = page.getByRole("button", { name: "What the states mean" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -119,7 +132,7 @@ test("`/` moves to `/projects/` by client navigation, and a reload stays signed 
   await watch.expectClean();
 });
 
-test("stacks each row as labelled pairs below 720px, reflowing at 320px", async ({
+test("stacks each row as labelled pairs in a narrow list, reflowing at 320px", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -128,10 +141,20 @@ test("stacks each row as labelled pairs below 720px, reflowing at 320px", async 
   await expect(row).toBeVisible();
   // The table semantics survive the stacked layout.
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByRole("columnheader")).toHaveText([
+    "Title",
+    "State",
+    "Ukrainian",
+    "Last saved",
+  ]);
   await expect(row.getByText("State", { exact: true })).toBeVisible();
   await expect(row.getByText("Last saved", { exact: true })).toBeVisible();
-  expect(await reflowProblems(page)).toEqual([]);
+  await expect(row.getByText("Ukrainian", { exact: true })).toBeVisible();
+  for (const width of [360, 900, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await reflowProblems(page), `${width}px`).toEqual([]);
+    await expect(page.getByRole("columnheader")).toHaveCount(4);
+  }
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.getByRole("button", { name: "What the states mean" }).click();

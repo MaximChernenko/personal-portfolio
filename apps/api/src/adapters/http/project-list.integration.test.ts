@@ -10,6 +10,7 @@ import {
   projectListSchema,
   type ProjectList,
   type ProjectSave,
+  type RichText,
 } from "@portfolio/contracts";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import pg from "pg";
@@ -267,6 +268,56 @@ describe("item content", () => {
     expect(items.get(untitled)).not.toHaveProperty("title");
   });
 
+  it("names the Tier-1 fields the current content lacks in Ukrainian (story 18.2)", async () => {
+    const doc = (text: string): RichText => ({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const both = (text: string) => ({ en: doc(text), uk: doc(text) });
+    const complete: ProjectSave["body"] = {
+      title: { en: "Complete", uk: "Повний" },
+      summary: both("S"),
+      role: both("R"),
+      keyOutcomes: both("K"),
+      constraints: { en: doc("Tier-2 in English only") },
+      problem: both("P"),
+    };
+    const gaps: ProjectSave["body"] = {
+      ...complete,
+      summary: { en: doc("S") },
+      problem: { en: doc("P") },
+    };
+    const save = (body: ProjectSave["body"]) => ({ body, governance: {} });
+    const draft = await createDraft(save(gaps));
+    const whole = await createDraft(save(complete));
+    const empty = await createDraft(save({}));
+    // Each pending row describes its Pending Changes, not its live revision.
+    const nowComplete = await seed("published", { body: gaps });
+    await saveThrough(nowComplete, save(complete));
+    const nowMissing = await seed("published", { body: complete });
+    await saveThrough(nowMissing, save(gaps));
+    const published = await seed("published", { body: gaps });
+
+    const response = await app.inject(PROJECTS);
+    expect(response.body).not.toContain("Tier-2 in English only");
+    const items = new Map(
+      projectListSchema
+        .parse(response.json())
+        .items.map((item) => [item.id, item.missingUkrainian]),
+    );
+    expect(items.get(draft)).toEqual(["summary", "problem"]);
+    expect(items.get(whole)).toEqual([]);
+    expect(items.get(empty)).toEqual([
+      "title",
+      "summary",
+      "role",
+      "keyOutcomes",
+    ]);
+    expect(items.get(nowComplete)).toEqual([]);
+    expect(items.get(nowMissing)).toEqual(["summary", "problem"]);
+    expect(items.get(published)).toEqual(["summary", "problem"]);
+  });
+
   it("sends exactly the contract's keys, each savedAt and state as a Read returns them", async () => {
     await createDraft({
       body: {
@@ -289,8 +340,8 @@ describe("item content", () => {
       const raw = body.items.find((entry) => entry.id === item.id);
       expect(Object.keys(raw ?? {}).sort()).toEqual(
         item.title === undefined
-          ? ["contentState", "id", "savedAt"]
-          : ["contentState", "id", "savedAt", "title"],
+          ? ["contentState", "id", "missingUkrainian", "savedAt"]
+          : ["contentState", "id", "missingUkrainian", "savedAt", "title"],
       );
       const stored = projectItemSchema.parse((await read(item.id)).json());
       expect(item.savedAt).toBe(stored.savedAt);

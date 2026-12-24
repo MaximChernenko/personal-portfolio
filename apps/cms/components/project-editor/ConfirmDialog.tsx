@@ -32,6 +32,8 @@ export interface ConfirmDialogProps {
   readonly body: readonly string[];
   /** A section under the text, above the refusal and the buttons. */
   readonly children?: ReactNode;
+  /** The id of a text in `children` that belongs to the description. */
+  readonly describedBy?: string;
   readonly cancelLabel: string;
   readonly confirmLabel: string;
   /** The confirm button's style; destructive unless nothing is lost. */
@@ -62,6 +64,7 @@ export function ConfirmDialog({
   title,
   body,
   children,
+  describedBy,
   cancelLabel,
   confirmLabel,
   confirmTone = "destructive",
@@ -109,7 +112,7 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      aria-describedby={bodyId}
+      aria-describedby={clsx(bodyId, describedBy)}
       className={clsx(styles.dialog, sheet && styles.sheet)}
       onCancel={(event) => {
         // Escape, or a press outside: cancel. The dialog closes through `open`.

@@ -48,6 +48,7 @@ export function EducationFields(props: SectionProps) {
   const {
     form,
     errors,
+    missing,
     locales,
     onLocale,
     onValue,
@@ -79,6 +80,7 @@ export function EducationFields(props: SectionProps) {
         onLocale={(locale) => onLocale(field, locale)}
         form={form}
         errors={errors}
+        missing={missing}
         onText={onValue}
         onRichText={onRichText}
         onReveal={onReveal}

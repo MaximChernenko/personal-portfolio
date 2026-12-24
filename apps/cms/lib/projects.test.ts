@@ -17,6 +17,7 @@ const ITEM = {
   contentState: "draft",
   title: { en: "A" },
   savedAt: "2026-12-14T10:15:30.123Z",
+  missingUkrainian: [],
 };
 
 describe("fetchList (story 8.1: List 401 → the sign-in gate in place)", () => {
@@ -59,6 +60,7 @@ describe("rowTitle", () => {
     id: "1",
     contentState: "draft" as const,
     savedAt: null,
+    missingUkrainian: [],
     ...(title === undefined ? {} : { title }),
   });
 

@@ -10,11 +10,14 @@ import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   EDITOR_STATE,
   expectCentredLoadError,
+  expectFocusedInTheClear,
+  openGaps,
   pageAlert,
   publishElsewhere,
   readProject,
   saveElsewhere,
   seedProject,
+  translationStatus,
   useOwnClient,
   watchPage,
   type ProjectContent,
@@ -91,6 +94,10 @@ test("creates a Project on its first Save, in both locales", async ({
     page.getByText("Never published. Only you can see it."),
   ).toBeVisible();
   await expect(status(page)).toHaveText("");
+  // No saved version yet, edited or not (story 18.2).
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Unsaved draft: 4 fields missing",
+  );
 
   await field(page, "Title EN").fill(title);
   await showLocale(page, "Title", "УКР");
@@ -102,6 +109,9 @@ test("creates a Project on its first Save, in both locales", async ({
     "",
     "Third line",
   );
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Unsaved draft: 3 fields missing",
+  );
   await expect(status(page)).toHaveText("Unsaved changes");
   const entries = await page.evaluate(() => history.length);
   await saveButton(page).click();
@@ -111,6 +121,9 @@ test("creates a Project on its first Save, in both locales", async ({
   expect(await page.evaluate(() => history.length)).toBe(entries);
   await expect(saveButton(page)).toBeFocused();
   await expect(heading).toHaveText(title);
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Saved version: 3 fields missing",
+  );
 
   await page.reload();
   await expect(field(page, "Title EN")).toHaveValue(title);
@@ -1243,5 +1256,65 @@ test("a dropdown in an entity card opens above the cards after it", async ({
   // Once the card just opened has faded in: until then its fields are a layer
   // of their own, under its header.
   await expect.poll(() => uncovered(days)).toBe(true);
+  await watch.expectClean();
+});
+
+test("the translation status follows the edits: a link shows the Ukrainian input; marker, link and count go as it is filled; the list agrees after Save", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const title = uniqueTitle("gaps");
+  const { id } = await seedProject(request, {
+    body: {
+      title: { en: title, uk: "Синтетичний" },
+      summary: { en: paragraphs("Summary."), uk: paragraphs("Опис.") },
+      role: { en: paragraphs("Role.") },
+      keyOutcomes: { en: paragraphs("Outcome."), uk: paragraphs("Підсумок.") },
+      problem: { en: paragraphs("Problem.") },
+    },
+    governance: { evidenceLabel: "personal" },
+  });
+  await openEditor(page, id);
+  const summary = translationStatus(page);
+  await expect(summary).toHaveText(
+    "Ukrainian translation · Saved version: 2 fields missing",
+  );
+  const marker = (name: string) =>
+    page
+      .getByRole("group", { name, exact: true })
+      .getByText("Ukrainian missing");
+  await expect(marker("Role")).toBeVisible();
+  await expect(marker("Problem")).toBeVisible();
+  // Neither a Tier-2 field nor one empty in both languages.
+  await expect(marker("Constraints")).toHaveCount(0);
+  const links = await openGaps(page);
+  await expect(links).toHaveText(["Role", "Problem"]);
+  await expectNoBlockingViolations(page);
+
+  await links.first().focus();
+  await page.keyboard.press("Enter");
+  await expectFocusedInTheClear(field(page, "Role УКР"));
+  await page.keyboard.type("Роль");
+  await expect(summary).toHaveText(
+    "Ukrainian translation · Unsaved edits: 1 field missing",
+  );
+  await expect(marker("Role")).toHaveCount(0);
+  await expect(links).toHaveText(["Problem"]);
+  await links.first().click();
+  await expect(field(page, "Problem УКР")).toBeFocused();
+  await page.keyboard.type("Проблема");
+  await expect(summary).toHaveText(
+    "Ukrainian translation · Unsaved edits: complete",
+  );
+  await saveButton(page).click();
+  await expect(status(page)).toHaveText(SAVED);
+  await expect(summary).toHaveText(
+    "Ukrainian translation · Saved version: complete",
+  );
+  await page.goto("/projects/");
+  await expect(
+    page.getByRole("row", { name: new RegExp(`^${title}`) }),
+  ).toContainText("Complete");
   await watch.expectClean();
 });

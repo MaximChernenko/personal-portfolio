@@ -7,7 +7,8 @@
 // caret and undo history; switching only shows the other one. The switch is
 // this field's own; English is the default. The requirement text follows
 // the shown locale (Publish requires English only), "Ukrainian missing"
-// stays visible whichever locale is shown, and an error in the hidden
+// (a Tier-1 gap by the shared rule, story 18.2) stays visible whichever
+// locale is shown, and an error in the hidden
 // locale is named under the control with a button that shows it.
 //
 // Story 13.1: also the Profile editor's, with its own id prefix and plain
@@ -22,7 +23,6 @@ import {
   LocaleSwitch,
 } from "@/components/locale-switch/LocaleSwitch";
 import { RichTextEditor } from "@/components/rich-text-editor/RichTextEditor";
-import { richTextIsBlank } from "@/lib/project-form";
 import { inputId, UKRAINIAN_MISSING } from "./EditorField";
 import styles from "./ProjectEditor.module.scss";
 
@@ -55,11 +55,8 @@ export interface LocalizedFieldProps {
   /** Publish requires the English value. */
   readonly required: boolean;
   readonly tier: string;
-  /**
-   * An empty Tier-1 Ukrainian value is a missing translation (default);
-   * `false` while the field itself is not in use (story 14.2).
-   */
-  readonly expectsUkrainian?: boolean;
+  /** The editor's missing Ukrainian inputs, by key (`gapFields`). */
+  readonly missing: ReadonlySet<string>;
   readonly hint?: string;
   readonly locale: Locale;
   onLocale(locale: Locale): void;
@@ -74,13 +71,6 @@ export interface LocalizedFieldProps {
 
 const localizedKey = (field: string, locale: Locale) => `${field}-${locale}`;
 
-/** An input holds nothing but whitespace. */
-function isBlankValue(value: unknown): boolean {
-  return typeof value === "string"
-    ? /^\s*$/u.test(value)
-    : richTextIsBlank(value as RichText);
-}
-
 export function LocalizedField({
   field,
   idPrefix = "project",
@@ -89,7 +79,7 @@ export function LocalizedField({
   name,
   required,
   tier,
-  expectsUkrainian = true,
+  missing: missingFields,
   hint,
   locale,
   onLocale,
@@ -104,10 +94,7 @@ export function LocalizedField({
   const metaId = `${base}-meta`;
   const hintId = `${base}-hint`;
   const missingId = `${base}-missing`;
-  const missing =
-    expectsUkrainian &&
-    tier.includes("Tier-1") &&
-    isBlankValue(form[localizedKey(field, "uk")]);
+  const missing = missingFields.has(localizedKey(field, "uk"));
   const errorLocales = new Set(
     (["en", "uk"] as const).filter((each) =>
       errors.has(localizedKey(field, each)),

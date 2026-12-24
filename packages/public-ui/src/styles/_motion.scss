@@ -93,9 +93,10 @@ $ease-away: cubic-bezier(0.4, 0, 1, 1);
   }
 }
 
-// A modal `<dialog>` and its backdrop. `--dialog-away` is where it comes from
-// and goes to. It leaves only where the browser keeps a closed dialog in the
-// top layer meanwhile (`overlay`); elsewhere it closes at once.
+// A modal `<dialog>` and its backdrop. `--dialog-from` is where it comes from;
+// it only fades away, in its place (Owner, 2026-12-24), and only where the
+// browser keeps a closed dialog in the top layer meanwhile (`overlay`);
+// elsewhere it closes at once.
 @mixin modal {
   @include allowed {
     &[open] {
@@ -105,7 +106,7 @@ $ease-away: cubic-bezier(0.4, 0, 1, 1);
 
       @starting-style {
         opacity: 0;
-        transform: var(--dialog-away);
+        transform: var(--dialog-from);
       }
     }
 
@@ -120,7 +121,7 @@ $ease-away: cubic-bezier(0.4, 0, 1, 1);
     @supports (overlay: auto) {
       &:not([open]) {
         opacity: 0;
-        transform: var(--dialog-away);
+        transform: none;
         pointer-events: none;
         transition:
           opacity $away $ease-away,

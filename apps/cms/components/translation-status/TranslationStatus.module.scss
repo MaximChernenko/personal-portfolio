@@ -1,0 +1,66 @@
+@use "@portfolio/public-ui/states.scss";
+@use "../../styles/cms";
+
+// DESIGN.md "State block": a row of its own in the state block; with
+// gaps, the State explainer's toggle and the Error summary's links.
+.status {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-target);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  @include states.hoverable;
+  @include cms.role(body);
+  text-align: start;
+}
+
+.marker {
+  flex: none;
+  width: 1ch;
+  font-family: var(--type-code-mono-font-family);
+  font-weight: 600;
+}
+
+// The words alone are underlined, not the plus or minus before them.
+.text {
+  min-width: 0;
+  @include cms.label-line;
+
+  .toggle:active & {
+    @include states.underlined-pressed(var(--color-ink));
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-2) var(--space-8);
+
+  &[hidden] {
+    display: none;
+  }
+
+  @include cms.panel-enters(translateY(calc(-1 * var(--space-1))));
+
+  a {
+    color: var(--color-data);
+    overflow-wrap: anywhere;
+    @include cms.data-line;
+  }
+}

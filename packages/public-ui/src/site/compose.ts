@@ -531,6 +531,8 @@ export function adrPageProps(
             href: routeHref(page.route),
             title: page.title,
             lang: page.lang,
+            // A Project in English on a page that is not (story 18.2).
+            tag: englishTag(locale, page.lang, `"${model.slug}"`),
             newTab: newTabNote(page.route, dict, opensInNewTab),
           },
         },

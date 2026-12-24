@@ -67,6 +67,7 @@ export function SkillsFields(props: SectionProps) {
   const {
     form,
     errors,
+    missing,
     locales,
     onLocale,
     onValue,
@@ -158,6 +159,7 @@ export function SkillsFields(props: SectionProps) {
                     onLocale={(locale) => onLocale(nameField, locale)}
                     form={form}
                     errors={errors}
+                    missing={missing}
                     onText={onValue}
                     onRichText={onRichText}
                     onReveal={onReveal}
@@ -204,6 +206,9 @@ export function SkillsFields(props: SectionProps) {
                               groupName={name}
                               form={form}
                               errors={errors}
+                              missing={missing.has(
+                                skillKey(group, skill, "uk"),
+                              )}
                               onValue={onValue}
                               onMove={(to) =>
                                 onEdit(
@@ -332,6 +337,8 @@ interface SkillRowProps {
   readonly groupName: string;
   readonly form: ProfileForm;
   readonly errors: ReadonlyMap<string, string>;
+  /** Its Ukrainian name is missing (story 18.2, the shared rule). */
+  readonly missing: boolean;
   onValue(key: string, value: ProfileFormValue): void;
   onMove(to: number): void;
   onRemove(): void;
@@ -353,14 +360,13 @@ function SkillRow({
   groupName,
   form,
   errors,
+  missing,
   onValue,
   onMove,
   onRemove,
 }: SkillRowProps) {
   const { setNode, dragging, edge } = useReorderItem(skill);
   const label = SKILLS_COPY.skill(index + 1);
-  // As LocalizedField: any empty Tier-1 Ukrainian value.
-  const missing = textOf(form, skillKey(group, skill, "uk")).trim() === "";
   return (
     <li
       ref={setNode}
