@@ -215,7 +215,7 @@ $nav-width: 14rem;
     );
 
     @include states.pressed {
-      background-color: cms.$press-fill;
+      background-color: cms.$nav-current-press-fill;
     }
   }
 

@@ -15,6 +15,10 @@ $tab-tracking: 0.14em;
 // the fill inset by the frame width; the inner cut is smaller by
 // width × (2 − √2), so the diagonal is as thick as the straight edges.
 .bay {
+  // No engraved highlight on the raised plate, whose scale stands on a line
+  // it would paint over.
+  --color-engrave: transparent;
+
   position: relative;
   isolation: isolate;
   color: var(--color-ink);

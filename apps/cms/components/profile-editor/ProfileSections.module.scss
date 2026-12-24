@@ -99,7 +99,7 @@
 // feedback row takes no space (no row gap: the label and feedback carry
 // their own spacing). Narrower, the names stack and the handle and actions
 // share the last row.
-$skill-row: 560px;
+$skill-row: 35rem;
 
 .skills {
   container: profile-skills / inline-size;

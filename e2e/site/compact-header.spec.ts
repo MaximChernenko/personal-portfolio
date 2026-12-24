@@ -155,7 +155,7 @@ test.describe("the Menu", () => {
   test(
     "opens with focus inside; Escape, Tab out and a press outside close it, and focus returns only from inside",
     CROSS_ENGINE,
-    async ({ page }) => {
+    async ({ page, browserName }) => {
       await page.goto(PATH);
       await scrollPast(page);
       const menu = menuButton(page);
@@ -173,6 +173,26 @@ test.describe("the Menu", () => {
       await page.keyboard.press("Escape");
       await expect(work).toBeHidden();
       await expect(menu).toBeFocused();
+
+      // Tab through its four controls and out. What follows is the page's
+      // start, so the full header is back; scrolled down again, it is closed.
+      await page.keyboard.press("Enter");
+      await expect(work).toBeFocused();
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press(tabKey(browserName));
+      }
+      await expect(
+        page.locator('header [aria-controls="header-menu"]'),
+      ).toHaveAttribute("aria-expanded", "false");
+      // Once the browser and FocusInView have shown the focused link.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      await scrollPast(page);
+      await expect(work).toBeHidden();
 
       await menu.click();
       await expect(work).toBeVisible();
@@ -266,6 +286,38 @@ test(
     }
   },
 );
+
+test("a longer name wraps in both headers, never clipped, with no sideways scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(PATH);
+  await contactButton(page, "en").waitFor();
+  // The fixture's Owner has a short one: the text in its place.
+  await page.evaluate(() => {
+    const link = document.querySelector("header a")!;
+    const name = link.querySelector("span:not([aria-hidden])")!;
+    name.lastChild!.textContent = "Wolfeschlegelsteinhausenbergerdorff";
+  });
+  const fits = () =>
+    page
+      .getByRole("banner")
+      .getByRole("link")
+      .first()
+      .evaluate((link) => {
+        const name = link.lastElementChild!;
+        const box = name.getBoundingClientRect();
+        return {
+          clipped: name.scrollWidth > name.clientWidth + 1,
+          right: box.right <= 320,
+          sideways: document.documentElement.scrollWidth > 320,
+        };
+      });
+  const whole = { clipped: false, right: true, sideways: false };
+  expect(await fits()).toEqual(whole);
+  await scrollPast(page);
+  expect(await fits()).toEqual(whole);
+});
 
 test("with JavaScript disabled the full header stays in the page", async ({
   browser,

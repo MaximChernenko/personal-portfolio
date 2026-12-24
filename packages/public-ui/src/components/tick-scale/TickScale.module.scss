@@ -5,6 +5,8 @@
 
 .tickScale {
   flex: none;
+  // Above what follows it, so its engraved line shows on the page's ground.
+  position: relative;
   height: var(--space-tick-h-major);
   @include effects.engraved;
 }

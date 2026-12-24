@@ -97,7 +97,15 @@ $press-fill: light-dark(
 // one, clearly stronger, beside its `ink` bar.
 $nav-hover-fill: color-mix(in srgb, var(--color-line) 25%, transparent);
 $nav-current-fill: color-mix(in srgb, var(--color-line) 60%, transparent);
-$nav-current-hover-fill: color-mix(in srgb, var(--color-line) 85%, transparent);
+$nav-current-hover-fill: light-dark(
+  color-mix(in srgb, var(--color-line) 85%, transparent),
+  var(--color-line)
+);
+$nav-current-press-fill: color-mix(
+  in srgb,
+  var(--color-line-strong) 55%,
+  transparent
+);
 // The edge of a hovered field, checkbox or radio.
 $state-edge: states.$hover-edge;
 // The edge of a focused field and an open select or date picker. In Light
@@ -424,14 +432,14 @@ $active-width: calc(
     color: var(--color-ink-muted);
   }
 
-  // Its width eases with the edge's colour (input-frame), from the hairline.
-  &::after {
-    $width: calc(
-      var(--border-width-hairline) +
-        (#{$active-width} - var(--border-width-hairline)) * var(--hover)
-    );
-    inset: $width;
-    @include chamfer-plate(calc(var(--chamfer-md) - #{$width} * 0.586));
+  // The edge's colour eases (input-frame); its width, 2px in Light, does not.
+  @include hover {
+    &:hover:not(:disabled, [aria-disabled="true"])::after {
+      inset: $active-width;
+      @include chamfer-plate(
+        calc(var(--chamfer-md) - #{$active-width} * 0.586)
+      );
+    }
   }
 
   @include states.pressed {
@@ -576,11 +584,15 @@ $active-width: calc(
   }
 
   .radioInput:checked + .radioBox {
-    border-color: var(--color-ink);
+    border-color: states.eased(var(--color-ink), states.$inverted-hover);
 
     &::after {
-      background: var(--color-ink);
+      background: states.eased(var(--color-ink), states.$inverted-hover);
     }
+  }
+
+  .radioRow:active .radioInput:checked + .radioBox {
+    border-color: states.$inverted-press;
   }
 
   .radioRow:has(.radioInput:focus-visible) {

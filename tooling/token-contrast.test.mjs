@@ -276,6 +276,20 @@ describe.each(THEMES)("%s interactive states", (theme) => {
     expect(ratio(own("surface"), tone(0.78))).toBeGreaterThanOrEqual(TEXT);
   });
 
+  it("the CMS navigation's current row: its hover and press only strengthen it", () => {
+    const chrome = own("surface-chrome");
+    const current = mix(own("line"), chrome, 0.6);
+    const hovered = mix(own("line"), chrome, theme === "light" ? 0.85 : 1);
+    const pressed = mix(own("line-strong"), chrome, 0.55);
+    const steps = [current, hovered, pressed].map((fill) =>
+      ratio(fill, chrome),
+    );
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(ratio(hovered, current)).toBeGreaterThan(1.1);
+    expect(ratio(pressed, hovered)).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(own("ink"), pressed)).toBeGreaterThanOrEqual(TEXT);
+  });
+
   it("the destructive button's tint and the ADR port's", () => {
     const raised = own("surface-raised");
     const tint = mix(own("error"), raised, 0.12);

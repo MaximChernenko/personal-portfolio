@@ -5,8 +5,9 @@
 // tooling/token-contrast.test.mjs; the CMS's families in
 // e2e/cms/states.spec.ts.
 import { expect, test } from "@playwright/test";
+import { routePath } from "@portfolio/contracts";
 import { expectStates } from "@e2e/support/states";
-import { UI, contactButton } from "./pages";
+import { CASE_STUDY, UI, contactButton } from "./pages";
 
 const ui = UI.en;
 
@@ -82,14 +83,55 @@ test("hover eases in and out; press and a theme switch are immediate", async ({
   const pressed = await fill();
   expect(pressed).not.toBe(rest);
   // Only the hover's number is animated.
-  expect(
-    await contact.evaluate((el) =>
+  const animated = () =>
+    contact.evaluate((el) =>
       el
         .getAnimations({ subtree: true })
         .map((each) => (each as CSSTransition).transitionProperty),
-    ),
-  ).toEqual(["--hover"]);
+    );
+  expect(await animated()).toEqual(["--hover"]);
+  await page.mouse.move(0, 0);
   await page.mouse.up();
+
+  // Out again: it eases too, and nothing else does.
+  await page.evaluate(() =>
+    document.getAnimations().forEach((animation) => animation.finish()),
+  );
+  await contact.hover();
+  await page.evaluate(() =>
+    document.getAnimations().forEach((animation) => animation.finish()),
+  );
+  expect(await hovered()).toBe(1);
+  await page.mouse.move(0, 0);
+  await expect.poll(animated).toEqual(["--hover"]);
+  expect(await hovered()).toBeGreaterThan(0);
+
+  // The theme, switched under a hover: the new colours at once.
+  await page.evaluate(() =>
+    document.getAnimations().forEach((animation) => animation.finish()),
+  );
+  const dark = await fill();
+  expect(
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "light";
+      return document.getAnimations().length;
+    }),
+  ).toBe(0);
+  expect(await fill()).not.toBe(dark);
+});
+
+test("the section row's stations answer on a phone, where their titles are hidden", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(routePath(CASE_STUDY.locales.en.route));
+  const nav = page.getByRole("main").getByRole("navigation").first();
+  await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  await expectStates(page, {
+    station: nav.getByRole("link").nth(2),
+    "current station": nav.locator("[aria-current]"),
+  });
 });
 
 test.describe("on a touch screen", () => {

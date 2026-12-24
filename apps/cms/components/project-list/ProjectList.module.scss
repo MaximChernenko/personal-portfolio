@@ -24,7 +24,7 @@
 // table grid (DESIGN.md List table) once the list itself is 900px wide (a
 // container query, so the viewport, the nav column and its hidden state
 // all count): narrower, the longest state chip would squeeze the titles.
-$table-min: 900px;
+$table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 
 .list {
   container: projects / inline-size;

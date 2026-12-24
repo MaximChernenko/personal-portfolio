@@ -78,23 +78,27 @@ $hover-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
 // ------------------------------------------ plates (hosts of `chamfer-frame`)
 
 // The signal plate: the fill shifts in tone, its text stays above 7:1.
+$signal-hover: color-mix(
+  in srgb,
+  var(--color-signal-ink) 10%,
+  var(--color-signal)
+);
+$signal-press: color-mix(
+  in srgb,
+  var(--color-signal-ink) 20%,
+  var(--color-signal)
+);
+
 @mixin primary-plate {
   @include hoverable;
 
   &::after {
-    background: eased(
-      var(--color-signal),
-      color-mix(in srgb, var(--color-signal-ink) 10%, var(--color-signal))
-    );
+    background: eased(var(--color-signal), $signal-hover);
   }
 
   @include pressed {
     &::after {
-      background: color-mix(
-        in srgb,
-        var(--color-signal-ink) 20%,
-        var(--color-signal)
-      );
+      background: $signal-press;
     }
   }
 }
@@ -122,24 +126,23 @@ $hover-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
   }
 }
 
-// The same, on a part of a control: the control itself is the host.
-@mixin secondary-part($on, $host) {
-  &::before {
+// The same on a part of a control, `$part` inside it: for the control's own
+// rule, which includes `hoverable`.
+@mixin secondary-part($part, $on) {
+  #{$part}::before {
     background: eased(var(--color-line-strong), $hover-edge);
   }
 
-  &::after {
+  #{$part}::after {
     background: eased($on, hover-fill($on));
   }
 
-  #{$host}:active & {
-    &::before {
-      background: var(--color-ink);
-    }
+  &:active #{$part}::before {
+    background: var(--color-ink);
+  }
 
-    &::after {
-      background: press-fill($on);
-    }
+  &:active #{$part}::after {
+    background: press-fill($on);
   }
 }
 

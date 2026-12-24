@@ -189,7 +189,7 @@
 // query, like the Project list's: the viewport, the nav column and its
 // hidden state all count). Narrower, the columns stack with the form's own
 // gap, which is the single-column layout unchanged.
-$metadata-two-columns: 880px;
+$metadata-two-columns: 55rem;
 
 // Fields that form a section without a heading of their own.
 .fieldGroup {
@@ -614,9 +614,14 @@ $metadata-two-columns: 880px;
   padding-inline-start: var(--space-5);
 
   a {
-    color: var(--color-data);
     overflow-wrap: anywhere;
   }
+}
+
+// The text links of a summary or a banner.
+:is(.summaryList, .banner) a {
+  color: var(--color-data);
+  @include cms.data-line;
 }
 
 // ------------------------------------------------------------- item actions

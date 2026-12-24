@@ -3,6 +3,7 @@
 // session. Each test seeds its own Project, so tests run in parallel. The
 // one interception aborts the Preview request for the network failure.
 import { expect, test, type Page } from "@playwright/test";
+import { CASE_STUDY } from "@e2e/site/pages";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   CMS_EDITOR_URL,
@@ -19,11 +20,13 @@ import {
 import { field, expectActionBarLayout } from "@e2e/support/editor";
 import {
   FAILED_STATUS,
+  fixtureContent,
   previewBar,
   previewUrl,
   previewView,
   PUBLIC_SITE_URL,
   SAVED_STATUS,
+  seedFixtureMedia,
   seedInState,
 } from "@e2e/support/preview";
 import { reflowProblems } from "@e2e/support/reflow";
@@ -586,4 +589,46 @@ test("a Commercial case study previews with its statement under the title; its A
     page.getByRole("heading", { name: "The saved version has no such ADR." }),
   ).toBeFocused();
   await watch.expectClean();
+});
+
+// Story 17.2: the previewed page has the public compact header, below the
+// Preview bar's place in the flow, and its anchors land clear of it.
+test("the compact header works in Preview: it follows the page past the bar, and an anchor lands below it", async ({
+  page,
+  request,
+}) => {
+  await seedFixtureMedia(request);
+  // Its own title: the parity test finds the fixture's Projects by theirs.
+  const { title, slug } = unique("compact");
+  const content = fixtureContent(CASE_STUDY);
+  const id = await seedInState(
+    request,
+    "published_with_pending_changes",
+    slug,
+    {
+      ...content,
+      body: { ...content.body, title: { en: title, uk: title } },
+    },
+  );
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(previewUrl(id, { theme: "light" }));
+    const view = previewView(page);
+    const station = view.locator('main nav a[href^="#"]').nth(3);
+    await expect(station).toBeVisible();
+    const target = (await station.getAttribute("href"))!;
+    const header = view.locator("header");
+    const place = (await header.boundingBox())!.height;
+    await station.click();
+    await expect(header).toHaveAttribute("data-compact", /.*/);
+    await expect(station).toHaveAttribute("aria-current", "location");
+    // Slid in.
+    const bar = header.locator("> div");
+    await expect.poll(async () => (await bar.boundingBox())!.y).toBe(0);
+    expect((await header.boundingBox())!.height).toBe(place);
+    const section = (await view.locator(target).boundingBox())!;
+    expect(section.y, `${width}`).toBeGreaterThanOrEqual(
+      (await bar.boundingBox())!.height,
+    );
+  }
 });

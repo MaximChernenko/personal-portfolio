@@ -323,10 +323,19 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
     color: var(--color-ink);
   }
 
-  // The row's squares hide their titles, so there the square answers.
+  // The row's squares hide their titles, so there the square answers; the
+  // current one stays a signal plate.
   @media not all and (min-width: breakpoints.$bp-wide) {
-    &:not([aria-current]) .square {
-      @include states.secondary-part(var(--color-surface), ".link");
+    &:not([aria-current]) {
+      @include states.secondary-part(".square", var(--color-surface));
+    }
+
+    &[aria-current] .square::after {
+      background: states.eased(var(--color-signal), states.$signal-hover);
+    }
+
+    &[aria-current]:active .square::after {
+      background: states.$signal-press;
     }
   }
 }
