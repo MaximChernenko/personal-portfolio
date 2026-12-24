@@ -90,7 +90,7 @@ New and changed UI in `apps/site`, `packages/public-ui` and `apps/cms` follows D
 
 - Viewport height: `body` fills `100svh` (`base.css`); pages fill it with flex, never their own `100vh`; no `overflow: hidden` on real content.
 - CMS loading: `PageLoading` / `SessionLoading` (`components/delayed-loading`): delayed 200 ms, centred, announced, no placeholder heading, no minimum display time.
-- Hover only inside `cms.hover` (`(hover: hover) and (pointer: fine)`); `:active` for touch feedback; persistent states never depend on hover.
+- Interactive states come from the shared families (`@portfolio/public-ui/states.scss`; in the CMS through `styles/_cms.scss`), never tones of a control's own: hover for hovering pointers only, eased over 120 ms on colour, and on a drawn arrow's short travel (`--hover`); press for touch and keyboard too; press, focus, disabled and selected change at once; persistent states never depend on hover or press. A hover change that is not a colour goes in `cms.hover`.
 - Programmatic focus in the CMS goes through `focusFor` (`lib/focus.ts`): the ring shows for keyboard use only.
 - Chamfered outlines stay continuous in every state (`chamfer-frame`, `chamfer-outline`, `chamfer-cut-lines`).
 - A control with nothing to do is disabled visibly (`button-unavailable`); `aria-disabled` when it must keep focus; recovery actions are never blocked.
