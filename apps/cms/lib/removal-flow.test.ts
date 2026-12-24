@@ -1,10 +1,14 @@
 // Unpublish, Delete and the removal's texts (story 12.1): what one request
 // sends, what each answer means, and that no answer but the API's `verified`
 // ever reads as removed.
-import type {
-  ItemReferrer,
-  ProjectItem,
-  RemovalItem,
+import {
+  INCONCLUSIVE_CAUSES,
+  REACHABLE_CAUSES,
+  REMOVAL_REASONS,
+  REMOVAL_REASON_STATUS,
+  type ItemReferrer,
+  type ProjectItem,
+  type RemovalItem,
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import type { ApiResult } from "./api";
@@ -17,8 +21,10 @@ import {
   itemActions,
   referrerPath,
   referrerText,
-  REMOVAL_COPY,
+  nextDueCheck,
   removalChanges,
+  removalMayChange,
+  removalNeedsFollowing,
   removalText,
   runDelete,
   runUnpublish,
@@ -203,21 +209,30 @@ describe("runDelete", () => {
   });
 });
 
+const requestedAt = "2026-12-24T10:00:00.000Z";
+const checkedAt = "2026-12-24T11:00:00.000Z";
+const takedownUrl =
+  "https://github.com/o/r/blob/main/docs/operations.md#emergency-takedown";
 const requested: RemovalItem = {
   id: "7",
   status: "requested",
-  requestedAt: "2026-12-24T10:00:00.000Z",
+  reason: "deploying",
+  requestedAt,
 };
+const due: RemovalItem = { ...requested, reason: "check_due" };
 const verified: RemovalItem = {
-  ...requested,
+  id: "7",
   status: "verified",
-  verifiedAt: "2026-12-24T11:00:00.000Z",
+  requestedAt,
+  checkedAt,
 };
 const failed: RemovalItem = {
-  ...requested,
+  id: "7",
   status: "failed",
-  takedownUrl:
-    "https://github.com/o/r/blob/main/docs/operations.md#emergency-takedown",
+  reason: "deployment_failed",
+  requestedAt,
+  takedownUrl,
+  runUrl: "https://github.com/o/r/actions/runs/1",
 };
 
 describe("itemActions", () => {
@@ -261,34 +276,78 @@ describe("itemActions", () => {
 });
 
 describe("removalText", () => {
-  it("says reachable until verified, and why nothing is on its way", () => {
-    expect(removalText(requested)).toMatchObject({
-      label: "Removal requested — still publicly reachable",
-      rebuild: false,
-      assertive: false,
+  const every: RemovalItem[] = REMOVAL_REASONS.flatMap((reason) => {
+    const base = {
+      id: "7",
+      status: REMOVAL_REASON_STATUS[reason],
+      reason,
+      requestedAt,
+    };
+    const causes =
+      reason === "check_inconclusive"
+        ? INCONCLUSIVE_CAUSES
+        : reason === "still_reachable"
+          ? REACHABLE_CAUSES
+          : [];
+    return causes.length === 0
+      ? [base]
+      : causes.map((cause) => ({ ...base, cause, checkedAt }));
+  });
+
+  it("says something of its own for every reason and cause", () => {
+    const texts = every.map((entry) => removalText(entry).explanation);
+    expect(new Set(texts).size).toBe(every.length);
+    for (const text of texts) {
+      expect(text).not.toMatch(/undefined|null|Invalid/);
+      // Never a claim that the pages are gone.
+      expect(text).toMatch(/publicly reachable|still|nothing has confirmed/);
+    }
+  });
+
+  it("says that nothing repeats, and what to press, wherever only the Owner can go on", () => {
+    for (const entry of every) {
+      const text = removalText(entry);
+      if (entry.checkedAt !== undefined) {
+        expect(text.explanation).toContain(
+          "Nothing is checked again on its own",
+        );
+        expect(text.explanation).toContain("Check again");
+        expect(text.check).toBe(true);
+      } else if (text.rebuild) {
+        expect(text.explanation).toMatch(/press Rebuild site/i);
+      }
+      expect(text.assertive).toBe(entry.status === "failed");
+    }
+    // While the deployment runs, the check depends on this page being open.
+    expect(removalText(requested).explanation).toContain(
+      "Keep this page open in the foreground",
+    );
+    expect(removalText(due).explanation).toContain("press Check again");
+  });
+
+  it("an old copy in a cache: how long it can last, and that Rebuild does not help", () => {
+    const text = removalText({
+      ...failed,
+      reason: "still_reachable",
+      cause: "cached_copy",
+      checkedAt,
+      runUrl: undefined,
     });
-    expect(removalText({ ...requested, reason: "not_started" })).toMatchObject({
-      explanation: REMOVAL_COPY.notStarted,
-      rebuild: true,
-    });
-    expect(
-      removalText({ ...requested, reason: "dispatch_unconfirmed" }),
-    ).toMatchObject({ explanation: REMOVAL_COPY.unconfirmed, rebuild: true });
-    expect(removalText(failed)).toMatchObject({
-      label: "Removal failed — act now",
-      rebuild: true,
-      assertive: true,
-    });
+    expect(text.explanation).toContain("up to about 7 days");
+    expect(text.explanation).toContain("Rebuild site does not clear it");
+    expect(text).toMatchObject({ rebuild: true, check: true });
   });
 
   it("a verified removal names its time and its limits; an unread one is never a failure or a success", () => {
     const text = removalText(verified);
     expect(text.label).toMatch(/^Removed — verified 24 Dec 2026, \d\d:00$/);
     expect(text.explanation).toContain("Copies cached elsewhere");
+    expect(text).toMatchObject({ rebuild: false, check: false });
     expect(removalText(null)).toMatchObject({
       status: null,
       label: "Status unavailable",
       rebuild: false,
+      check: false,
       assertive: false,
     });
   });
@@ -319,4 +378,37 @@ it("the blocked dialog says which version refers to the project and what ends it
   expect(referrerPath({ ...PROFILE, type: "project", id: "9" })).toBe(
     "/projects/edit/?id=9",
   );
+});
+
+it("a page that has stopped reading says so for a removal that could change, or was not read", () => {
+  expect(removalNeedsFollowing(null)).toBe(true);
+  expect(removalNeedsFollowing(requested)).toBe(true);
+  for (const item of [due, verified, failed]) {
+    expect(removalNeedsFollowing(item)).toBe(false);
+  }
+});
+
+it("only a deployment under way changes the status on its own", () => {
+  expect(removalMayChange(requested)).toBe(true);
+  expect(removalMayChange({ reason: "deployment_unreadable" })).toBe(true);
+  for (const item of [due, verified, failed]) {
+    expect(removalMayChange(item)).toBe(false);
+  }
+});
+
+describe("nextDueCheck", () => {
+  it("sends each due check once, one at a time, and again after a later deployment", () => {
+    const sent = new Set<string>();
+    const other = { ...due, id: "8" };
+    expect(nextDueCheck([requested, failed, verified], sent)).toBeNull();
+    expect(nextDueCheck([due, other], sent)).toBe("7");
+    sent.add("7");
+    expect(nextDueCheck([due, other], sent)).toBe("8");
+    sent.add("8");
+    // Still due: the answer was lost. Not sent again by itself.
+    expect(nextDueCheck([due, other], sent)).toBeNull();
+    // Checked, or being deployed again; then due once more.
+    expect(nextDueCheck([requested, other], sent)).toBeNull();
+    expect(nextDueCheck([due, other], sent)).toBe("7");
+  });
 });

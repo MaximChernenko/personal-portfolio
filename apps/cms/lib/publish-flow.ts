@@ -46,7 +46,6 @@ import {
   type PreconditionReason,
   type PublicationItem,
   type ProjectSave,
-  type RemovalStatus,
   type VisibilityStatus,
 } from "@portfolio/contracts";
 import type { Content, FieldIssueOf, FormKind } from "./form-kind";
@@ -545,27 +544,27 @@ export const POLL_LIMIT_MS = 15 * 60_000;
 
 /**
  * Whether to read the statuses again in `POLL_INTERVAL_MS`: some shown
- * status is Deploying or Status unavailable, a removal is requested, or the read failed (`null`:
+ * status is Deploying or Status unavailable, or the read failed (`null`:
  * every item reads Status unavailable); the page is visible; and the window
  * that started at `since` (page load, or the Owner's last Publish or
  * Rebuild) is open.
  */
 export function shouldPoll(
-  items:
-    readonly { readonly status: VisibilityStatus | RemovalStatus }[] | null,
+  items: readonly Pick<PublicationItem, "status">[] | null,
   since: number,
   now: number,
   visible: boolean,
+  /** Some removal's status can still change on its own (story 12.1). */
+  removalMayChange = false,
 ): boolean {
   return (
     visible &&
     now - since < POLL_LIMIT_MS &&
     (items === null ||
+      removalMayChange ||
       items.some(
         (item) =>
-          item.status === "deploying" ||
-          item.status === "status_unavailable" ||
-          item.status === "requested",
+          item.status === "deploying" || item.status === "status_unavailable",
       ))
   );
 }

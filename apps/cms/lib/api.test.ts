@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   apiRequest,
+  checkRemoval,
   NO_CONTENT,
   readPublication,
   rebuildSite,
@@ -334,6 +335,15 @@ describe("the publication calls (story 9.12)", () => {
     expect(calls[0]?.init.headers).toEqual({
       [CSRF_HEADER.name]: CSRF_HEADER.value,
     });
+  });
+
+  it("asks for a removal's check with one bodyless POST naming only the item (story 12.1)", async () => {
+    const { impl, calls } = fakeFetch(200, body);
+    expect(await checkRemoval("7", impl)).toMatchObject({ kind: "ok" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/site/removals/7/check");
+    expect(calls[0]?.init.method).toBe("POST");
+    expect(calls[0]?.init.body).toBeUndefined();
   });
 
   it("treats a status body that fails validation as unavailable", async () => {

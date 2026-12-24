@@ -11,14 +11,15 @@ import type {
   SitePublication,
 } from "@portfolio/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readPublication, rebuildSite } from "./api";
+import { checkRemoval, readPublication, rebuildSite } from "./api";
 import {
   POLL_INTERVAL_MS,
+  POLL_LIMIT_MS,
   shouldPoll,
   statusChanges,
   type StatusChange,
 } from "./publish-flow";
-import { removalChanges } from "./removal-flow";
+import { nextDueCheck, removalChanges, removalMayChange } from "./removal-flow";
 
 export type PublicationState =
   | { readonly kind: "loading" }
@@ -37,6 +38,20 @@ export interface Publication {
   refresh(): Promise<void>;
   /** [Rebuild site]: one request; `false` when it did not answer. */
   rebuild(): Promise<boolean>;
+  /**
+   * [Check again] of a removal (story 12.1): one request; `false` when it gave
+   * no result: no check could run, or the answer was lost. The checks that are due are sent by the hook itself.
+   */
+  check(id: string): Promise<boolean>;
+  /** The removal being checked, by the Owner or by the hook. */
+  readonly checking: string | null;
+  /** The removal whose last check from this page gave no result. */
+  readonly unanswered: string | null;
+  /**
+   * The polling window has closed: a status that could still change is not
+   * read any more (`removalNeedsFollowing`).
+   */
+  readonly stoppedFollowing: boolean;
 }
 
 const itemsOf = (state: PublicationState): readonly PublicationItem[] | null =>
@@ -66,11 +81,18 @@ export function usePublication(
   // Answers that arrive after a newer request started are dropped.
   const generation = useRef(0);
   const [visible, setVisible] = useState(true);
+  const [checking, setChecking] = useState<string | null>(null);
+  const checkInFlight = useRef(false);
+  // The removals whose due check was sent (`nextDueCheck`).
+  const sentChecks = useRef(new Set<string>());
+  const [stoppedFollowing, setStoppedFollowing] = useState(false);
+  const [unanswered, setUnanswered] = useState<string | null>(null);
 
   const apply = useCallback((next: PublicationState, announce: boolean) => {
     const previous = latest.current;
     latest.current = next;
     setState(next);
+    setStoppedFollowing(Date.now() - since.current >= POLL_LIMIT_MS);
     if (announce && previous.kind !== "loading") {
       const ids = idsRef.current();
       const changes = [
@@ -103,32 +125,50 @@ export function usePublication(
   }, [load]);
 
   useEffect(() => {
-    const update = () => setVisible(document.visibilityState === "visible");
+    const update = () => {
+      const shown = document.visibilityState === "visible";
+      setVisible(shown);
+      // Back on the page after its window closed: a removal under way, or
+      // statuses it could not read, are followed again (story 12.1), so no due
+      // check is missed.
+      const removals = removalsOf(latest.current);
+      if (
+        shown &&
+        latest.current.kind !== "loading" &&
+        Date.now() - since.current >= POLL_LIMIT_MS &&
+        (removals === null || removals.some(removalMayChange))
+      ) {
+        since.current = Date.now();
+        void load(true);
+      }
+    };
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     if (
       state.kind === "loading" ||
+      // The check's answer brings every status; a poll would only race it.
+      checking !== null ||
       !shouldPoll(
-        state.kind === "ready"
-          ? [...state.publication.items, ...state.publication.removals]
-          : null,
+        itemsOf(state),
         since.current,
         Date.now(),
         visible,
+        (removalsOf(state) ?? []).some(removalMayChange),
       )
     ) {
       return;
     }
     const timer = window.setTimeout(() => void load(true), POLL_INTERVAL_MS);
     return () => window.clearTimeout(timer);
-  }, [state, visible, load]);
+  }, [state, visible, checking, load]);
 
   const refresh = useCallback(async () => {
     since.current = Date.now();
+    setUnanswered(null);
     // The previous status no longer describes the item (a Publish changed
     // it): nothing is shown until the API answers.
     apply({ kind: "loading" }, false);
@@ -137,6 +177,7 @@ export function usePublication(
 
   const rebuild = useCallback(async () => {
     since.current = Date.now();
+    setUnanswered(null);
     generation.current += 1;
     const mine = generation.current;
     const result = await rebuildSite();
@@ -150,5 +191,54 @@ export function usePublication(
     return false;
   }, [apply, load]);
 
-  return { state, refresh, rebuild };
+  const check = useCallback(
+    async (id: string, announce = false) => {
+      if (checkInFlight.current) return true;
+      checkInFlight.current = true;
+      setChecking(id);
+      setUnanswered(null);
+      since.current = Date.now();
+      generation.current += 1;
+      const mine = generation.current;
+      try {
+        const result = await checkRemoval(id);
+        if (mine !== generation.current) return result.kind === "ok";
+        if (result.kind === "ok") {
+          apply({ kind: "ready", publication: result.data }, announce);
+          return true;
+        }
+        // Whether it was recorded is the API's to say: read again.
+        await load(announce);
+        setUnanswered(id);
+        return false;
+      } finally {
+        checkInFlight.current = false;
+        setChecking(null);
+      }
+    },
+    [apply, load],
+  );
+
+  // A due check, one at a time, once per deployment (Owner decision D4). It
+  // is nobody's press, so its result is announced like any other change.
+  useEffect(() => {
+    if (state.kind !== "ready" || !visible || checking !== null) return;
+    const id = nextDueCheck(state.publication.removals, sentChecks.current);
+    if (id === null) return;
+    const timer = window.setTimeout(() => {
+      sentChecks.current.add(id);
+      void check(id, true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [state, visible, checking, check]);
+
+  return {
+    state,
+    refresh,
+    rebuild,
+    check: useCallback((id: string) => check(id), [check]),
+    checking,
+    unanswered,
+    stoppedFollowing,
+  };
 }

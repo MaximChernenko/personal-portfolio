@@ -32,7 +32,7 @@ const EXPLANATIONS = [
   ],
   [
     "Unpublished",
-    "Withdrawn from the public site; once removal is verified its pages show not-found. Kept so you can publish again.",
+    "Withdrawn in the CMS. Public copies may remain accessible until removal is verified. Kept so you can publish again.",
   ],
   // The publication statuses (story 9.12).
   ["Live", "The public site shows the published version."],
@@ -52,7 +52,7 @@ const EXPLANATIONS = [
   // The removal statuses (story 12.1).
   [
     "Removal requested — still publicly reachable",
-    "Its pages are still publicly reachable until the removal deployment finishes and is verified.",
+    "Its pages count as publicly reachable until a check from outside finds them gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
   ],
   [
     "Removed — verified",

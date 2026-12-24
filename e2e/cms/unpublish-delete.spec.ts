@@ -2,9 +2,8 @@
 // with the shared session. GitHub and the public site are the server's stub,
 // one per server, so these tests run one at a time in their own project,
 // last (playwright.config.ts `cms-withdraw`). Polling runs on the page's
-// clock. Synthetic data only. No test shows a verified removal: nothing in
-// the product can record one yet, and one test proves that a successful
-// deployment does not.
+// clock. Synthetic data only. The check from outside is the server's own, on
+// the stub site: `pages` says how its addresses answer.
 import {
   expect,
   test,
@@ -117,7 +116,13 @@ async function expectUnavailable(page: Page, reason: string) {
   await expect(button).toBeFocused();
 }
 
-test("Unpublish by keyboard: confirmed, then requested and never verified by a successful deployment; a failed one says act now, with the procedure", async ({
+const SUCCEEDED = { status: "completed", conclusion: "success" };
+const nextPoll = (page: Page) => page.clock.fastForward(15_000);
+const checkAgain = (page: Page) =>
+  stateBlock(page).getByRole("button", { name: "Check again" });
+const polite = (page: Page) => page.locator("header [aria-live='polite']");
+
+test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an old cached copy is a failure until [Check again] finds it gone; then Delete", async ({
   page,
   request,
 }) => {
@@ -135,39 +140,45 @@ test("Unpublish by keyboard: confirmed, then requested and never verified by a s
   await expect(dialog).toContainText(
     "Until then they are still publicly reachable.",
   );
+  await expect(dialog).toContainText(
+    "Cached public copies may remain accessible for up to about 7 days, even after the site deployment has succeeded.",
+  );
   await expectNoBlockingViolations(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(action(page, "Unpublish")).toBeFocused();
   expect((await readProject(request, id)).contentState).toBe("published");
 
-  const before = await stub(request, {});
+  const before = await stub(request, { pages: "cached" });
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
   await expect(statusText(page)).toBeFocused();
   await expect(statusText(page)).toContainText(REQUESTED);
+  await expect(statusText(page)).toContainText("Keep this page open");
   await expect(stateBlock(page)).toContainText("Unpublished");
+  await expect(checkAgain(page)).toHaveCount(0);
   expect((await readProject(request, id)).contentState).toBe("unpublished");
   expect((await stub(request, {})).dispatches).toBe(before.dispatches + 1);
   await expect(action(page, "Unpublish")).toHaveCount(0);
   await expectUnavailable(
     page,
-    "To delete, wait until its removal from the public site is verified.",
+    "To delete, its removal from the public site must be verified first.",
   );
   await expectNoBlockingViolations(page);
 
-  // The deployment succeeds and the site serves a newer version.
-  await stub(request, { run: { status: "completed", conclusion: "success" } });
-  await page.clock.fastForward(15_000);
-  await page.reload();
-  await expect(statusText(page)).toContainText(REQUESTED);
-  await expect(page.getByText("Removed — verified")).toHaveCount(0);
-
-  await stub(request, { run: { status: "completed", conclusion: "failure" } });
-  await page.clock.fastForward(15_000);
+  // The deployment succeeds: that alone is no proof, so the page has the
+  // addresses checked, and an old copy still answers.
+  await stub(request, { run: SUCCEEDED });
+  await nextPoll(page);
   await expect(statusText(page)).toContainText(FAILED);
+  await expect(statusText(page)).toContainText(
+    "still got old copies from Cloudflare's cache",
+  );
+  await expect(statusText(page)).toContainText(
+    "Nothing is checked again on its own",
+  );
   await expect(assertive(page)).toHaveText(FAILED);
   await expect(
     stateBlock(page).getByRole("link", { name: /^Emergency takedown/ }),
@@ -176,22 +187,162 @@ test("Unpublish by keyboard: confirmed, then requested and never verified by a s
     "https://github.com/portfolio-owner/portfolio-test/blob/main/docs/operations.md#emergency-takedown",
   );
   await expect(
-    stateBlock(page).getByRole("link", { name: /^View the failed run/ }),
+    stateBlock(page).getByRole("button", { name: "Rebuild site" }),
   ).toBeVisible();
   await expectNoBlockingViolations(page);
 
-  // [Rebuild site] deploys again; the removal is requested again.
+  // It stays failed, also after a reload, until the Owner asks again.
+  await stub(request, { pages: "gone" });
+  await nextPoll(page);
+  await page.reload();
+  await expect(statusText(page)).toContainText(FAILED);
+  await expect(checkAgain(page)).toBeVisible();
+  await checkAgain(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(statusText(page)).toContainText(
+    /Removed — verified \d+ \w+ \d{4}, \d\d:\d\d/,
+  );
+  await expect(statusText(page)).toContainText(
+    "Copies cached elsewhere can last up to about 7 days.",
+  );
+  await expect(statusText(page)).toBeFocused();
+  expect((await stub(request, {})).dispatches).toBe(before.dispatches + 1);
+  await expectNoBlockingViolations(page);
+
+  // Verified: the list says so too, and Delete is available.
+  await page.goto("/projects/");
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toContainText("Unpublished");
+  await expect(row).toContainText("Removed — verified");
+  await openEditor(page, id);
+  await expect(statusText(page)).toContainText("Removed — verified");
+  await action(page, "Delete").click();
+  const remove = page.getByRole("dialog", { name: `Delete project: ${title}` });
+  await expect(remove).toContainText("its published versions are deleted");
+  await remove.getByRole("button", { name: "Delete project" }).click();
+  await expect(page).toHaveURL(/\/projects\/$/);
+  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+  await watch.expectClean();
+});
+
+test("a check without a clear answer says why, offers [Check again] only, and announces nothing gone; a later one verifies", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await published(request, "unclear");
+  await stub(request, { pages: "error", run: SUCCEEDED });
+  await openEditor(page, id);
+  await confirmUnpublish(page, title);
+  await expect(statusText(page)).toContainText(REQUESTED);
+  await expect(statusText(page)).toContainText(
+    "got no clear answer: the public site answered with a server error",
+  );
+  await expect(polite(page)).toHaveText(REQUESTED);
+  await expect(
+    stateBlock(page).getByRole("button", { name: "Rebuild site" }),
+  ).toHaveCount(0);
+
+  // No answer to the CMS: the status is read again, nothing is sent twice.
+  await page.route("**/api/site/removals/*/check", (route) => route.abort());
+  await checkAgain(page).click();
+  await expect(stateBlock(page)).toContainText(
+    "No result: the check could not run, or its answer was lost.",
+  );
+  await expect(statusText(page)).toBeFocused();
+  await page.unroute("**/api/site/removals/*/check");
+
+  await stub(request, { pages: "gone" });
+  await checkAgain(page).click();
+  await expect(statusText(page)).toContainText("Removed — verified");
+  await expect(stateBlock(page)).not.toContainText("No result");
+});
+
+test("a failed deployment says act now, with the run; Rebuild deploys, and the list's open page has it checked", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await published(request, "failed run");
+  await openEditor(page, id);
+  await confirmUnpublish(page, title);
+  await stub(request, { run: { status: "completed", conclusion: "failure" } });
+  await nextPoll(page);
+  await expect(statusText(page)).toContainText(FAILED);
+  await expect(statusText(page)).toContainText(
+    "The last site deployment failed",
+  );
+  await expect(
+    stateBlock(page).getByRole("link", { name: /^View the failed run/ }),
+  ).toBeVisible();
+  await expect(checkAgain(page)).toHaveCount(0);
+
   await stub(request, { reset: true });
   await stateBlock(page).getByRole("button", { name: "Rebuild site" }).click();
   await expect(statusText(page)).toContainText(REQUESTED);
   await expect(statusText(page)).toBeFocused();
 
-  // The list says so too, in a second chip.
   await page.goto("/projects/");
   const row = page.getByRole("row").filter({ hasText: title });
-  await expect(row).toContainText("Unpublished");
   await expect(row).toContainText(REQUESTED);
-  await watch.expectClean();
+  await stub(request, { run: SUCCEEDED });
+  await nextPoll(page);
+  await expect(row).toContainText("Removed — verified");
+  await expect(row).toContainText("Unpublished");
+  // A status the API cannot give is said, never left out.
+  await page.route("**/api/site/publication", (route) => route.abort());
+  await page.reload();
+  await expect(row).toContainText("Status unavailable");
+});
+
+test("a deployment that takes too long: the page says that it has stopped following, and a reload follows again", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await published(request, "slow");
+  await openEditor(page, id);
+  await confirmUnpublish(page, title);
+  await expect(statusText(page)).toContainText("Keep this page open");
+  const stopped = stateBlock(page).getByText(
+    "This page has stopped following the removal.",
+  );
+  await expect(stopped).toHaveCount(0);
+  await page.clock.fastForward(16 * 60_000);
+  await expect(stopped).toBeVisible();
+  await page.goto("/projects/");
+  await expect(page.getByRole("table")).toBeVisible();
+  await page.clock.fastForward(16 * 60_000);
+  await expect(
+    page.getByText("This page has stopped following the removal."),
+  ).toBeVisible();
+  await openEditor(page, id);
+  await stub(request, { run: SUCCEEDED });
+  await page.reload();
+  await expect(statusText(page)).toContainText("Removed — verified");
+});
+
+test("unpublished in another tab: a refused Save here brings its removal's status, also with unsaved edits", async ({
+  page,
+  request,
+}) => {
+  const { id, title } = await published(request, "elsewhere");
+  await openEditor(page, id);
+  const edited = `${title} edited`;
+  await field(page, "Title EN").fill(edited);
+  const { etag } = await readProject(request, id);
+  const response = await request.post(
+    `${CMS_EDITOR_URL}/__test/api/projects/${id}/unpublish`,
+    { headers: { "if-match": etag } },
+  );
+  expect(response.ok()).toBe(true);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/^This item was unpublished at/)).toBeVisible();
+  await page.getByRole("button", { name: "Keep my version" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Keep my version" })
+    .click();
+  await expect(statusText(page)).toContainText(REQUESTED);
+  await expect(field(page, "Title EN")).toHaveValue(edited);
 });
 
 test("Unpublish keeps unsaved edits, which the next Save stores", async ({
@@ -264,6 +415,13 @@ test("a Project on the live Homepage: Unpublish names the Profile, changes nothi
     await expect(action(page, "Unpublish")).toBeFocused();
 
     await confirmUnpublish(page, title);
+    // A new tab leaves this page and its dialog as they are.
+    const popup = page.context().waitForEvent("page");
+    await blocked
+      .getByRole("link", { name: "Open Profile" })
+      .click({ modifiers: ["ControlOrMeta"] });
+    await (await popup).close();
+    await expect(blocked).toBeVisible();
     await blocked.getByRole("link", { name: "Open Profile" }).click();
     await expect(page).toHaveURL(/\/profile\/$/);
   } finally {
@@ -290,7 +448,7 @@ test("Delete a Draft with unsaved edits: named, confirmed, then the Projects lis
   await expectNoBlockingViolations(page);
   await dialog.getByRole("button", { name: "Delete project" }).click();
   await expect(page).toHaveURL(/\/projects\/$/);
-  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
   await expect(page.getByText(title)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const gone = await request.get(

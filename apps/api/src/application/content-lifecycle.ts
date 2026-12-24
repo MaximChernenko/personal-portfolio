@@ -1255,11 +1255,11 @@ export async function deleteItem(
           .innerJoin(
             "site_state",
             "site_state.db_epoch",
-            "item_removal.verified_db_epoch",
+            "item_removal.checked_db_epoch",
           )
           .select("item_removal.item_id")
           .where("item_removal.item_id", "=", id)
-          .where("item_removal.verified_at", "is not", null)
+          .where("item_removal.check_result", "=", "removed")
           .executeTakeFirst();
         if (verified === undefined) {
           throw new RejectedWrite({ kind: "removal_unverified" });

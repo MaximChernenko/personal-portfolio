@@ -1,16 +1,19 @@
 // Unpublish and Delete over HTTP on real PostgreSQL (story 12.1; AD-4, AD-5,
 // AD-7, AD-8, AD-11). The production handlers run as the test root's public
 // twins, as portfolio_api; the removal's status is read through the owner
-// route's own reader. Nothing in the product can verify a removal yet, so a
-// test that needs a verified one writes it as portfolio_migrator, and a test
-// proves that portfolio_api cannot.
+// route's own reader. The check from outside runs through its production
+// handler on the stub site (site-stub.ts), with short pauses between passes.
 import {
   exportSchema,
   FEATURED_NOT_PUBLISHED_MESSAGE,
   itemReferencedProblemSchema,
+  LOCALES,
+  mediaPath,
+  pageFilePaths,
   placedAssetIds,
   projectItemSchema,
   projectRichTexts,
+  sitePublicationSchema,
   staleWriteProblemSchema,
   type MediaRef,
   type ProfileSave,
@@ -35,11 +38,18 @@ import {
   seedProject,
   type SeededState,
 } from "#api/testing/lifecycle-seed.js";
-import type { SiteStub } from "#api/testing/site-stub.js";
+import {
+  readRemovalTarget,
+  recordRemovalCheck,
+} from "#api/application/removal-check.js";
+import { dispatchSite } from "#api/application/site-dispatch.js";
+import type { CheckOutcome } from "#api/domain/removal.js";
+import { TEST_SITE_ACCESS, type SiteStub } from "#api/testing/site-stub.js";
 import {
   buildTestApp,
   siteStubFor,
   TEST_EXPORT_CREDENTIAL,
+  TEST_PUBLIC_SITE_ORIGIN,
 } from "#api/testing/test-app.js";
 import { publicationReader } from "./site.js";
 
@@ -268,15 +278,45 @@ async function removalOf(id: string) {
   return (await reader.read()).removals.find((entry) => entry.id === id);
 }
 
-/** What Part B will record; only the migrator can, today. */
-const verify = (id: string) =>
-  query(
-    db.as(MIGRATOR_ROLE),
-    `UPDATE item_removal
-        SET verified_at = now(), verified_db_epoch = (SELECT db_epoch FROM site_state)
-      WHERE item_id = $1`,
-    [id],
-  );
+/** The last requested deployment has succeeded. */
+const deployed = () =>
+  stub.set({
+    run: { kind: "run", status: "completed", conclusion: "success" },
+  });
+
+const check = (id: string, payload?: unknown) =>
+  app.inject({
+    method: "POST",
+    url: `/__test/api/site/removals/${id}/check`,
+    ...(payload === undefined
+      ? {}
+      : { headers: JSON_HEADERS, payload: JSON.stringify(payload) }),
+  });
+
+/** Checks the removal; its status afterwards, as the response has it. */
+async function checked(id: string, payload?: unknown) {
+  const response = await ok(check(id, payload));
+  return sitePublicationSchema
+    .parse(response.json())
+    .removals.find((entry) => entry.id === id);
+}
+
+/** Verified the only way there is: a check that finds every address gone. */
+async function verify(id: string): Promise<void> {
+  deployed();
+  stub.set({ pages: "gone" });
+  expect(await checked(id)).toMatchObject({ status: "verified" });
+}
+
+/** The site's addresses the stub was asked for since `from`. */
+const askedSince = (from: number) =>
+  stub.requests
+    .slice(from)
+    .map(({ url }) => new URL(url))
+    .filter(
+      ({ hostname, pathname }) =>
+        hostname !== "api.github.com" && pathname !== "/version.json",
+    );
 
 const mediaSlots = (id: string) =>
   sql<{ slot: string; asset: string }>(
@@ -339,7 +379,7 @@ describe("Unpublish", () => {
     // The removal is bound to this Unpublish and unverified.
     expect(
       await sql(
-        `SELECT revision_id, content_version::int AS version, verified_at
+        `SELECT revision_id, content_version::int AS version, check_result
            FROM item_removal WHERE item_id = $1`,
         [seeded.id],
       ),
@@ -347,7 +387,7 @@ describe("Unpublish", () => {
       {
         revision_id: seeded.revisionId,
         version: after.content_version,
-        verified_at: null,
+        check_result: null,
       },
     ]);
   });
@@ -482,30 +522,8 @@ describe("Unpublish", () => {
 });
 
 describe("the removal's status", () => {
-  it("never reads verified, whatever the deployment did, and portfolio_api cannot make it so", async () => {
-    const seeded = await seed("published");
-    await ok(unpublish(seeded.id));
-    expect(await removalOf(seeded.id)).toMatchObject({ status: "requested" });
-    stub.set({
-      run: { kind: "run", status: "completed", conclusion: "success" },
-    });
-    const after = await removalOf(seeded.id);
-    expect(after).toMatchObject({ status: "requested" });
-    expect(after).not.toHaveProperty("verifiedAt");
-    for (const statement of [
-      "UPDATE item_removal SET verified_at = now()",
-      "UPDATE item_removal SET verified_at = now(), verified_db_epoch = gen_random_uuid()",
-      `INSERT INTO item_removal (item_id, revision_id, content_version, verified_at, verified_db_epoch)
-       VALUES (${seeded.id}, ${seeded.revisionId}, 1, now(), gen_random_uuid())`,
-    ]) {
-      await expect(query(db.as(API_ROLE), statement)).rejects.toMatchObject({
-        code: "42501",
-      });
-    }
-  });
-
   it.each([
-    ["refused", { status: "failed" }],
+    ["refused", { status: "failed", reason: "dispatch_refused" }],
     ["timeout", { status: "requested", reason: "dispatch_unconfirmed" }],
   ] as const)(
     "a dispatch that is %s does not undo the Unpublish",
@@ -518,31 +536,303 @@ describe("the removal's status", () => {
     },
   );
 
-  it("a failed run counts for this removal only: not for one made after it, nor across a restore", async () => {
+  it("follows its own deployment only: not one requested before it", async () => {
     const first = await seed("published");
     await ok(unpublish(first.id));
+    expect(await removalOf(first.id)).toMatchObject({ reason: "deploying" });
     stub.set({
       run: { kind: "run", status: "completed", conclusion: "failure" },
     });
-    expect(await removalOf(first.id)).toMatchObject({ status: "failed" });
-
+    expect(await removalOf(first.id)).toMatchObject({
+      status: "failed",
+      reason: "deployment_failed",
+    });
     // Seeded without a dispatch: the last run was requested before it.
     const later = await seed("unpublished");
     expect(await removalOf(later.id)).toMatchObject({
       status: "requested",
       reason: "not_started",
     });
+  });
+});
 
-    await verify(later.id);
-    expect(await removalOf(later.id)).toMatchObject({ status: "verified" });
+describe("the check from outside", () => {
+  it("asks every address of the withdrawn version in both forms, twice, and records removed", async () => {
+    const seeded = await seed("published", OWN, SHARED);
+    const other = await seed("published", SHARED);
+    await sql(
+      "INSERT INTO project_adr_number (item_id, adr_id, number) VALUES ($1, $2, 3)",
+      [seeded.id, OWN.assetId],
+    );
+    await ok(unpublish(seeded.id));
+    deployed();
+    expect(await removalOf(seeded.id)).toMatchObject({
+      status: "requested",
+      reason: "check_due",
+    });
+    const from = stub.requests.length;
+    const removal = await checked(seeded.id);
+    expect(removal).toMatchObject({ status: "verified" });
+    expect(removal).toHaveProperty("checkedAt");
+
+    const asked = askedSince(from);
+    // The shared image is public on the other Project's account: not asked.
+    const expected = [
+      ...LOCALES.flatMap((locale) => [
+        ...pageFilePaths({ kind: "project", locale, slug: seeded.slug }),
+        ...pageFilePaths({
+          kind: "adr",
+          locale,
+          slug: seeded.slug,
+          number: 3,
+        }),
+      ]),
+      mediaPath(OWN, 640),
+    ].sort();
+    for (const plain of [true, false]) {
+      const paths = asked
+        .filter(({ search }) => (search === "") === plain)
+        .map(({ pathname }) => pathname);
+      expect(paths).toHaveLength(2 * expected.length);
+      expect([...new Set(paths)].sort()).toEqual(expected);
+    }
+    // The other Project gone too, the image is its own to check.
+    await ok(unpublish(other.id));
+    const again = stub.requests.length;
+    await verify(other.id);
+    expect(askedSince(again).map(({ pathname }) => pathname)).toContain(
+      mediaPath(SHARED, 640),
+    );
+  });
+
+  it("takes nothing from the request but the item: no result, status or address", async () => {
+    const seeded = await seed("published");
+    await ok(unpublish(seeded.id));
+    deployed();
+    stub.set({ pages: "served" });
+    const from = stub.requests.length;
+    expect(
+      await checked(seeded.id, {
+        status: "verified",
+        result: "removed",
+        paths: ["https://evil.example/", "/en/other/"],
+        origin: "https://evil.example",
+      }),
+    ).toMatchObject({
+      status: "failed",
+      reason: "still_reachable",
+      cause: "still_served",
+    });
+    const asked = askedSince(from);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const { origin, pathname } of asked) {
+      expect(origin).toBe(TEST_PUBLIC_SITE_ORIGIN);
+      expect(pathname).toContain(`/work/${seeded.slug}/`);
+    }
+    for (const { url, headers } of stub.requests.slice(from)) {
+      if (new URL(url).pathname === "/version.json") continue;
+      if (new URL(url).hostname === "api.github.com") continue;
+      expect(JSON.stringify(headers)).not.toContain(
+        TEST_SITE_ACCESS.clientSecret,
+      );
+    }
+    expect((await check("nope")).statusCode).toBe(404);
+  });
+
+  it.each([
+    ["cached", "failed", "still_reachable", "cached_copy"],
+    ["error", "requested", "check_inconclusive", "server_error"],
+    ["access", "requested", "check_inconclusive", "access"],
+    ["timeout", "requested", "check_inconclusive", "no_answer"],
+  ] as const)(
+    "a site that answers %s is not removed: %s, %s, %s; a later check can verify it",
+    async (pages, status, reason, cause) => {
+      const seeded = await seed("published");
+      await ok(unpublish(seeded.id));
+      deployed();
+      stub.set({ pages });
+      expect(await checked(seeded.id)).toMatchObject({ status, reason, cause });
+      // It stays so, with nothing asked again until someone does.
+      const from = stub.requests.length;
+      expect(await removalOf(seeded.id)).toMatchObject({ reason, cause });
+      expect(askedSince(from)).toEqual([]);
+      expect(problem(await remove(seeded.id))).toBe("removal_unverified");
+      const dispatches = stub.dispatches;
+      await verify(seeded.id);
+      expect(stub.dispatches).toBe(dispatches);
+    },
+  );
+
+  it("asks nothing until the deployment that leaves the item out has succeeded", async () => {
+    const seeded = await seed("published");
+    const refused = async (id: string, reason: string) => {
+      const from = stub.requests.length;
+      expect(problem(await check(id))).toBe("conflict");
+      expect(askedSince(from)).toEqual([]);
+      expect(await removalOf(id)).toMatchObject({ reason });
+    };
+    await ok(unpublish(seeded.id));
+    await refused(seeded.id, "deploying");
+    stub.set({ run: { kind: "unreadable" } });
+    await refused(seeded.id, "deployment_unreadable");
+    stub.set({
+      run: { kind: "run", status: "completed", conclusion: "failure" },
+    });
+    await refused(seeded.id, "deployment_failed");
+
+    const seededLater = await seed("unpublished");
+    deployed();
+    await refused(seededLater.id, "not_started");
+    // A live item and an unknown one: nothing to check either.
+    const from = stub.requests.length;
+    for (const id of [(await seed("published")).id, "999999"]) {
+      expect(problem(await check(id))).toBe("conflict");
+    }
+    // Verified already: settled, and not asked again.
+    await verify(seeded.id);
+    const verified = stub.requests.length;
+    expect(await checked(seeded.id)).toMatchObject({ status: "verified" });
+    expect(askedSince(verified)).toEqual([]);
+    expect(askedSince(from).length).toBeGreaterThan(0);
+  });
+
+  it("a site that serves an older version again is no evidence", async () => {
+    const seeded = await seed("published");
+    await ok(unpublish(seeded.id));
+    deployed();
+    stub.set({ site: { kind: "version", contentVersion: 1 } });
+    const from = stub.requests.length;
+    expect(await checked(seeded.id)).toMatchObject({
+      reason: "check_inconclusive",
+      cause: "site_version",
+    });
+    expect(askedSince(from)).toEqual([]);
+  });
+
+  it("two requests at once share one check", async () => {
+    const seeded = await seed("published");
+    await ok(unpublish(seeded.id));
+    deployed();
+    const from = stub.requests.length;
+    const [one, two] = await Promise.all([
+      checked(seeded.id),
+      checked(seeded.id),
+    ]);
+    expect(one).toMatchObject({ status: "verified" });
+    expect(two).toEqual(one);
+    // 5 files in 2 Locales, both forms, two passes.
+    expect(askedSince(from)).toHaveLength(40);
+  });
+});
+
+describe("a result counts for the removal and the deployment it belongs to only", () => {
+  /** An Unpublished Project and what a check that started now would record. */
+  async function started() {
+    const { id } = await seed("published");
+    await ok(unpublish(id));
+    deployed();
+    const target = await readRemovalTarget(database.db, id);
+    const [site] = await sql<{ attempt: string }>(
+      "SELECT dispatch_attempt AS attempt FROM site_state",
+    );
+    const followed = {
+      contentVersion: target!.contentVersion,
+      attempt: site!.attempt,
+    };
+    return {
+      id,
+      record: (outcome: CheckOutcome = { result: "removed" }) =>
+        recordRemovalCheck(database.db, id, followed, outcome),
+      /** The same write without the application's own conditions. */
+      raw: () =>
+        query(
+          db.as(API_ROLE),
+          "UPDATE item_removal SET check_result = 'removed', checked_attempt = $2 WHERE item_id = $1",
+          [id, followed.attempt],
+        ),
+    };
+  }
+  const GUARD = { code: "23001", constraint: "item_removal_check_guard" };
+
+  it("not after the Project was published again", async () => {
+    const { id, record } = await started();
+    await ok(publish(item(id)));
+    expect(await record()).toBe(false);
+    expect(await removalOf(id)).toBeUndefined();
+    expect((await row(id)).live_revision_id).not.toBeNull();
+  });
+
+  it("not for a second Unpublish", async () => {
+    const { id, record, raw } = await started();
+    await ok(publish(item(id)));
+    await ok(unpublish(id));
+    expect(await record()).toBe(false);
+    await expect(raw()).rejects.toMatchObject(GUARD);
+    expect(await removalOf(id)).toMatchObject({ reason: "check_due" });
+  });
+
+  it("not once a newer deployment was requested", async () => {
+    const { id, record, raw } = await started();
+    await dispatchSite(database.db, stub.githubPort());
+    expect(await record()).toBe(false);
+    await expect(raw()).rejects.toMatchObject(GUARD);
+    expect(await removalOf(id)).toMatchObject({ reason: "check_due" });
+  });
+
+  it("not across a restore, which also ends an earlier verification", async () => {
+    const { id, record, raw } = await started();
+    const done = await started();
+    await done.record();
+    expect(await removalOf(done.id)).toMatchObject({ status: "verified" });
     await sql("UPDATE site_state SET db_epoch = gen_random_uuid()");
-    for (const { id } of [first, later]) {
-      expect(await removalOf(id)).toMatchObject({
+    expect(await record()).toBe(false);
+    await expect(raw()).rejects.toMatchObject(GUARD);
+    for (const removal of [id, done.id]) {
+      expect(await removalOf(removal)).toMatchObject({
         status: "requested",
         reason: "not_started",
       });
     }
-    expect(problem(await remove(later.id))).toBe("removal_unverified");
+    expect(problem(await remove(done.id))).toBe("removal_unverified");
+    // A new deployment, then a new check: verified again.
+    await dispatchSite(database.db, stub.githubPort());
+    await verify(done.id);
+  });
+
+  it("a verification is final: a slower check cannot take it back", async () => {
+    const { id, record, raw } = await started();
+    expect(await record()).toBe(true);
+    expect(await record({ result: "reachable", cause: "cached_copy" })).toBe(
+      false,
+    );
+    await expect(raw()).rejects.toMatchObject(GUARD);
+    expect(await removalOf(id)).toMatchObject({ status: "verified" });
+  });
+
+  it("and portfolio_api cannot choose its time, its epoch or another identity", async () => {
+    const { id } = await started();
+    for (const assignment of [
+      "checked_at = now()",
+      "checked_db_epoch = gen_random_uuid()",
+      "content_version = 1",
+      "requested_at = now()",
+    ]) {
+      await expect(
+        query(
+          db.as(API_ROLE),
+          `UPDATE item_removal SET ${assignment} WHERE item_id = $1`,
+          [id],
+        ),
+        assignment,
+      ).rejects.toMatchObject({ code: "42501" });
+    }
+    await expect(
+      query(
+        db.as(API_ROLE),
+        "UPDATE item_removal SET check_result = 'reachable', checked_attempt = (SELECT dispatch_attempt FROM site_state) WHERE item_id = $1",
+        [id],
+      ),
+    ).rejects.toMatchObject({ constraint: "item_removal_check_cause" });
   });
 });
 

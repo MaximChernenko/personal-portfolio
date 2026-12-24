@@ -193,6 +193,7 @@ export {
   projectRenderLocaleSchema,
   projectRenderModelSchema,
 } from "./project-render-model.js";
+export { PAGE_DATA_FILES, pageFilePaths } from "./page-files.js";
 export {
   PREVIEW_UNAVAILABLE_REASONS,
   type PreviewUnavailableReason,
@@ -258,7 +259,12 @@ export {
   safeTextSchema,
 } from "./text.js";
 export {
+  INCONCLUSIVE_CAUSES,
+  type InconclusiveCause,
+  REACHABLE_CAUSES,
+  type ReachableCause,
   REMOVAL_PRESENTATION,
+  REMOVAL_REASON_STATUS,
   REMOVAL_REASONS,
   REMOVAL_STATUSES,
   type RemovalItem,
@@ -268,6 +274,7 @@ export {
   type StatusAction,
   type StatusPresentation,
   removalItemSchema,
+  removalOffersCheck,
   removalOffersRebuild,
   removalStatusSchema,
   statusActionSchema,

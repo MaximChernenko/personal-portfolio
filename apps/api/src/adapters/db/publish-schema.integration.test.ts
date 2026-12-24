@@ -190,6 +190,17 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "target_item_id",
     ]);
     expect(await columnPrivileges("content_reference", "UPDATE")).toEqual([]);
+    // Story 12.1 (0016): what a check found, never when or in which epoch.
+    expect(await columnPrivileges("item_removal", "INSERT")).toEqual([
+      "content_version",
+      "item_id",
+      "revision_id",
+    ]);
+    expect(await columnPrivileges("item_removal", "UPDATE")).toEqual([
+      "check_cause",
+      "check_result",
+      "checked_attempt",
+    ]);
     // No table-level write privilege anywhere Publish writes, but two
     // DELETEs: a reference's, and an item's since story 12.1 (guarded, 0016).
     const { rows } = await query<{ table: string; privilege: string }>(

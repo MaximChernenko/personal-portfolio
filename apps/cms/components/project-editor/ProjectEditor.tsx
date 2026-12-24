@@ -149,6 +149,7 @@ import {
   DELETE_COPY,
   itemActions,
   REMOVAL_COPY,
+  removalNeedsFollowing,
   removalText,
   runDelete,
   runUnpublish,
@@ -171,7 +172,11 @@ import {
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
 import { useSessionExpired } from "@/lib/session-expired";
-import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
+import {
+  isPlainClick,
+  useLeaveGuard,
+  useUnsavedChanges,
+} from "@/lib/unsaved-guard";
 import { BlockedDialog } from "./BlockedDialog";
 import { CaseStudyFields } from "./CaseStudyFields";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1283,6 +1288,21 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
     focusNext(statusTextRef);
   }
 
+  /** [Check again]: one request; focus then moves to the status. */
+  async function checkRemovalAgain() {
+    const { id } = confirmed;
+    if (id === null || publication.checking !== null) return;
+    const answered = await publication.check(id);
+    if (!answered) {
+      setAnnouncement((current) => ({
+        key: (current?.key ?? 0) + 1,
+        text: REMOVAL_COPY.checkUnconfirmed,
+        assertive: false,
+      }));
+    }
+    focusNext(statusTextRef);
+  }
+
   /** [Copy my changes]: non-destructive; a failure changes nothing (D5). */
   async function copyChanges() {
     const copied = form;
@@ -1451,6 +1471,22 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
             (entry) => entry.id === confirmed.id,
           ) ?? null);
   const shownRemoval = removal === undefined ? null : removalText(removal);
+  // The item changed elsewhere (a conflict's reload, Load, or a Keep over it):
+  // the statuses read before then do not know its state yet. Read once more
+  // for each version, so one that is truly unknown is not asked for forever.
+  const unknownStatus =
+    publication.state.kind === "ready" &&
+    (isUnpublished
+      ? removal === null
+      : visibility === null && hasVisibility(confirmed.contentState));
+  const version = `${confirmed.id} ${confirmed.contentState} ${confirmed.etag}`;
+  const readFor = useRef<string | null>(null);
+  const { refresh } = publication;
+  useEffect(() => {
+    if (!unknownStatus || readFor.current === version) return;
+    readFor.current = version;
+    void refresh();
+  }, [unknownStatus, version, refresh]);
   const shownStatus = visibility === undefined ? null : statusText(visibility);
   // The status is being read (on arrival, and after Publish): the chip and
   // the line hold its places, so it arrives in place (refinement 2026-12-21).
@@ -1525,7 +1561,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
           {checking && (
             <div className={styles.visibility}>
               <p className={styles.statusText}>
-                {isUnpublished ? REMOVAL_COPY.checking : CHECKING_COPY.text}
+                {isUnpublished ? REMOVAL_COPY.reading : CHECKING_COPY.text}
               </p>
             </div>
           )}
@@ -1602,6 +1638,37 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
                     {REBUILD_COPY.viewRun}
                   </ExternalLink>
                 </p>
+              )}
+              {publication.stoppedFollowing &&
+                removal !== undefined &&
+                removalNeedsFollowing(removal) && (
+                  <p>{REMOVAL_COPY.notFollowed}</p>
+                )}
+              {publication.unanswered === confirmed.id && (
+                <p className={styles.rebuildFailed}>
+                  {REMOVAL_COPY.checkUnconfirmed}
+                </p>
+              )}
+              {shownRemoval.check && (
+                <div className={styles.stateAction}>
+                  <button
+                    type="button"
+                    aria-disabled={
+                      publication.checking !== null ? true : undefined
+                    }
+                    className={styles.secondary}
+                    onClick={() => void checkRemovalAgain()}
+                  >
+                    {publication.checking === confirmed.id
+                      ? REMOVAL_COPY.checking
+                      : REMOVAL_COPY.checkAgain}
+                  </button>
+                  <p className={styles.hint}>
+                    {publication.checking === confirmed.id
+                      ? REMOVAL_COPY.checkRunning
+                      : REMOVAL_COPY.checkHint}
+                  </p>
+                </div>
               )}
               {shownRemoval.rebuild ? rebuildAction : rebuildFailure}
             </div>
@@ -2052,6 +2119,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         title={UNPUBLISH_COPY.title(storedTitleOrUntitled)}
         body={[
           UNPUBLISH_COPY.body,
+          UNPUBLISH_COPY.check,
+          UNPUBLISH_COPY.cached,
           ...(pending ? [UNPUBLISH_COPY.pending] : []),
           ...(dirty ? [UNPUBLISH_COPY.dirty] : []),
         ]}
@@ -2090,9 +2159,9 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         onClose={() => setBlocked(null)}
         onOpen={(event, href) => {
           // Closed first: the leave dialog, if it asks, opens over the page.
+          if (!isPlainClick(event)) return;
           setBlocked(null);
-          event.preventDefault();
-          guard.go(href);
+          guard.onLinkClick(event, href);
         }}
       />
       <PublishReview

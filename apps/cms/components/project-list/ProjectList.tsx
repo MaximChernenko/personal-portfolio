@@ -13,7 +13,7 @@
 // the editor's state block shows); a status that changes while the list is
 // open (lib/publish-flow.ts polling) is announced with the item's title,
 // assertively for a failure, and focus stays. Story 12.1: an Unpublished
-// item's removal is shown the same way, for every status but verified.
+// item's removal is shown the same way, for every status, verified included.
 import type { ContentState, VisibilityStatus } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import Link from "next/link";
@@ -40,6 +40,7 @@ import {
   statusText,
   type StatusChange,
 } from "@/lib/publish-flow";
+import { REMOVAL_COPY, removalNeedsFollowing } from "@/lib/removal-flow";
 import { useSession } from "@/lib/session";
 import { usePublication } from "@/lib/use-publication";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
@@ -123,15 +124,40 @@ export function ProjectList() {
     return text.status === "live" ? null : text.status;
   }
 
-  /** An Unpublished item's removal chip, or `null` for none. */
-  function shownRemoval(id: string) {
-    if (publication.state.kind !== "ready") return null;
-    const removal = publication.state.publication.removals.find(
-      (entry) => entry.id === id,
+  // Some removal shown here could still change, but the page reads no more.
+  const stopped =
+    publication.stoppedFollowing &&
+    (items ?? []).some(
+      ({ id, contentState }) =>
+        contentState === "unpublished" &&
+        removalNeedsFollowing(
+          publication.state.kind === "ready"
+            ? (publication.state.publication.removals.find(
+                (entry) => entry.id === id,
+              ) ?? null)
+            : null,
+        ),
     );
-    return removal === undefined || removal.status === "verified"
-      ? null
-      : removal.status;
+
+  /**
+   * An Unpublished item's removal chip, for every status (Owner, 2026-12-24);
+   * Status unavailable when the API could not answer; `null` for any other
+   * item and until the first answer.
+   */
+  function removalChip(id: string, contentState: ContentState) {
+    if (contentState !== "unpublished") return null;
+    if (publication.state.kind === "loading") return null;
+    const removal =
+      publication.state.kind === "ready"
+        ? publication.state.publication.removals.find(
+            (entry) => entry.id === id,
+          )
+        : undefined;
+    return removal === undefined ? (
+      <VisibilityChip status="status_unavailable" />
+    ) : (
+      <RemovalChip status={removal.status} />
+    );
   }
 
   useEffect(() => {
@@ -215,6 +241,9 @@ export function ProjectList() {
       )}
       {state.kind === "loaded" && state.items.length > 0 && (
         <div className={styles.list}>
+          {stopped && (
+            <p className={styles.notice}>{REMOVAL_COPY.notFollowed}</p>
+          )}
           <table
             role="table"
             aria-labelledby={headingId}
@@ -234,50 +263,45 @@ export function ProjectList() {
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {state.items.map((item) => {
-                const removal = shownRemoval(item.id);
-                return (
-                  <tr key={item.id} role="row" className={styles.row}>
-                    <th role="rowheader" scope="row" className={styles.title}>
-                      <Link
-                        href={editorPath(item.id)}
-                        className={styles.titleLink}
-                        onClick={(event) =>
-                          guard.onLinkClick(event, editorPath(item.id))
-                        }
-                      >
-                        {rowTitle(item)}
-                      </Link>
-                    </th>
-                    <td role="cell" className={clsx(styles.cell, styles.fit)}>
-                      <span aria-hidden="true" className={styles.cellLabel}>
-                        State
-                      </span>
-                      <span className={styles.chips}>
-                        <StateChip state={item.contentState} />
-                        <VisibilityChip
-                          status={shownStatus(item.id, item.contentState)}
-                        />
-                        {removal !== null && <RemovalChip status={removal} />}
-                      </span>
-                    </td>
-                    <td role="cell" className={clsx(styles.cell, styles.fit)}>
-                      <span aria-hidden="true" className={styles.cellLabel}>
-                        Last saved
-                      </span>
-                      {item.savedAt === null ? (
-                        <span className={styles.meta}>
-                          {LIST_COPY.notEdited}
-                        </span>
-                      ) : (
-                        <time dateTime={item.savedAt} className={styles.time}>
-                          {SAVED_AT.format(new Date(item.savedAt))}
-                        </time>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {state.items.map((item) => (
+                <tr key={item.id} role="row" className={styles.row}>
+                  <th role="rowheader" scope="row" className={styles.title}>
+                    <Link
+                      href={editorPath(item.id)}
+                      className={styles.titleLink}
+                      onClick={(event) =>
+                        guard.onLinkClick(event, editorPath(item.id))
+                      }
+                    >
+                      {rowTitle(item)}
+                    </Link>
+                  </th>
+                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                    <span aria-hidden="true" className={styles.cellLabel}>
+                      State
+                    </span>
+                    <span className={styles.chips}>
+                      <StateChip state={item.contentState} />
+                      <VisibilityChip
+                        status={shownStatus(item.id, item.contentState)}
+                      />
+                      {removalChip(item.id, item.contentState)}
+                    </span>
+                  </td>
+                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                    <span aria-hidden="true" className={styles.cellLabel}>
+                      Last saved
+                    </span>
+                    {item.savedAt === null ? (
+                      <span className={styles.meta}>{LIST_COPY.notEdited}</span>
+                    ) : (
+                      <time dateTime={item.savedAt} className={styles.time}>
+                        {SAVED_AT.format(new Date(item.savedAt))}
+                      </time>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

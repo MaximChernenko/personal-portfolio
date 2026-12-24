@@ -253,6 +253,25 @@ export function readPublication(
 }
 
 /**
+ * `POST /api/site/removals/:id/check` (story 12.1), bodyless: the API asks
+ * every public address of the withdrawn Project, for up to a minute, then
+ * answers every status as the GET does. It takes nothing but the id.
+ */
+export function checkRemoval(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ApiResult<SitePublication>> {
+  return apiRequest(
+    {
+      method: "POST",
+      path: `/api/site/removals/${encodeURIComponent(id)}/check`,
+      schema: sitePublicationSchema,
+    },
+    fetchImpl,
+  );
+}
+
+/**
  * `POST /api/site/rebuild` (story 9.12), bodyless: one deploy-site dispatch
  * of what is already published, then every status as the GET answers it.
  * Sent once per press; never repeated on its own.

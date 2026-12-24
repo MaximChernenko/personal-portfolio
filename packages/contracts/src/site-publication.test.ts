@@ -140,6 +140,7 @@ describe("publicationItemSchema", () => {
           {
             id: "8",
             status: "requested",
+            reason: "deploying",
             requestedAt: "2026-12-24T10:00:00.000Z",
           },
         ],

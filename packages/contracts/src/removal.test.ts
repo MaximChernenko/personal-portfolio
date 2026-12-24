@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   REMOVAL_PRESENTATION,
+  REMOVAL_REASON_STATUS,
   REMOVAL_REASONS,
+  type RemovalReason,
   REMOVAL_STATUSES,
   type RemovalStatus,
   STATUS_ACTIONS,
   removalItemSchema,
+  removalOffersCheck,
   removalOffersRebuild,
   removalStatusSchema,
   statusActionSchema,
@@ -58,43 +61,84 @@ it("statusActionSchema accepts known actions and rejects others", () => {
 
 describe("removalItemSchema (story 12.1)", () => {
   const requestedAt = "2026-12-24T10:00:00.000Z";
+  const checkedAt = "2026-12-24T11:00:00.000Z";
   const takedownUrl =
     "https://github.com/owner/repo/blob/main/docs/operations.md#emergency-takedown";
   const runUrl = "https://github.com/owner/repo/actions/runs/77";
   const parses = (item: object) =>
     removalItemSchema.safeParse({ id: "9", requestedAt, ...item }).success;
+  const VALID = {
+    deploying: {},
+    not_started: {},
+    dispatch_unconfirmed: {},
+    deployment_unreadable: {},
+    check_due: {},
+    check_inconclusive: { cause: "server_error", checkedAt },
+    dispatch_refused: { takedownUrl },
+    deployment_failed: { takedownUrl, runUrl },
+    still_reachable: { cause: "cached_copy", checkedAt, takedownUrl },
+  } as const satisfies Record<RemovalReason, object>;
 
-  it("accepts each status with its own details", () => {
-    expect(parses({ status: "requested" })).toBe(true);
+  it("accepts each reason with its own status and details, and refuses it with the other status", () => {
+    expect(Object.keys(VALID).sort()).toEqual([...REMOVAL_REASONS].sort());
     for (const reason of REMOVAL_REASONS) {
-      expect(parses({ status: "requested", reason })).toBe(true);
+      const status = REMOVAL_REASON_STATUS[reason];
+      const other = status === "failed" ? "requested" : "failed";
+      expect(parses({ status, reason, ...VALID[reason] }), reason).toBe(true);
+      expect(parses({ status: other, reason, ...VALID[reason] })).toBe(false);
+      expect(
+        parses({ status: "verified", checkedAt, reason, ...VALID[reason] }),
+      ).toBe(false);
     }
-    expect(parses({ status: "verified", verifiedAt: requestedAt })).toBe(true);
-    expect(parses({ status: "failed", takedownUrl })).toBe(true);
-    expect(parses({ status: "failed", takedownUrl, runUrl })).toBe(true);
   });
 
-  it("refuses verified without its time, failed without the procedure, and details of another status", () => {
+  it("verified needs the time of its check and nothing else", () => {
+    expect(parses({ status: "verified", checkedAt })).toBe(true);
     expect(parses({ status: "verified" })).toBe(false);
-    expect(parses({ status: "failed" })).toBe(false);
-    expect(parses({ status: "requested", verifiedAt: requestedAt })).toBe(
+    expect(parses({ status: "verified", checkedAt, takedownUrl })).toBe(false);
+  });
+
+  it("requested and failed always say why", () => {
+    expect(parses({ status: "requested" })).toBe(false);
+    expect(parses({ status: "failed", takedownUrl })).toBe(false);
+    expect(parses({ status: "requested", reason: "check_inconclusive" })).toBe(
       false,
     );
-    expect(parses({ status: "requested", runUrl })).toBe(false);
     expect(
-      parses({ status: "failed", takedownUrl, reason: "not_started" }),
+      parses({
+        status: "requested",
+        reason: "check_inconclusive",
+        cause: "cached_copy",
+        checkedAt,
+      }),
     ).toBe(false);
     expect(
-      parses({ status: "failed", takedownUrl: "https://example.com/#x" }),
+      parses({
+        status: "failed",
+        reason: "dispatch_refused",
+        takedownUrl: "https://example.com/#x",
+      }),
     ).toBe(false);
   });
 
-  it("offers Rebuild on a failure and wherever no deployment is known to run", () => {
-    expect(removalOffersRebuild({ status: "failed" })).toBe(true);
-    expect(removalOffersRebuild({ status: "requested" })).toBe(false);
+  it("offers Rebuild where a deployment may help, and the check where one succeeded", () => {
+    const offered = (offers: typeof removalOffersRebuild) =>
+      REMOVAL_REASONS.filter((reason) =>
+        offers({ status: REMOVAL_REASON_STATUS[reason], reason }),
+      );
+    expect(offered(removalOffersRebuild)).toEqual([
+      "not_started",
+      "dispatch_unconfirmed",
+      "dispatch_refused",
+      "deployment_failed",
+      "still_reachable",
+    ]);
+    expect(offered(removalOffersCheck)).toEqual([
+      "check_due",
+      "check_inconclusive",
+      "still_reachable",
+    ]);
     expect(removalOffersRebuild({ status: "verified" })).toBe(false);
-    for (const reason of REMOVAL_REASONS) {
-      expect(removalOffersRebuild({ status: "requested", reason })).toBe(true);
-    }
+    expect(removalOffersCheck({})).toBe(false);
   });
 });

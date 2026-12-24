@@ -103,7 +103,13 @@ Two manual actions can bring them back. Never promote an older deployment in Clo
 
 That is why staging holds only synthetic content and the Owner's approved public identity. Its images must be synthetic or disposable.
 
-**Unpublish** withdraws a whole Project in the CMS. The CMS then says "Removal requested": the pages may still be public. It never says "Removed" because a deployment succeeded, only after a check from outside, and that check is not built yet (story 12.1, Part B). Until it is, an Unpublished Project stays "Removal requested" and cannot be deleted. The check will be evidence for the addresses it asked, from where it asked, at that time: it cannot see copies in other Cloudflare locations, browsers, search engines or archives.
+**Unpublish** withdraws a whole Project in the CMS. The site is deployed without it, which takes about four minutes, and then the API asks every public address of the Project from outside. Only that check makes the CMS say "Removed — verified".
+
+- **Keep the Projects list or the editor open in the foreground until then.** The check runs only while one of them is. With the CMS closed, in a background tab or on another page nothing is checked, and no e-mail tells you: open the Projects list and look for "Removal requested" or "Removal failed". A failed deployment still sends GitHub's e-mail.
+- **"Removal failed" with old copies from the cache** is likely when somebody opened the page shortly before. [Rebuild site] does not clear them. Press [Check again] later, or follow the takedown below if it cannot wait.
+- **"No clear answer"** (an error 500, no answer, Cloudflare Access): press [Check again]. While the site is restricted with Access, no removal can be verified.
+- **What "verified" means.** Every address answered 404, twice, asked from one place (staging: Frankfurt), at that time. Cloudflare caches per location, so somebody elsewhere, or you after looking at the page, can still get an old copy for up to about seven days. Browsers, search engines and archives are not covered.
+- A Project can be deleted only once its removal is verified. After a database restore, an earlier verification counts no more: press [Rebuild site], and the check runs again.
 
 ### Emergency takedown
 
@@ -113,7 +119,7 @@ For content that must stop being public now. Story 19.3 completes and rehearses 
 2. Unpublish the Project, or remove the content and publish again. If the CMS cannot be used, leave the restriction on and repair that first.
 3. Press [Rebuild site] if the CMS offers it, and wait until the `deploy-site` run succeeds: it also deletes the older deployments.
 4. In a private window, open each address that held the content, both languages, its ADR pages and its images. Only a 404 or the Access login counts, never an error 500. Repeat from another network.
-5. Remove the restriction only when every address answers 404 without it. An edge copy can last about seven days.
+5. Remove the restriction only when no copy can be left: about seven days after the deployment, or when every address answers 404 without it. Then press [Check again] in the CMS.
 
 ### NDA-sensitive content
 

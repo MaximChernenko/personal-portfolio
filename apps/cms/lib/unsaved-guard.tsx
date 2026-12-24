@@ -144,7 +144,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 }
 
 /** A plain left click: anything else (new tab, download) leaves nothing. */
-function isPlainClick(event: MouseEvent) {
+export function isPlainClick(event: MouseEvent) {
   return (
     event.button === 0 &&
     !event.metaKey &&

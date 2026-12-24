@@ -16,6 +16,7 @@ const attempt = (
   contentVersion = L,
   pendingExpired = false,
 ): DispatchAttempt => ({
+  number: "1",
   contentVersion,
   outcome,
   pendingExpired,

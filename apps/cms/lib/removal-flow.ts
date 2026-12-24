@@ -12,8 +12,10 @@
 //   could not read as unavailable.
 import {
   REMOVAL_PRESENTATION,
+  removalOffersCheck,
   removalOffersRebuild,
   type ContentState,
+  type InconclusiveCause,
   type ItemReferrer,
   type PreconditionReason,
   type RemovalItem,
@@ -35,6 +37,10 @@ export const UNPUBLISH_COPY = {
   hint: "Withdraws the project from the public site. It stays here, and you can publish it again.",
   title: (title: string) => `Unpublish project: ${title}`,
   body: "Its pages are removed from the public site at the next update and checked from outside. Until then they are still publicly reachable.",
+  check:
+    "The update takes about four minutes. Keep the editor or the Projects list open in the foreground: the check runs only while it is.",
+  cached:
+    "Cached public copies may remain accessible for up to about 7 days, even after the site deployment has succeeded.",
   pending: "Your saved Pending Changes are kept as the project's content.",
   dirty:
     "Your unsaved edits on this page stay on this page. They are not saved.",
@@ -62,7 +68,7 @@ export const DELETE_COPY = {
   /** EXPERIENCE.md "Unavailable action". */
   published: "To delete, unpublish first.",
   unverified:
-    "To delete, wait until its removal from the public site is verified.",
+    "To delete, its removal from the public site must be verified first.",
   refused: "Not deleted. Nothing changed.",
   blockedTitle: (title: string) => `Cannot delete: ${title}`,
   unknown:
@@ -117,23 +123,76 @@ const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-/** The status explanations (EXPERIENCE.md Draft copy). */
+/** What each status means, for the state explainer (EXPERIENCE.md Draft copy). */
 export const REMOVAL_EXPLANATION: Readonly<Record<RemovalStatus, string>> = {
   requested:
-    "Its pages are still publicly reachable until the removal deployment finishes and is verified.",
+    "Its pages count as publicly reachable until a check from outside finds them gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
   verified:
     "Every checked public address returned not-found. Copies cached elsewhere can last up to about 7 days.",
   failed:
     "Its pages may still be publicly reachable. Follow the emergency takedown procedure now.",
 };
 
+/** Draft copy: why a check got no clear answer. */
+const INCONCLUSIVE: Readonly<Record<InconclusiveCause, string>> = {
+  server_error: "the public site answered with a server error",
+  no_answer: "some addresses did not answer in time",
+  access: "Cloudflare refused to show the site to the check",
+  unexpected: "some addresses gave an answer the check does not know",
+  site_version: "the site's current version could not be confirmed",
+  time_limit: "it did not finish within its time limit",
+};
+
+const NOTHING_REPEATS = "Nothing is checked again on its own:";
+
+/** Draft copy: what happened, and what the Owner has to do. */
+function requestedText(item: RemovalItem, at: string): string {
+  switch (item.reason) {
+    case "deploying":
+      return "The site deployment that removes its pages is queued or running, so they are still publicly reachable. Keep this page open in the foreground: the check from outside runs only while it is.";
+    case "deployment_unreadable":
+      return "The CMS cannot read whether the site deployment has finished. Its pages may still be publicly reachable. If this stays, look at the deployment on GitHub.";
+    case "not_started":
+      return "No site deployment has started since the Unpublish or the last database restore, so nothing has confirmed that its pages are gone. Press Rebuild site: the check follows it.";
+    case "dispatch_unconfirmed":
+      return "The CMS could not confirm that a site deployment started. Its pages may still be publicly reachable. Press Rebuild site: the check follows it.";
+    case "check_due":
+      return "The site deployment has finished, but nothing has confirmed yet that its pages are gone. This page sends the check once by itself; if it does not start, press Check again.";
+    default:
+      return `The check on ${at} got no clear answer: ${
+        INCONCLUSIVE[item.cause as InconclusiveCause]
+      }. Its pages may still be publicly reachable. ${NOTHING_REPEATS} press Check again.`;
+  }
+}
+
+function failedText(item: RemovalItem, at: string): string {
+  const now = "Follow the emergency takedown procedure now";
+  if (item.reason === "still_reachable") {
+    return item.cause === "cached_copy"
+      ? `The check on ${at} still got old copies from Cloudflare's cache. If this is urgent, follow the emergency takedown procedure now. Otherwise such a copy can last up to about 7 days, and Rebuild site does not clear it. ${NOTHING_REPEATS} press Check again later.`
+      : `The check on ${at} found pages that are still public. ${now}, or press Rebuild site. ${NOTHING_REPEATS} press Check again.`;
+  }
+  return `The last site deployment ${
+    item.reason === "dispatch_refused" ? "could not be started" : "failed"
+  }, so nothing has confirmed that its pages are gone. ${now}, or press Rebuild site: the check follows it.`;
+}
+
 export const REMOVAL_COPY = {
-  notStarted:
-    "No site deployment has started since, so its pages are still publicly reachable.",
-  unconfirmed:
-    "The CMS could not confirm that a site deployment started. Its pages may still be publicly reachable.",
   takedown: "Emergency takedown procedure",
-  checking: "Checking the removal from the public site…",
+  reading: "Reading the removal's status…",
+  checkAgain: "Check again",
+  checking: "Checking…",
+  /** Beside [Check again]. */
+  checkHint:
+    "Asks every public address of the project again. Takes up to about a minute and deploys nothing.",
+  checkRunning:
+    "Checking every public address from outside. This takes up to about a minute; keep this page open.",
+  /** The request did not answer: the status was read again. */
+  checkUnconfirmed:
+    "No result: the check could not run, or its answer was lost. The status shown is current; nothing is sent again on its own.",
+  /** The page stopped reading the status (POLL_LIMIT_MS). */
+  notFollowed:
+    "This page has stopped following the removal. Reload it to see the current status and to run the check.",
 } as const;
 
 /** How one removal reads in the state block and the list. */
@@ -143,6 +202,7 @@ export interface RemovalText {
   readonly label: string;
   readonly explanation: string;
   readonly rebuild: boolean;
+  readonly check: boolean;
   readonly assertive: boolean;
 }
 
@@ -154,33 +214,58 @@ export function removalText(item: RemovalItem | null): RemovalText {
       label: "Status unavailable",
       explanation: VISIBILITY_EXPLANATION.status_unavailable,
       rebuild: false,
+      check: false,
       assertive: false,
     };
   }
   const { label } = REMOVAL_PRESENTATION[item.status];
-  const base = {
+  const at =
+    item.checkedAt === undefined
+      ? ""
+      : DATE_TIME.format(new Date(item.checkedAt));
+  return {
     status: item.status,
-    label,
+    label: item.status === "verified" ? `${label} ${at}` : label,
+    explanation:
+      item.status === "verified"
+        ? `Every checked address returned not-found on ${at}, asked from one place. Copies cached elsewhere can last up to about 7 days.`
+        : item.status === "failed"
+          ? failedText(item, at)
+          : requestedText(item, at),
     rebuild: removalOffersRebuild(item),
+    check: removalOffersCheck(item),
     assertive: item.status === "failed",
   };
-  if (item.status === "verified" && item.verifiedAt !== undefined) {
-    const at = DATE_TIME.format(new Date(item.verifiedAt));
-    return {
-      ...base,
-      label: `${label} ${at}`,
-      explanation: `Every checked address returned not-found on ${at}. Copies cached elsewhere can last up to about 7 days.`,
-    };
+}
+
+/**
+ * Whether a page that has stopped reading should say so for this removal
+ * (`null`: its status could not be read): nothing shown can be the last word.
+ */
+export const removalNeedsFollowing = (
+  item: Pick<RemovalItem, "reason"> | null,
+) => item === null || removalMayChange(item);
+
+/** Whether the removal's status can change without anyone doing anything. */
+export const removalMayChange = ({ reason }: Pick<RemovalItem, "reason">) =>
+  reason === "deploying" || reason === "deployment_unreadable";
+
+/**
+ * The removal whose check this page sends by itself now, or `null` (Owner
+ * decision D4: while the CMS is open, once for each deployment). `sent` holds
+ * the items it was sent for; an item leaves it as soon as no check is due for
+ * it, so a later deployment's check is sent again, but one whose answer was
+ * lost is not.
+ */
+export function nextDueCheck(
+  removals: readonly RemovalItem[],
+  sent: Set<string>,
+): string | null {
+  const due = removals.filter(({ reason }) => reason === "check_due");
+  for (const id of sent) {
+    if (!due.some((item) => item.id === id)) sent.delete(id);
   }
-  return {
-    ...base,
-    explanation:
-      item.reason === "not_started"
-        ? REMOVAL_COPY.notStarted
-        : item.reason === "dispatch_unconfirmed"
-          ? REMOVAL_COPY.unconfirmed
-          : REMOVAL_EXPLANATION[item.status],
-  };
+  return due.find(({ id }) => !sent.has(id))?.id ?? null;
 }
 
 // --------------------------------------------------------- the item actions

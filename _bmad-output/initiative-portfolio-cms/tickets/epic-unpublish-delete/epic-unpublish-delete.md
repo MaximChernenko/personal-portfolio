@@ -12,7 +12,7 @@ risk: medium
 
 ## Description
 
-Unpublish and Delete for Projects (Simplification 2: Launch scope, before real production publication; one story, 12.1). Unpublish is one transaction and a `deploy-site` removal run that deploys without the item's paths, deletes superseded deployments, purges and checks 404s from outside; the CMS shows Removed — verified or Removal failed — act now. Delete is guarded and only for Draft or Unpublished items.
+Unpublish and Delete for Projects (Simplification 2: Launch scope, before real production publication; one story, 12.1). Unpublish is one transaction and a `deploy-site` run that deploys without the item, deletes superseded deployments and purges; the API then checks 404s from outside while the CMS is open (Owner, 2026-12-24); the CMS shows Removed — verified or Removal failed — act now. Delete is guarded: Drafts, and Unpublished items whose removal is verified.
 
 ## Outcome
 
@@ -20,8 +20,8 @@ The Owner withdraws or removes a Project without leaving it reachable through ou
 
 ## Requirements
 
-- R1 (parent R32): removal is verified only when every URL of the item (both locales, its ADR pages, media only it used) returns 404 from outside with cache bypass; a failure points to the emergency takedown; nothing cascades.
-- R2 (parent R33): Delete only for Draft or Unpublished items after a confirmation naming the item; refused while references need it; slug tombstones stay.
+- R1 (parent R32): removal is verified only when every URL of the item (both locales, its ADR pages, media only it used) returns 404 from outside, plain and with cache bypass; a failure points to the emergency takedown; nothing cascades.
+- R2 (parent R33): Delete only for Draft items, and Unpublished ones whose removal is verified, after a confirmation naming the item; refused while references need it; slug tombstones stay.
 - R3 (parent R36): the Unpublish and Delete rows of the transitions table hold.
 
 ## Constraints
@@ -47,7 +47,7 @@ The Owner withdraws or removes a Project without leaving it reachable through ou
 
 - For 12.1 (2026-12-24, from the 500s investigation, `../../deferred-work.md`):
   - A removal is verified only by a 404. Cloudflare can answer 500 for a while after a deployment: never count it as removed, and check again instead of failing on the first one.
-  - `deploy-site` waits 180 s before it deletes superseded deployments and purges (AD-12, kept by the Owner on 2026-12-24), so in a removal run both come that much later. 12.1 decides whether a removal run keeps the wait.
+  - `deploy-site` waits 180 s before it deletes superseded deployments and purges (AD-12, kept by the Owner on 2026-12-24), so after an Unpublish both come that much later. The Owner keeps the wait there too (12.1, 2026-12-24).
   - The new version is not served everywhere at once, so one early 404 from one place is not enough.
 - Decision: 2026-12-24, Owner. 12.1 does not start before the Cloudflare 500s after site deployments are investigated and resolved (`../../deferred-work.md`). Removal verification needs reliable answers from the same host.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.

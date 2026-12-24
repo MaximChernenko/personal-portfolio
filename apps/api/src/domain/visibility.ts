@@ -14,6 +14,8 @@ export type DispatchOutcome = "pending" | "dispatched" | "unknown" | "failed";
 
 /** The last dispatch attempt (`site_state`), when there has been one. */
 export interface DispatchAttempt {
+  /** Its number, as the database's decimal string. */
+  readonly number: string;
   /** V: the desired content version when the attempt started. */
   readonly contentVersion: bigint;
   readonly outcome: DispatchOutcome;

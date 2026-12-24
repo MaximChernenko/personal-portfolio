@@ -3,6 +3,7 @@
 // version re-read before a success could contradict it, and the response
 // built from the record (run link from the id only). The database read is
 // replaced; the integration test covers it.
+import { removalItemSchema } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import type { Database } from "#api/adapters/db/client.js";
 import type { GitHubPort, RunRead } from "#api/adapters/github.js";
@@ -10,7 +11,10 @@ import type {
   SiteVersionPort,
   SiteVersionRead,
 } from "#api/adapters/site-version.js";
-import type { PublicationRecord } from "#api/application/site-dispatch.js";
+import type {
+  PublicationRecord,
+  RemovalRecord,
+} from "#api/application/site-dispatch.js";
 import { publicationReader } from "./site.js";
 
 const TAKEDOWN =
@@ -69,6 +73,7 @@ const served = (contentVersion: number): SiteVersionRead => ({
 });
 
 const dispatched = {
+  number: "12",
   contentVersion: 5n,
   outcome: "dispatched" as const,
   pendingExpired: false,
@@ -220,13 +225,15 @@ describe("publicationReader", () => {
   });
 
   describe("removals (story 12.1)", () => {
-    const REMOVAL = {
+    const REMOVAL: RemovalRecord = {
       id: "9",
       contentVersion: 5n,
       requestedAt: "2026-12-24T10:00:00.000Z",
-      verifiedAt: null,
+      check: null,
     };
-    const removalsWith = async (
+    const { id, requestedAt } = REMOVAL;
+    const at = "2026-12-24T11:00:00.000Z";
+    const removalWith = async (
       record: Partial<PublicationRecord>,
       run: RunRead[] = [],
     ) => {
@@ -240,74 +247,96 @@ describe("publicationReader", () => {
         site: [served(5)],
         run,
       });
-      return { removals: (await reader.read()).removals, reads };
+      const [removal] = (await reader.read()).removals;
+      expect(removalItemSchema.safeParse(removal).success).toBe(true);
+      return { removal, reads };
     };
 
-    it("a successful run and a served newer version leave it requested, never verified", async () => {
-      const { removals, reads } = await removalsWith({}, [
+    it("a successful run and a served newer version only make a check due, never verified", async () => {
+      const { removal, reads } = await removalWith({}, [
         { kind: "run", status: "completed", conclusion: "success" },
       ]);
-      expect(removals).toEqual([
-        { id: "9", status: "requested", requestedAt: REMOVAL.requestedAt },
-      ]);
+      expect(removal).toEqual({
+        id,
+        status: "requested",
+        reason: "check_due",
+        requestedAt,
+      });
       expect(reads.run).toBe(1);
     });
 
     it("a failed run: failed, with the run and the takedown procedure", async () => {
-      const { removals } = await removalsWith({}, [
+      const { removal } = await removalWith({}, [
         { kind: "run", status: "completed", conclusion: "failure" },
       ]);
-      expect(removals).toEqual([
-        {
-          id: "9",
-          status: "failed",
-          requestedAt: REMOVAL.requestedAt,
-          takedownUrl: TAKEDOWN,
-          runUrl: "https://github.com/owner/repo/actions/runs/77",
-        },
-      ]);
+      expect(removal).toEqual({
+        id,
+        status: "failed",
+        reason: "deployment_failed",
+        requestedAt,
+        takedownUrl: TAKEDOWN,
+        runUrl: "https://github.com/owner/repo/actions/runs/77",
+      });
     });
 
     it("a refused dispatch: failed without a run; an earlier attempt: not started, GitHub unread", async () => {
-      const refused = await removalsWith({
+      const refused = await removalWith({
         attempt: { ...dispatched, outcome: "failed", runId: null },
       });
-      expect(refused.removals).toEqual([
-        {
-          id: "9",
-          status: "failed",
-          requestedAt: REMOVAL.requestedAt,
-          takedownUrl: TAKEDOWN,
-        },
-      ]);
-      const earlier = await removalsWith({
+      expect(refused.removal).toEqual({
+        id,
+        status: "failed",
+        reason: "dispatch_refused",
+        requestedAt,
+        takedownUrl: TAKEDOWN,
+      });
+      const earlier = await removalWith({
         attempt: { ...dispatched, contentVersion: 4n },
       });
-      expect(earlier.removals).toEqual([
-        {
-          id: "9",
-          status: "requested",
-          reason: "not_started",
-          requestedAt: REMOVAL.requestedAt,
-        },
-      ]);
+      expect(earlier.removal).toEqual({
+        id,
+        status: "requested",
+        reason: "not_started",
+        requestedAt,
+      });
       expect(earlier.reads.run).toBe(0);
     });
 
-    it("a recorded verification: verified with its time, whatever the last run did", async () => {
-      const verifiedAt = "2026-12-24T11:00:00.000Z";
-      const { removals, reads } = await removalsWith({
-        removals: [{ ...REMOVAL, verifiedAt }],
+    it("a recorded check: its result, cause and time, without reading GitHub", async () => {
+      const removed = await removalWith({
+        removals: [
+          { ...REMOVAL, check: { result: "removed", at, attempt: "3" } },
+        ],
       });
-      expect(removals).toEqual([
-        {
-          id: "9",
-          status: "verified",
-          requestedAt: REMOVAL.requestedAt,
-          verifiedAt,
-        },
-      ]);
-      expect(reads.run).toBe(0);
+      expect(removed.removal).toEqual({
+        id,
+        status: "verified",
+        requestedAt,
+        checkedAt: at,
+      });
+      const cached = await removalWith({
+        removals: [
+          {
+            ...REMOVAL,
+            check: {
+              result: "reachable",
+              cause: "cached_copy",
+              at,
+              attempt: "12",
+            },
+          },
+        ],
+      });
+      expect(cached.removal).toEqual({
+        id,
+        status: "failed",
+        reason: "still_reachable",
+        cause: "cached_copy",
+        requestedAt,
+        checkedAt: at,
+        takedownUrl: TAKEDOWN,
+      });
+      for (const { reads } of [removed, cached]) expect(reads.run).toBe(0);
     });
   });
 });

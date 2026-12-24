@@ -5,6 +5,7 @@
 // each referring item with its state and [Open], says that nothing was
 // changed, and offers only [Close]. Content first: focus starts on the title.
 import type { ItemReferrer } from "@portfolio/contracts";
+import Link from "next/link";
 import { useId, useRef, type MouseEvent } from "react";
 import { StateChip } from "@/components/state-chip/StateChip";
 import { useModalDialog } from "@/lib/modal-dialog";
@@ -21,7 +22,10 @@ export interface BlockedDialogProps {
   readonly title: string;
   readonly referrers: readonly ItemReferrer[];
   onClose(): void;
-  /** Leaves for a referring item, through the unsaved-changes guard. */
+  /**
+   * A press on [Open]: a plain one leaves for the referring item through the
+   * unsaved-changes guard; a new tab or window leaves this dialog as it is.
+   */
   onOpen(event: MouseEvent<HTMLAnchorElement>, href: string): void;
 }
 
@@ -66,14 +70,14 @@ export function BlockedDialog({
             <li key={referrer.id} className={styles.referrer}>
               <span className={styles.referrerName}>{name}</span>
               <StateChip state={referrer.contentState} />
-              <a
+              <Link
                 href={href}
                 aria-label={`${BLOCKED_COPY.open} ${name}`}
                 className={styles.referrerLink}
                 onClick={(event) => onOpen(event, href)}
               >
                 {BLOCKED_COPY.open}
-              </a>
+              </Link>
               <p className={styles.referrerText}>{referrerText(referrer)}</p>
             </li>
           );

@@ -81,14 +81,14 @@ export function VisibilityChip({ status }: VisibilityChipProps) {
 }
 
 const REMOVAL_CLASS: Record<RemovalStatus, string | undefined> = {
-  requested: styles.attention,
-  verified: styles.live,
+  requested: clsx(styles.deploying, styles.sentence),
+  verified: styles.unknown,
   failed: styles.failed,
 };
 
 /**
- * A removal's status in words (story 12.1), for an Unpublished item. Its
- * labels are sentences, so this chip alone may wrap.
+ * A removal's status in words (story 12.1), for an Unpublished item. Only the
+ * requested one, a sentence, takes two lines (DESIGN.md State chip).
  */
 export function RemovalChip({ status }: { readonly status: RemovalStatus }) {
   return (

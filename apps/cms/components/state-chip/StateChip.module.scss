@@ -59,12 +59,17 @@
   color: var(--color-ink-muted);
 }
 
-// A removal's label is a sentence (story 12.1): it wraps, in a list cell that
-// does not, too, instead of widening the page or the column.
+// A removal's chips (story 12.1) are as wide as their label, also in a list
+// column that sizes to its content, and wrap only where the page is narrower.
 .removal {
-  flex: 0 1 auto;
-  max-inline-size: 28ch;
+  inline-size: max-content;
+  max-inline-size: 100%;
   white-space: normal;
+}
+
+// "Removal requested — still publicly reachable" on two lines.
+.removal.sentence {
+  inline-size: 35ch;
 }
 
 // The status being read (refinement 2026-12-21): an ellipsis chip exactly as

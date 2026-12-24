@@ -288,7 +288,7 @@ check "it logs the marker's SHA-256" test "$(logged normal marker_sha256)" = \
   "$(shasum -a 256 "$(marker_of normal "$FULL")" | cut -d' ' -f1)"
 check "it logs the marker's run id" test "$(logged normal run_id)" = "$(jq -r .run_id "$(marker_of normal "$FULL")")"
 check "the marker holds the restored values and only ready images" jq -e \
-  '.content_version == 45 and (.last_migration | startswith("0015_")) and .images.count == 6' "$(marker_of normal "$FULL")"
+  '.content_version == 45 and (.last_migration | startswith("0016_")) and .images.count == 6' "$(marker_of normal "$FULL")"
 for name in truncated everything; do
   check "$name dump: the run fails" exited "$name" 1
   check "$name dump: nothing is uploaded" no_dump "$name"

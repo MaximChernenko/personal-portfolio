@@ -1,6 +1,6 @@
 -- Unpublish and Delete (story 12.1; AD-4, AD-5, AD-7, AD-8, AD-11). Runs as
 -- portfolio_migrator in one transaction. Expand-only: new nullable columns, one
--- new table, one trigger and grants, so the deployed API keeps working
+-- new table, two triggers and grants, so the deployed API keeps working
 -- unchanged.
 --
 -- content_item.unpublished_at marks an item's latest change as an Unpublish,
@@ -18,12 +18,25 @@
 -- - A Publish of the item deletes it: the item is meant to be public again.
 -- - No address is stored. They follow from the revision when a check runs,
 --   because an image can meanwhile be in use by another live item.
--- - verified_at and verified_db_epoch are set together. A verification counts
---   only in the db_epoch it was made in: after a restore the site may show
---   something the restored database knows nothing about.
--- - Only evidence from outside may set them (AD-11), and nothing gathers it
---   yet. portfolio_api therefore gets no UPDATE here and no INSERT on the two
---   columns, so no code of this release can report a removal as verified.
+-- - check_* and checked_*: the last check from outside (AD-11). `removed`: every
+--   address answered 404; `reachable`: one did not; `inconclusive`: no clear
+--   answer; the last two with their cause. The removal is verified while the
+--   last check says `removed` and was made in the current db_epoch: after a
+--   restore the site may show something the restored database knows nothing
+--   about.
+--
+-- Who may record a check: portfolio_api may update the result, its cause and the
+-- dispatch attempt it followed, and nothing else; the trigger
+-- item_removal_check_guard sets the time and the epoch itself and refuses, for
+-- every role (restrict_violation, 23001; ENABLE ALWAYS):
+-- - a changed identity (item, revision, version, request time);
+-- - a check of an item that is live;
+-- - a check that does not follow the last dispatch attempt, or one whose
+--   attempt was not dispatched, started before the Unpublish or in another
+--   db_epoch, so a late result cannot reach a newer removal;
+-- - any check after a verification in the same db_epoch: it is final.
+-- That the attempt's run succeeded, and what the addresses answered, only the
+-- application can know (src/application/removal-check.ts).
 --
 -- site_state.last_dispatch_db_epoch: the db_epoch the last dispatch attempt
 -- (0009) started in. A run requested before a restore says nothing about the
@@ -61,14 +74,60 @@ CREATE TABLE item_removal (
   revision_id bigint NOT NULL,
   content_version bigint NOT NULL CHECK (content_version >= 1),
   requested_at timestamptz NOT NULL DEFAULT statement_timestamp(),
-  verified_at timestamptz,
-  verified_db_epoch uuid,
+  check_result text CHECK (check_result IN ('removed', 'reachable', 'inconclusive')),
+  check_cause text,
+  checked_attempt bigint CHECK (checked_attempt >= 1),
+  checked_at timestamptz,
+  checked_db_epoch uuid,
   -- The withdrawn revision is one of this item's.
   FOREIGN KEY (revision_id, item_id) REFERENCES published_revision (id, item_id)
     ON DELETE CASCADE,
-  CONSTRAINT item_removal_verified_whole
-    CHECK (num_nulls(verified_at, verified_db_epoch) IN (0, 2))
+  CONSTRAINT item_removal_check_whole CHECK (
+    num_nulls(check_result, checked_attempt, checked_at, checked_db_epoch) IN (0, 4)
+  ),
+  CONSTRAINT item_removal_check_cause CHECK (
+    CASE check_result
+      WHEN 'reachable' THEN
+        coalesce(check_cause IN ('cached_copy', 'still_served'), false)
+      WHEN 'inconclusive' THEN
+        coalesce(check_cause IN ('server_error', 'no_answer', 'access',
+                                 'unexpected', 'site_version', 'time_limit'), false)
+      ELSE check_cause IS NULL
+    END
+  )
 );
+
+CREATE FUNCTION item_removal_check_guard() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+DECLARE
+  site site_state%ROWTYPE;
+BEGIN
+  SELECT * INTO STRICT site FROM site_state;
+  IF (NEW.item_id, NEW.revision_id, NEW.content_version, NEW.requested_at)
+       IS DISTINCT FROM
+     (OLD.item_id, OLD.revision_id, OLD.content_version, OLD.requested_at)
+     OR (OLD.check_result = 'removed' AND OLD.checked_db_epoch = site.db_epoch)
+     OR NEW.checked_attempt IS DISTINCT FROM site.dispatch_attempt
+     OR site.last_dispatch_outcome IS DISTINCT FROM 'dispatched'
+     OR site.last_dispatch_db_epoch IS DISTINCT FROM site.db_epoch
+     OR site.last_dispatch_content_version < NEW.content_version
+     OR EXISTS (SELECT FROM content_item
+                 WHERE id = NEW.item_id AND live_revision_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'this check cannot be recorded for this removal'
+      USING ERRCODE = 'restrict_violation',
+            CONSTRAINT = 'item_removal_check_guard';
+  END IF;
+  NEW.checked_at := statement_timestamp();
+  NEW.checked_db_epoch := site.db_epoch;
+  RETURN NEW;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION item_removal_check_guard() FROM PUBLIC;
+
+CREATE TRIGGER item_removal_check_guard BEFORE UPDATE ON item_removal
+  FOR EACH ROW EXECUTE FUNCTION item_removal_check_guard();
+
+ALTER TABLE item_removal ENABLE ALWAYS TRIGGER item_removal_check_guard;
 
 CREATE FUNCTION content_item_delete_guard() RETURNS trigger
   LANGUAGE plpgsql AS $$
@@ -95,3 +154,4 @@ GRANT UPDATE (last_dispatch_db_epoch) ON site_state TO portfolio_api;
 REVOKE ALL ON item_removal FROM portfolio_api;
 GRANT SELECT, DELETE ON item_removal TO portfolio_api;
 GRANT INSERT (item_id, revision_id, content_version) ON item_removal TO portfolio_api;
+GRANT UPDATE (check_result, check_cause, checked_attempt) ON item_removal TO portfolio_api;

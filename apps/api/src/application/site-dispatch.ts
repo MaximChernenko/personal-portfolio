@@ -18,6 +18,7 @@
 import { sql, type Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import type { DispatchResult, GitHubPort } from "#api/adapters/github.js";
+import type { CheckOutcome, RecordedCheck } from "#api/domain/removal.js";
 import type {
   DispatchAttempt,
   DispatchOutcome,
@@ -104,8 +105,8 @@ export interface RemovalRecord {
   readonly contentVersion: bigint;
   /** RFC 3339 UTC with milliseconds, the database's clock. */
   readonly requestedAt: string;
-  /** When the check from outside passed, in this `db_epoch`; else `null`. */
-  readonly verifiedAt: string | null;
+  /** The last check from outside of this `db_epoch`; else `null`. */
+  readonly check: RecordedCheck | null;
 }
 
 export interface PublicationRecord {
@@ -113,6 +114,24 @@ export interface PublicationRecord {
     (DispatchAttempt & { readonly runId: string | null }) | null;
   readonly items: readonly LiveItemRecord[];
   readonly removals: readonly RemovalRecord[];
+}
+
+/** A stored check; 0016's CHECKs keep its columns whole and its cause known. */
+function recordedCheck(row: {
+  readonly check_result: string | null;
+  readonly check_cause: string | null;
+  readonly checked_attempt: string | null;
+  readonly checked_at: Date | null;
+}): RecordedCheck | null {
+  if (row.checked_at === null || row.checked_attempt === null) return null;
+  return {
+    ...({
+      result: row.check_result,
+      ...(row.check_cause === null ? {} : { cause: row.check_cause }),
+    } as CheckOutcome),
+    at: row.checked_at.toISOString(),
+    attempt: row.checked_attempt,
+  };
 }
 
 const OUTCOMES: readonly DispatchOutcome[] = [
@@ -182,8 +201,11 @@ export async function readPublicationRecord(
           "item_removal.item_id",
           "item_removal.content_version",
           "item_removal.requested_at",
-          "item_removal.verified_at",
-          "item_removal.verified_db_epoch",
+          "item_removal.check_result",
+          "item_removal.check_cause",
+          "item_removal.checked_attempt",
+          "item_removal.checked_at",
+          "item_removal.checked_db_epoch",
         ])
         .where("content_item.live_revision_id", "is", null)
         .orderBy("item_removal.item_id")
@@ -199,6 +221,7 @@ export async function readPublicationRecord(
     site.last_dispatch_content_version === null
       ? null
       : {
+          number: site.dispatch_attempt,
           contentVersion: BigInt(site.last_dispatch_content_version),
           outcome,
           pendingExpired: site.pending_expired,
@@ -223,10 +246,7 @@ export async function readPublicationRecord(
       id: row.item_id,
       contentVersion: BigInt(row.content_version),
       requestedAt: row.requested_at.toISOString(),
-      verifiedAt:
-        row.verified_at !== null && row.verified_db_epoch === site.db_epoch
-          ? row.verified_at.toISOString()
-          : null,
+      check: row.checked_db_epoch === site.db_epoch ? recordedCheck(row) : null,
     })),
   };
 }

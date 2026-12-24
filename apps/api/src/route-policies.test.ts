@@ -108,6 +108,7 @@ const TEST_PUBLIC = [
   "POST /__test/api/projects/:id/publish",
   "POST /__test/api/projects/:id/unpublish",
   "DELETE /__test/api/projects/:id",
+  "POST /__test/api/site/removals/:id/check",
   "GET /__test/api/profile",
   "HEAD /__test/api/profile",
   "PUT /__test/api/profile",
@@ -355,7 +356,7 @@ describe("route enumeration (AC6)", () => {
     // Save, Discard, Publish) and the five media routes (story 15.1).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(36);
+    ).toHaveLength(37);
     await app.close();
   });
 });

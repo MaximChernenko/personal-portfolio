@@ -64,12 +64,15 @@ export interface ContentReference {
 }
 
 export interface ItemRemoval {
+  check_cause: string | null;
+  check_result: string | null;
+  checked_at: Timestamp | null;
+  checked_attempt: Int8 | null;
+  checked_db_epoch: string | null;
   content_version: Int8;
   item_id: Int8;
   requested_at: Generated<Timestamp>;
   revision_id: Int8;
-  verified_at: Timestamp | null;
-  verified_db_epoch: string | null;
 }
 
 export interface MediaAsset {

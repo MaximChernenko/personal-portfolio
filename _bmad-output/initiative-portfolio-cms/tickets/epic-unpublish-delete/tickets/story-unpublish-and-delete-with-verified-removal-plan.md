@@ -3,14 +3,14 @@ title: 'Unpublish and Delete with verified removal'
 type: 'feature'
 ticket: '1'
 created: '2026-12-24'
-status: 'in-progress'
+status: 'in-review'
 baseline_revision: 'a174baef4f91eab4cbfaa50919456adc69557161'
 route: 'full'
 route_source: 'auto'
 risk: 'high'
-review: ''
-review_source: ''
-lenses_ran: []
+review: 'quick'
+review_source: 'pinned'
+lenses_ran: ['quick']
 review_loop_iteration: 0
 context: []
 ---
@@ -40,6 +40,8 @@ context: []
 - **D1.** The plain and the cache-busted address must both return 404 before removal is verified.
 - **D2.** A previously published Project cannot be deleted until its removal is verified. A never-published Draft can, under the reference guard.
 - **D3.** Parts A and B ship in one PR. The full plan length is accepted.
+- **D4.** The API checks from outside, after the deployment has succeeded and while the CMS is open. No background worker, no notification infrastructure, no automatic e-mail for a failed check.
+- **D5.** The sequence, limits, retries and failure handling of Design Notes "Part B" are approved, with the 180 s wait. Clarified: only trusted server-side logic records a verified removal, never a client's result, address or status; only server-derived addresses on the configured public origin are asked, redirects are not followed; a check starts only after the deployment's deletion and purge succeeded; an inconclusive or prolonged state names its reason and what the Owner must do, and never implies that checks go on by themselves.
 
 ## I/O & Edge-Case Matrix
 
@@ -67,15 +69,6 @@ context: []
 
 </frozen-after-approval>
 
-## Open Questions
-
-Part B only; Part A and D1–D3 stand.
-
-4. **Who checks from outside?** AD-11 says the deployment run does.
-   - (a) Recommended: the API, right after the run succeeded. No new credential, no address leaves the API, each Project gets its own result, a repeat takes seconds, and the workflow stays as it is. It checks from Frankfurt, nearer to the expected visitors than GitHub's runners. The cost: it runs only while the CMS is open. Otherwise the removal stays "requested" until the CMS is opened again, and a cached copy raises no e-mail.
-   - (b) The run. It checks without the CMS and a failure sends GitHub's e-mail. It needs a new secret or a new way to return results, takes a redeployment to repeat, and one stale page would fail every deployment, `main` included, for up to about 7 days.
-5. **Approve the sequence, the limits and the failure handling** in Design Notes "Part B", with the 180 s wait kept.
-
 ## Code Map
 
 - `apps/api/src/application/content-lifecycle.ts` -- `lockForWrite`, `latestChange`, `publishItem`, `clearReferences`, `clearAssets`: reuse. `StaleReason` lacks `unpublished`; the contracts and the CMS conflict copy already have it.
@@ -89,22 +82,22 @@ Part B only; Part A and D1–D3 stand.
 ## Tasks & Acceptance
 
 **Part A — independent of the investigation:**
-- [x] `apps/api/migrations/0016_unpublish_delete.sql` -- `content_item.unpublished_at` (the 412 marker, cleared by Save and Publish); table `item_removal`, one row per withdrawn item (withdrawn revision, `content_version`, `requested_at`, `verified_at` and the `db_epoch` it was verified in); the `db_epoch` of the last dispatch attempt on `site_state`; DELETE on `content_item` for `portfolio_api`, with a trigger that refuses a live item or the Profile for every role -- a grant cannot restrict rows
+- [x] `apps/api/migrations/0016_unpublish_delete.sql` -- `content_item.unpublished_at` (the 412 marker, cleared by Save and Publish); table `item_removal`, one row per withdrawn item (withdrawn revision, `content_version`, `requested_at` and the last check); the `db_epoch` of the last dispatch attempt on `site_state`; DELETE on `content_item` for `portfolio_api`, with a trigger that refuses a live item or the Profile for every role -- a grant cannot restrict rows
 - [x] `packages/contracts/src/{problem,removal,site-publication}.ts` -- codes `item_referenced` (naming each item) and `removal_unverified`; a `removals` list beside `items`
 - [x] `apps/api/src/application/content-lifecycle.ts`, `projects.ts` -- `unpublishItem`, `deleteItem`; the `unpublished` reason; Publish drops the removal row
-- [x] `apps/api/src/adapters/http/projects.ts`, `site.ts`, `domain/visibility.ts` -- `POST /projects/:id/unpublish`, `DELETE /projects/:id` (both `owner`); the removal status: `verified` only from `verified_at` in the current epoch, which nothing in Part A writes
+- [x] `apps/api/src/adapters/http/projects.ts`, `site.ts`, `domain/visibility.ts` -- `POST /projects/:id/unpublish`, `DELETE /projects/:id` (both `owner`); the removal status: `verified` only from a recorded check of the current epoch, which nothing in Part A writes
 - [x] `apps/cms` -- "Item actions" at the end of the editor, both confirmations, the blocked dialog with [Open], the removal status in the state block, list and explainer. Unpublish keeps unsaved edits in the form; Delete's confirmation says they are lost and ends on the Projects list
 - [x] Tests -- integration: each database row of the matrix, the race both ways, grants and trigger, and an image shared with a live item; unit: status mapping and CMS flows; `e2e/cms/unpublish-delete.spec.ts`: confirmations, blocked dialog, requested and failed statuses, keyboard, axe once per new state
 - [x] AD-4, AD-5, AD-7, AD-11, EXPERIENCE.md, `docs/operations.md` -- state what was built; one label ("Removal requested"), no "30 minutes"; a short "Emergency takedown" section as the link target, which 19.3 completes; the limits of verification and the retry (Design Notes)
 
-**Part B — proposed 2026-12-24, not approved, not started.** The sequence and its reasons are in Design Notes "Part B".
-- [ ] `apps/api/migrations/0016_unpublish_delete.sql` (not released, so edited in place) -- `item_removal` gains the last check: its time, its result (`reachable` or `inconclusive`) and the dispatch attempt it followed; `portfolio_api` may update these and the two `verified_*` columns, nothing else
-- [ ] `packages/contracts` -- the page data file names of the build in one constant; the removal's `check_due` flag and the reason `check_inconclusive`
-- [ ] `apps/api/src/application/removal-check.ts`, `adapters/removal-probe.ts` -- the address list, the passes, the rule, and the guarded write: same item and `content_version`, current `db_epoch`, not live, not yet verified, and the attempt read before the check still the last one
-- [ ] `apps/api/src/adapters/http/site.ts` -- `POST /site/removals/:id/check` (`owner`, CSRF-guarded); one check at a time per item
-- [ ] `apps/cms` -- sends a due check once by itself, [Check again] after a check that did not pass, and the texts
-- [ ] Tests without a network -- the rule for each answer (404, 200, 3xx, 403, 500, timeout) in both forms; an image that came back into use; a late result after a republish, a second Unpublish, a newer deployment and a restore; the time limits on a fake clock; a build test that the constant names exactly the files a Project and an ADR page consist of; the CMS states in the browser
-- [ ] `docs/staging-checklist.md`, AD-11, EXPERIENCE.md, `docs/operations.md`; then, with separate approval, one removal on staging
+**Part B — approved 2026-12-24 (D4, D5).** The sequence and its reasons are in Design Notes "Part B".
+- [x] `apps/api/migrations/0016_unpublish_delete.sql` (not released, so edited in place) -- `item_removal` gains the last check: its time, its result (`reachable` or `inconclusive`) and the dispatch attempt it followed; `portfolio_api` may update the result, its cause and the attempt, nothing else; the trigger `item_removal_check_guard` sets time and epoch and refuses a result that does not belong to the removal
+- [x] `packages/contracts` -- the page data file names of the build in one constant; the removal's `check_due` flag and the reason `check_inconclusive`
+- [x] `apps/api/src/application/removal-check.ts`, `adapters/removal-probe.ts` -- the address list, the passes, the rule, and the guarded write: same item and `content_version`, current `db_epoch`, not live, not yet verified, and the attempt read before the check still the last one
+- [x] `apps/api/src/adapters/http/site.ts` -- `POST /site/removals/:id/check` (`owner`, CSRF-guarded); one check at a time per item
+- [x] `apps/cms` -- sends a due check once by itself, [Check again] after a check that did not pass, and the texts
+- [x] Tests without a network -- the rule for each answer (404, 200, 3xx, 403, 500, timeout) in both forms; an image that came back into use; a late result after a republish, a second Unpublish, a newer deployment and a restore; the time limits on a fake clock; a build test that the constant names exactly the files a Project and an ADR page consist of; the CMS states in the browser
+- [x] `docs/staging-checklist.md`, AD-11, EXPERIENCE.md, `docs/operations.md`; then, with separate approval, one removal on staging
 - `deploy-site.yml` and its tests do not change.
 
 **Acceptance Criteria:**
@@ -119,21 +112,45 @@ Part B only; Part A and D1–D3 stand.
 
 ## Implementation Notes
 
-**Part A, 2026-12-24.** Implemented directly, without a subagent. Not committed. Part B is not started, and the review (step 4) is still to come.
+**2026-12-24.** Implemented directly, without a subagent. Part A is the commit `3a6c14b`; Part B, the review's fixes and the Owner's refinements are the next one.
 
-- `portfolio_api` has no grant to write `verified_at`, so nothing in Part A can record a verification, by mistake or otherwise. Part B adds the grant with its evidence.
-- A deployment that succeeded leaves the removal "requested". So until Part B every Unpublished Project stays there and cannot be deleted.
-- A Project that is Unpublished but has no removal row also counts as unverified.
-- Unpublish keeps unsaved edits in the form: the stored content is the same, so the next Save applies. After a lost answer, one read decides; a different content is the usual conflict.
-- `apps/api/src/testing/lifecycle-seed.ts` now records the removal of an Unpublished seed, which raises `content_version` once more.
-- Existing tests that deleted a live item as a shortcut withdraw it first: the new guard refuses it for every role.
+- **Who may record a verification.** The API role can write a check's result, cause and attempt. The database sets the time and the epoch and refuses a result for a live item, another attempt than the last one, an earlier removal or epoch, and after a verification. The route reads nothing from the request but the item's id.
+- **What makes a check start.** The attempt's run ended in success, which `deploy-site` reaches only after its deletion and purge steps. `deploy-site.yml` is unchanged.
+- **An address that answers** ends the check at once. Its second form is still asked: only a 404 past the cache makes it "an old copy".
+- **[Check again] when no check can run** answers 409, and the CMS says so.
+- **Page data files.** Their names are Next.js's; a build test compares them with a real build.
+- **Seeds.** `lifecycle-seed.ts` records the removal of an Unpublished seed, which raises `content_version` once more. Tests that deleted a live item as a shortcut withdraw it first.
 - New Playwright project `cms-withdraw`, last on the editor server.
-- Verified locally on 2026-12-24 (Node 26.13.0, PostgreSQL 18.6): format, lint, motion lint, typecheck, tokens, workflows, dependency audit, build, build tests and the bundle check pass; 3,290 unit and 776 integration tests pass. The full Chromium run gave 560 passed and one failure, the state explainer's expected list; after adding the three removal statuses to it, that project was rerun (57 passed). Firefox and WebKit were not run: no site page changed.
-- Left for Part B: the "Verified removal" row of `docs/staging-checklist.md`, and the text for a check that fails on a cached copy.
+- **Verified locally on the final tree, 2026-12-24** (Node 26.13.0, PostgreSQL 18.6): every step of the gate passes. Unit 3,337, integration 790 (in three shards, each on its own server), build tests 13; browser: Chromium 565 with axe, Firefox and WebKit 114 each (the site's `@cross-engine` tests). The CMS suite runs on Chromium only, so Unpublish, a failed check, [Check again], verified and Delete were also run once by hand-written script on Firefox and WebKit, without a page error.
+- **Owner's visual review, passed 2026-12-24,** with three refinements: the Unpublished explanation, a line on cached copies in the Unpublish confirmation, and the removal status of every Unpublished Project in the list. The last was a real gap: the list left out Removed — verified, by an assumption in EXPERIENCE.md, and a status that could not be read.
+  Afterwards, targeted: types, lint, format, CMS unit tests (346), the Chromium specs of the list, the shell and Unpublish/Delete (69). The backup and restore rehearsal, due after a new migration, passes (91 checks); its expected last migration is now `0016`.
+- **Open:** the check on staging (`docs/staging-checklist.md`, "Verified removal"), which needs the Owner's approval, a merge and a deployment.
+
+**Owner Learning Summary (AI-generated).** A deployment proves what was uploaded, not what visitors get: an edge cache can keep serving a removed page. So "removed" needs its own evidence, gathered where a visitor stands, in the form a visitor asks. The evidence is then tied to one removal by numbers that only rise, so a late answer cannot be credited to a newer state. And whoever may write the word "verified" is narrowed twice, in the code and in the database, because that word unlocks a permanent Delete.
 
 ## Plan Change Log
 
 ## Review Triage Log
+
+**Pass 1, 2026-12-24, quick lens, Parts A and B together:** 13 findings; medium 7, low 5, false 1.
+
+| # | Finding | Verdict | Route | Evidence and action |
+|---|---|---|---|---|
+| 1 | `cached_copy` reported when the cache-busted answer was doubtful or missing | medium | patch | True: every reachable result without a cache-busted 200 became `cached_copy`. Now only a 404 past the cache makes it one; tests added |
+| 2 | A 200 does not end the check at once | low | patch | True: the whole pass was asked first. No address is started any more once one answered |
+| 3 | Unpublished in another tab: false "Status unavailable", no check sent | medium | patch | True for every reload, Load and Keep over a changed item. The editor reads the statuses once when they do not know its state; browser test added |
+| 4 | `stoppedFollowing` shown for a removal that is not concerned | low | patch | True. Decided per removal now |
+| 5 | The list, or a page whose last read failed, stops following silently | medium | patch | True. Both say so, and coming back to the page reads again |
+| 6 | "Keep the CMS open" is not enough: only three pages, in the foreground | medium | patch | True: polling and checks need a visible page. Texts, runbook, AD-11 and EXPERIENCE.md say foreground and which pages |
+| 7 | [Check again] can do nothing without saying so | medium | patch | True when GitHub cannot be read. 409, and the page says that there was no result |
+| 8 | Reasons that are not known: a later refused deployment, a restore | medium | patch | True. The texts name the last deployment and the restore, and claim only that nothing has confirmed the removal |
+| 9 | [Open] breaks modified clicks | low | patch | True. Only a plain press leaves; browser test added |
+| 10 | Removal chip against DESIGN.md | low | patch | True. Colours as designed, one line; DESIGN.md records the one label on two lines |
+| 11 | Requirement documents describe the replaced design | medium | patch | True. Both `tickets.toml`, the epic, EXPERIENCE.md and the PRD change log updated |
+| 12 | The plan does not match the tree | low | patch | True; recorded here |
+| 13 | Staging criterion not met | false | reject | Open by the Owner's order, not a defect |
+
+Mine, found on the screenshots: the squeezed removal chip in the list, and "wait until" for Delete, which implied that something goes on by itself. Both patched.
 
 ## Design Notes
 
@@ -142,7 +159,7 @@ Part B only; Part A and D1–D3 stand.
 - **Evidence for D1, and interim samples.** The stale copy is not only V1's: Story 15.2 (2026-12-23, `docs/staging-checklist.md`) saw it on today's staging, where the plain address of an image no longer published still answered 200 from the cache and the same address with a query answered 404. Interim, from the 500s session on 2026-12-24 (series at 1 of 6): in two of three runs without the wait, old pages were still served 9 to 13 s after the deletion; seen from one network, so not an upper bound. Finished since: see "Investigation closure".
 - **When a cached copy fails the check.** The CMS adds, also for approval: "If this is urgent, follow the emergency takedown procedure. Otherwise a cached copy can last up to about 7 days: use Rebuild site to check again." Nothing checks again on its own, so the status stays failed until the Owner does. [Rebuild site] does not clear the cache on `pages.dev`.
 - **Why a late result is harmless.** `content_version` only rises, so a second Unpublish always has a higher one than any run requested before it. Publish deletes the row, so a republished Project has nothing to update. A restore changes `db_epoch`: an older verification then counts as "requested", and a run requested before the restore can verify nothing, since the site may have changed after the backup. [Rebuild site] checks again.
-- **Part B: the sequence (proposed).**
+- **Part B: the sequence.**
   1. Unpublish commits, then one deployment is requested (Part A).
   2. The run, unchanged: build without the Project, deploy, verify the served version, wait 180 s, delete superseded deployments, purge the zone (production; `pages.dev` has none).
   3. The run succeeds. The API then reports the check as due, and the open CMS requests it once.
