@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/motion";
@@ -97,6 +98,8 @@ $chevron: 6px;
   border: var(--border-width-hairline) solid var(--color-line-strong);
   border-block-start: 0;
   color: var(--color-ink);
+  @include effects.panel-slab(0);
+
   container: contact-panel / inline-size;
 
   &[hidden] {
@@ -116,6 +119,8 @@ $chevron: 6px;
   }
 
   @include layout.header-row {
+    @include effects.panel-slab;
+
     inset-inline: auto layout.content-inset-size(var(--space-gutter-desktop));
     width: min(#{$panel-width}, 100% - 2 * var(--space-gutter-desktop));
     padding-inline: var(--space-5);

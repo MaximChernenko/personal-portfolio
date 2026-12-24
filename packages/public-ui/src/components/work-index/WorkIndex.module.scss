@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/layout";
 @use "../../styles/type";
 
@@ -32,6 +33,7 @@ $summary-share: 7fr;
   padding: 0;
   list-style: none;
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 }
 
 .row {

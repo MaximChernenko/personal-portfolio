@@ -1,0 +1,84 @@
+// The Launch effects (DESIGN.md Elevation & Depth, story 17.2). Each is paint
+// only: it can go without moving anything. Their colours are roles, at alpha 0
+// in the theme that does not have the effect, and base.css drops them all under
+// forced colours and a request for more contrast. No blur but the one glow, and
+// no filter: text over a filter softens in Safari.
+
+// The solid slab a plate or band sits on, for a host that already includes
+// `chamfer-frame` or draws its own `chamfer-band` on ::before. One shape holds
+// the plate's edge and the slab: the union of the plate's outline and the same
+// outline moved right and down by $offset, the edge painted over the slab.
+//
+// $cut: the corner cut; $edge: the plate's edge colour; $shape: `plate` (top
+// left and bottom right cut), `band` (bottom right only) or `bleed` (a band
+// from edge to edge of the page, whose slab shows below it only).
+@mixin slab($cut, $edge, $offset, $shape: plate) {
+  $o: $offset;
+  $right: $o;
+  @if $shape == bleed {
+    $right: 0px;
+  }
+
+  &::before {
+    inset: 0 calc(-1 * #{$right}) calc(-1 * #{$o}) 0;
+    // The plate: its bottom right corner, then the rest in two rectangles.
+    background:
+      linear-gradient(
+          to bottom right,
+          #{$edge} calc(50% - 0.5px),
+          transparent calc(50% + 0.5px)
+        )
+        right #{$right} bottom #{$o} / #{$cut} #{$cut} no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) 0 0 / calc(100% - #{$right})
+        calc(100% - #{$o} - #{$cut}) no-repeat,
+      linear-gradient(#{$edge}, #{$edge}) left 0 bottom #{$o} /
+        calc(100% - #{$right} - #{$cut}) #{$cut} no-repeat,
+      var(--color-slab);
+
+    @if $shape == bleed {
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% calc(100% + #{$o} - #{$cut}),
+        calc(100% + #{$o} - #{$cut}) 100%,
+        #{$o} 100%,
+        #{$o} calc(100% - #{$o}),
+        0 calc(100% - #{$o})
+      );
+    } @else {
+      $start: 0 0;
+      $end: 0 0;
+      @if $shape == plate {
+        $start: #{$cut} 0;
+        $end: 0 #{$cut};
+      }
+      clip-path: polygon(
+        #{$start},
+        calc(100% - #{$o}) 0,
+        calc(100% - #{$o}) #{$o},
+        100% #{$o},
+        100% calc(100% - #{$cut}),
+        calc(100% - #{$cut}) 100%,
+        #{$o} 100%,
+        #{$o} calc(100% - #{$o}),
+        0 calc(100% - #{$o}),
+        #{$end}
+      );
+    }
+  }
+}
+
+// A panel's slab: a square box, so a plain offset shadow.
+@mixin panel-slab($x: var(--space-slab-sm)) {
+  box-shadow: $x var(--space-slab-sm) 0 var(--color-slab);
+}
+
+// The engraved highlight (Light): 1px under a line. `below`: the element's
+// lower edge; `inside`: its top rule.
+@mixin engraved($place: below) {
+  @if $place == inside {
+    box-shadow: inset 0 var(--border-width-hairline) 0 var(--color-engrave);
+  } @else {
+    box-shadow: 0 var(--border-width-hairline) 0 var(--color-engrave);
+  }
+}

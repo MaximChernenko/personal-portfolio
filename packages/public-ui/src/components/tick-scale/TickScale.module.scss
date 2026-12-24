@@ -1,10 +1,12 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 
 .tickScale {
   flex: none;
   height: var(--space-tick-h-major);
+  @include effects.engraved;
 }
 
 // Majors inset to the content column through the padding box; minors run the

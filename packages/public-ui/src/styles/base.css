@@ -67,6 +67,22 @@
   line-gap-override: 0%;
 }
 
+/* The Launch effects (DESIGN.md Elevation & Depth; styles/_effects.scss) are
+   dropped, all at once, under forced colours and a request for more contrast.
+   Doubled selectors: above every theme rule of tokens.css. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root:root,
+  [data-theme][data-theme] {
+    --color-slab: transparent;
+    --color-lit-edge: transparent;
+    --color-lit-glow: transparent;
+    --color-wash: transparent;
+    --color-engrave: transparent;
+    --color-sheen-top: transparent;
+    --color-sheen-bottom: transparent;
+  }
+}
+
 *,
 *::before,
 *::after {

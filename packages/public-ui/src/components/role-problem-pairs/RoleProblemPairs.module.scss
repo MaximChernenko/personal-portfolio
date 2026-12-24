@@ -1,9 +1,11 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/type";
 
 .pairs {
   display: grid;
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 
   @media (min-width: breakpoints.$bp-medium) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

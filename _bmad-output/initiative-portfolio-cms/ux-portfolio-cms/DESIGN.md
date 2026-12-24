@@ -58,12 +58,19 @@ colors:
   light-error: '#c0281f'             # never on the sheen stop (4.27:1)
   light-grid-line: '#c2c7c8'         # the structural grid only: at 35% it paints light-grid; never a border or separator
   # --- Effect colours: Professional Launch only, cuttable, asymmetric by design ---
-  # Referenced with their prefix. 8-digit hex = alpha. Not part of the MVP token set.
+  # 8-digit hex = alpha. A role exists in both themes (story 17.2); the theme that
+  # does not use an effect has it at alpha 0. `grid` is the painted grid, not a token.
   dark-lit-edge: '#ffc21a'
   dark-lit-glow: '#ffc21a6b'         # 42%
   dark-grid: '#13171c'
   dark-slab: '#13171c'
   dark-wash: '#86dcec0b'             # 4.5% radial wash
+  dark-engrave: '#ffffff00'          # none
+  dark-sheen-top: '#0b0d1000'        # none
+  dark-sheen-bottom: '#0b0d1000'     # none
+  light-lit-edge: '#1a1d2100'        # none
+  light-lit-glow: '#1a1d2100'        # none
+  light-wash: '#e4e6e500'            # none
   light-engrave: '#ffffff'           # 1px highlight under hairlines and monumental type
   light-grid: '#d8dbdb'
   light-slab: '#1214172e'            # ink @ 18%
@@ -251,6 +258,10 @@ spacing:
   level-strip: 34px         # grows (≈ 43px) when the current label wraps
   footer: 56px
   target: 44px              # every interactive control
+  dark-slab-lg: 12px        # the slab's offset, right and down (effects.*-slab-*)
+  dark-slab-sm: 8px
+  light-slab-lg: 10px
+  light-slab-sm: 6px
   tick-minor: 8px           # interval
   tick-major: 80px          # interval (= structural grid)
   tick-h-major: 9px
@@ -278,7 +289,7 @@ effects:
     type: radial
     color: '{colors.dark-wash}'
     size: 900px 560px
-    position: 84% 10%
+    position: 84% 88px    # V2's 10% of its 880px frame; a page's own 10% would drift down with its length
   dark-grid:
     interval: '{spacing.tick-major}'
     color: '{colors.dark-grid}'

@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/type";
@@ -32,6 +33,7 @@ $title-underline-offset: 0.25em;
   background-color: var(--color-surface);
   border-block-end: var(--border-width-hairline) solid var(--color-line);
   color: var(--color-ink-muted);
+  @include effects.engraved;
 
   @media (min-width: breakpoints.$bp-medium) {
     @include layout.content-inset(var(--space-gutter-desktop));

@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/type";
 
@@ -26,11 +27,12 @@ $tab-tracking: 0.14em;
     pointer-events: none;
   }
 
-  &::before {
-    inset: 0;
-    background: var(--color-frame);
-    @include geometry.chamfer-band(var(--chamfer-lg));
-  }
+  @include effects.slab(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--space-slab-sm),
+    band
+  );
 
   &::after {
     inset: 0 var(--border-width-frame) var(--border-width-frame);

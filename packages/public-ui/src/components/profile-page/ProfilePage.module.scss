@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/layout";
 @use "../../styles/type";
 
@@ -30,6 +31,7 @@ $contact-max: 36rem;
   display: grid;
   margin-block-start: var(--space-8);
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 
   @media (min-width: breakpoints.$bp-medium) {
     grid-auto-flow: column;
@@ -84,6 +86,7 @@ $contact-max: 36rem;
   padding: 0;
   list-style: none;
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 }
 
 .entry,

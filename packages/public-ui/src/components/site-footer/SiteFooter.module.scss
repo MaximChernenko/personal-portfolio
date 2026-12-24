@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/layout";
 @use "../../styles/type";
 
@@ -18,6 +19,7 @@
   background-color: var(--color-surface-chrome);
   border-block-start: var(--border-width-hairline) solid
     var(--color-line-strong);
+  @include effects.engraved(inside);
 
   // Minor-tick row under the top edge (decorative).
   &::before {

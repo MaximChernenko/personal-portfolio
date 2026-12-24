@@ -56,8 +56,35 @@ $header-row-min: 52rem;
 // (header, level nav, footer) has a solid fill, so the grid runs on the
 // page ground only, and CMS Preview, which renders the same <main> under
 // its bar, shows the same grid from the same origin.
+//
+// Its atmosphere (DESIGN.md effects, story 17.2; V2 frames 02 and 03): in
+// Light the sheen under the grid and one 104° white streak over it, in Dark
+// the radial wash. Every colour is at alpha 0 in the other theme.
+$streak: color-mix(in srgb, var(--color-engrave) 34%, transparent);
+
 @mixin page-main {
-  @include ground.ground(ground.$structural);
+  @include ground.ground(
+    ground.$structural,
+    $over: linear-gradient(
+        104deg,
+        transparent 30%,
+        #{$streak} 46%,
+        transparent 60%
+      ),
+    $under: (
+      radial-gradient(
+        900px 560px at 84% 88px,
+        var(--color-wash),
+        transparent 70%
+      ),
+      linear-gradient(
+        178deg,
+        var(--color-sheen-top),
+        var(--color-surface) 45%,
+        var(--color-sheen-bottom)
+      )
+    )
+  );
 
   flex: 1 0 auto;
   padding-block-end: var(--space-12);

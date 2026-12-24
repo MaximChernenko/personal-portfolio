@@ -23,14 +23,25 @@ $glow-peak: 8%;
 
 // $glow: true adds the glow under the grid, centred at `--ground-glow-at`
 // (a background position; the host sets it to sit behind its card).
-@mixin ground($weight, $glow: false) {
+// $over and $under: full-size images painted over and under the grid (the
+// public pages' atmosphere, ./layout).
+@mixin ground($weight, $glow: false, $over: null, $under: null) {
   $line: color-mix(in srgb, var(--color-grid-line) #{$weight}, transparent);
   $tile: var(--space-tick-major) var(--space-tick-major);
   $grid:
     linear-gradient($line 1px, transparent 1px),
     linear-gradient(90deg, $line 1px, transparent 1px);
 
-  @if $glow {
+  @if $under {
+    background-image: $over, $grid, $under;
+    background-position:
+      0 0,
+      -1px -1px,
+      -1px -1px,
+      0 0;
+    // One size for each image of $under after the grid's two.
+    background-size: auto, $tile, $tile, auto, auto;
+  } @else if $glow {
     $tint: color-mix(in srgb, var(--color-data) #{$glow-peak}, transparent);
     background-image:
       $grid,

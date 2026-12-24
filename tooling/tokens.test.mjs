@@ -290,7 +290,8 @@ describe("committed tokens", () => {
     const keys = [...committed.get("colors").keys()].filter((k) =>
       k.startsWith(`${theme}-`),
     );
-    expect(keys).toHaveLength(22);
+    // 22 roles and the 7 effect colours (story 17.2).
+    expect(keys).toHaveLength(29);
     for (const key of keys) {
       const role = key.slice(theme.length + 1);
       expect(block).toContain(`--color-${role}: var(--color-${key});`);
@@ -298,6 +299,7 @@ describe("committed tokens", () => {
     expect(block).toContain(
       `--border-width-frame: var(--border-width-${theme}-frame);`,
     );
+    expect(block).toContain(`--space-slab-lg: var(--space-${theme}-slab-lg);`);
     expect(block).toContain(`color-scheme: ${theme};`);
   });
 });

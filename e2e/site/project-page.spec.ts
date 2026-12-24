@@ -446,6 +446,59 @@ test("desktop text runs to the reading width, Technologies to the column, on the
   expect(await ground("main")).toBe("none");
 });
 
+// The Launch effects (story 17.2; DESIGN.md Elevation & Depth): drawn, and
+// every one of them gone under forced colours and a request for more contrast.
+for (const colorScheme of ["dark", "light"] as const) {
+  test(`the ${colorScheme} effects are dropped under forced colours and more contrast`, async ({
+    page,
+  }) => {
+    const effects = () =>
+      page.evaluate(() => {
+        const probe = document.createElement("i");
+        document.body.append(probe);
+        const drawn = [
+          "slab",
+          "lit-edge",
+          "lit-glow",
+          "wash",
+          "engrave",
+          "sheen-top",
+          "sheen-bottom",
+        ].filter((name) => {
+          probe.style.outlineColor = `var(--color-${name})`;
+          return !/, 0\)$/.test(getComputedStyle(probe).outlineColor);
+        });
+        probe.remove();
+        return drawn;
+      });
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/en/");
+    expect(await effects()).toEqual(
+      colorScheme === "dark"
+        ? ["slab", "lit-edge", "lit-glow", "wash"]
+        : ["slab", "engrave", "sheen-top", "sheen-bottom"],
+    );
+    await page.emulateMedia({ colorScheme, contrast: "more" });
+    expect(await effects()).toEqual([]);
+    await page.emulateMedia({
+      colorScheme,
+      contrast: null,
+      forcedColors: "active",
+    });
+    // Forced colours replace the probe's own colour: read the roles.
+    expect(
+      await page.evaluate(() =>
+        ["slab", "lit-edge", "lit-glow", "wash", "engrave", "sheen-top"].map(
+          (name) =>
+            getComputedStyle(document.documentElement)
+              .getPropertyValue(`--color-${name}`)
+              .trim(),
+        ),
+      ),
+    ).toEqual(Array(6).fill("transparent"));
+  });
+}
+
 test.describe("hostile rich text stays inert (criterion 2, R12)", () => {
   const PAGE = COMPLETE_PROJECT.locales.en;
   const PATH = routePath(PAGE.route);

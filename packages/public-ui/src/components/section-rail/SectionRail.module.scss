@@ -8,6 +8,8 @@
 $square-rail: 30px;
 $square-row: 26px;
 $tick: 18px;
+// DESIGN.md effects.dark-glow, the 2px it starts inside the plate added.
+$glow-blur: 14px;
 $title-stroke: 0.04em;
 $sticky-min-height: 30rem;
 // The row's square is centred in its 44px target.
@@ -243,6 +245,20 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 
     &::after {
       background-color: var(--color-signal-edge);
+    }
+
+    // The glow behind the current station's plate, Dark only: the viewport's
+    // one glow. From a box inside the plate, so its cut corners stay dark
+    // shapes and no text is near it.
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(50% - #{$square-rail} / 2 + var(--space-0_5));
+      inset-inline-start: var(--space-0_5);
+      width: calc(#{$square-rail} - 2 * var(--space-0_5));
+      height: calc(#{$square-rail} - 2 * var(--space-0_5));
+      box-shadow: 0 0 $glow-blur var(--color-lit-glow);
+      pointer-events: none;
     }
   }
 

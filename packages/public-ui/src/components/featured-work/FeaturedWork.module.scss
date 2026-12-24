@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/type";
 
@@ -92,6 +93,11 @@ $row-min: 72rem;
     var(--chamfer-lg),
     var(--color-frame),
     var(--color-surface-raised)
+  );
+  @include effects.slab(
+    var(--chamfer-lg),
+    var(--color-frame),
+    var(--space-slab-lg)
   );
   // On the raised plate the ports are one tone off it, the chip and the
   // secondary link its own (DESIGN.md adr-port backgroundOnRaised,

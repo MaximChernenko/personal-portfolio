@@ -40,9 +40,31 @@ function mix(top, base, share) {
     .join("")}`;
 }
 
-// DESIGN.md's text grounds are the worst case of the effects of story 17.2:
-// the Dark wash's peak and the Light sheen's darkest stop.
-const WORST_GROUND = { dark: "#11161a", light: "#d9dcdc" };
+/** A token's own alpha (its last two of eight digits). */
+const alpha = (hex) =>
+  hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1;
+
+/** `name` painted over `base`, by its own alpha. */
+function paint(theme, name, base) {
+  const top = colors.get(`${theme}-${name}`);
+  return mix(top, base, alpha(top));
+}
+
+// The page ground's extremes under the effects (story 17.2): the Dark wash's
+// peak; the Light sheen's darkest stop, and its lightest under the streak
+// (packages/public-ui/src/styles/_layout.scss: 34% of `engrave`). DESIGN.md's
+// text grounds are the worst case, the first of each.
+const GROUNDS = {
+  dark: [
+    paint("dark", "wash", colors.get("dark-surface")),
+    colors.get("dark-surface"),
+  ],
+  light: [
+    colors.get("light-sheen-bottom"),
+    mix(colors.get("light-engrave"), colors.get("light-sheen-top"), 0.34),
+  ],
+};
+const WORST_GROUND = { dark: GROUNDS.dark[0], light: GROUNDS.light[0] };
 
 function role(theme, name) {
   if (name === "worst-ground") return WORST_GROUND[theme];
@@ -121,6 +143,44 @@ describe.each(THEMES)("%s contrast", (theme) => {
       expect(value, pair).toBeGreaterThanOrEqual(threshold);
       expect(value, `${pair}: DESIGN.md's ratio`).toBeCloseTo(stated[index], 1);
     }
+  });
+
+  it("what the page ground carries passes on its darkest and lightest point", () => {
+    for (const ground of GROUNDS[theme]) {
+      for (const [name, threshold] of [
+        ["ink", TEXT],
+        ["ink-muted", TEXT],
+        ["data", TEXT],
+        ["signal-text", TEXT],
+        ["label-personal", TEXT],
+        ["label-commercial", TEXT],
+        ["line-strong", EDGE],
+        ["frame", EDGE],
+        ["focus", EDGE],
+        ["signal-edge", EDGE],
+      ]) {
+        expect(
+          ratio(role(theme, name), ground),
+          `${name} on ${ground}`,
+        ).toBeGreaterThanOrEqual(threshold);
+      }
+    }
+  });
+
+  // Decoration, but a slab nobody sees is not worth its paint.
+  it("a plate's slab shows on the ground, and only one theme has each effect", () => {
+    const surface = colors.get(`${theme}-surface`);
+    expect(ratio(paint(theme, "slab", surface), surface)).toBeGreaterThan(1.05);
+    const own = {
+      dark: ["lit-edge", "lit-glow", "wash"],
+      light: ["engrave", "sheen-top", "sheen-bottom"],
+    };
+    const [mine, others] =
+      theme === "dark" ? [own.dark, own.light] : [own.light, own.dark];
+    for (const name of mine)
+      expect(alpha(colors.get(`${theme}-${name}`)), name).toBeGreaterThan(0);
+    for (const name of others)
+      expect(alpha(colors.get(`${theme}-${name}`)), name).toBe(0);
   });
 
   it("every other pair in use passes", () => {

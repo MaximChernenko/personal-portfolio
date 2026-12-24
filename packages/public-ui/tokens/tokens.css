@@ -26,6 +26,13 @@
   --color-dark-label-commercial: #ffc21a;
   --color-dark-error: #ff5545;
   --color-dark-grid-line: #252b32;
+  --color-dark-lit-edge: #ffc21a;
+  --color-dark-lit-glow: #ffc21a6b;
+  --color-dark-slab: #13171c;
+  --color-dark-wash: #86dcec0b;
+  --color-dark-engrave: #ffffff00;
+  --color-dark-sheen-top: #0b0d1000;
+  --color-dark-sheen-bottom: #0b0d1000;
   --color-light-surface: #e4e6e5;
   --color-light-surface-raised: #f7f7f5;
   --color-light-surface-sunken: #f2f3f1;
@@ -48,6 +55,13 @@
   --color-light-label-commercial: #7a4a00;
   --color-light-error: #c0281f;
   --color-light-grid-line: #c2c7c8;
+  --color-light-lit-edge: #1a1d2100;
+  --color-light-lit-glow: #1a1d2100;
+  --color-light-slab: #1214172e;
+  --color-light-wash: #e4e6e500;
+  --color-light-engrave: #ffffff;
+  --color-light-sheen-top: #eff1f0;
+  --color-light-sheen-bottom: #d9dcdc;
   --type-display-hero-font-family: var(--font-display);
   --type-display-hero-font-weight: 800;
   --type-display-hero-font-size: 3.875rem;
@@ -180,6 +194,10 @@
   --space-level-strip: 34px;
   --space-footer: 56px;
   --space-target: 44px;
+  --space-dark-slab-lg: 12px;
+  --space-dark-slab-sm: 8px;
+  --space-light-slab-lg: 10px;
+  --space-light-slab-sm: 6px;
   --space-tick-minor: 8px;
   --space-tick-major: 80px;
   --space-tick-h-major: 9px;
@@ -211,7 +229,16 @@
   --color-label-commercial: var(--color-dark-label-commercial);
   --color-error: var(--color-dark-error);
   --color-grid-line: var(--color-dark-grid-line);
+  --color-lit-edge: var(--color-dark-lit-edge);
+  --color-lit-glow: var(--color-dark-lit-glow);
+  --color-slab: var(--color-dark-slab);
+  --color-wash: var(--color-dark-wash);
+  --color-engrave: var(--color-dark-engrave);
+  --color-sheen-top: var(--color-dark-sheen-top);
+  --color-sheen-bottom: var(--color-dark-sheen-bottom);
   --border-width-frame: var(--border-width-dark-frame);
+  --space-slab-lg: var(--space-dark-slab-lg);
+  --space-slab-sm: var(--space-dark-slab-sm);
 }
 
 [data-theme="light"] {
@@ -238,7 +265,16 @@
   --color-label-commercial: var(--color-light-label-commercial);
   --color-error: var(--color-light-error);
   --color-grid-line: var(--color-light-grid-line);
+  --color-lit-edge: var(--color-light-lit-edge);
+  --color-lit-glow: var(--color-light-lit-glow);
+  --color-slab: var(--color-light-slab);
+  --color-wash: var(--color-light-wash);
+  --color-engrave: var(--color-light-engrave);
+  --color-sheen-top: var(--color-light-sheen-top);
+  --color-sheen-bottom: var(--color-light-sheen-bottom);
   --border-width-frame: var(--border-width-light-frame);
+  --space-slab-lg: var(--space-light-slab-lg);
+  --space-slab-sm: var(--space-light-slab-sm);
 }
 
 /* No `data-theme`: the head script did not run (no JavaScript). */
@@ -267,6 +303,15 @@
     --color-label-commercial: var(--color-light-label-commercial);
     --color-error: var(--color-light-error);
     --color-grid-line: var(--color-light-grid-line);
+    --color-lit-edge: var(--color-light-lit-edge);
+    --color-lit-glow: var(--color-light-lit-glow);
+    --color-slab: var(--color-light-slab);
+    --color-wash: var(--color-light-wash);
+    --color-engrave: var(--color-light-engrave);
+    --color-sheen-top: var(--color-light-sheen-top);
+    --color-sheen-bottom: var(--color-light-sheen-bottom);
     --border-width-frame: var(--border-width-light-frame);
+    --space-slab-lg: var(--space-light-slab-lg);
+    --space-slab-sm: var(--space-light-slab-sm);
   }
 }

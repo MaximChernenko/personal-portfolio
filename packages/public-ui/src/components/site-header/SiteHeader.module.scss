@@ -1,4 +1,5 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/motion";
@@ -35,6 +36,7 @@ $switch-tracking: 0.08em;
   background-color: var(--color-surface-chrome);
   border-block-end: var(--border-width-hairline) solid var(--color-line-strong);
   color: var(--color-ink);
+  @include effects.engraved;
 }
 
 // Narrow first: row 1 = identity + Contact (56px minimum); row 2 = the page
@@ -481,6 +483,7 @@ li + li > .cell {
     // The sheet, under the bar, as tall as the viewport leaves it (V2 06c).
     .open {
       @include motion.enter(menu-in, motion.$drop);
+      @include effects.panel-slab(0);
 
       position: absolute;
       inset-block-start: calc(100% + var(--border-width-hairline));

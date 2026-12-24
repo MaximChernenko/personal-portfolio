@@ -1,10 +1,12 @@
 @use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/type";
 
 .nav {
   margin-block-start: var(--space-12);
   padding-block-start: var(--space-4);
   border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
 
   @media (min-width: breakpoints.$bp-medium) {
     margin-block-start: var(--space-16);
