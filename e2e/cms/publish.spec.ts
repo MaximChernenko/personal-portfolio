@@ -14,12 +14,14 @@ import {
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   CMS_EDITOR_URL,
+  CONFIRM_FALLBACK,
   EDITOR_STATE,
   pageAlert,
   publishElsewhere,
   readProject,
   saveElsewhere,
   seedProject,
+  translationStatus,
   useOwnClient,
   watchPage,
   type ProjectContent,
@@ -87,6 +89,17 @@ const publishable = (title: string): ProjectContent => ({
   governance: { evidenceLabel: "personal" },
 });
 
+/** `publishable` with every Tier-1 field in Ukrainian too (story 18.2). */
+const bilingual = (title: string): ProjectContent => ({
+  ...publishable(title),
+  body: {
+    title: { en: title, uk: "Синтетичний проєкт" },
+    summary: { en: doc("Synthetic summary"), uk: doc("Опис") },
+    role: { en: doc("Synthetic role"), uk: doc("Роль") },
+    keyOutcomes: { en: doc("Synthetic outcome"), uk: doc("Підсумок") },
+  },
+});
+
 const actions = (page: Page) =>
   page.getByRole("region", { name: "Editor actions" });
 const publishButton = (page: Page) =>
@@ -115,7 +128,7 @@ async function publishThroughReview(page: Page, title: string) {
   await expect(
     dialog.getByRole("heading", { name: `Publish project: ${title}` }),
   ).toBeFocused();
-  await dialog.getByRole("button", { name: "Publish project" }).click();
+  await dialog.getByRole("button", { name: CONFIRM_FALLBACK }).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -129,7 +142,7 @@ test("a publish-ready Draft is published through Publish Review; Deploying until
   const watch = await watchPage(page);
   const before = await siteBehind(request);
   const title = uniqueTitle("publish");
-  const draft = await seedProject(request, publishable(title));
+  const draft = await seedProject(request, bilingual(title));
   await openEditor(page, draft.id);
   await expect(publishButton(page)).toHaveText("Publish");
 
@@ -141,6 +154,8 @@ test("a publish-ready Draft is published through Publish Review; Deploying until
   await expect(dialog).toContainText(
     "Your saved version becomes the published version.",
   );
+  // Complete Ukrainian: no warning, and the ordinary button (story 18.2).
+  await expect(dialog).not.toContainText("Ukrainian");
   await expectNoBlockingViolations(page);
   await dialog.getByRole("button", { name: "Publish project" }).click();
   await expect(dialog).toBeHidden();
@@ -383,7 +398,7 @@ test("a Publish elsewhere is the stale-write conflict", async ({
   await openEditor(page, draft.id);
   await publishElsewhere(request, draft.id, draft.etag);
   await publishButton(page).click();
-  await review(page).getByRole("button", { name: "Publish project" }).click();
+  await review(page).getByRole("button", { name: CONFIRM_FALLBACK }).click();
   await expect(review(page)).toBeHidden();
   await expect(pageAlert(page).first()).toContainText(/\(published\)/);
   await expect(
@@ -505,9 +520,9 @@ for (const width of [1280, 360]) {
     // hidden from assistive tech, the line says what is happening.
     await expect(stateBlock(page).getByText(CHECKING)).toBeVisible();
     await expect(stateBlock(page)).not.toContainText("Live");
-    await expect(stateBlock(page).locator("[aria-hidden='true']")).toHaveText(
-      "…",
-    );
+    await expect(
+      stateBlock(page).getByText("…", { exact: true }),
+    ).toHaveAttribute("aria-hidden", "true");
     // The editor does not wait for the status.
     await field(page, "Title EN").fill(`${title} edited`);
     await expect(field(page, "Title EN")).toHaveValue(`${title} edited`);
@@ -583,6 +598,124 @@ test("Publish Review is a full-screen sheet below 720px with Cancel at the top",
   expect((await readProject(request, draft.id)).contentState).toBe("draft");
 });
 
+// ------------------------------------ the English Fallback warning (18.2)
+
+const WARNING = "Ukrainian translation incomplete";
+const listRow = (page: Page, title: string) =>
+  page.getByRole("row", { name: new RegExp(`^${title}`) });
+
+test("missing Ukrainian: the review names every gap; Cancel sends nothing; Publish with English fallback publishes, still listed as incomplete", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const title = uniqueTitle("fallback");
+  const { body, governance } = bilingual(title);
+  const gaps: ProjectContent = {
+    body: {
+      ...body,
+      summary: { en: doc("Synthetic summary") },
+      problem: { en: doc("Synthetic problem") },
+      constraints: { en: doc("Tier-2, English is enough") },
+    },
+    governance,
+  };
+  const draft = await seedProject(request, gaps);
+  await openEditor(page, draft.id);
+  const sent = publishRequests(page);
+  await publishButton(page).click();
+  const dialog = review(page);
+  await expect(dialog.getByRole("heading", { name: WARNING })).toBeVisible();
+  const text =
+    "This version has no Ukrainian in 2 fields. This Project's Ukrainian address will show the English content with a notice. It will not be listed as a separate Ukrainian page: the sitemap and the language links (hreflang) leave it out, and it names the English page as its canonical address.";
+  await expect(dialog).toContainText(text);
+  await expect(dialog).toHaveAccessibleDescription(
+    new RegExp(`${text.slice(0, 42)}`),
+  );
+  await expect(dialog.getByRole("listitem")).toHaveText(["Summary", "Problem"]);
+  const confirm = dialog.getByRole("button", { name: CONFIRM_FALLBACK });
+  await expect(confirm).not.toHaveAttribute("aria-disabled");
+  await expectNoBlockingViolations(page);
+  for (const width of [360, 320, 1280]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await reflowProblems(page), `${width}px`).toEqual([]);
+  }
+
+  await dialog.getByRole("button", { name: "Cancel" }).last().click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual([]);
+  expect((await readProject(request, draft.id)).contentState).toBe("draft");
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Saved version: 2 fields missing",
+  );
+
+  await publishButton(page).click();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Published version: 2 fields missing",
+  );
+  expect(sent).toHaveLength(1);
+  expect((await readProject(request, draft.id)).contentState).toBe("published");
+  await page.goto("/projects/");
+  await expect(listRow(page, title)).toContainText(
+    "2 missing Summary, Problem",
+  );
+  await watch.expectClean();
+});
+
+test("Pending Changes that differ in completeness: list, summary and review describe the Pending Changes, never the published page", async ({
+  page,
+  request,
+}) => {
+  // Published without Ukrainian, translated since.
+  const translated = uniqueTitle("translated");
+  const first = await seedProject(request, publishable(translated));
+  const firstLive = await publishElsewhere(request, first.id, first.etag);
+  await saveElsewhere(request, first.id, firstLive.etag, bilingual(translated));
+  // Published with Ukrainian, a gap since.
+  const lapsed = uniqueTitle("lapsed");
+  const second = await seedProject(request, bilingual(lapsed));
+  const secondLive = await publishElsewhere(request, second.id, second.etag);
+  const { body, governance } = bilingual(lapsed);
+  await saveElsewhere(request, second.id, secondLive.etag, {
+    body: { ...body, role: { en: doc("Synthetic role") } },
+    governance,
+  });
+
+  await page.goto("/projects/");
+  await expect(listRow(page, translated)).toContainText(
+    "Pending Changes: Complete",
+  );
+  await expect(listRow(page, lapsed)).toContainText(
+    "Pending Changes: 1 missing Role",
+  );
+
+  await openEditor(page, first.id);
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Pending Changes: complete",
+  );
+  await publishButton(page).click();
+  await expect(review(page)).toBeVisible();
+  await expect(review(page)).not.toContainText("Ukrainian");
+  await expect(
+    review(page).getByRole("button", { name: "Publish changes" }),
+  ).toBeVisible();
+
+  await openEditor(page, second.id);
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Pending Changes: 1 field missing",
+  );
+  await publishButton(page).click();
+  await expect(review(page)).toContainText(
+    "This version has no Ukrainian in 1 field.",
+  );
+  await expect(review(page).getByRole("listitem")).toHaveText(["Role"]);
+  await expect(
+    review(page).getByRole("button", { name: CONFIRM_FALLBACK }),
+  ).toBeVisible();
+});
+
 // ------------------------------------------- the NDA checklist (story 16.1)
 
 const NDA_TITLE = "NDA-safe Publishing Checklist";
@@ -597,7 +730,9 @@ const checklist = (page: Page) =>
   review(page).getByRole("group", { name: NDA_TITLE });
 const boxes = (page: Page) => checklist(page).getByRole("checkbox");
 const confirmButton = (page: Page) =>
-  review(page).getByRole("button", { name: /^Publish (project|changes)$/ });
+  review(page).getByRole("button", {
+    name: /^Publish (project|changes|with English fallback)$/,
+  });
 
 /** Opens the review and waits for its title. */
 async function openReview(page: Page) {
@@ -711,6 +846,13 @@ test("relabelled as Personal: one more review, then none", async ({
   const draft = await seedProject(request, commercial(title));
   await openEditor(page, draft.id);
   await openReview(page);
+  // The English Fallback warning stands above the checklist (story 18.2).
+  await expect(confirmButton(page)).toHaveText(CONFIRM_FALLBACK);
+  const [warning, list] = [
+    await review(page).getByRole("heading", { name: WARNING }).boundingBox(),
+    await checklist(page).boundingBox(),
+  ];
+  expect(warning!.y).toBeLessThan(list!.y);
   await tickAll(page);
   await confirmButton(page).click();
   await expect(review(page)).toBeHidden();
@@ -857,6 +999,9 @@ test("an item whose NDA status cannot be verified: the reason in place of the ch
     "Not published. The CMS cannot verify the NDA status of this item or its last published version. The checklist cannot resolve this; see the operations runbook.",
   );
   await expect(checklist(page)).toHaveCount(0);
+  // Only that reason, although this version lacks Ukrainian too.
+  await expect(review(page)).not.toContainText("Ukrainian");
+  await expect(confirmButton(page)).toHaveText("Publish changes");
   await expect(confirmButton(page)).toHaveAttribute("aria-disabled", "true");
   await confirmButton(page).click({ force: true });
   await expectNoBlockingViolations(page);

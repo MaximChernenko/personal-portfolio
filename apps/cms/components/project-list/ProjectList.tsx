@@ -1,11 +1,11 @@
 "use client";
 
 // The Project list (story 8.1; EXPERIENCE.md List table, DESIGN.md List
-// table): Title, State, Last saved, last saved first as the API orders it.
-// A real table; below 720px each row stacks as labelled pairs, with the
-// table roles restated so the semantics survive the CSS. Each title links
-// to its editor, and [New project] opens the editor for a new one (story
-// 8.3), also in the empty state. A 401 shows the sign-in gate in place; any
+// table): Title, State, Ukrainian, Last saved, last saved first as the API
+// orders it. A real table; in a narrow list each row stacks as labelled
+// pairs, with the table roles restated so the semantics survive the CSS. Each
+// title links to its editor, and [New project] opens the editor for a new one
+// (story 8.3), also in the empty state. A 401 shows the sign-in gate in place; any
 // other failure says so and offers [Try again].
 //
 // Story 9.12: a Published item's publication status, from the API, is a
@@ -14,7 +14,15 @@
 // open (lib/publish-flow.ts polling) is announced with the item's title,
 // assertively for a failure, and focus stays. Story 12.1: an Unpublished
 // item's removal is shown the same way, for every status, verified included.
-import type { ContentState, VisibilityStatus } from "@portfolio/contracts";
+//
+// Story 18.2 (Owner D4): the Ukrainian column says whether the item's current
+// content has all its Tier-1 Ukrainian, or how many fields are missing and
+// which. On a row with Pending Changes it says that it describes those.
+import type {
+  ContentState,
+  ProjectListItem,
+  VisibilityStatus,
+} from "@portfolio/contracts";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
@@ -42,6 +50,7 @@ import {
 } from "@/lib/publish-flow";
 import { REMOVAL_COPY, removalNeedsFollowing } from "@/lib/removal-flow";
 import { useSession } from "@/lib/session";
+import { listTranslation, TRANSLATION_COPY } from "@/lib/translation-status";
 import { usePublication } from "@/lib/use-publication";
 import { useLeaveGuard } from "@/lib/unsaved-guard";
 import styles from "./ProjectList.module.scss";
@@ -257,6 +266,13 @@ export function ProjectList() {
                 <th role="columnheader" scope="col" className={styles.fit}>
                   State
                 </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  className={styles.translation}
+                >
+                  {TRANSLATION_COPY.column}
+                </th>
                 <th role="columnheader" scope="col" className={styles.fit}>
                   Last saved
                 </th>
@@ -288,6 +304,7 @@ export function ProjectList() {
                       {removalChip(item.id, item.contentState)}
                     </span>
                   </td>
+                  <TranslationCell item={item} />
                   <td role="cell" className={clsx(styles.cell, styles.fit)}>
                     <span aria-hidden="true" className={styles.cellLabel}>
                       Last saved
@@ -307,5 +324,21 @@ export function ProjectList() {
         </div>
       )}
     </>
+  );
+}
+
+/** The row's Ukrainian cell: the status, then the missing fields' names. */
+function TranslationCell({ item }: { readonly item: ProjectListItem }) {
+  const { status, names } = listTranslation(item);
+  return (
+    <td role="cell" className={clsx(styles.cell, styles.translation)}>
+      <span aria-hidden="true" className={styles.cellLabel}>
+        {TRANSLATION_COPY.column}
+      </span>
+      <span className={styles.translationText}>
+        <span className={clsx(names !== "" && styles.missing)}>{status}</span>
+        {names !== "" && <span className={styles.missingNames}> {names}</span>}
+      </span>
+    </td>
   );
 }

@@ -1,0 +1,33 @@
+@use "../../styles/cms";
+
+// DESIGN.md "Publish Review": a banner with the warning edge, inside the
+// dialog and above the NDA checklist.
+.warning {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    linear-gradient(
+      to right,
+      var(--color-signal-text) var(--border-width-indicator),
+      var(--color-surface-raised) 0
+    )
+  );
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
+}
+
+.title {
+  @include cms.role(heading-item);
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  overflow-wrap: anywhere;
+}

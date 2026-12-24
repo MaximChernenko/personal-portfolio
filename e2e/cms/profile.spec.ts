@@ -45,7 +45,11 @@ import { SITE_EXPORT, UI } from "@e2e/site/pages";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   CMS_EDITOR_URL,
+  CONFIRM_FALLBACK,
   EDITOR_STATE,
+  expectFocusedInTheClear,
+  openGaps,
+  translationStatus,
   useOwnClient,
   watchPage,
 } from "@e2e/support/cms";
@@ -1049,7 +1053,8 @@ test("an NDA-sensitive entry: Publish asks for the checklist, an incomplete one 
     .getByRole("button", { name: /^Publish( changes)?$/ })
     .click();
   const review = page.getByRole("dialog", { name: /^Publish changes: / });
-  const confirm = review.getByRole("button", { name: "Publish changes" });
+  // The new entry is in English only (story 18.2).
+  const confirm = review.getByRole("button", { name: CONFIRM_FALLBACK });
   await expect(confirm).toHaveAttribute("aria-disabled", "true");
   await confirm.click({ force: true });
   // Story 16.1: the whole Profile needs it, and nothing was sent.
@@ -1120,7 +1125,7 @@ test("an image in an Experience summary: kept by Save, shown on the Profile page
     .getByRole("button", { name: /^Publish( changes)?$/ })
     .click();
   const review = page.getByRole("dialog", { name: /^Publish changes: / });
-  await review.getByRole("button", { name: "Publish changes" }).click();
+  await review.getByRole("button", { name: CONFIRM_FALLBACK }).click();
   await expect(review).toBeHidden();
   await expect(stateBlock(page)).not.toContainText("Pending Changes");
 });
@@ -2112,4 +2117,138 @@ test("the Project list fails: Save still works, the selection is kept, and Try a
   expect(
     (await reflowProblems(page)).filter((each) => !each.startsWith("input")),
   ).toEqual([]);
+});
+
+test("the translation status: a link opens a collapsed card at its Ukrainian input, by keyboard and by touch; a whole Profile without Ukrainian is named in full at 360px", async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const copy = fixtureWorkingCopy();
+  const [group] = copy.body.skills;
+  const [named, hidden] = copy.body.experience;
+  const english = <T extends { en: unknown }>({ en }: T) => ({ en });
+  const put = async (body: unknown) => {
+    const saved = await request.put(PROFILE_API, {
+      headers: { "if-match": await profileEtag(request) },
+      data: { ...copy, body },
+    });
+    expect(saved.ok()).toBe(true);
+  };
+  await put({
+    ...copy.body,
+    experience: [
+      { ...named!, summary: english(named!.summary) },
+      // An English title that names the Anonymized employer.
+      { ...hidden!, roleTitle: { en: `At ${ANONYMIZED_SOURCE}` } },
+      ...copy.body.experience.slice(2),
+    ],
+    skills: [
+      {
+        ...group!,
+        skills: [...group!.skills.slice(0, 1), { en: "Synthetic skill" }],
+      },
+      ...copy.body.skills.slice(1),
+    ],
+  });
+  const names = [
+    `Experience 1 (${named!.roleTitle.en}): Summary`,
+    "Experience 2: Role title",
+    `Skills group 1 (${group!.name.en}): Skill 2`,
+  ];
+
+  await openEditor(page);
+  await expect(translationStatus(page)).toHaveText(
+    "Ukrainian translation · Pending Changes: 3 fields missing",
+  );
+  const links = await openGaps(page);
+  await expect(links).toHaveText(names);
+  await expectNoBlockingViolations(page);
+  const summaryUk = entry(page, named!.roleTitle.en).getByLabel("Summary УКР", {
+    exact: true,
+  });
+  await expect(summaryUk).toBeHidden();
+  await links.first().focus();
+  await page.keyboard.press("Enter");
+  await expectFocusedInTheClear(summaryUk);
+
+  const context = await browser.newContext({
+    storageState: EDITOR_STATE,
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+    baseURL: CMS_EDITOR_URL,
+  });
+  const phone = await context.newPage();
+  await useOwnClient(phone, testInfo.workerIndex);
+  await openEditor(phone);
+  const phoneLinks = await openGaps(phone);
+  expect(await reflowProblems(phone)).toEqual([]);
+  await phoneLinks.last().tap();
+  await expectFocusedInTheClear(field(phone, "Skill 2, Ukrainian"));
+
+  // No Ukrainian anywhere: every value is named, and the dialog scrolls.
+  const long = Array.from({ length: 24 }, (_, at) => ({
+    en: `Synthetic skill ${at + 1}`,
+  }));
+  const body = {
+    ...copy.body,
+    skills: [
+      ...copy.body.skills,
+      { name: { en: "Synthetic group" }, skills: long },
+    ],
+  };
+  const expected =
+    4 +
+    body.experience.length * 2 +
+    body.experience.filter((item) => item.employerDisclosure === "anonymized")
+      .length +
+    body.skills.reduce((sum, each) => sum + 1 + each.skills.length, 0) +
+    body.education.length * 2;
+  await put({
+    ...body,
+    name: english(body.name),
+    professionalTitle: english(body.professionalTitle),
+    introduction: english(body.introduction),
+    primaryExpertise: english(body.primaryExpertise),
+    experience: body.experience.map((item) => ({
+      ...item,
+      roleTitle: english(item.roleTitle),
+      summary: english(item.summary),
+      ...("employerDescriptor" in item && item.employerDescriptor
+        ? { employerDescriptor: english(item.employerDescriptor) }
+        : {}),
+    })),
+    skills: body.skills.map((each) => ({
+      name: english(each.name),
+      skills: each.skills.map(english),
+    })),
+    education: body.education.map((each) => ({
+      ...each,
+      institution: english(each.institution),
+      qualification: english(each.qualification),
+    })),
+  });
+  await openEditor(phone);
+  const all = await openGaps(phone);
+  await expect(all).toHaveCount(expected);
+  expect(await reflowProblems(phone)).toEqual([]);
+  await actions(phone).getByRole("button", { name: "Publish changes" }).click();
+  const review = phone.getByRole("dialog", { name: /^Publish changes: / });
+  await expect(review).toContainText(
+    `This version has no Ukrainian in ${expected} fields. The Ukrainian Homepage and Profile addresses will show the English content with a notice.`,
+  );
+  await expect(review.getByRole("listitem")).toHaveText(
+    await all.allTextContents(),
+  );
+  await expect(review).not.toContainText(ANONYMIZED_SOURCE);
+  const confirm = review.getByRole("button", { name: CONFIRM_FALLBACK });
+  await expect(confirm).not.toBeInViewport();
+  await confirm.scrollIntoViewIfNeeded();
+  await expect(confirm).toBeInViewport();
+  expect(await reflowProblems(phone)).toEqual([]);
+  await expectNoBlockingViolations(phone);
+  await review.getByRole("button", { name: "Cancel" }).last().tap();
+  await expect(review).toBeHidden();
+  await context.close();
 });

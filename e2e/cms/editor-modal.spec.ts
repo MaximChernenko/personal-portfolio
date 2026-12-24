@@ -4,6 +4,7 @@
 // confirmation, a sheet and the image dialog.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  CONFIRM_FALLBACK,
   EDITOR_STATE,
   seedProject,
   useOwnClient,
@@ -275,7 +276,7 @@ test("Escape, pressed again and again while a request runs, loses neither the di
     .getByRole("button", { name: "Publish", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: /^Publish project/ });
-  await dialog.getByRole("button", { name: "Publish project" }).click();
+  await dialog.getByRole("button", { name: CONFIRM_FALLBACK }).click();
   // The browser closes it by itself after a few.
   for (let press = 0; press < 6; press += 1) {
     await page.keyboard.press("Escape");

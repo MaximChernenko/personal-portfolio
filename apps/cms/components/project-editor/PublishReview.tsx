@@ -9,6 +9,11 @@
 // then closes on success, or stays open with the refusal and its reason.
 // Cancel changes nothing.
 //
+// Story 18.2: a version without all its Tier-1 Ukrainian gets a warning above
+// the checklist, naming every gap, and its confirm button reads "Publish with
+// English fallback". It never blocks a Publish; the API does not ask for it
+// (Owner D1, D2).
+//
 // The ticks live here and nowhere else: for one saved version (its ETag), in
 // one opening of the dialog. A refusal that says nothing about them keeps
 // them; a 409 `nda_publish_blocked` clears them. The confirm button is disabled
@@ -32,7 +37,9 @@ import {
   tick,
   tickedFor,
 } from "@/lib/publish-flow";
+import { FALLBACK_COPY, type TranslationGap } from "@/lib/translation-status";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FallbackWarning } from "./FallbackWarning";
 import { itemInputId, NdaChecklist, progressId } from "./NdaChecklist";
 
 export interface PublishReviewProps {
@@ -44,6 +51,8 @@ export interface PublishReviewProps {
   readonly contentState: ContentState;
   /** What the API says a Publish of the saved version needs. */
   readonly nda: NdaReview;
+  /** What the saved version under review lacks in Ukrainian. */
+  readonly gaps: readonly TranslationGap[];
   /** The saved version under review. */
   readonly etag: string | null;
   readonly publishing: boolean;
@@ -64,6 +73,7 @@ export function PublishReview({
   noun = "project",
   contentState,
   nda,
+  gaps,
   etag,
   publishing,
   refusal,
@@ -88,6 +98,9 @@ export function PublishReview({
 
   const unverifiable = nda === "unverifiable";
   const ticked = tickedFor(ticks, etag);
+  // An item nothing can publish shows only why (as before story 18.2).
+  const fallback = gaps.length > 0 && !unverifiable;
+  const fallbackId = `${idPrefix}-fallback`;
   const needsChecklist = nda === "content" || nda === "previous_version";
 
   const confirm = () => {
@@ -125,11 +138,13 @@ export function PublishReview({
       ]}
       cancelLabel={PUBLISH_COPY.cancel}
       confirmLabel={
-        changes
-          ? PUBLISH_COPY.confirmChanges
-          : noun === "profile"
-            ? PUBLISH_COPY.confirmProfile
-            : PUBLISH_COPY.confirmProject
+        fallback
+          ? FALLBACK_COPY.confirm
+          : changes
+            ? PUBLISH_COPY.confirmChanges
+            : noun === "profile"
+              ? PUBLISH_COPY.confirmProfile
+              : PUBLISH_COPY.confirmProject
       }
       confirmTone="primary"
       busy={publishing}
@@ -141,9 +156,13 @@ export function PublishReview({
           : undefined
       }
       notice={refusal}
+      describedBy={fallback ? fallbackId : undefined}
       onCancel={onCancel}
       onConfirm={confirm}
     >
+      {fallback && (
+        <FallbackWarning noun={noun} gaps={gaps} textId={fallbackId} />
+      )}
       {needsChecklist && (
         <NdaChecklist
           idPrefix={idPrefix}

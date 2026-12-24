@@ -59,6 +59,7 @@ import {
 import { LocalizedField } from "@/components/project-editor/LocalizedField";
 import { PublishReview } from "@/components/project-editor/PublishReview";
 import { SessionBanner } from "@/components/project-editor/SessionBanner";
+import { TranslationStatus } from "@/components/translation-status/TranslationStatus";
 import styles from "@/components/project-editor/ProjectEditor.module.scss";
 import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
 import { EditorSection } from "@/components/section-nav/EditorSection";
@@ -74,6 +75,11 @@ import {
   type DiscardOutcomeOf,
 } from "@/lib/conflict-flow";
 import { focusFor } from "@/lib/focus";
+import {
+  describedVersion,
+  gapFields,
+  profileGaps,
+} from "@/lib/translation-status";
 import {
   httpProfileApi,
   PROFILE_EDITOR_PATH,
@@ -370,6 +376,14 @@ export function ProfileEditor() {
 
   const dirty =
     load.kind === "ready" && !profileFormsEqual(form, confirmed.form);
+  // The missing Ukrainian (story 18.2): of what the form holds now, for the
+  // summary and the fields, and of the saved version, for Publish Review.
+  const gaps = useMemo(() => profileGaps(form, confirmed), [form, confirmed]);
+  const missing = useMemo(() => gapFields(gaps), [gaps]);
+  const savedGaps = useMemo(
+    () => profileGaps(confirmed.form, confirmed),
+    [confirmed],
+  );
   useUnsavedChanges(dirty, PROFILE_EDITOR_PATH);
 
   // The status: the Profile's changes are announced.
@@ -1233,6 +1247,17 @@ export function ProfileEditor() {
               )}
             </div>
           )}
+          <TranslationStatus
+            version={describedVersion({
+              contentState: confirmed.contentState,
+              // The Singleton always exists.
+              saved: true,
+              dirty,
+            })}
+            gaps={gaps}
+            idPrefix={ID_PREFIX}
+            onSelect={reveal}
+          />
           {ndaLine !== null && <p className={styles.ndaLine}>{ndaLine}</p>}
           {pending && (
             <div className={styles.stateAction}>
@@ -1324,6 +1349,7 @@ export function ProfileEditor() {
       }
       form={form}
       errors={fieldErrors}
+      missing={missing}
       onText={update}
       onRichText={() => undefined}
       onReveal={reveal}
@@ -1333,6 +1359,7 @@ export function ProfileEditor() {
   const sections: SectionProps = {
     form,
     errors: fieldErrors,
+    missing,
     locales,
     onLocale: (field, locale) =>
       setLocales((current) => ({ ...current, [field]: locale })),
@@ -1621,6 +1648,7 @@ export function ProfileEditor() {
         noun="profile"
         contentState={confirmed.contentState}
         nda={confirmed.nda.review}
+        gaps={savedGaps}
         etag={confirmed.etag}
         publishing={busy === "publish"}
         refusal={refusal}

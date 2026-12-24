@@ -4,7 +4,12 @@
 // lockout and TOTP replay claims. Nothing here intercepts the browser's
 // requests; the only interception in the CMS specs is one aborted request
 // for the network-error case.
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { captureCsp } from "./csp";
 
 /** The servers' origins (playwright.config.ts): seeded, empty, editor. */
@@ -37,6 +42,41 @@ export const SEEDED_ROWS = [
   },
   { title: "Sample unpublished project", state: "Unpublished" },
 ] as const;
+
+/** Publish Review's confirm button for a version without all its Ukrainian. */
+export const CONFIRM_FALLBACK = "Publish with English fallback";
+
+/** The editors' translation status: one line in the state block (18.2). */
+export const translationStatus = (page: Page) =>
+  page
+    .getByRole("region", { name: "Content state" })
+    .getByText("Ukrainian translation", { exact: true })
+    .locator("..");
+
+/** Opens the missing fields and returns their links. */
+export async function openGaps(page: Page) {
+  const block = page.getByRole("region", { name: "Content state" });
+  const toggle = block.getByRole("button", { name: /^Ukrainian translation / });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  return page.locator(`[id="${await toggle.getAttribute("aria-controls")}"] a`);
+}
+
+/** `input` has focus, on screen, with nothing (the action bar) over it. */
+export async function expectFocusedInTheClear(input: Locator): Promise<void> {
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport({ ratio: 0.9 });
+  expect(
+    await input.evaluate((element) => {
+      const { left, width, top, bottom } = element.getBoundingClientRect();
+      return [top + 2, bottom - 2].every((y) => {
+        const shown = document.elementFromPoint(left + width / 2, y);
+        return shown !== null && element.contains(shown);
+      });
+    }),
+    "covered",
+  ).toBe(true);
+}
 
 let clients = 0;
 

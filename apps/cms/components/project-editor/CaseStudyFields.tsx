@@ -88,7 +88,7 @@ export interface CaseStudyFieldsProps extends ProjectSectionProps {
 }
 
 export function CaseStudyFields(props: CaseStudyFieldsProps) {
-  const { form, errors, locales, onLocale, onValue, onReveal } = props;
+  const { form, errors, missing, locales, onLocale, onValue, onReveal } = props;
   const hasCaseStudy = formHasCaseStudy(form);
   const commercial = form.evidenceLabel === "commercial";
   const statementGiven = (["en", "uk"] as const).some(
@@ -102,7 +102,6 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
       readonly hint: string;
       readonly tier: string;
       readonly required?: boolean;
-      readonly expectsUkrainian?: boolean;
       readonly plain?: boolean;
     },
   ) => (
@@ -113,12 +112,12 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
       name={name}
       required={options.required ?? false}
       tier={options.tier}
-      expectsUkrainian={options.expectsUkrainian}
       hint={options.hint}
       locale={locales[field] ?? "en"}
       onLocale={(locale) => onLocale(field, locale)}
       form={form}
       errors={errors}
+      missing={missing}
       onText={(key, value) => props.onText(key as TitleKey, value)}
       onRichText={(key, value) => props.onRichText(key as RichTextKey, value)}
       onReveal={onReveal}
@@ -151,6 +150,7 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
         onLocale={(locale) => onLocale(field, locale)}
         form={form}
         errors={errors}
+        missing={missing}
         onText={(key, value) => onValue(key as EntryKey, value)}
         onRichText={(key, value) => onValue(key as EntryKey, value)}
         onReveal={onReveal}
@@ -256,7 +256,6 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
             hint: CASE_STUDY_COPY.problemHint,
             tier: TIER1,
             required: hasCaseStudy,
-            expectsUkrainian: hasCaseStudy,
           })}
           {(commercial || statementGiven) &&
             text("commercialStatement", "Commercial statement", {
@@ -264,7 +263,6 @@ export function CaseStudyFields(props: CaseStudyFieldsProps) {
                 ? CASE_STUDY_COPY.statementHint
                 : CASE_STUDY_COPY.statementUnused,
               tier: TIER1,
-              expectsUkrainian: statementGiven,
               plain: true,
             })}
           {text("constraints", "Constraints", {

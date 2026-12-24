@@ -77,6 +77,7 @@ import {
   StateChip,
   VisibilityChip,
 } from "@/components/state-chip/StateChip";
+import { TranslationStatus } from "@/components/translation-status/TranslationStatus";
 import { TechnologiesInput } from "@/components/technologies-input/TechnologiesInput";
 import { EditorSection } from "@/components/section-nav/EditorSection";
 import { PRODUCT_NAME } from "@/lib/copy";
@@ -161,6 +162,11 @@ import {
 import { usePublication } from "@/lib/use-publication";
 import { editorPath, UNTITLED } from "@/lib/projects";
 import { focusFor } from "@/lib/focus";
+import {
+  describedVersion,
+  gapFields,
+  projectGaps,
+} from "@/lib/translation-status";
 import {
   confirmedFrom,
   httpEditorApi,
@@ -472,6 +478,14 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   >(null);
 
   const dirty = load.kind === "ready" && !formsEqual(form, confirmed.form);
+  // The missing Ukrainian (story 18.2): of what the form holds now, for the
+  // summary and the fields, and of the saved version, for Publish Review.
+  const gaps = useMemo(() => projectGaps(form, confirmed), [form, confirmed]);
+  const missing = useMemo(() => gapFields(gaps), [gaps]);
+  const savedGaps = useMemo(
+    () => projectGaps(confirmed.form, confirmed),
+    [confirmed],
+  );
   const id = confirmed.id ?? initialId;
   useUnsavedChanges(dirty, editorPath(id));
 
@@ -1673,6 +1687,15 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
               {shownRemoval.rebuild ? rebuildAction : rebuildFailure}
             </div>
           )}
+          <TranslationStatus
+            version={describedVersion({
+              contentState: confirmed.contentState,
+              saved: confirmed.id !== null,
+              dirty,
+            })}
+            gaps={gaps}
+            onSelect={reveal}
+          />
           {ndaLine !== null && <p className={styles.ndaLine}>{ndaLine}</p>}
           {pending && (
             <div className={styles.stateAction}>
@@ -1766,6 +1789,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       }
       form={form}
       errors={fieldErrors}
+      missing={missing}
       onText={onText}
       onRichText={onRichText}
       onReveal={reveal as (field: string) => void}
@@ -1983,6 +2007,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         <CaseStudyFields
           form={form}
           errors={fieldErrors}
+          missing={missing}
           numbers={confirmed.adrNumbers ?? NO_NUMBERS}
           locales={locales}
           onLocale={(field, locale) =>
@@ -2169,6 +2194,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
         title={storedTitleOrUntitled}
         contentState={confirmed.contentState}
         nda={confirmed.nda.review}
+        gaps={savedGaps}
         etag={confirmed.etag}
         publishing={busy === "publish"}
         refusal={refusal}

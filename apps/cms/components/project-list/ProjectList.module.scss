@@ -105,8 +105,9 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 
 // The title column takes the remaining width and wraps; State and Last
 // saved size to their content (`width: 1%` with no wrapping), so a chip is
-// never squeezed. At 900px the longest state and date leave the title
-// about 450px, and nothing overflows (narrower lists stack the rows).
+// never squeezed. At 900px the longest state and date and the Ukrainian
+// column (14rem, story 18.2) leave the title about 170px, and nothing
+// overflows (narrower lists stack the rows).
 .title {
   color: var(--color-ink);
   font-weight: 600;
@@ -118,6 +119,28 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
     width: 1%;
     white-space: nowrap;
   }
+}
+
+// The Ukrainian status (story 18.2) wraps: its names can be six.
+.translation {
+  @container projects (min-width: #{$table-min}) {
+    width: 14rem;
+  }
+}
+
+.translationText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.missing {
+  color: var(--color-signal-text);
+}
+
+.missingNames {
+  color: var(--color-ink-muted);
+  @include cms.role(body-sm);
 }
 
 // The title is the row's link to its editor: `data`, a standalone table
