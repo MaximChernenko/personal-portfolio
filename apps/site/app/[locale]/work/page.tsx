@@ -5,27 +5,23 @@
 // the other Locale's Work index.
 import type { Metadata } from "next";
 import { WorkIndex } from "@portfolio/public-ui";
-import {
-  dictionary,
-  documentTitle,
-  otherLocale,
-  workIndexProps,
-} from "@portfolio/public-ui/site";
+import { otherLocale, workIndexProps } from "@portfolio/public-ui/site";
+import { pageMetadata } from "@/app/page-metadata";
 import { routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
 import { siteExport } from "@/app/site-export";
 import { SitePageHeader } from "@/app/site-header";
+import { siteSettings } from "@/app/site-settings";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/work">): Promise<Metadata> {
   const locale = routeLocale((await params).locale);
-  return {
-    title: documentTitle(
-      siteExport().profile.locales[locale],
-      dictionary(locale).work.heading,
-    ),
-  };
+  return pageMetadata(
+    { kind: "work_index", locale },
+    siteExport(),
+    siteSettings(),
+  );
 }
 
 export default async function Work({ params }: PageProps<"/[locale]/work">) {

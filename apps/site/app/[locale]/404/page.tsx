@@ -7,11 +7,8 @@
 // the other Locale's Homepage (story 6.7, Owner Decision 2).
 import type { Metadata } from "next";
 import { NotFoundPage } from "@portfolio/public-ui";
-import {
-  dictionary,
-  documentTitle,
-  otherLocale,
-} from "@portfolio/public-ui/site";
+import { dictionary, otherLocale } from "@portfolio/public-ui/site";
+import { notFoundMetadata } from "@/app/page-metadata";
 import { routeLocale } from "@/app/route-locale";
 import { siteRouteHref } from "@/app/site-addressing";
 import { siteExport } from "@/app/site-export";
@@ -21,12 +18,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/404">): Promise<Metadata> {
   const locale = routeLocale((await params).locale);
-  return {
-    title: documentTitle(
-      siteExport().profile.locales[locale],
-      dictionary(locale).notFound.heading,
-    ),
-  };
+  return notFoundMetadata(locale, siteExport());
 }
 
 export default async function NotFound({ params }: PageProps<"/[locale]/404">) {

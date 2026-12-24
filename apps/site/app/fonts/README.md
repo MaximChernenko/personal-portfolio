@@ -2,8 +2,8 @@
 
 The four self-hosted WOFF2 files of the accepted font verdict (story 6.11,
 `_bmad-output/initiative-portfolio-cms/tickets/epic-public-project-page/evidence/font-verdict.md`).
-`../brand-fonts.ts` loads them with `next/font/local`; nothing else in the
-repository reads or generates them. They are a one-off output, not a build
+`../brand-fonts.ts` loads them with `next/font/local`; two of them also exist
+unpacked for the link preview cards ([below](#link-preview-cards)). They are a one-off output, not a build
 step: regenerate them only with the commands below, and update this file.
 
 ## Licences
@@ -50,6 +50,26 @@ commits.
 Each file covers Latin, Latin Extended-A, Cyrillic (the full Ukrainian
 alphabet), ʼ, « », №, ₴ and general punctuation. `OS/2.fsType` is 0
 (installable).
+
+## Link preview cards
+
+`og/` holds two of the files above as plain TrueType, because the renderer of
+the link preview cards (`../og-card.tsx`, story 18.1) reads no WOFF2. They are
+read during the build and never served. Same glyphs, same licence
+(`OFL-fira.txt`).
+
+| File                                   | Unpacked from                         |   Bytes | SHA-256                                                            |
+| -------------------------------------- | ------------------------------------- | ------: | ------------------------------------------------------------------ |
+| `og/fira-sans-400.ttf`                 | `fira-sans-400.woff2`                 | 143,844 | `46bee8a47d5b4740de0c27b826cbc47b5c4b22d718ba7a0614f2bf138d3bf1ad` |
+| `og/fira-sans-extra-condensed-800.ttf` | `fira-sans-extra-condensed-800.woff2` | 157,020 | `ea0bd37f17b45abe9b4aaa54e2ae643006cfee546459bac25339bb37e068750e` |
+
+After regenerating either WOFF2 file, unpack it again and update the table.
+`../og-card.test.tsx` fails when their characters differ from the list in
+`../card-text.ts`, which decides what a card may show.
+
+```sh
+ft fonttools ttLib.woff2 decompress -o og/<name>.ttf <name>.woff2
+```
 
 ## Commands
 

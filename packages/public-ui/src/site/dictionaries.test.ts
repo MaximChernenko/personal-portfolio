@@ -10,6 +10,7 @@ import {
   type Dictionary,
   dictionary,
   documentTitle,
+  pageDescription,
   siteTitle,
 } from "./dictionaries";
 
@@ -127,8 +128,11 @@ describe("DICTIONARIES", () => {
   });
 
   it("uses the Owner-approved Ukrainian copy (6.6 Decision 3, 6.7 Decision 6)", () => {
-    // Story 14.2's copy has its own test above.
+    // Story 14.2's copy has its own test above; story 18.1's under
+    // "titles".
     const approved: Partial<Dictionary> = { ...DICTIONARIES.uk };
+    delete approved.descriptions;
+    delete approved.previewFallback;
     delete approved.caseStudy;
     delete approved.adr;
     delete approved.availability;
@@ -251,6 +255,29 @@ describe("titles", () => {
     );
     expect(documentTitle(en, DICTIONARIES.en.notFound.heading)).toBe(
       "Page not found — Maksym Chernenko",
+    );
+  });
+
+  it("has the Owner-approved words of search results and preview cards (18.1, 2026-12-24)", () => {
+    const { en: english, uk: ukrainian } = DICTIONARIES;
+    expect(english.descriptions.profile).toBe(
+      "primary expertise, work experience, skills and education.",
+    );
+    expect(ukrainian.descriptions.work).toBe(
+      "проєкти та кейси з описом ролі, технологій і ключових результатів.",
+    );
+    expect([english.previewFallback, ukrainian.previewFallback]).toEqual([
+      "Portfolio",
+      "Портфоліо",
+    ]);
+  });
+
+  it("builds a description around the uninflected name (story 18.1)", () => {
+    expect(pageDescription(en, DICTIONARIES.en.descriptions.work)).toBe(
+      "Maksym Chernenko, Senior Frontend Engineer: projects and case studies, with the role, technologies and key outcomes of each.",
+    );
+    expect(pageDescription(uk, DICTIONARIES.uk.descriptions.profile)).toBe(
+      "Максим Черненко, Senior Frontend Engineer: основна експертиза, досвід роботи, навички та освіта.",
     );
   });
 });

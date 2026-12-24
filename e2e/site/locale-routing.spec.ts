@@ -38,6 +38,8 @@ import {
   switchListening,
 } from "./pages";
 
+/** The canonical address of `/`: absolute, on the fixture build's origin. */
+const CANONICAL = "https://site.example.test/en/";
 const OUT = path.resolve(__dirname, "../../apps/site/out");
 const WORK = `/en/work/${COMPLETE_PROJECT.slug}/`;
 const WORK_UK = `/uk/work/${COMPLETE_PROJECT.slug}/`;
@@ -129,7 +131,7 @@ async function expectEnglishInPlace(page: Page, url: string): Promise<void> {
   ).toBeVisible();
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute(
     "href",
-    "/en/",
+    CANONICAL,
   );
   expect(pathWithQuery(page), "no redirect").toBe(url);
 }
@@ -342,7 +344,7 @@ test("the crawler gets / as English with the /en/ canonical", async ({
   expect(response.status()).toBe(200);
   const html = await response.text();
   expect(html).toMatch(/^<!DOCTYPE html><html lang="en"[ >]/);
-  expect(html).toContain('<link rel="canonical" href="/en/"/>');
+  expect(html).toContain(`<link rel="canonical" href="${CANONICAL}"/>`);
   expect(html).toContain(UI.en.name);
 });
 

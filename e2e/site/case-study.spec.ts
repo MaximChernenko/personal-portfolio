@@ -147,7 +147,9 @@ for (const locale of LOCALES) {
     }) => {
       const adr = model.adrs[1];
       await page.goto(adrPath(locale, 2));
-      await expect(page).toHaveTitle(`ADR-002: ${adr.title} — ${ui.name}`);
+      // In the language of the ADR, which is English in both (18.1, D2).
+      const { name } = UI[adr.lang];
+      await expect(page).toHaveTitle(`ADR-002: ${adr.title} — ${name}`);
       const main = page.getByRole("main");
       const heading = main.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText(adr.title);

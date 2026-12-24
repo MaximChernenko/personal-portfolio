@@ -109,6 +109,14 @@ export interface Dictionary {
     switchToLight: string;
     switchToDark: string;
   };
+  /**
+   * What search engines and link previews say about the two pages without a
+   * summary of their own (story 18.1): the end of `pageDescription`, after
+   * the Owner's name, which therefore stays uninflected.
+   */
+  descriptions: { work: string; profile: string };
+  /** The fixed text of a link preview card that shows no content (18.1). */
+  previewFallback: string;
   /** The Work index (story 13.2): its H1 and the line with no Project. */
   work: { heading: string; empty: string };
   /**
@@ -273,6 +281,11 @@ export const DICTIONARIES = {
       switchToLight: "Switch to light theme",
       switchToDark: "Switch to dark theme",
     },
+    descriptions: {
+      work: "projects and case studies, with the role, technologies and key outcomes of each.",
+      profile: "primary expertise, work experience, skills and education.",
+    },
+    previewFallback: "Portfolio",
     work: { heading: "Work", empty: "No projects are published yet." },
     home: {
       viewWork: "View work",
@@ -411,6 +424,11 @@ export const DICTIONARIES = {
       switchToLight: "Перейти на світлу тему",
       switchToDark: "Перейти на темну тему",
     },
+    descriptions: {
+      work: "проєкти та кейси з описом ролі, технологій і ключових результатів.",
+      profile: "основна експертиза, досвід роботи, навички та освіта.",
+    },
+    previewFallback: "Портфоліо",
     work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
     home: {
       viewWork: "Переглянути роботи",
@@ -468,4 +486,12 @@ export function documentTitle(
   page: string,
 ): string {
   return `${page} — ${identity.name}`;
+}
+
+/** The description of a page without a summary: "‹name›, ‹title›: ‹text›". */
+export function pageDescription(
+  identity: Pick<ProfileRenderLocale, "name" | "professionalTitle">,
+  text: string,
+): string {
+  return `${identity.name}, ${identity.professionalTitle}: ${text}`;
 }

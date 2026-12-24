@@ -6,6 +6,7 @@ export {
   type Dictionary,
   dictionary,
   documentTitle,
+  pageDescription,
   siteTitle,
 } from "./dictionaries";
 export {
