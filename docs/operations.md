@@ -103,6 +103,18 @@ Two manual actions can bring them back. Never promote an older deployment in Clo
 
 That is why staging holds only synthetic content and the Owner's approved public identity. Its images must be synthetic or disposable.
 
+**Unpublish** withdraws a whole Project in the CMS. The CMS then says "Removal requested": the pages may still be public. It never says "Removed" because a deployment succeeded, only after a check from outside, and that check is not built yet (story 12.1, Part B). Until it is, an Unpublished Project stays "Removal requested" and cannot be deleted. The check will be evidence for the addresses it asked, from where it asked, at that time: it cannot see copies in other Cloudflare locations, browsers, search engines or archives.
+
+### Emergency takedown
+
+For content that must stop being public now. Story 19.3 completes and rehearses this procedure; until then it is **not verified** that it reaches copies already in Cloudflare's edge cache.
+
+1. [Restrict the whole public site](#restricting-the-public-site) with Cloudflare Access.
+2. Unpublish the Project, or remove the content and publish again. If the CMS cannot be used, leave the restriction on and repair that first.
+3. Press [Rebuild site] if the CMS offers it, and wait until the `deploy-site` run succeeds: it also deletes the older deployments.
+4. In a private window, open each address that held the content, both languages, its ADR pages and its images. Only a 404 or the Access login counts, never an error 500. Repeat from another network.
+5. Remove the restriction only when every address answers 404 without it. An edge copy can last about seven days.
+
 ### NDA-sensitive content
 
 - **Real Commercial content must not be published before Story 19.3's removal drill passes.** This is an Owner operational rule, not an enforced technical restriction: no code checks it, and there is no environment switch. Until then, publish invented Commercial content only. On staging, that is the rule for good.

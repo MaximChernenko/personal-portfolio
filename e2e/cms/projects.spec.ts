@@ -1,6 +1,6 @@
 // The signed-in shell and the Project list (story 8.1), on the seeded
 // server with the shared session (auth.setup.ts): the four Content States,
-// the state explainer (with the publication statuses, story 9.12), `/` → `/projects/`, a reload, the stacked rows below
+// the state explainer (with the publication statuses, story 9.12, and the removal ones, 12.1), `/` → `/projects/`, a reload, the stacked rows below
 // 720px, axe and no CSP violation.
 import { expect, test } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
@@ -49,6 +49,19 @@ const EXPLANATIONS = [
     "The site deployment failed. The public site still shows the previous version and your published revision is kept.",
   ],
   ["Status unavailable", "The CMS cannot check the public site right now."],
+  // The removal statuses (story 12.1).
+  [
+    "Removal requested — still publicly reachable",
+    "Its pages are still publicly reachable until the removal deployment finishes and is verified.",
+  ],
+  [
+    "Removed — verified",
+    "Every checked public address returned not-found. Copies cached elsewhere can last up to about 7 days.",
+  ],
+  [
+    "Removal failed — act now",
+    "Its pages may still be publicly reachable. Follow the emergency takedown procedure now.",
+  ],
 ] as const;
 
 test("lists each seeded Project with its Content State", async ({ page }) => {

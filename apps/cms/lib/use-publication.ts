@@ -2,9 +2,14 @@
 
 // The publication statuses on a page (story 9.12): one read on arrival,
 // then the polling rule of publish-flow.ts, and the changes a refresh found,
-// for the page's announcement. Statuses are only ever the API's latest
+// for the page's announcement: the live items' statuses and, since story
+// 12.1, the Unpublished items' removals. Statuses are only ever the API's latest
 // answer: nothing is kept from an earlier read except to compare with it.
-import type { PublicationItem, SitePublication } from "@portfolio/contracts";
+import type {
+  PublicationItem,
+  RemovalItem,
+  SitePublication,
+} from "@portfolio/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readPublication, rebuildSite } from "./api";
 import {
@@ -13,6 +18,7 @@ import {
   statusChanges,
   type StatusChange,
 } from "./publish-flow";
+import { removalChanges } from "./removal-flow";
 
 export type PublicationState =
   | { readonly kind: "loading" }
@@ -35,6 +41,9 @@ export interface Publication {
 
 const itemsOf = (state: PublicationState): readonly PublicationItem[] | null =>
   state.kind === "ready" ? state.publication.items : null;
+
+const removalsOf = (state: PublicationState): readonly RemovalItem[] | null =>
+  state.kind === "ready" ? state.publication.removals : null;
 
 /**
  * `ids()` names the items whose changes the page announces; `onChanges`
@@ -63,11 +72,11 @@ export function usePublication(
     latest.current = next;
     setState(next);
     if (announce && previous.kind !== "loading") {
-      const changes = statusChanges(
-        itemsOf(previous),
-        itemsOf(next),
-        idsRef.current(),
-      );
+      const ids = idsRef.current();
+      const changes = [
+        ...statusChanges(itemsOf(previous), itemsOf(next), ids),
+        ...removalChanges(removalsOf(previous), removalsOf(next), ids),
+      ];
       if (changes.length > 0) onChangesRef.current(changes);
     }
   }, []);
@@ -103,7 +112,14 @@ export function usePublication(
   useEffect(() => {
     if (
       state.kind === "loading" ||
-      !shouldPoll(itemsOf(state), since.current, Date.now(), visible)
+      !shouldPoll(
+        state.kind === "ready"
+          ? [...state.publication.items, ...state.publication.removals]
+          : null,
+        since.current,
+        Date.now(),
+        visible,
+      )
     ) {
       return;
     }

@@ -1,7 +1,7 @@
 // The deploy-site dispatch and the attempt record (story 9.12; AD-10, AD-11;
-// Owner D5, D6; migration 0009). Used by Publish, after its transaction
-// commits, and by [Rebuild site]. Queries run as portfolio_api, within
-// 0009's column grants.
+// Owner D5, D6; migration 0009). Used by Publish and Unpublish (story
+// 12.1), after their transaction commits, and by [Rebuild site]. Queries run as portfolio_api, within
+// the column grants of 0009 and 0016.
 //
 // One attempt is three steps, each outside any Publish transaction:
 //
@@ -62,6 +62,8 @@ export async function dispatchSite(
         last_dispatch_content_version: sql<string>`content_version`,
         last_dispatch_outcome: "pending",
         last_dispatch_run_id: null,
+        // A run requested before a restore proves no removal after it (0016).
+        last_dispatch_db_epoch: sql<string>`db_epoch`,
       })
       .returning("dispatch_attempt")
       .executeTakeFirstOrThrow();
@@ -95,10 +97,22 @@ export interface LiveItemRecord {
   readonly slug: string;
 }
 
+/** The removal of one Unpublished item (story 12.1), as the status needs it. */
+export interface RemovalRecord {
+  readonly id: string;
+  /** The first content version whose build leaves the item out. */
+  readonly contentVersion: bigint;
+  /** RFC 3339 UTC with milliseconds, the database's clock. */
+  readonly requestedAt: string;
+  /** When the check from outside passed, in this `db_epoch`; else `null`. */
+  readonly verifiedAt: string | null;
+}
+
 export interface PublicationRecord {
   readonly attempt:
     (DispatchAttempt & { readonly runId: string | null }) | null;
   readonly items: readonly LiveItemRecord[];
+  readonly removals: readonly RemovalRecord[];
 }
 
 const OUTCOMES: readonly DispatchOutcome[] = [
@@ -109,14 +123,14 @@ const OUTCOMES: readonly DispatchOutcome[] = [
 ];
 
 /**
- * The attempt record and every live item, in one REPEATABLE READ, READ ONLY
+ * The attempt record, every live item and every removal, in one REPEATABLE READ, READ ONLY
  * snapshot (as the export reads). Whether a `pending` attempt is older than
  * `PENDING_LIMIT` is decided in SQL on the database clock. Writes nothing.
  */
 export async function readPublicationRecord(
   db: Kysely<DB>,
 ): Promise<PublicationRecord> {
-  const { site, items } = await db
+  const { site, items, removals } = await db
     .transaction()
     .setIsolationLevel("repeatable read")
     .setAccessMode("read only")
@@ -131,6 +145,10 @@ export async function readPublicationRecord(
           "last_dispatch_content_version",
           "last_dispatch_outcome",
           "last_dispatch_run_id",
+          "db_epoch",
+          sql<boolean>`coalesce(last_dispatch_db_epoch = db_epoch, false)`.as(
+            "same_epoch",
+          ),
           sql<boolean>`coalesce(last_dispatch_at < statement_timestamp() - ${sql.lit(PENDING_LIMIT)}::interval, false)`.as(
             "pending_expired",
           ),
@@ -156,7 +174,21 @@ export async function readPublicationRecord(
         .where("content_item.live_revision_id", "is not", null)
         .orderBy("content_item.id")
         .execute();
-      return { site, items };
+      // Not the row an API older than 0016 left behind on a live item.
+      const removals = await trx
+        .selectFrom("item_removal")
+        .innerJoin("content_item", "content_item.id", "item_removal.item_id")
+        .select([
+          "item_removal.item_id",
+          "item_removal.content_version",
+          "item_removal.requested_at",
+          "item_removal.verified_at",
+          "item_removal.verified_db_epoch",
+        ])
+        .where("content_item.live_revision_id", "is", null)
+        .orderBy("item_removal.item_id")
+        .execute();
+      return { site, items, removals };
     });
   const outcome = OUTCOMES.find(
     (value) => value === site.last_dispatch_outcome,
@@ -170,6 +202,7 @@ export async function readPublicationRecord(
           contentVersion: BigInt(site.last_dispatch_content_version),
           outcome,
           pendingExpired: site.pending_expired,
+          sameEpoch: site.same_epoch,
           runId: site.last_dispatch_run_id,
         };
   return {
@@ -186,5 +219,14 @@ export async function readPublicationRecord(
         slug: row.slug,
       };
     }),
+    removals: removals.map((row) => ({
+      id: row.item_id,
+      contentVersion: BigInt(row.content_version),
+      requestedAt: row.requested_at.toISOString(),
+      verifiedAt:
+        row.verified_at !== null && row.verified_db_epoch === site.db_epoch
+          ? row.verified_at.toISOString()
+          : null,
+    })),
   };
 }

@@ -13,6 +13,9 @@ import type {
 import type { PublicationRecord } from "#api/application/site-dispatch.js";
 import { publicationReader } from "./site.js";
 
+const TAKEDOWN =
+  "https://github.com/owner/repo/blob/main/docs/operations.md#emergency-takedown";
+
 const ITEM = {
   id: "3",
   liveContentVersion: 5n,
@@ -37,6 +40,7 @@ function setup(options: {
     dispatch: async () => ({ kind: "unknown", cause: "network" }),
     readRun: async () => runs[Math.min(reads.run++, runs.length - 1)]!,
     runUrl: (id) => `https://github.com/owner/repo/actions/runs/${id}`,
+    takedownUrl: () => TAKEDOWN,
   };
   const reader = publicationReader(
     {
@@ -68,13 +72,14 @@ const dispatched = {
   contentVersion: 5n,
   outcome: "dispatched" as const,
   pendingExpired: false,
+  sameEpoch: true,
   runId: "77",
 };
 
 describe("publicationReader", () => {
   it("answers Live from the served version without reading GitHub", async () => {
     const { reader, reads } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(5)],
     });
     expect(await reader.read()).toEqual({
@@ -87,13 +92,14 @@ describe("publicationReader", () => {
           slug: "sample",
         },
       ],
+      removals: [],
     });
     expect(reads).toEqual({ site: 1, run: 0 });
   });
 
   it("reuses the external reads within the cache window, then reads again", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "in_progress", conclusion: null }],
     });
@@ -107,7 +113,7 @@ describe("publicationReader", () => {
 
   it("never reports a stale status once the served version reaches L", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4), served(5)],
       run: [
         { kind: "run", status: "in_progress", conclusion: null },
@@ -127,7 +133,7 @@ describe("publicationReader", () => {
 
   it("forces a fresh site read when only the run is new", async () => {
     let siteReads = 0;
-    const record = { attempt: dispatched, items: [ITEM] };
+    const record = { attempt: dispatched, items: [ITEM], removals: [] };
     const sites = [served(4), served(5)];
     const runs: RunRead[] = [
       { kind: "run", status: "completed", conclusion: "success" },
@@ -139,6 +145,7 @@ describe("publicationReader", () => {
           dispatch: async () => ({ kind: "unknown", cause: "network" }),
           readRun: async () => runs[0]!,
           runUrl: (id) => `https://github.com/owner/repo/actions/runs/${id}`,
+          takedownUrl: () => TAKEDOWN,
         },
         siteVersion: { read: async () => sites[Math.min(siteReads++, 1)]! },
         publicSiteOrigin: "https://site.example",
@@ -157,7 +164,7 @@ describe("publicationReader", () => {
 
   it("forces at most one site read per run read in a lasting contradiction", async () => {
     const { reader, reads, advance } = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "completed", conclusion: "success" }],
     });
@@ -174,7 +181,7 @@ describe("publicationReader", () => {
 
   it("links a failed run by its id and shows the unconfirmed dispatch", async () => {
     const failed = setup({
-      record: { attempt: dispatched, items: [ITEM] },
+      record: { attempt: dispatched, items: [ITEM], removals: [] },
       site: [served(4)],
       run: [{ kind: "run", status: "completed", conclusion: "failure" }],
     });
@@ -189,6 +196,7 @@ describe("publicationReader", () => {
       record: {
         attempt: { ...dispatched, outcome: "unknown", runId: null },
         items: [ITEM],
+        removals: [],
       },
       site: [served(4)],
     });
@@ -204,10 +212,102 @@ describe("publicationReader", () => {
 
   it("answers an empty list without reading GitHub", async () => {
     const { reader, reads } = setup({
-      record: { attempt: dispatched, items: [] },
+      record: { attempt: dispatched, items: [], removals: [] },
       site: [served(0)],
     });
     expect((await reader.read()).items).toEqual([]);
     expect(reads.run).toBe(0);
+  });
+
+  describe("removals (story 12.1)", () => {
+    const REMOVAL = {
+      id: "9",
+      contentVersion: 5n,
+      requestedAt: "2026-12-24T10:00:00.000Z",
+      verifiedAt: null,
+    };
+    const removalsWith = async (
+      record: Partial<PublicationRecord>,
+      run: RunRead[] = [],
+    ) => {
+      const { reader, reads } = setup({
+        record: {
+          attempt: dispatched,
+          items: [],
+          removals: [REMOVAL],
+          ...record,
+        },
+        site: [served(5)],
+        run,
+      });
+      return { removals: (await reader.read()).removals, reads };
+    };
+
+    it("a successful run and a served newer version leave it requested, never verified", async () => {
+      const { removals, reads } = await removalsWith({}, [
+        { kind: "run", status: "completed", conclusion: "success" },
+      ]);
+      expect(removals).toEqual([
+        { id: "9", status: "requested", requestedAt: REMOVAL.requestedAt },
+      ]);
+      expect(reads.run).toBe(1);
+    });
+
+    it("a failed run: failed, with the run and the takedown procedure", async () => {
+      const { removals } = await removalsWith({}, [
+        { kind: "run", status: "completed", conclusion: "failure" },
+      ]);
+      expect(removals).toEqual([
+        {
+          id: "9",
+          status: "failed",
+          requestedAt: REMOVAL.requestedAt,
+          takedownUrl: TAKEDOWN,
+          runUrl: "https://github.com/owner/repo/actions/runs/77",
+        },
+      ]);
+    });
+
+    it("a refused dispatch: failed without a run; an earlier attempt: not started, GitHub unread", async () => {
+      const refused = await removalsWith({
+        attempt: { ...dispatched, outcome: "failed", runId: null },
+      });
+      expect(refused.removals).toEqual([
+        {
+          id: "9",
+          status: "failed",
+          requestedAt: REMOVAL.requestedAt,
+          takedownUrl: TAKEDOWN,
+        },
+      ]);
+      const earlier = await removalsWith({
+        attempt: { ...dispatched, contentVersion: 4n },
+      });
+      expect(earlier.removals).toEqual([
+        {
+          id: "9",
+          status: "requested",
+          reason: "not_started",
+          requestedAt: REMOVAL.requestedAt,
+        },
+      ]);
+      expect(earlier.reads.run).toBe(0);
+    });
+
+    it("a recorded verification: verified with its time, whatever the last run did", async () => {
+      const verifiedAt = "2026-12-24T11:00:00.000Z";
+      const { removals, reads } = await removalsWith({
+        removals: [{ ...REMOVAL, verifiedAt }],
+      });
+      expect(removals).toEqual([
+        {
+          id: "9",
+          status: "verified",
+          requestedAt: REMOVAL.requestedAt,
+          verifiedAt,
+        },
+      ]);
+      expect(reads.run).toBe(0);
+    });
   });
 });

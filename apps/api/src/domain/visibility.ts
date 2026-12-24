@@ -22,6 +22,8 @@ export interface DispatchAttempt {
    * request cannot still be running, so the process ended mid-request.
    */
   readonly pendingExpired: boolean;
+  /** Whether it started in the current `db_epoch` (removals only). */
+  readonly sameEpoch: boolean;
 }
 
 /** What the API read of the attempt's run. */

@@ -474,6 +474,13 @@ describe("statuses", () => {
     expect(
       shouldPoll([{ status: "not_yet_deployed" as const }], 0, 1_000, true),
     ).toBe(false);
+    // Removals (story 12.1): only one still requested changes by itself.
+    expect(shouldPoll([{ status: "requested" as const }], 0, 1_000, true)).toBe(
+      true,
+    );
+    for (const status of ["verified", "failed"] as const) {
+      expect(shouldPoll([{ status }], 0, 1_000, true)).toBe(false);
+    }
   });
 
   it("reports the items whose status changed between two reads", () => {

@@ -15,7 +15,12 @@ const attempt = (
   outcome: DispatchOutcome,
   contentVersion = L,
   pendingExpired = false,
-): DispatchAttempt => ({ contentVersion, outcome, pendingExpired });
+): DispatchAttempt => ({
+  contentVersion,
+  outcome,
+  pendingExpired,
+  sameEpoch: true,
+});
 
 const queued: RunState = { kind: "run", completed: false, success: false };
 const failed: RunState = { kind: "run", completed: true, success: false };

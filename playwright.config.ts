@@ -167,6 +167,16 @@ const ALL_PROJECTS = [
     dependencies: ["cms-publish"],
     use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
   },
+  // Unpublish and Delete (story 12.1), after everything else on the editor
+  // server: they set the stub's modes, and one features a Project on the
+  // Profile. Their file name matches cms-chromium's testIgnore already.
+  {
+    name: "cms-withdraw",
+    testDir: "e2e/cms",
+    testMatch: "unpublish-delete.spec.ts",
+    dependencies: ["cms-profile"],
+    use: { ...devices["Desktop Chrome"], baseURL: CMS_EDITOR_URL },
+  },
   {
     name: "axe-gate",
     testDir: "e2e/support",

@@ -81,13 +81,15 @@ describe("portfolio_api privileges", () => {
   ];
   const EXPECTED: Record<string, string[]> = {
     site_state: ["SELECT"],
-    content_item: ["SELECT"],
+    // DELETE since 0016 (story 12.1), for a guarded row only.
+    content_item: ["SELECT", "DELETE"],
     project: ["SELECT", "INSERT"],
     published_revision: ["SELECT"],
     slug_registry: ["SELECT"],
     content_reference: ["SELECT", "DELETE"],
     media_asset: ["SELECT", "DELETE"],
     media_reference: ["SELECT", "DELETE"],
+    item_removal: ["SELECT", "DELETE"],
   };
 
   it.each(Object.entries(EXPECTED))("%s: exactly %j", async (table, held) => {
@@ -102,7 +104,7 @@ describe("portfolio_api privileges", () => {
     );
   });
 
-  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy, discarded_at, edit_version and (0006) the Publish columns only", async () => {
+  it("content_item: INSERT on the type and Working Copy columns, UPDATE on the Working Copy, discarded_at, edit_version, (0006) the Publish columns and (0016) unpublished_at only", async () => {
     const { rows } = await query<{
       column: string;
       insert: boolean;
@@ -131,6 +133,7 @@ describe("portfolio_api privileges", () => {
       "first_published_at",
       "live_content_version",
       "live_revision_id",
+      "unpublished_at",
       "working_body",
       "working_governance",
       "working_saved_at",
@@ -169,19 +172,21 @@ describe("portfolio_api privileges", () => {
     }
   });
 
-  it("cannot change site_state, delete an item or re-point a subtype row", async () => {
+  it("cannot change site_state or re-point a subtype row; may delete a Draft", async () => {
     const id = await insertDraft();
     await asApi("INSERT INTO project (item_id) VALUES ($1)", [id]);
     for (const sql of [
       "UPDATE site_state SET db_epoch = gen_random_uuid()",
       "INSERT INTO site_state (singleton) VALUES (true)",
       "DELETE FROM site_state",
-      `DELETE FROM content_item WHERE id = ${id}`,
       `UPDATE project SET item_id = item_id WHERE item_id = ${id}`,
       `DELETE FROM project WHERE item_id = ${id}`,
     ]) {
       await expect(asApi(sql), sql).rejects.toMatchObject({ code: "42501" });
     }
+    await expect(
+      asApi(`DELETE FROM content_item WHERE id = ${id}`),
+    ).resolves.toMatchObject({ rowCount: 1 });
   });
 });
 
@@ -344,6 +349,7 @@ describe("edit_version step (0003)", () => {
               has_function_privilege('public', p.oid, 'EXECUTE') AS "publicExecute"
          FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
         WHERE t.tgrelid = 'public.content_item'::regclass AND NOT t.tgisinternal
+          AND (t.tgtype & 16) = 16
         ORDER BY t.tgname`,
       [API_ROLE],
     );

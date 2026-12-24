@@ -1,10 +1,10 @@
 // Project routes: create a Draft Project and read a Project (story 5.2), Save
 // it (story 5.3) in any Content State (story 5.6), Discard its Pending
-// Changes (story 5.7), Publish its Working Copy (story 9.5), list every
-// Project (story 5.4), and Preview its Working Copy (story 8.8). After a
-// Publish commits, the handler dispatches deploy-site once and records the
+// Changes (story 5.7), Publish its Working Copy (story 9.5), Unpublish and
+// Delete it (story 12.1), list every Project (story 5.4), and Preview its
+// Working Copy (story 8.8). After a Publish or an Unpublish commits, the handler dispatches deploy-site once and records the
 // attempt (story 9.12, site.ts) before answering; the dispatch's failure or
-// ambiguity never changes the Publish's answer. Production
+// ambiguity never changes that write's answer. Production
 // registers them as `owner` under `/api`, so until authentication exists
 // (epic 7) the guard answers every request with 401 before any lookup. The
 // test root registers the same handlers as `public` under `/__test`.
@@ -29,12 +29,14 @@ import type {
 } from "fastify";
 import {
   createDraftProject,
+  deleteProject,
   discardProject,
   findProject,
   listProjects,
   publishProject,
   readProjectPreview,
   saveProject,
+  unpublishProject,
   type ProjectRecord,
 } from "#api/application/projects.js";
 import type { Database } from "#api/adapters/db/client.js";
@@ -46,11 +48,12 @@ import { buildProjectPreview } from "#api/domain/project-preview.js";
 import { formatEtag, parseIfMatch } from "./etag.js";
 import {
   sendProblem,
+  sendReferencedProblem,
   sendStaleWriteProblem,
   sendValidationProblem,
   type ValidationIssue,
 } from "./problem.js";
-import { dispatchAfterPublish } from "./site.js";
+import { dispatchAfterCommit } from "./site.js";
 
 export interface ProjectDeps {
   readonly database: Database;
@@ -59,7 +62,7 @@ export interface ProjectDeps {
    * a request header): where Preview's links that leave the item go.
    */
   readonly publicSiteOrigin: string;
-  /** deploy-site's dispatch, after a committed Publish (story 9.12). */
+  /** deploy-site's dispatch, after a committed Publish or Unpublish. */
   readonly github: GitHubPort;
 }
 
@@ -111,6 +114,25 @@ export interface ProjectHandlers {
    * whatever its outcome.
    */
   readonly publish: RouteHandlerMethod;
+  /**
+   * `POST …/projects/:id/unpublish` with `If-Match`, no request body read
+   * (story 12.1): 200 with the item as Read returns it (Unpublished, with its
+   * Working Copy) and the new ETag, 404, 428 without a usable `If-Match`, 412
+   * with a reason and the current `ETag` when the item changed, 409 `conflict`
+   * when it is not published, 409 `item_referenced` with the referring items,
+   * or 503 `lock_timeout`. The 200 comes after the one dispatch attempt that
+   * follows the commit, whatever its outcome, and says nothing about the
+   * public site: `GET …/site/publication` has the removal's status.
+   */
+  readonly unpublish: RouteHandlerMethod;
+  /**
+   * `DELETE …/projects/:id` with `If-Match` (story 12.1): 204 once the item is
+   * gone for good, 404, 428, 412 as above, 409 `conflict` when it is
+   * published, 409 `item_referenced` with the referring items, 409
+   * `removal_unverified` when it was published and its removal is not
+   * verified, or 503 `lock_timeout`. Nothing public changes: no dispatch.
+   */
+  readonly remove: RouteHandlerMethod;
   /**
    * `GET …/projects/:id/preview`: 200 with the last saved Working Copy's
    * render model, or with a closed reason it cannot render (never a partial
@@ -314,8 +336,70 @@ export function projectHandlers({
         case "published":
           // Committed: the dispatch runs outside the transaction, inside
           // the request (Cloud Run throttles the CPU once it is answered).
-          await dispatchAfterPublish(database, github, request.log);
+          await dispatchAfterCommit(database, github, request.log);
           return sendProject(reply, 200, outcome.record);
+      }
+    },
+    // Id syntax (404) and If-Match syntax (428) before any connection; then
+    // one transaction: 404, 412, 409, the writes.
+    unpublish: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const expected = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined) {
+        return sendProblem(reply, "precondition_required");
+      }
+      const outcome = await unpublishProject(database.db, id, expected);
+      switch (outcome.kind) {
+        case "not_found":
+          return sendProblem(reply, "not_found");
+        case "conflict":
+          return sendProblem(reply, "conflict");
+        case "referenced":
+          return sendReferencedProblem(reply, outcome.referrers);
+        case "stale":
+          return sendStaleWriteProblem(
+            reply,
+            outcome.reason,
+            outcome.savedAt,
+            outcome.current,
+          );
+        case "unpublished":
+          // As after a Publish: committed, so outside the transaction.
+          await dispatchAfterCommit(database, github, request.log);
+          return sendProject(reply, 200, outcome.record);
+      }
+    },
+    remove: async (request, reply) => {
+      const { id } = request.params as { id: string };
+      if (!contentItemIdSchema.safeParse(id).success) {
+        return sendProblem(reply, "not_found");
+      }
+      const expected = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined) {
+        return sendProblem(reply, "precondition_required");
+      }
+      const outcome = await deleteProject(database.db, id, expected);
+      switch (outcome.kind) {
+        case "not_found":
+          return sendProblem(reply, "not_found");
+        case "conflict":
+          return sendProblem(reply, "conflict");
+        case "referenced":
+          return sendReferencedProblem(reply, outcome.referrers);
+        case "removal_unverified":
+          return sendProblem(reply, "removal_unverified");
+        case "stale":
+          return sendStaleWriteProblem(
+            reply,
+            outcome.reason,
+            outcome.savedAt,
+            outcome.current,
+          );
+        case "deleted":
+          return reply.code(204).header("cache-control", "no-store").send();
       }
     },
     // Id syntax (404) before any connection; then one read-only statement.
@@ -365,8 +449,8 @@ export function jsonBodiesOnly(app: FastifyInstance): void {
 
 /**
  * `POST /projects`, `GET /projects` and `GET /projects/:id` (each with
- * `HEAD`), `PUT /projects/:id`, `POST /projects/:id/discard` and
- * `POST /projects/:id/publish` and `GET /projects/:id/preview` (with `HEAD`),
+ * `HEAD`), `PUT` and `DELETE /projects/:id`, `POST /projects/:id/discard`,
+ * `POST /projects/:id/publish`, `POST /projects/:id/unpublish` and `GET /projects/:id/preview` (with `HEAD`),
  * as `owner`.
  */
 export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
@@ -386,6 +470,16 @@ export function projectRoutes(deps: ProjectDeps): FastifyPluginAsync {
       "/projects/:id/publish",
       { config: { policy: "owner" } },
       handlers.publish,
+    );
+    app.post(
+      "/projects/:id/unpublish",
+      { config: { policy: "owner" } },
+      handlers.unpublish,
+    );
+    app.delete(
+      "/projects/:id",
+      { config: { policy: "owner" } },
+      handlers.remove,
     );
     app.get(
       "/projects/:id/preview",

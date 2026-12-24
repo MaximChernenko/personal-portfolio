@@ -506,21 +506,17 @@ describe("the previous version counts (FR-35, D1)", () => {
 
   it("also after an Unpublish, with no live version", async () => {
     const item = await published(await draft(project("Withdrawn")), ALL);
-    // As Unpublish will (12.1): the draft back, the pointer cleared.
-    await sql(
-      `UPDATE content_item SET live_revision_id = NULL, edit_version = edit_version + 1,
-              working_body = r.body, working_governance = '{"evidenceLabel": "personal"}',
-              working_schema_version = 1, working_saved_at = now()
-         FROM published_revision r
-        WHERE content_item.id = $1 AND r.id = content_item.live_revision_id`,
-      [item.id],
+    const withdrawn = await send(
+      "POST",
+      `${PROJECTS}/${item.id}/unpublish`,
+      item.etag,
     );
-    const response = await app.inject(`${PROJECTS}/${item.id}`);
-    const unpublished = {
-      id: item.id,
-      etag: response.headers.etag as string,
-    };
-    expect(projectItemSchema.parse(response.json())).toMatchObject({
+    expect(withdrawn.statusCode).toBe(200);
+    const unpublished = await resave(
+      { id: item.id, etag: withdrawn.headers.etag as string },
+      project("Withdrawn", PERSONAL),
+    );
+    expect(await readItem(item.id)).toMatchObject({
       contentState: "unpublished",
       nda: { review: "previous_version", confirmedAt: null },
     });
@@ -812,6 +808,15 @@ describe("the approvals table (0015)", () => {
     await sql("DELETE FROM media_reference WHERE source_item_id = $1", [
       item.id,
     ]);
+    // Withdrawn first: nothing can delete a live item (0016).
+    await sql(
+      `UPDATE content_item SET live_revision_id = NULL,
+              working_body = '{}', working_governance = '{}',
+              working_schema_version = 1, working_saved_at = now(),
+              edit_version = edit_version + 1
+        WHERE id = $1`,
+      [item.id],
+    );
     await sql("DELETE FROM content_item WHERE id = $1", [item.id]);
     expect(await approvals()).toEqual([]);
   });

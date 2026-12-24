@@ -6,6 +6,7 @@ import {
   PROBLEM_CODE_VALUES,
   type ProblemCode,
   fieldErrorSchema,
+  itemReferencedProblemSchema,
   problemCodeSchema,
   problemDocumentSchema,
   problemStatus,
@@ -227,5 +228,29 @@ describe("fieldErrorSchema", () => {
     expect(z.array(fieldErrorSchema).parse(document.errors)).toEqual([
       { path: ["body"], message: "Required." },
     ]);
+  });
+});
+
+describe("the refusals of Unpublish and Delete (story 12.1)", () => {
+  it("are 409s", () => {
+    expect(problemStatus("item_referenced")).toBe(409);
+    expect(problemStatus("removal_unverified")).toBe(409);
+  });
+
+  it("item_referenced names at least one referring item and where from", () => {
+    const base = { title: "Conflict", status: 409, code: "item_referenced" };
+    const referrer = {
+      id: "1",
+      type: "profile",
+      contentState: "published",
+      slots: ["live"],
+    };
+    const parses = (referrers: unknown) =>
+      itemReferencedProblemSchema.safeParse({ ...base, referrers }).success;
+    expect(parses([referrer])).toBe(true);
+    expect(problem({ ...base, referrers: [referrer] }).success).toBe(true);
+    expect(parses([])).toBe(false);
+    expect(parses([{ ...referrer, slots: [] }])).toBe(false);
+    expect(parses([{ ...referrer, title: "x" }])).toBe(false);
   });
 });

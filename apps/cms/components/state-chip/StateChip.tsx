@@ -2,10 +2,12 @@
 // never colour alone, on one line and never abbreviated; its container
 // sizes to it (the longest, "Published with Pending Changes", fits 320px).
 // Story 9.12: the visibility status's chip, dashed, so it never reads as a
-// second Content State.
+// second Content State. Story 12.1: a removal's status, in the same form.
 import {
+  REMOVAL_PRESENTATION,
   VISIBILITY_PRESENTATION,
   type ContentState,
+  type RemovalStatus,
   type VisibilityStatus,
 } from "@portfolio/contracts";
 import { clsx } from "clsx";
@@ -74,6 +76,31 @@ export function VisibilityChip({ status }: VisibilityChipProps) {
   return (
     <span className={clsx(styles.chip, styles.status, STATUS_CLASS[status])}>
       {VISIBILITY_PRESENTATION[status].label}
+    </span>
+  );
+}
+
+const REMOVAL_CLASS: Record<RemovalStatus, string | undefined> = {
+  requested: styles.attention,
+  verified: styles.live,
+  failed: styles.failed,
+};
+
+/**
+ * A removal's status in words (story 12.1), for an Unpublished item. Its
+ * labels are sentences, so this chip alone may wrap.
+ */
+export function RemovalChip({ status }: { readonly status: RemovalStatus }) {
+  return (
+    <span
+      className={clsx(
+        styles.chip,
+        styles.status,
+        styles.removal,
+        REMOVAL_CLASS[status],
+      )}
+    >
+      {REMOVAL_PRESENTATION[status].label}
     </span>
   );
 }

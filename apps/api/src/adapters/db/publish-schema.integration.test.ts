@@ -150,13 +150,15 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "type",
     ]);
     expect(await columnPrivileges("slug_registry", "UPDATE")).toEqual([]);
-    // Save's and Discard's grants are unchanged; Publish adds three.
+    // Save's and Discard's grants are unchanged; Publish adds three, and
+    // story 12.1 (0016) unpublished_at.
     expect(await columnPrivileges("content_item", "UPDATE")).toEqual([
       "discarded_at",
       "edit_version",
       "first_published_at",
       "live_content_version",
       "live_revision_id",
+      "unpublished_at",
       "working_body",
       "working_governance",
       "working_saved_at",
@@ -169,12 +171,14 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "working_saved_at",
       "working_schema_version",
     ]);
-    // Story 9.12 (0009) adds the dispatch attempt's five columns.
+    // Story 9.12 (0009) adds the dispatch attempt's five columns, story 12.1
+    // (0016) its epoch.
     expect(await columnPrivileges("site_state", "UPDATE")).toEqual([
       "content_version",
       "dispatch_attempt",
       "last_dispatch_at",
       "last_dispatch_content_version",
+      "last_dispatch_db_epoch",
       "last_dispatch_outcome",
       "last_dispatch_run_id",
     ]);
@@ -186,7 +190,8 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
       "target_item_id",
     ]);
     expect(await columnPrivileges("content_reference", "UPDATE")).toEqual([]);
-    // No table-level write privilege anywhere Publish writes, but the DELETE.
+    // No table-level write privilege anywhere Publish writes, but two
+    // DELETEs: a reference's, and an item's since story 12.1 (guarded, 0016).
     const { rows } = await query<{ table: string; privilege: string }>(
       db.admin(),
       `SELECT t AS table, p AS privilege
@@ -196,7 +201,10 @@ describe("portfolio_api's Publish grants (criterion 13)", () => {
         WHERE has_table_privilege($1, 'public.' || t, p)`,
       [API_ROLE],
     );
-    expect(rows).toEqual([{ table: "content_reference", privilege: "DELETE" }]);
+    expect(rows).toEqual([
+      { table: "content_item", privilege: "DELETE" },
+      { table: "content_reference", privilege: "DELETE" },
+    ]);
   });
 
   interface Fixtures {
@@ -743,11 +751,13 @@ describe("the migration (criterion 14)", () => {
     const target = await freshAt0005();
     // Today's Read and Save also read 0011's ADR numbers, which no API of
     // the 0006 release did, and 0015's approvals with a column 0006 itself
-    // adds, and today's Save empties 0013's media references: stand-ins keep
-    // this test about 0006's locks.
+    // adds, and today's Save empties 0013's media references and 0016's
+    // marker: stand-ins keep this test about 0006's locks.
     await query(
       target.admin(),
-      `CREATE TABLE project_adr_number (item_id bigint, adr_id uuid, number integer);
+      `ALTER TABLE content_item ADD COLUMN unpublished_at timestamptz;
+       GRANT UPDATE (unpublished_at) ON content_item TO ${API_ROLE};
+       CREATE TABLE project_adr_number (item_id bigint, adr_id uuid, number integer);
        GRANT SELECT ON project_adr_number TO ${API_ROLE};
        CREATE TABLE media_reference (source_item_id bigint, slot text, asset_id uuid);
        GRANT SELECT, DELETE ON media_reference TO ${API_ROLE};

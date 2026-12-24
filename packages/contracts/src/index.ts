@@ -65,6 +65,8 @@ export {
 } from "./nda-checklist.js";
 export {
   type FieldError,
+  type ItemReferencedProblem,
+  type ItemReferrer,
   PRECONDITION_REASONS,
   PROBLEM_CODES,
   PROBLEM_CODE_VALUES,
@@ -72,8 +74,12 @@ export {
   type ProblemCode,
   type ProblemCodeInfo,
   type ProblemDocument,
+  REFERENCE_SLOTS,
+  type ReferenceSlot,
   type StaleWriteProblem,
   fieldErrorSchema,
+  itemReferencedProblemSchema,
+  itemReferrerSchema,
   preconditionReasonSchema,
   problemCodeSchema,
   problemDocumentSchema,
@@ -253,20 +259,26 @@ export {
 } from "./text.js";
 export {
   REMOVAL_PRESENTATION,
+  REMOVAL_REASONS,
   REMOVAL_STATUSES,
+  type RemovalItem,
+  type RemovalReason,
   type RemovalStatus,
   STATUS_ACTIONS,
   type StatusAction,
   type StatusPresentation,
+  removalItemSchema,
+  removalOffersRebuild,
   removalStatusSchema,
   statusActionSchema,
+  takedownUrlSchema,
 } from "./removal.js";
+export { runUrlSchema } from "./run-url.js";
 export {
   type Announcement,
   offersRebuild,
   type PublicationItem,
   publicationItemSchema,
-  runUrlSchema,
   type SitePublication,
   sitePublicationSchema,
   VISIBILITY_PRESENTATION,

@@ -59,6 +59,14 @@
   color: var(--color-ink-muted);
 }
 
+// A removal's label is a sentence (story 12.1): it wraps, in a list cell that
+// does not, too, instead of widening the page or the column.
+.removal {
+  flex: 0 1 auto;
+  max-inline-size: 28ch;
+  white-space: normal;
+}
+
 // The status being read (refinement 2026-12-21): an ellipsis chip exactly as
 // wide as "Live" (mono, so `ch` is the advance of every glyph, and the
 // letter spacing follows each), so Live arrives without re-wrapping the chips.

@@ -292,6 +292,16 @@ function publicProjectRoutes(
       { config: { policy: "public" } },
       handlers.publish,
     );
+    app.post(
+      "/projects/:id/unpublish",
+      { config: { policy: "public" } },
+      handlers.unpublish,
+    );
+    app.delete(
+      "/projects/:id",
+      { config: { policy: "public" } },
+      handlers.remove,
+    );
   };
 }
 

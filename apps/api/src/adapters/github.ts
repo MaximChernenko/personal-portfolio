@@ -71,6 +71,11 @@ export interface GitHubPort {
   readRun(runId: string): Promise<RunRead>;
   /** The run's page, built from the configured repository and the id. */
   runUrl(runId: string): string;
+  /**
+   * The emergency takedown procedure in the public runbook (story 12.1),
+   * built from the configured repository.
+   */
+  takedownUrl(): string;
 }
 
 /** The dispatch's documented 200 body (2026-03-10). */
@@ -235,5 +240,8 @@ export function createGitHub({
         throw new Error("a run id is a positive integer");
       return `https://github.com/${repository}/actions/runs/${runId}`;
     },
+
+    takedownUrl: () =>
+      `https://github.com/${repository}/blob/main/docs/operations.md#emergency-takedown`,
   };
 }

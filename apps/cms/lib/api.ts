@@ -17,10 +17,12 @@
 import {
   CSRF_HEADER,
   fieldErrorSchema,
+  itemReferencedProblemSchema,
   sitePublicationSchema,
   problemDocumentSchema,
   staleWriteProblemSchema,
   type FieldError,
+  type ItemReferrer,
   type PreconditionReason,
   type ProblemCode,
   type ProblemDocument,
@@ -65,12 +67,14 @@ export type ApiResult<T> =
    * Any other valid problem document for its status (403, 409, 428, 503
    * `lock_timeout` …): the API refused the request and wrote nothing.
    * `code` tells refusals of one status apart (story 9.12: a 409
-   * `conflict` or `nda_publish_blocked`).
+   * `conflict` or `nda_publish_blocked`). `referrers`: the items an
+   * `item_referenced` 409 names (story 12.1).
    */
   | {
       readonly kind: "rejected";
       readonly status: number;
       readonly code: ProblemCode;
+      readonly referrers?: readonly ItemReferrer[];
     }
   /**
    * 413: the request body is over the size limit (the API's
@@ -85,7 +89,7 @@ export type ApiResult<T> =
   | { readonly kind: "unavailable" };
 
 export interface ApiRequest<T> {
-  readonly method: "GET" | "POST" | "PUT";
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
   /** A same-origin path, e.g. `/api/projects`. */
   readonly path: string;
   /** Validates a 2xx body. */
@@ -95,6 +99,12 @@ export interface ApiRequest<T> {
   /** Extra request headers, e.g. `If-Match`. */
   readonly headers?: Readonly<Record<string, string>>;
 }
+
+/** The empty body of a 204 (a Delete, story 12.1). */
+export const NO_CONTENT: ResponseSchema<null> = {
+  safeParse: (value) =>
+    value === undefined ? { success: true, data: null } : { success: false },
+};
 
 /** The headers of a request: the CSRF header on anything but GET. */
 export function requestHeaders(
@@ -189,6 +199,15 @@ export async function resultOf<T>(
     case "upstream_unavailable":
       // A server failure: whatever it was doing may have finished.
       return { kind: "unavailable" };
+    case "item_referenced": {
+      const referenced = itemReferencedProblemSchema.safeParse(body);
+      return {
+        kind: "rejected",
+        status: response.status,
+        code: problem.code,
+        ...(referenced.success ? { referrers: referenced.data.referrers } : {}),
+      };
+    }
     default:
       return { kind: "rejected", status: response.status, code: problem.code };
   }
@@ -218,7 +237,7 @@ export async function apiRequest<T>(
 
 /**
  * `GET /api/site/publication` (story 9.12): the public site's origin and
- * every live item's visibility status, derived by the API.
+ * every live item's visibility status and every removal's, derived by the API.
  */
 export function readPublication(
   fetchImpl: typeof fetch = fetch,

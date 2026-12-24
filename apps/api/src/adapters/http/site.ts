@@ -5,7 +5,8 @@
 // - `GET /api/site/publication`: the public site's origin and every live
 //   item's visibility status, derived once for the whole site from the served
 //   `version.json` (authoritative), the last dispatch attempt and that
-//   attempt's run (domain/visibility.ts). It only reads: it never writes the
+//   attempt's run (domain/visibility.ts), and every Unpublished item's
+//   removal (domain/removal.ts, story 12.1). It only reads: it never writes the
 //   attempt record, and Item Read and List stay database-only.
 // - `POST /api/site/rebuild` (no body read): one dispatch attempt
 //   (application/site-dispatch.ts), then the same body as the GET.
@@ -20,7 +21,11 @@
 // No token, header, upstream body or content reaches a response or a log
 // line; the run link is built from the configured repository and the
 // numeric run id.
-import type { PublicationItem, SitePublication } from "@portfolio/contracts";
+import type {
+  PublicationItem,
+  RemovalItem,
+  SitePublication,
+} from "@portfolio/contracts";
 import type {
   FastifyBaseLogger,
   FastifyPluginAsync,
@@ -37,6 +42,7 @@ import {
   readPublicationRecord,
   type PublicationRecord,
 } from "#api/application/site-dispatch.js";
+import { deriveRemoval, removalNeedsRun } from "#api/domain/removal.js";
 import {
   deriveVisibility,
   needsRun,
@@ -65,7 +71,7 @@ interface Cached<T> {
   readonly value: Promise<T>;
 }
 
-/** The status of every live item, as both routes answer it. */
+/** Every live item's status and every removal, as both routes answer them. */
 export interface PublicationReader {
   read(): Promise<SitePublication>;
 }
@@ -133,9 +139,10 @@ export function publicationReader(
       const runId = attempt?.runId ?? null;
       if (
         runId !== null &&
-        record.items.some((item) =>
+        (record.items.some((item) =>
           needsRun(item.liveContentVersion, observed, attempt),
-        )
+        ) ||
+          record.removals.some((removal) => removalNeedsRun(removal, attempt)))
       ) {
         runState = runStateOf(await readRun(runId));
         if (
@@ -174,17 +181,35 @@ export function publicationReader(
             : {}),
         };
       });
-      return { publicOrigin: publicSiteOrigin, items };
+      const removals = record.removals.map((removal): RemovalItem => {
+        const view = deriveRemoval(removal, { attempt, run: runState });
+        return {
+          id: removal.id,
+          status: view.status,
+          ...(view.reason === undefined ? {} : { reason: view.reason }),
+          requestedAt: removal.requestedAt,
+          ...(view.status === "verified" && removal.verifiedAt !== null
+            ? { verifiedAt: removal.verifiedAt }
+            : {}),
+          ...(view.status === "failed"
+            ? { takedownUrl: github.takedownUrl() }
+            : {}),
+          ...(view.failedRun === true && runId !== null
+            ? { runUrl: github.runUrl(runId) }
+            : {}),
+        };
+      });
+      return { publicOrigin: publicSiteOrigin, items, removals };
     },
   };
 }
 
 /**
- * One dispatch attempt after a committed Publish: its failure or ambiguity
- * never fails the Publish, so every error is logged (type and code only,
+ * One dispatch attempt after a committed Publish or Unpublish: its failure or
+ * ambiguity never fails the write, so every error is logged (type and code only,
  * the logging contract) and swallowed.
  */
-export async function dispatchAfterPublish(
+export async function dispatchAfterCommit(
   database: Database,
   github: GitHubPort,
   log: FastifyBaseLogger,

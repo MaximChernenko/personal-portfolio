@@ -12,7 +12,8 @@
 // second chip beside its Content State, for every status but Live (which
 // the editor's state block shows); a status that changes while the list is
 // open (lib/publish-flow.ts polling) is announced with the item's title,
-// assertively for a failure, and focus stays.
+// assertively for a failure, and focus stays. Story 12.1: an Unpublished
+// item's removal is shown the same way, for every status but verified.
 import type { ContentState, VisibilityStatus } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import Link from "next/link";
@@ -22,7 +23,11 @@ import {
   PageLoadError,
   PageLoading,
 } from "@/components/delayed-loading/DelayedLoading";
-import { StateChip, VisibilityChip } from "@/components/state-chip/StateChip";
+import {
+  RemovalChip,
+  StateChip,
+  VisibilityChip,
+} from "@/components/state-chip/StateChip";
 import { StateExplainer } from "@/components/state-explainer/StateExplainer";
 import {
   editorPath,
@@ -77,7 +82,7 @@ export function ProjectList() {
     useCallback(
       () =>
         (items ?? [])
-          .filter((item) => hasVisibility(item.contentState))
+          .filter(({ contentState }) => contentState !== "draft")
           .map((item) => item.id),
       [items],
     ),
@@ -116,6 +121,17 @@ export function ProjectList() {
         : null;
     const text = statusText(item);
     return text.status === "live" ? null : text.status;
+  }
+
+  /** An Unpublished item's removal chip, or `null` for none. */
+  function shownRemoval(id: string) {
+    if (publication.state.kind !== "ready") return null;
+    const removal = publication.state.publication.removals.find(
+      (entry) => entry.id === id,
+    );
+    return removal === undefined || removal.status === "verified"
+      ? null
+      : removal.status;
   }
 
   useEffect(() => {
@@ -218,44 +234,50 @@ export function ProjectList() {
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {state.items.map((item) => (
-                <tr key={item.id} role="row" className={styles.row}>
-                  <th role="rowheader" scope="row" className={styles.title}>
-                    <Link
-                      href={editorPath(item.id)}
-                      className={styles.titleLink}
-                      onClick={(event) =>
-                        guard.onLinkClick(event, editorPath(item.id))
-                      }
-                    >
-                      {rowTitle(item)}
-                    </Link>
-                  </th>
-                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
-                    <span aria-hidden="true" className={styles.cellLabel}>
-                      State
-                    </span>
-                    <span className={styles.chips}>
-                      <StateChip state={item.contentState} />
-                      <VisibilityChip
-                        status={shownStatus(item.id, item.contentState)}
-                      />
-                    </span>
-                  </td>
-                  <td role="cell" className={clsx(styles.cell, styles.fit)}>
-                    <span aria-hidden="true" className={styles.cellLabel}>
-                      Last saved
-                    </span>
-                    {item.savedAt === null ? (
-                      <span className={styles.meta}>{LIST_COPY.notEdited}</span>
-                    ) : (
-                      <time dateTime={item.savedAt} className={styles.time}>
-                        {SAVED_AT.format(new Date(item.savedAt))}
-                      </time>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {state.items.map((item) => {
+                const removal = shownRemoval(item.id);
+                return (
+                  <tr key={item.id} role="row" className={styles.row}>
+                    <th role="rowheader" scope="row" className={styles.title}>
+                      <Link
+                        href={editorPath(item.id)}
+                        className={styles.titleLink}
+                        onClick={(event) =>
+                          guard.onLinkClick(event, editorPath(item.id))
+                        }
+                      >
+                        {rowTitle(item)}
+                      </Link>
+                    </th>
+                    <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                      <span aria-hidden="true" className={styles.cellLabel}>
+                        State
+                      </span>
+                      <span className={styles.chips}>
+                        <StateChip state={item.contentState} />
+                        <VisibilityChip
+                          status={shownStatus(item.id, item.contentState)}
+                        />
+                        {removal !== null && <RemovalChip status={removal} />}
+                      </span>
+                    </td>
+                    <td role="cell" className={clsx(styles.cell, styles.fit)}>
+                      <span aria-hidden="true" className={styles.cellLabel}>
+                        Last saved
+                      </span>
+                      {item.savedAt === null ? (
+                        <span className={styles.meta}>
+                          {LIST_COPY.notEdited}
+                        </span>
+                      ) : (
+                        <time dateTime={item.savedAt} className={styles.time}>
+                          {SAVED_AT.format(new Date(item.savedAt))}
+                        </time>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

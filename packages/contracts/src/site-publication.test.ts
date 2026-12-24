@@ -5,10 +5,10 @@ import {
   type VisibilityStatus,
   offersRebuild,
   publicationItemSchema,
-  runUrlSchema,
   sitePublicationSchema,
   visibilityStatusSchema,
 } from "./site-publication.js";
+import { runUrlSchema } from "./run-url.js";
 
 const ITEM = {
   id: "7",
@@ -136,12 +136,20 @@ describe("publicationItemSchema", () => {
       sitePublicationSchema.safeParse({
         publicOrigin: "https://example.pages.dev",
         items: [ITEM],
+        removals: [
+          {
+            id: "8",
+            status: "requested",
+            requestedAt: "2026-12-24T10:00:00.000Z",
+          },
+        ],
       }).success,
     ).toBe(true);
     expect(
       sitePublicationSchema.safeParse({
         publicOrigin: "https://example.pages.dev/path",
         items: [],
+        removals: [],
       }).success,
     ).toBe(false);
   });
