@@ -70,6 +70,7 @@ import {
   UndoIcon,
 } from "@/components/icons/Icons";
 import { focusFor, lastInputIsTouch } from "@/lib/focus";
+import { usePopupSide } from "@/lib/popup";
 import { LINK_MESSAGE, contentEqual } from "@/lib/project-form";
 import {
   type ImageAttrs,
@@ -998,6 +999,7 @@ function LinkTool({
       />
       <Popover
         store={popover}
+        {...usePopupSide(popover)}
         gutter={6}
         portal={false}
         unmountOnHide

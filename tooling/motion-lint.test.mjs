@@ -183,14 +183,14 @@ describe("motion lint", () => {
         },
         {
           file: "packages/public-ui/src/styles/_motion.scss",
+          property: "transition",
+        },
+        {
+          file: "packages/public-ui/src/styles/_motion.scss",
           property: "animation",
         },
         {
           file: "packages/public-ui/src/components/site-header/SiteHeader.module.scss",
-          property: "@keyframes",
-        },
-        {
-          file: "packages/public-ui/src/components/contact-disclosure/ContactDisclosure.module.scss",
           property: "@keyframes",
         },
       ],

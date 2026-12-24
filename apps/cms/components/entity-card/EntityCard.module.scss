@@ -186,6 +186,8 @@
     display: none;
   }
 
+  @include cms.panel-enters;
+
   @media (min-width: breakpoints.$bp-medium) {
     padding: var(--space-5) var(--space-6) var(--space-6);
   }

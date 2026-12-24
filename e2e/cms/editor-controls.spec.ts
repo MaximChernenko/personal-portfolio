@@ -631,6 +631,8 @@ test("technologies: Enter adds without saving, duplicates are refused, remove, r
   await expect(
     page.getByRole("button", { name: /^React, 4 of 4/ }),
   ).toBeFocused();
+  // The menu, inside its chip, has faded away.
+  await expect(menu).toHaveCount(0);
   expect(await chipNames(page)).toEqual([
     "TypeScript",
     "PostgreSQL",

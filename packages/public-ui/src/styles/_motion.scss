@@ -1,14 +1,149 @@
-// Motion tier M1 (EXPERIENCE.md Motion, story 17.2): opacity and transform
-// only, one mechanical ease-out, and instant when the reader asks for less.
-// Each use names its keyframes and stands in tooling/motion-lint.mjs.
+// Motion of what opens and closes (EXPERIENCE.md Motion, story 17.2), one set
+// for both apps: exported as `@portfolio/public-ui/motion.scss`.
+//
+// - Opacity and a small transform only. In: 160ms, decelerating. Away: 120ms,
+//   accelerating.
+// - Only the paint lags. What is closed is closed at once: its state, focus and
+//   the page behind it, while its last frames, `inert`, fade. So nothing waits
+//   for a transition, and one reversed midway turns round where it is.
+// - Nothing at all under reduced motion.
+// - CSS only. A browser without discrete transitions shows and hides at once.
+// Every use stands in tooling/motion-lint.mjs through this file.
 
-$ease: cubic-bezier(0.2, 0, 0, 1);
-// The compact header's swap, and a panel dropping from it.
-$swap: 160ms;
-$drop: 120ms;
+$enter: 160ms;
+$away: 120ms;
+$ease-enter: cubic-bezier(0.2, 0, 0, 1);
+$ease-away: cubic-bezier(0.4, 0, 1, 1);
 
-@mixin enter($name, $duration) {
+@mixin allowed {
   @media (prefers-reduced-motion: no-preference) {
-    animation: #{$name} $duration $ease;
+    @content;
+  }
+}
+
+// On the open state of something `display` hides: it comes from $from.
+@mixin enters($from: none) {
+  @include allowed {
+    transition:
+      opacity $enter $ease-enter,
+      transform $enter $ease-enter;
+
+    @starting-style {
+      opacity: 0;
+      transform: $from;
+    }
+  }
+}
+
+// On its closed state: it goes to $to, and `display: none` waits for that.
+@mixin leaves($to: none) {
+  @include allowed {
+    opacity: 0;
+    transform: $to;
+    transition:
+      opacity $away $ease-away,
+      transform $away $ease-away,
+      display $away allow-discrete;
+  }
+}
+
+// An Ariakit popup (menu, listbox, popover, tooltip), which stays mounted for
+// as long as its own transition takes. It comes out of its trigger: $offset,
+// from the side it opens on (`data-side`, the CMS's lib/popup.ts); without one
+// it only fades.
+@mixin popup($offset: 4px) {
+  --popup-away: none;
+
+  &[data-side="bottom"] {
+    --popup-away: translateY(calc(-1 * #{$offset}));
+  }
+
+  &[data-side="top"] {
+    --popup-away: translateY(#{$offset});
+  }
+
+  &[data-side="right"] {
+    --popup-away: translateX(calc(-1 * #{$offset}));
+  }
+
+  &[data-side="left"] {
+    --popup-away: translateX(#{$offset});
+  }
+
+  @include allowed {
+    // `data-enter` comes a frame after mounting; `data-open` goes with the
+    // closing itself, a frame or two before `data-enter`.
+    &:not([data-enter]),
+    &:not([data-open]) {
+      opacity: 0;
+      transform: var(--popup-away);
+    }
+
+    &[data-open] {
+      transition:
+        opacity $enter $ease-enter,
+        transform $enter $ease-enter;
+    }
+
+    &:not([data-open]) {
+      transition:
+        opacity $away $ease-away,
+        transform $away $ease-away;
+    }
+  }
+}
+
+// A modal `<dialog>` and its backdrop. `--dialog-away` is where it comes from
+// and goes to. It leaves only where the browser keeps a closed dialog in the
+// top layer meanwhile (`overlay`); elsewhere it closes at once.
+@mixin modal {
+  @include allowed {
+    &[open] {
+      transition:
+        opacity $enter $ease-enter,
+        transform $enter $ease-enter;
+
+      @starting-style {
+        opacity: 0;
+        transform: var(--dialog-away);
+      }
+    }
+
+    &[open]::backdrop {
+      transition: opacity $enter $ease-enter;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    @supports (overlay: auto) {
+      &:not([open]) {
+        opacity: 0;
+        transform: var(--dialog-away);
+        pointer-events: none;
+        transition:
+          opacity $away $ease-away,
+          transform $away $ease-away,
+          display $away allow-discrete,
+          overlay $away allow-discrete;
+      }
+
+      &:not([open])::backdrop {
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity $away $ease-away,
+          display $away allow-discrete,
+          overlay $away allow-discrete;
+      }
+    }
+  }
+}
+
+// The compact header's swap: keyframes, since the same element changes place.
+@mixin swap($name) {
+  @include allowed {
+    animation: #{$name} $enter $ease-enter;
   }
 }

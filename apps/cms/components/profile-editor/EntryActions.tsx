@@ -5,7 +5,8 @@
 // screen-reader and single-pointer path beside dragging by the handle) and
 // [Remove]. The menu button names the entry and its position; focus stays
 // on it after a move.
-import { Menu, MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { ActionMenu } from "@/components/action-menu/ActionMenu";
 import type { Locale, RichText } from "@portfolio/contracts";
 import type {
   Collection,
@@ -80,7 +81,7 @@ export function EntryActions({
           >
             Reorder
           </MenuButton>
-          <Menu portal={false} unmountOnHide gutter={4} className={styles.menu}>
+          <ActionMenu className={styles.menu}>
             <MenuItem
               className={styles.menuItem}
               disabled={first}
@@ -113,7 +114,7 @@ export function EntryActions({
             >
               {ENTRY_COPY.moveLast}
             </MenuItem>
-          </Menu>
+          </ActionMenu>
         </MenuProvider>
       )}
       <button

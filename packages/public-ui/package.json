@@ -10,6 +10,7 @@
     "./base.css": "./src/styles/base.css",
     "./breakpoints.scss": "./tokens/_breakpoints.scss",
     "./ground.scss": "./src/styles/_ground.scss",
+    "./motion.scss": "./src/styles/_motion.scss",
     "./states.scss": "./src/styles/_states.scss",
     "./image-placement.scss": "./src/styles/_image-placement.scss",
     "./site": "./src/site/index.ts",

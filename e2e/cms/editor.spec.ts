@@ -1240,6 +1240,8 @@ test("a dropdown in an entity card opens above the cards after it", async ({
     .getByRole("group")
     .getByRole("button");
   await expect(days).toHaveCount(31);
-  expect(await uncovered(days)).toBe(true);
+  // Once the card just opened has faded in: until then its fields are a layer
+  // of their own, under its header.
+  await expect.poll(() => uncovered(days)).toBe(true);
   await watch.expectClean();
 });

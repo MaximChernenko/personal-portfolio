@@ -11,12 +11,7 @@
 // - below bp-max: `SectionJump` in the action bar.
 //
 // Neither renders on a page with fewer than two sections.
-import {
-  Popover,
-  PopoverDisclosure,
-  usePopoverStore,
-  useStoreState,
-} from "@ariakit/react";
+import { Popover, PopoverDisclosure, usePopoverStore } from "@ariakit/react";
 import { clsx } from "clsx";
 import { useRef, type Ref } from "react";
 import { SectionsIcon } from "@/components/icons/Icons";
@@ -26,6 +21,7 @@ import {
   useEditorSections,
 } from "@/lib/editor-sections";
 import { quietIfPointer } from "@/lib/focus";
+import { usePopupSide } from "@/lib/popup";
 import styles from "./SectionNav.module.scss";
 
 /** Draft copy. */
@@ -91,7 +87,7 @@ export function SectionJump({ place, className }: SectionJumpProps) {
   const popover = usePopoverStore({
     placement: place === "gutter" ? "right-start" : "top-start",
   });
-  const open = useStoreState(popover, "open");
+  const popup = usePopupSide(popover);
   const currentRef = useRef<HTMLAnchorElement>(null);
   if (!available) return null;
   return (
@@ -106,24 +102,24 @@ export function SectionJump({ place, className }: SectionJumpProps) {
           <span className={styles.triggerText}>{SECTION_NAV_COPY.jump}</span>
         )}
       </PopoverDisclosure>
-      {open && (
-        <Popover
-          store={popover}
-          gutter={4}
-          portal={false}
-          aria-label={SECTION_NAV_COPY.label}
-          className={styles.popover}
-          initialFocus={currentRef}
-          autoFocusOnShow={(element) => {
-            quietIfPointer(element);
-            return true;
-          }}
-        >
-          {/* The jump takes focus first, so closing never returns it to the
+      <Popover
+        store={popover}
+        {...popup}
+        unmountOnHide
+        gutter={4}
+        portal={false}
+        aria-label={SECTION_NAV_COPY.label}
+        className={styles.popover}
+        initialFocus={currentRef}
+        autoFocusOnShow={(element) => {
+          quietIfPointer(element);
+          return true;
+        }}
+      >
+        {/* The jump takes focus first, so closing never returns it to the
               button; Escape does. */}
-          <SectionList currentRef={currentRef} onJump={() => popover.hide()} />
-        </Popover>
-      )}
+        <SectionList currentRef={currentRef} onJump={() => popover.hide()} />
+      </Popover>
     </>
   );
 }

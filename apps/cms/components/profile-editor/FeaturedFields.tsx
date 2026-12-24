@@ -9,7 +9,8 @@
 // (`GET /api/projects`), so a title is the latest saved one, which can differ
 // from the public title while that Project has Pending Changes. When the
 // list cannot be read, the selection stays as it is and Save still works.
-import { Menu, MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { ActionMenu } from "@/components/action-menu/ActionMenu";
 import type { ProjectListItem } from "@portfolio/contracts";
 import { clsx } from "clsx";
 import { inputId } from "@/components/project-editor/EditorField";
@@ -200,7 +201,7 @@ export function FeaturedFields({
           >
             {FEATURED_COPY.add}
           </MenuButton>
-          <Menu portal={false} unmountOnHide gutter={4} className={styles.menu}>
+          <ActionMenu className={styles.menu}>
             <div className={styles.projectMenu}>
               {candidates.map((item) => (
                 <MenuItem
@@ -214,7 +215,7 @@ export function FeaturedFields({
                 </MenuItem>
               ))}
             </div>
-          </Menu>
+          </ActionMenu>
         </MenuProvider>
         <p id={`${addId}-note`} className={styles.limit}>
           {reason || FEATURED_COPY.count(ids.length)}

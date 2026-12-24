@@ -12,8 +12,8 @@
 // closes on Escape, when focus leaves the trigger and panel, or on a click
 // outside them; focus returns to the trigger only when it was inside the
 // panel (Close, Escape). Opening keeps focus on the trigger. A change of the
-// header's layout closes it too (the compact bar, story 17.2). The panel drops
-// in (M1), instantly under reduced motion.
+// header's layout closes it too (the compact bar, story 17.2). Closed, it is
+// `inert` at once while its last frames fade (motion.scss).
 import {
   type FocusEvent,
   Fragment,
@@ -94,7 +94,7 @@ export function ContactDisclosure({
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useHeaderDisclosure(panel, trigger);
+  const { open, setOpen, moves } = useHeaderDisclosure(panel, trigger);
   // Whether the no-JavaScript link had focus when the button replaced it: a
   // keyboard user who reached Contact before hydration keeps their place.
   const linkHadFocus = useRef(false);
@@ -181,7 +181,13 @@ export function ContactDisclosure({
       >
         {triggerContent}
       </button>
-      <div ref={panel} id={panelId} className={styles.panel} hidden={!open}>
+      <div
+        ref={panel}
+        id={panelId}
+        className={clsx(styles.panel, moves && styles.moves)}
+        hidden={!open}
+        inert={!open}
+      >
         <div className={styles.identity}>
           <p className={styles.name} lang={lang}>
             {name}

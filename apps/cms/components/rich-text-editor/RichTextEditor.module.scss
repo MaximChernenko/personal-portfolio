@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/image-placement.scss";
+@use "@portfolio/public-ui/motion.scss";
 @use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
@@ -521,6 +522,7 @@
 // body-sm 600, an optional one-line explanation, the shortcut in
 // label-mono. Narrow enough never to cross the viewport at 320.
 .tooltip {
+  @include motion.popup;
   z-index: 40;
   display: flex;
   flex-direction: column;

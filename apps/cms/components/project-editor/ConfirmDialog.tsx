@@ -20,6 +20,7 @@
 // button visibly unavailable, with the reason in the text.
 import { clsx } from "clsx";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Held } from "@/components/held/Held";
 import { focusFor } from "@/lib/focus";
 import { useModalDialog } from "@/lib/modal-dialog";
 import styles from "./ProjectEditor.module.scss";
@@ -116,50 +117,52 @@ export function ConfirmDialog({
         cancel();
       }}
     >
-      {sheet && cancelButton(true)}
-      <h2
-        ref={titleRef}
-        id={titleId}
-        tabIndex={initialFocus === "title" ? -1 : undefined}
-        className={styles.dialogTitle}
-      >
-        {title}
-      </h2>
-      <div id={bodyId} className={styles.dialogBody}>
-        {body.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-      </div>
-      {children}
-      {notice !== null && (
-        <p
-          key={notice.key}
-          ref={localNotice}
-          role="alert"
-          tabIndex={-1}
-          className={styles.dialogNotice}
+      <Held held={!open}>
+        {sheet && cancelButton(true)}
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={initialFocus === "title" ? -1 : undefined}
+          className={styles.dialogTitle}
         >
-          {notice.text}
-        </p>
-      )}
-      <div className={styles.dialogActions}>
-        {cancelButton(false)}
-        <button
-          type="button"
-          aria-disabled={
-            busy || unavailable || waitingFor !== undefined ? true : undefined
-          }
-          aria-describedby={unavailable ? bodyId : waitingFor}
-          className={
-            confirmTone === "primary" ? styles.primary : styles.destructive
-          }
-          onClick={() => {
-            if (!busy && !unavailable) onConfirm();
-          }}
-        >
-          {busy && busyLabel !== undefined ? busyLabel : confirmLabel}
-        </button>
-      </div>
+          {title}
+        </h2>
+        <div id={bodyId} className={styles.dialogBody}>
+          {body.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+        {children}
+        {notice !== null && (
+          <p
+            key={notice.key}
+            ref={localNotice}
+            role="alert"
+            tabIndex={-1}
+            className={styles.dialogNotice}
+          >
+            {notice.text}
+          </p>
+        )}
+        <div className={styles.dialogActions}>
+          {cancelButton(false)}
+          <button
+            type="button"
+            aria-disabled={
+              busy || unavailable || waitingFor !== undefined ? true : undefined
+            }
+            aria-describedby={unavailable ? bodyId : waitingFor}
+            className={
+              confirmTone === "primary" ? styles.primary : styles.destructive
+            }
+            onClick={() => {
+              if (!busy && !unavailable) onConfirm();
+            }}
+          >
+            {busy && busyLabel !== undefined ? busyLabel : confirmLabel}
+          </button>
+        </div>
+      </Held>
     </dialog>
   );
 }

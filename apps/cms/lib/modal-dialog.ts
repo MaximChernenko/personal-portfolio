@@ -128,6 +128,7 @@ export function useModalDialog(
     const opener = document.activeElement;
     const release = lockPageScroll();
     const show = () => {
+      dialog.inert = false;
       dialog.showModal();
       focusFor(initialFocus.current);
     };
@@ -149,6 +150,9 @@ export function useModalDialog(
       if (dialog.isConnected) {
         quietIfPointer(opener);
         dialog.close();
+        // The page has its focus and scrolling back; what still fades away
+        // (motion.scss `modal`) takes no key or press.
+        dialog.inert = true;
       }
       release();
     };

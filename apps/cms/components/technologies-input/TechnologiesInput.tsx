@@ -10,7 +10,8 @@
 // later / to end. That menu is the keyboard, screen-reader and
 // single-pointer path (WCAG 2.5.7); focus stays on the moved chip. A
 // duplicate is refused ignoring case, as the contract compares names.
-import { Menu, MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { MenuButton, MenuItem, MenuProvider } from "@ariakit/react";
+import { ActionMenu } from "@/components/action-menu/ActionMenu";
 import {
   closestCenter,
   DndContext,
@@ -260,7 +261,7 @@ function Chip({
         >
           {chip.name}
         </MenuButton>
-        <Menu portal={false} unmountOnHide gutter={4} className={styles.menu}>
+        <ActionMenu className={styles.menu}>
           <MenuItem
             className={styles.menuItem}
             disabled={first}
@@ -293,7 +294,7 @@ function Chip({
           >
             {TECHNOLOGIES_COPY.moveLast}
           </MenuItem>
-        </Menu>
+        </ActionMenu>
       </MenuProvider>
       <button
         type="button"

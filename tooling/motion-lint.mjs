@@ -40,21 +40,21 @@ export const ALLOWLIST = [
   },
   {
     file: "packages/public-ui/src/styles/_motion.scss",
+    property: "transition",
+    reason:
+      "Story 17.2, EXPERIENCE.md M1 (Owner, 2026-12-24): what opens and closes in both apps (dialogs, popups, panels, the Menu) fades and moves a little, 160 ms in and 120 ms away; only under prefers-reduced-motion: no-preference.",
+  },
+  {
+    file: "packages/public-ui/src/styles/_motion.scss",
     property: "animation",
     reason:
-      "Story 17.2, EXPERIENCE.md M1: the one mixin for entering header parts (120-160 ms), only under prefers-reduced-motion: no-preference.",
+      "Story 17.2, EXPERIENCE.md M1: the compact header's swap (160 ms), only under prefers-reduced-motion: no-preference.",
   },
   {
     file: "packages/public-ui/src/components/site-header/SiteHeader.module.scss",
     property: "@keyframes",
     reason:
-      "Story 17.2, EXPERIENCE.md M1: the compact header slides in and its Menu drops in; opacity and transform only.",
-  },
-  {
-    file: "packages/public-ui/src/components/contact-disclosure/ContactDisclosure.module.scss",
-    property: "@keyframes",
-    reason:
-      "Story 17.2, EXPERIENCE.md M1: the Contact panel drops in; opacity and transform only.",
+      "Story 17.2, EXPERIENCE.md M1: the compact header slides in, and the full one's row fades back in; opacity and transform only.",
   },
 ];
 

@@ -14,6 +14,7 @@ import {
   type FocusEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -40,6 +41,9 @@ export interface HeaderBarProps {
 /** What the page keeps clear for the bar: scroll padding, the section rail. */
 const STICKY_HEIGHT = "--sticky-header";
 
+/** The layout with the Menu: compact, and too narrow for one row. */
+const NARROW_BAR = "compact narrow";
+
 /** Focus leaves this much around a control: the ring's offset and width. */
 const FOCUS_RING = 6;
 
@@ -65,7 +69,7 @@ export function HeaderBar({
 
     const isCompact = () => host.dataset.compact !== undefined;
     const layoutNow = () =>
-      `${isCompact() ? "compact" : "full"} ${getComputedStyle(box.firstElementChild!).getPropertyValue("--header-layout")}`;
+      `${isCompact() ? "compact" : "full"} ${getComputedStyle(box.firstElementChild!).getPropertyValue("--header-layout").trim()}`;
     const heightOf = (element: Element) =>
       element.getBoundingClientRect().height;
 
@@ -117,9 +121,12 @@ export function HeaderBar({
       if (next) {
         host.style.height = `${fullHeight}px`;
         host.dataset.compact = animate ? "enter" : "";
+        delete host.dataset.returned;
       } else {
         delete host.dataset.compact;
         host.style.removeProperty("height");
+        // The full header's own row fades in where the bar was.
+        if (animate) host.dataset.returned = "";
       }
     };
 
@@ -182,6 +189,7 @@ export function HeaderBar({
       document.removeEventListener("focusin", onFocusIn);
       root.style.removeProperty(STICKY_HEIGHT);
       delete host.dataset.compact;
+      delete host.dataset.returned;
       host.style.removeProperty("height");
     };
   }, []);
@@ -221,7 +229,10 @@ function Menu({
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useHeaderDisclosure(sheet, button);
+  const { open, setOpen, moves } = useHeaderDisclosure(sheet, button);
+  // Only the compact narrow bar has a sheet; elsewhere these are the header's
+  // own links, never `inert`.
+  const closed = useContext(HeaderLayout) === NARROW_BAR && !open;
 
   const close = useCallback(
     (returnFocus: boolean) => {
@@ -291,7 +302,12 @@ function Menu({
       <div
         ref={sheet}
         id={id}
-        className={clsx(styles.links, open && styles.open)}
+        className={clsx(
+          styles.links,
+          open && styles.open,
+          moves && styles.moves,
+        )}
+        inert={closed}
         onBlur={onBlur}
       >
         {children}

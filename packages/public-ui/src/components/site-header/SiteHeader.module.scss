@@ -428,9 +428,14 @@ li + li > .cell {
   }
 }
 
-// `enter` marks a swap while scrolling: the bar slides in (M1).
+// The swap while scrolling: the bar slides in; on the way back the full header's
+// row fades in, in the place the bar had.
 .header[data-compact="enter"] .bar {
-  @include motion.enter(compact-in, motion.$swap);
+  @include motion.swap(compact-in);
+}
+
+.header[data-returned] .row {
+  @include motion.swap(full-in);
 }
 
 @keyframes compact-in {
@@ -439,10 +444,9 @@ li + li > .cell {
   }
 }
 
-@keyframes menu-in {
+@keyframes full-in {
   from {
     opacity: 0;
-    transform: translateY(calc(-1 * var(--space-1)));
   }
 }
 
@@ -491,20 +495,15 @@ li + li > .cell {
       pointer-events: none;
     }
 
-    .links {
-      display: none;
-    }
-
     // The sheet, under the bar, as tall as the viewport leaves it (V2 06c).
-    .open {
-      @include motion.enter(menu-in, motion.$drop);
+    .links {
       @include effects.panel-slab(0);
 
       position: absolute;
       inset-block-start: calc(100% + var(--border-width-hairline));
       inset-inline: 0;
       z-index: 1;
-      display: block;
+      display: none;
       max-height: calc(100dvh - var(--sticky-header));
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -514,6 +513,23 @@ li + li > .cell {
       background-color: var(--color-surface-raised);
       --header-control-face: var(--color-surface-raised);
       --header-cell-ground: var(--color-surface-raised);
+    }
+
+    .open {
+      display: block;
+    }
+
+    // It drops from the bar and goes back up (EXPERIENCE.md Motion).
+    .moves {
+      $up: translateY(calc(-1 * var(--space-1)));
+
+      &.open {
+        @include motion.enters($up);
+      }
+
+      &:not(.open) {
+        @include motion.leaves($up);
+      }
     }
 
     .cells {

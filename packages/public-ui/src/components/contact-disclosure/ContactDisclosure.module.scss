@@ -84,8 +84,6 @@ $chevron: 6px;
 // header. It overlays the page below, never the header, so no focused control
 // is obscured; it grows with zoom and text spacing (no fixed height).
 .panel {
-  @include motion.enter(contact-in, motion.$drop);
-
   position: absolute;
   inset-block-start: 100%;
   inset-inline: 0;
@@ -126,10 +124,16 @@ $chevron: 6px;
   }
 }
 
-@keyframes contact-in {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-1 * var(--space-1)));
+// It drops from the header and goes back up (EXPERIENCE.md Motion).
+.moves {
+  $up: translateY(calc(-1 * var(--space-1)));
+
+  &:not([hidden]) {
+    @include motion.enters($up);
+  }
+
+  &[hidden] {
+    @include motion.leaves($up);
   }
 }
 

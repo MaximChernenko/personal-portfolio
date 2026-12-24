@@ -6,6 +6,7 @@
 // Header, compact sticky): its place on the screen is gone.
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -14,23 +15,39 @@ import {
 
 export const HeaderLayout = createContext("");
 
+export interface HeaderDisclosure {
+  readonly open: boolean;
+  readonly setOpen: (open: boolean) => void;
+  /**
+   * Opened since the layout last changed: it moves in and out. Otherwise it is
+   * drawn as it is, so the header's swap never shows a closed panel leaving.
+   */
+  readonly moves: boolean;
+}
+
 /**
- * A disclosure of the header: its state, closed again by a change of the
- * header's layout. Focus inside the closing panel goes to `trigger`, so it is
- * not lost; when that trigger has left the screen with its layout, nothing
+ * A disclosure of the header: its state, closed again, at once, by a change of
+ * the header's layout. Focus inside the closing panel goes to `trigger`, so it
+ * is not lost; when that trigger has left the screen with its layout, nothing
  * takes focus.
  */
 export function useHeaderDisclosure(
   panel: { readonly current: HTMLElement | null },
   trigger: { readonly current: HTMLElement | null },
-): [boolean, (open: boolean) => void] {
+): HeaderDisclosure {
   const layout = useContext(HeaderLayout);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const [moves, setMoves] = useState(false);
   const [seen, setSeen] = useState(layout);
   if (seen !== layout) {
     setSeen(layout);
-    setOpen(false);
+    setOpenState(false);
+    setMoves(false);
   }
+  const setOpen = useCallback((next: boolean) => {
+    if (next) setMoves(true);
+    setOpenState(next);
+  }, []);
   const before = useRef(layout);
   useLayoutEffect(() => {
     if (before.current === layout) return;
@@ -39,5 +56,5 @@ export function useHeaderDisclosure(
       trigger.current?.focus({ preventScroll: true });
     }
   }, [layout, panel, trigger]);
-  return [open, setOpen];
+  return { open, setOpen, moves };
 }

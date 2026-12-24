@@ -50,6 +50,8 @@
   &[hidden] {
     display: none;
   }
+
+  @include cms.panel-enters(translateY(calc(-1 * var(--space-1))));
 }
 
 .row {
