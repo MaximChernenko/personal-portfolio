@@ -163,7 +163,10 @@ jobs:
 
       # The deploy-site release tooling on the fixture export (story 9.15):
       # the release this commit would deploy gets the link, image, host
-      # limit and public-safety gates a deployment gets. It stays on the runner. The
+      # limit, SEO and public-safety gates a deployment gets. The fixture is
+      # built as an indexable site on a made-up domain (apps/site `build`,
+      # story 18.1), so it is released as production is; Build regression
+      # covers staging's form. It stays on the runner. The
       # accessibility gate needs a browser and is a local check (README
       # "Browser and accessibility").
       - name: Release dry run
@@ -175,7 +178,7 @@ jobs:
         run: |
           node tooling/site-release/release.mjs --out apps/site/out \
             --export apps/site/fixtures/site-export.json --commit "$GITHUB_SHA" \
-            --dest "$RUNNER_TEMP/release" --environment staging
+            --dest "$RUNNER_TEMP/release" --environment production
           node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --static
 
       # Backend scope only: the API and the packages it depends on.

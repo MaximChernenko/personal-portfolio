@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "SITE_EXPORT_FILE=fixtures/site-export.json next dev",
-    "build": "SITE_EXPORT_FILE=fixtures/site-export.json SITE_MEDIA_DIR=fixtures/media SITE_CMS_URL=https://cms.example.test/ pnpm run build:export",
+    "dev": "SITE_EXPORT_FILE=fixtures/site-export.json SITE_ORIGIN=http://localhost:3000 next dev",
+    "build": "SITE_EXPORT_FILE=fixtures/site-export.json SITE_MEDIA_DIR=fixtures/media SITE_CMS_URL=https://cms.example.test/ SITE_ORIGIN=https://site.example.test SITE_INDEXABLE=true pnpm run build:export",
     "build:export": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true })\" && next build && node scripts/finalize-export.mjs",
     "typecheck": "next typegen && tsc --noEmit"
   },

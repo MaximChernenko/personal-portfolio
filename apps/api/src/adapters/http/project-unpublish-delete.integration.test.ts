@@ -589,6 +589,14 @@ describe("the check from outside", () => {
       ]),
       mediaPath(OWN, 640),
     ].sort();
+    // The link preview images (story 18.1), spelled out: the Project's and
+    // the ADR's, in both Locales although the version has English only.
+    expect(expected.filter((path) => path.endsWith(".png"))).toEqual([
+      `/en/work/${seeded.slug}/adr/3/og.png`,
+      `/en/work/${seeded.slug}/og.png`,
+      `/uk/work/${seeded.slug}/adr/3/og.png`,
+      `/uk/work/${seeded.slug}/og.png`,
+    ]);
     for (const plain of [true, false]) {
       const paths = asked
         .filter(({ search }) => (search === "") === plain)
@@ -720,8 +728,8 @@ describe("the check from outside", () => {
     ]);
     expect(one).toMatchObject({ status: "verified" });
     expect(two).toEqual(one);
-    // 5 files in 2 Locales, both forms, two passes.
-    expect(askedSince(from)).toHaveLength(40);
+    // 6 files in 2 Locales, both forms, two passes.
+    expect(askedSince(from)).toHaveLength(48);
   });
 });
 

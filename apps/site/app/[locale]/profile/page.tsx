@@ -5,27 +5,23 @@
 // Profile page.
 import type { Metadata } from "next";
 import { ProfilePage } from "@portfolio/public-ui";
-import {
-  dictionary,
-  documentTitle,
-  otherLocale,
-  profilePageProps,
-} from "@portfolio/public-ui/site";
+import { otherLocale, profilePageProps } from "@portfolio/public-ui/site";
+import { pageMetadata } from "@/app/page-metadata";
 import { routeLocale } from "@/app/route-locale";
 import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { siteExport } from "@/app/site-export";
 import { SitePageHeader } from "@/app/site-header";
+import { siteSettings } from "@/app/site-settings";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/profile">): Promise<Metadata> {
   const locale = routeLocale((await params).locale);
-  return {
-    title: documentTitle(
-      siteExport().profile.locales[locale],
-      dictionary(locale).nav.profile,
-    ),
-  };
+  return pageMetadata(
+    { kind: "profile", locale },
+    siteExport(),
+    siteSettings(),
+  );
 }
 
 export default async function Profile({

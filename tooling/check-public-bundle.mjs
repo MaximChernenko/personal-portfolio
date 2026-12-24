@@ -38,11 +38,22 @@ export const ALLOWED_WORKSPACE_PATHS = ["apps/site/", "packages/public-ui/"];
 
 /**
  * Routes that serve a static file and never ship browser JavaScript: Next's
- * static metadata file routes (the favicon, story 6.9). Every other route
- * without browser output still fails closed; a listed route that does have
- * browser output is checked like any other.
+ * static metadata file routes (the favicon, story 6.9; the sitemap and
+ * robots.txt, story 18.1) and the link preview images (18.1), whose renderer
+ * therefore stays out of the browser. Every other route without browser
+ * output still fails closed; a listed route that does have browser output is
+ * checked like any other.
  */
-export const FILE_ROUTES = ["/favicon.ico"];
+export const FILE_ROUTES = [
+  "/favicon.ico",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/[locale]/og.png",
+  "/[locale]/work/og.png",
+  "/[locale]/profile/og.png",
+  "/[locale]/work/[slug]/og.png",
+  "/[locale]/work/[slug]/adr/[number]/og.png",
+];
 
 /** Origins that are never allowed, whatever the allowlist says. */
 export const DENIED = [

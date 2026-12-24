@@ -7,10 +7,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type Locale, LOCALES, routePath } from "@portfolio/contracts";
 import { AdrView } from "@portfolio/public-ui";
-import { adrId, documentTitle, projectAdr } from "@portfolio/public-ui/site";
+import { adrId, projectAdr } from "@portfolio/public-ui/site";
+import { pageMetadata } from "@/app/page-metadata";
 import { routeLocale } from "@/app/route-locale";
 import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { NO_PROJECTS_PARAM, siteExport } from "@/app/site-export";
+import { siteSettings } from "@/app/site-settings";
 
 export const dynamicParams = false;
 
@@ -60,14 +62,12 @@ export async function generateMetadata({
   params,
 }: PageProps<Route>): Promise<Metadata> {
   const { locale, slug, number: param } = await pageParams(params);
-  const { project, number } = exportedAdr(slug, param);
-  const { title } = projectAdr(project, locale, number);
-  return {
-    title: documentTitle(
-      siteExport().profile.locales[locale],
-      `${adrId(number)}: ${title}`,
-    ),
-  };
+  const { number } = exportedAdr(slug, param);
+  return pageMetadata(
+    { kind: "adr", locale, slug, number },
+    siteExport(),
+    siteSettings(),
+  );
 }
 
 export default async function Page({ params }: PageProps<Route>) {

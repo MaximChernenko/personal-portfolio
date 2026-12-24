@@ -13,10 +13,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { type Locale, routePath } from "@portfolio/contracts";
 import { ProjectView } from "@portfolio/public-ui";
-import { documentTitle } from "@portfolio/public-ui/site";
+import { pageMetadata } from "@/app/page-metadata";
 import { routeLocale } from "@/app/route-locale";
 import { siteMediaHref, siteRouteHref } from "@/app/site-addressing";
 import { NO_PROJECTS_PARAM, siteExport } from "@/app/site-export";
+import { siteSettings } from "@/app/site-settings";
 
 export const dynamicParams = false;
 
@@ -54,10 +55,12 @@ export async function generateMetadata({
   params,
 }: PageProps<"/[locale]/work/[slug]">): Promise<Metadata> {
   const { locale, slug } = await pageParams(params);
-  const page = exportedProject(slug).locales[locale];
-  return {
-    title: documentTitle(siteExport().profile.locales[locale], page.title),
-  };
+  exportedProject(slug);
+  return pageMetadata(
+    { kind: "project", locale, slug },
+    siteExport(),
+    siteSettings(),
+  );
 }
 
 export default async function Page({

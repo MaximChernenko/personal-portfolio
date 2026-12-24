@@ -193,7 +193,11 @@ export {
   projectRenderLocaleSchema,
   projectRenderModelSchema,
 } from "./project-render-model.js";
-export { PAGE_DATA_FILES, pageFilePaths } from "./page-files.js";
+export {
+  PAGE_DATA_FILES,
+  PAGE_IMAGE_FILE,
+  pageFilePaths,
+} from "./page-files.js";
 export {
   PREVIEW_UNAVAILABLE_REASONS,
   type PreviewUnavailableReason,

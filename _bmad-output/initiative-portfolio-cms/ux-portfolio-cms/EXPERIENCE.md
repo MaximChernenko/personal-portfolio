@@ -264,6 +264,8 @@ Each string is marked `Draft copy — Owner approval required before Launch` unt
 | Evidence board (story 14.2) | Columns "Type" / "Evidence" / "Destination"; types "Repository" / "CI" / "Accessibility" / "Performance" / "Process" | "Тип" / "Докази" / "Адреса"; "Репозиторій" / "CI" / "Доступність" / "Продуктивність" / "Процес" | Draft copy — Owner approval required before Launch |
 | ADR page (story 14.2) | "Context" / "Decision" / "Alternatives considered" / "Consequences"; "Decision records" (landmark); "Back to project" / "Previous record" / "Next record"; ADR port key "Record" | "Контекст" / "Рішення" / "Розглянуті альтернативи" / "Наслідки"; "Записи про рішення"; "До проєкту" / "Попередній запис" / "Наступний запис"; "Запис" | Draft copy — Owner approval required before Launch |
 | Work row availability (story 14.2) | "Case study · 3 ADRs" ("1 ADR") | "Кейс · 3 ADR" | Draft copy — Owner approval required before Launch |
+| Work and Profile in search results and link previews (story 18.1), after "‹name›, ‹professional title›: " | Work: "projects and case studies, with the role, technologies and key outcomes of each." Profile: "primary expertise, work experience, skills and education." | Work: "проєкти та кейси з описом ролі, технологій і ключових результатів." Profile: "основна експертиза, досвід роботи, навички та освіта." | Owner-approved 2026-12-24 |
+| Link preview card without content: a title its font cannot draw (story 18.1) | "Portfolio" | "Портфоліо" | Owner-approved 2026-12-24 |
 | Not-found second link (story 13.2) | "Work" (after "Back to homepage") | "Роботи" (after "На головну") | Approved by the Owner, 2026-12-21 (story 13.2 review) |
 
 ## Component Patterns

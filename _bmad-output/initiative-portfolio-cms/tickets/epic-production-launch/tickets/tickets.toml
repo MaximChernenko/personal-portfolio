@@ -5,12 +5,15 @@ id = 1
 type = "story"
 title = "Production environment"
 description = "Production on the staging providers: custom domain and registrar lock, production database, Pages project and secrets, manual approval in the main pipeline, the same image and migration steps, and the external uptime monitor."
-verify = "The pipeline deploys production with manual approval; the monitor alerts on a forced failure; the production checks in docs/staging-checklist.md pass."
+verify = "The pipeline deploys production with manual approval; the monitor alerts on a forced failure; the production checks in docs/staging-checklist.md pass, SEO included: production is deployed as noindex."
 covers = []
 after = ["12.1", "11.7"]
 hitl = true
 risk = "high"
 refine = false
+notes = [
+  "From 18.1 (Owner, 2026-12-24): the production build job gets SITE_ORIGIN (the custom domain) and passes SITE_INDEXABLE from a variable that stays unset, and releases with --environment production; the deploy job's exposure check expects noindex until 20.2. The wiring test that keeps SITE_INDEXABLE out of every workflow changes with it: it must then prove that no workflow or script sets a value. No site code changes.",
+]
 
 [[entry]]
 id = 3

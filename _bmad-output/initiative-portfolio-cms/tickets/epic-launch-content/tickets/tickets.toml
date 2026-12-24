@@ -23,3 +23,6 @@ after = [1, "19.2"]
 hitl = true
 risk = "medium"
 refine = false
+notes = [
+  "From 18.1 (Owner, 2026-12-24): search engines may list the site only from here on. The Owner sets SITE_INDEXABLE=true for production and rebuilds, and the deploy job's exposure check is switched to expect no noindex on the domain; then the 'Search engines and link previews, production' row of docs/staging-checklist.md is checked, Search Console and a LinkedIn preview included.",
+]
