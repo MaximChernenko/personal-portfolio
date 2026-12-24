@@ -47,7 +47,7 @@ The Owner withdraws or removes a Project without leaving it reachable through ou
 
 - For 12.1 (2026-12-24, from the 500s investigation, `../../deferred-work.md`):
   - A removal is verified only by a 404. Cloudflare can answer 500 for a while after a deployment: never count it as removed, and check again instead of failing on the first one.
-  - `deploy-site` provisionally waits 180 s before it deletes superseded deployments and purges, so in a removal run both come that much later. Decide in 12.1 whether a removal run keeps the wait, once the experiment has a result.
+  - `deploy-site` waits 180 s before it deletes superseded deployments and purges (AD-12, kept by the Owner on 2026-12-24), so in a removal run both come that much later. 12.1 decides whether a removal run keeps the wait.
   - The new version is not served everywhere at once, so one early 404 from one place is not enough.
 - Decision: 2026-12-24, Owner. 12.1 does not start before the Cloudflare 500s after site deployments are investigated and resolved (`../../deferred-work.md`). Removal verification needs reliable answers from the same host.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Re-sliced as above; the merged, removed and replaced entries are dropped through their plans and named in the surviving entries. Older Notes below are history.
