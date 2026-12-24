@@ -3,7 +3,7 @@ title: 'Story 17.2: Final visual refinement'
 type: 'feature'
 ticket: '2'
 created: '2026-12-24'
-status: 'built'
+status: 'done'
 baseline_revision: '81ff0748b947cbcca5ba9450d2ff625122109ef5'
 route: 'full'
 route_source: 'auto'
@@ -238,13 +238,16 @@ After the second round, on the final tree: the fast gate (3365 unit tests), both
 
 After the motion pass, on the final tree: the fast gate (3365 unit tests), `test:build` (13), both builds, `check:bundle`, `pnpm test:e2e` (617 passed), Firefox and WebKit (127 passed each). Initial JS is 141,011 B. `apps/api` is unchanged, so integration did not run again. Each overlay was also sampled frame by frame in the three engines with normal and reduced motion (reduced: no in-between frame), and looked at mid-transition in Chromium: dialogs in both themes; the sheet, Select and Menu in Light; the Reorder menu and Contact in Dark.
 
-Not verified here: a real iPhone (docs/staging-checklist.md, after merge).
+A real iPhone was checked after the merge (see "Closure").
 
 ### Owner Learning Summary (AI-generated)
 
-- A sticky header is mostly bookkeeping: the bar is easy, and the work is in what it covers. Anchors, focus and the section rail all need its real height, before the reader scrolls.
-- `rem` makes text follow the reader's setting, but a layout switch in px does not follow it. A container query in rem does, because it asks how much text fits, not how wide the screen is.
-- Animating a number instead of a colour separates "hover eases" from "everything else is immediate", which a `transition` on the colour cannot do.
+- **A sticky header is mostly bookkeeping.** The bar is easy; the work is in what it covers. Anchors, focus, the section rail and Preview all need its real height, before the reader scrolls. It is measured in the page, because text size, zoom and a long name all change it.
+- **`rem` text needs `rem` layout switches.** A switch in px ignores the reader's text size. A container query in rem asks how much text fits, not how wide the screen is, so text at 200% takes the narrower layout instead of being squeezed.
+- **Animate a number, not the colour.** With one registered property (`--hover`) easing and every colour mixed by it, hover eases while press, focus and a theme switch stay immediate. A `transition` on the colour would slow all of them down.
+- **Closing has two halves.** The state ends at once (focus back, page scrolling, layer `inert`); only the paint lags. Most motion bugs come from mixing them up: a key that reaches a closing dialog, or a dialog whose words change while it fades.
+- **Browsers differ in what they keep drawn.** A closed `<dialog>` can fade away only where the browser supports `overlay`. Where it does not, closing at once is the right fallback, not a script.
+- **Measured beats remembered.** Several "known" facts were wrong by the time of this story: the name no longer fitted one line at 720, and lists had lost their spacing without any test noticing. Measuring every page first set the real scope.
 
 **Owner's visual approval:** given 2026-12-24, after a manual review of the final result: the visual refinements, the interactive states, the motion and the native scrollbar styling.
 
@@ -289,3 +292,18 @@ New browser tests only for the compact bar, Menu, focus under the bar, anchors a
 - The final screenshot set; the Owner's visual approval; after merge, a real iPhone on staging (sticky bar, Menu, press feedback, Safari rendering).
 
 **Rebuilding the planning evidence:** build `apps/site` on Node 26.13.0, serve it with `e2e/support/static-host.mjs`, and shoot it with Playwright. Real content: the staging Homepage and `/en/work/nexus-developer-analytics-platform/`. After a build from an export outside the repository, delete `apps/site/.next` before the gate.
+
+## Closure (2026-12-24)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's visual, merge and staging approvals, all on 2026-12-24. Merged as **4be2c37** (PR #78, merge commit pinned to head 16f8735; nine commits, 76d9318 to 16f8735, after the 12.1 closure 81ff074). Times are UTC.
+
+- **PR checks:** CI run 51637085626 passed on the final head, integration tests on PostgreSQL 18 included. CI runs no browser or accessibility tests; the local results are under "Verification".
+- **`main` run 51638433461** (17:53 to 18:03): every job passed on the first attempt. No migration to apply; API revision `portfolio-api-staging-00034-k4d`; the site deployed at content version 23, and the superseded deployment deleted after the 180 s wait; Staging smoke passed. No cloud configuration changed.
+- **Staging, automated:** both Homepages, Profile, a case study and the CMS sign-in in Chromium: 200, no page or console error, the compact bar at the top once scrolled (53px narrow, 57px in one row, edge included), no sideways scroll.
+- **Staging, the Owner:** the manual verification passed, a real iPhone included. Recorded in `docs/staging-checklist.md`, row "Compact header and states on a phone".
+
+**Known limitations, accepted by the Owner:**
+- Closing differs by browser: dialogs fade away in Chromium only, the Contact panel and the Menu in Chromium and Safari; elsewhere they close at once.
+- With a mouse or trackpad on macOS the page's scrollbar always shows and takes 12px.
+
+**Left open, in no story:** V2's highlighted phrase in the title band needs a content field (DESIGN.md "Known drift from V2"). The Menu's setting texts are draft copy until the Owner's Launch approval (EXPERIENCE.md).
