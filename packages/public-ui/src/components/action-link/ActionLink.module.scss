@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // The public action link (DESIGN.md Button): nav uppercase, md chamfer, 56px,
@@ -30,6 +31,8 @@
     var(--color-signal)
   );
 
+  @include states.primary-plate;
+
   color: var(--color-signal-ink);
 }
 
@@ -41,6 +44,9 @@
     var(--color-line-strong),
     var(--action-link-surface, var(--color-surface)),
     var(--border-width-hairline)
+  );
+  @include states.secondary-plate(
+    var(--action-link-surface, var(--color-surface))
   );
 
   color: var(--color-ink);

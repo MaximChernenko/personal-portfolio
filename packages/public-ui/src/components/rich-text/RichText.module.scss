@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/image-placement";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Rich text on public pages (AD-18, story 8.3 D17): body-long at the
@@ -142,9 +143,7 @@ $reading-width: var(--space-reading-max);
 // Links in text: data, underlined (never colour-only), at the text's size.
 .link {
   color: var(--color-data);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.underlined-link(states.$data-line, var(--color-data));
   text-underline-offset: var(--space-1);
   overflow-wrap: anywhere;
 }

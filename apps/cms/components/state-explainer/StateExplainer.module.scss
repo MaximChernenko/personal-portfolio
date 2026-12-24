@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // `body` 600 summary over a `line` hairline, then a definition list.
@@ -20,9 +21,15 @@
   background: transparent;
   color: var(--color-ink);
   cursor: pointer;
+  @include states.hoverable;
+  @include cms.label-line;
   @include cms.role(body);
   font-weight: 600;
   text-align: start;
+
+  @include states.pressed {
+    @include states.underlined-pressed(var(--color-ink));
+  }
 }
 
 .marker {

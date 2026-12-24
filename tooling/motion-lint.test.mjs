@@ -164,7 +164,7 @@ describe("motion lint", () => {
     });
   });
 
-  it("allows only the CMS's two transitions and the M1 entrances and passes on this repository", () => {
+  it("allows only the CMS's two transitions, the hover ease and the M1 entrances and passes on this repository", () => {
     // Story 8.1 follow-up and maintenance 2026-12-16 (Owner requests): the
     // two functional exceptions. Story 17.2: EXPERIENCE.md's M1.
     expect(ALLOWLIST.map(({ file, property }) => ({ file, property }))).toEqual(
@@ -175,6 +175,10 @@ describe("motion lint", () => {
         },
         {
           file: "apps/cms/components/cms-shell/CmsShell.module.scss",
+          property: "transition",
+        },
+        {
+          file: "packages/public-ui/src/styles/_states.scss",
           property: "transition",
         },
         {

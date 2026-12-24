@@ -1,6 +1,7 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/effects";
 @use "../../styles/layout";
+@use "../../styles/states";
 @use "../../styles/type";
 
 .footer {
@@ -80,9 +81,7 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--space-target);
-  color: var(--color-ink-muted);
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.underlined-link(var(--color-line-strong), var(--color-ink));
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
   text-underline-offset: var(--space-1);
 }

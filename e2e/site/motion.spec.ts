@@ -1,6 +1,7 @@
 // Motion (EXPERIENCE.md Motion; story 6.4, R7; story 17.2): the only motion any
 // element or ::before/::after computes is M1's entrances (the compact header,
-// its Menu, the Contact panel), and none at all under reduced motion. The style
+// its Menu, the Contact panel) and the hover ease, and none at all under
+// reduced motion. The style
 // lint (`pnpm lint:motion`) catches declarations in every style file; this
 // proves the result in each engine, including styles that come from anywhere
 // else, on one Homepage and one Project page with the English Fallback notice
@@ -68,7 +69,12 @@ for (const [path, locale] of [
         expect(known, `${element}: ${name}`).toBeDefined();
         expect(duration, element).toBe(ENTRANCES[known!]);
       }
-      expect(transitions, "elements with a transition").toEqual([]);
+      // The hover ease: one registered number, so press, focus, selection and
+      // a theme switch change at once (story 17.2).
+      expect(transitions.length).toBeGreaterThan(0);
+      for (const transition of transitions) {
+        expect(transition).toMatch(/: --hover 0\.12s$/);
+      }
 
       await page.emulateMedia({ reducedMotion: "reduce" });
       expect(await computedMotion(page)).toEqual({

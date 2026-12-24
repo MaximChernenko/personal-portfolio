@@ -1,4 +1,5 @@
 @use "@portfolio/public-ui/breakpoints.scss";
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // The entity card (DESIGN.md "Entity card"): a `md`-chamfered plate on
@@ -114,6 +115,7 @@
   color: var(--color-ink);
   cursor: pointer;
   text-align: start;
+  @include states.hoverable;
   @include cms.field-label;
   @include cms.role(heading-item);
 
@@ -123,17 +125,18 @@
   }
 }
 
-@include cms.hover {
-  .toggle:hover .title {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
+.toggle .title {
+  @include cms.label-line;
+}
+
+.toggle:active .title {
+  @include states.underlined-pressed(var(--color-ink));
 }
 
 .chevron {
   display: inline-flex;
   flex: none;
-  color: var(--color-ink-muted);
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
 }
 
 .title {

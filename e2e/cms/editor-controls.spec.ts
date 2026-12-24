@@ -6,7 +6,13 @@
 // pointer drag); the select and the month picker; Back to projects; and
 // the compact action bar (sticky budget, Show message, focus not obscured).
 // Interception is limited to aborting a request; nothing fakes a response.
-import { expect, test, type Page, type Request } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import { PROJECT_LIMITS } from "@portfolio/contracts";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
@@ -29,6 +35,7 @@ import {
   typeRichText,
 } from "@e2e/support/editor";
 import { reflowProblems } from "@e2e/support/reflow";
+import { paintedColour } from "@e2e/support/states";
 
 test.use({ storageState: EDITOR_STATE });
 
@@ -1380,14 +1387,15 @@ test.describe("maintenance pass", () => {
       technologies: ["React"],
     });
     const remove = page.getByRole("button", { name: "Remove React" });
+    const colour = (button: Locator) => paintedColour(button, "color");
     await remove.hover();
-    await expect(remove).toHaveCSS("color", "rgb(255, 85, 69)");
+    await expect.poll(() => colour(remove)).toBe("rgb(255, 85, 69)");
     const tint = await remove.evaluate(
       (element) => getComputedStyle(element, "::before").clipPath,
     );
     expect(tint).toContain("polygon");
     await page.mouse.move(0, 0);
-    await expect(remove).not.toHaveCSS("color", "rgb(255, 85, 69)");
+    await expect.poll(() => colour(remove)).not.toBe("rgb(255, 85, 69)");
 
     // A touch screen: no hover style, so nothing stays after a tap.
     const touch = await browser.newContext({
@@ -1401,10 +1409,10 @@ test.describe("maintenance pass", () => {
     await openEditor(tablet, seeded.id);
     const name = tablet.getByRole("button", { name: /^React, 1 of 1/ });
     await name.hover();
-    await expect(name).toHaveCSS("text-decoration-line", "none");
+    await expect(name).toHaveCSS("--hover", "0");
     const removeTouch = tablet.getByRole("button", { name: "Remove React" });
     await removeTouch.hover();
-    await expect(removeTouch).not.toHaveCSS("color", "rgb(255, 85, 69)");
+    expect(await colour(removeTouch)).not.toBe("rgb(255, 85, 69)");
     await touch.close();
   });
 

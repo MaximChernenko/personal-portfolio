@@ -12,6 +12,7 @@ import {
 import { field } from "@e2e/support/editor";
 import { previewBar, previewUrl, previewView } from "@e2e/support/preview";
 import { reflowProblems } from "@e2e/support/reflow";
+import { paintedColour } from "@e2e/support/states";
 import {
   expectTheme,
   GROUND,
@@ -50,10 +51,7 @@ async function seed(request: Parameters<typeof seedProject>[0]) {
 }
 
 const background = (locator: Locator, pseudo?: string) =>
-  locator.evaluate(
-    (element, p) => getComputedStyle(element, p).backgroundColor,
-    pseudo,
-  );
+  paintedColour(locator, "backgroundColor", pseudo);
 
 test("Light: keyboard focus, and hover, press and pressed states that show", async ({
   page,
@@ -61,6 +59,8 @@ test("Light: keyboard focus, and hover, press and pressed states that show", asy
 }) => {
   const { id, title } = await seed(request);
   await storeTheme(page, "light");
+  // Hover without its 120ms ease.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/projects/edit/?id=${id}`);
   await expect(field(page, "Title EN")).toHaveValue(title);
   await expectTheme(page, "light");
@@ -97,10 +97,7 @@ test("Light: keyboard focus, and hover, press and pressed states that show", asy
   await bold.click();
   await page.mouse.move(0, 0);
   await expect(bold).toHaveAttribute("aria-pressed", "true");
-  await expect(bold).toHaveCSS(
-    "background-color",
-    rgb(tokens.colors["light-ink"]),
-  );
+  expect(await background(bold)).toBe(rgb(tokens.colors["light-ink"]));
 
   // A select: its edge at rest, hovered, then open.
   const select = page.getByRole("combobox", { name: "Evidence label" });

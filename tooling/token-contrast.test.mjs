@@ -230,6 +230,65 @@ it.each(THEMES)(
   },
 );
 
+// packages/public-ui/src/styles/_states.scss, in both apps (story 17.2): a
+// hovered or pressed fill stands out from its surface (1.15:1; in Light a
+// weaker one does not show) and from each other, and the text on it stays
+// readable.
+describe.each(THEMES)("%s interactive states", (theme) => {
+  const own = (name) => role(theme, name);
+
+  it("a secondary control's hover and press", () => {
+    const [hover, press] =
+      theme === "light"
+        ? [
+            ["line", 0.4],
+            ["line", 0.75],
+          ]
+        : [
+            ["line", 0.8],
+            ["line-strong", 0.4],
+          ];
+    // The Preview bar's buttons sit on Dark's band; their edges change too.
+    for (const surface of SURFACES) {
+      const base = own(surface);
+      const hovered = mix(own(hover[0]), base, hover[1]);
+      const pressed = mix(own(press[0]), base, press[1]);
+      expect(ratio(hovered, base), surface).toBeGreaterThanOrEqual(1.15);
+      expect(ratio(pressed, hovered), surface).toBeGreaterThanOrEqual(1.15);
+      expect(ratio(own("ink"), hovered)).toBeGreaterThanOrEqual(TEXT);
+      expect(ratio(own("ink"), pressed)).toBeGreaterThanOrEqual(TEXT);
+    }
+    const edge = mix(own("ink"), own("frame"), 0.4);
+    expect(ratio(edge, own("line-strong"))).toBeGreaterThan(1.5);
+  });
+
+  it("the signal plate's", () => {
+    const tone = (share) => mix(own("signal-ink"), own("signal"), share);
+    expect(ratio(tone(0.1), own("signal"))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(tone(0.2), tone(0.1))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(own("signal-ink"), tone(0.2))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it("an inverted plate's and a chosen fill's: still inverted", () => {
+    const tone = (share) => mix(own("ink"), own("surface"), share);
+    expect(ratio(tone(0.88), own("ink"))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(tone(0.78), tone(0.88))).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(own("surface"), tone(0.78))).toBeGreaterThanOrEqual(TEXT);
+  });
+
+  it("the destructive button's tint and the ADR port's", () => {
+    const raised = own("surface-raised");
+    const tint = mix(own("error"), raised, 0.12);
+    // Dark's is 1.14:1 beside a 1px edge; a press doubles that edge.
+    expect(ratio(tint, raised)).toBeGreaterThanOrEqual(1.13);
+    expect(ratio(own("error"), tint)).toBeGreaterThanOrEqual(TEXT);
+    for (const face of ["surface", "surface-raised"]) {
+      const tinted = mix(own("data"), own(face), 0.14);
+      expect(ratio(own("data"), tinted), face).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+});
+
 // packages/public-ui/src/styles/_ground.scss: 35% of `grid-line`.
 it("the structural grid keeps `line` in Dark and paints V2's fainter colour in Light", () => {
   expect(role("dark", "grid-line")).toBe(role("dark", "line"));

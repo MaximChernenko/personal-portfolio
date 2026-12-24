@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/effects";
+@use "../../styles/states";
 @use "../../styles/type";
 
 .records {
@@ -40,6 +41,11 @@
   padding-block: var(--space-2_5);
   color: var(--color-data);
   text-decoration: none;
+  @include states.hoverable;
+
+  &:active .name {
+    @include states.underlined-pressed(var(--color-data));
+  }
 }
 
 .id {
@@ -64,8 +70,6 @@
 
 // The title only, not the space before its language tag.
 .name {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.underlined(states.$data-line, var(--color-data));
   text-underline-offset: var(--space-1);
 }

@@ -391,7 +391,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`the ADR link's face changes under the pointer in Light only (${theme})`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    // Reduced motion: hover without its 120ms ease.
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(routePath(CASE_STUDY.locales.en.route));
     await expectTheme(page, theme);
@@ -412,6 +413,7 @@ for (const theme of ["dark", "light"] as const) {
 test("only the ADR link of a decision lights up, not the decision's text", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(routePath(CASE_STUDY.locales.en.route));
   const items = page.locator("#project-key-decisions ol > li");
@@ -438,7 +440,15 @@ test("only the ADR link of a decision lights up, not the decision's text", async
   // The keyboard lights it too.
   await page.keyboard.press("Tab");
   await link.focus();
-  expect(await wire(0)).toBe(lit);
+  // (`lit` is a mix at 100%, the same colour written another way.)
+  const same = (colour: string) =>
+    page.evaluate((value) => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    }, colour);
+  expect(await same(await wire(0))).toEqual(await same(lit));
 
   // No ADR: nothing to light, wherever the pointer is.
   const none = items.last();

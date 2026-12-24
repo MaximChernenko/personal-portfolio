@@ -67,6 +67,15 @@
   line-gap-override: 0%;
 }
 
+/* How far a control is hovered, 0 to 1: the one thing the hover ease animates
+   (styles/_states.scss). Registered, so it can; inherited, so a control's
+   pseudo-elements and children follow it. */
+@property --hover {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 /* The Launch effects (DESIGN.md Elevation & Depth; styles/_effects.scss) are
    dropped, all at once, under forced colours and a request for more contrast.
    Doubled selectors: above every theme rule of tokens.css. */

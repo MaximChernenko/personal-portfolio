@@ -1,4 +1,5 @@
 // Shared type treatments composed from the typography tokens.
+@use "./states";
 
 // A typography role's five tokens (DESIGN.md typography): family, size,
 // weight, line height and letter spacing. $size defaults to the role's
@@ -21,13 +22,26 @@
   overflow-wrap: anywhere;
 }
 
-// A display title link's state cue (hover, keyboard focus, press): no
-// underline at rest (DESIGN.md Colors, standalone navigation).
-@mixin title-underline {
-  text-decoration: underline;
-  text-decoration-thickness: var(--border-width-rule);
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-1);
+// A display title link's state cue (hover, keyboard focus, press), on the link:
+// $name, the title inside it, is underlined. No underline at rest (DESIGN.md
+// Colors, standalone navigation); pressed, the line is `ink`.
+@mixin title-link($name) {
+  @include states.hoverable;
+
+  #{$name} {
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width-rule);
+    text-decoration-color: states.eased(transparent, var(--color-line-strong));
+    text-underline-offset: var(--space-1);
+  }
+
+  &:focus-visible #{$name} {
+    text-decoration-color: var(--color-line-strong);
+  }
+
+  &:active #{$name} {
+    text-decoration-color: var(--color-ink);
+  }
 }
 
 // label-mono: Martian Mono at 87.5% width, uppercase (DESIGN.md typography).
@@ -50,9 +64,7 @@
   font-weight: 600;
   line-height: var(--type-#{$role}-line-height);
   letter-spacing: var(--type-#{$role}-letter-spacing);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--color-data) 50%, transparent);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.underlined-link(states.$data-line, var(--color-data));
   text-underline-offset: var(--space-1);
   overflow-wrap: anywhere;
 }

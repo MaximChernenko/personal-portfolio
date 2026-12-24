@@ -33,6 +33,12 @@ export const ALLOWLIST = [
       "Maintenance 2026-12-16 (Owner request): hiding or showing the desktop CMS nav slides the column (grid columns and the nav's transform) in 180 ms, so the change of layout is followed; `none` under prefers-reduced-motion.",
   },
   {
+    file: "packages/public-ui/src/styles/_states.scss",
+    property: "transition",
+    reason:
+      "Story 17.2 (Owner-approved 2026-12-24): the hover ease, 120 ms on colour only, in both apps; only under prefers-reduced-motion: no-preference.",
+  },
+  {
     file: "packages/public-ui/src/styles/_motion.scss",
     property: "animation",
     reason:

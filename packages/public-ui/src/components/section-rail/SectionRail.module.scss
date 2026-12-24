@@ -1,5 +1,6 @@
 @use "../../../tokens/breakpoints";
 @use "../../styles/geometry";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Component-intrinsic (DESIGN.md case-study-rail and mobile-toc): the
@@ -277,20 +278,33 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 
 // A pointer, a press or the keyboard underlines the title; the colour alone
 // never marks a state.
-@mixin title-cue {
-  color: var(--color-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
-  text-underline-offset: var(--space-1);
-}
+.link {
+  @include states.hoverable;
 
-.link:focus-visible .title,
-.link:active .title {
-  @include title-cue;
-}
+  .title {
+    color: states.eased(var(--color-ink-muted), var(--color-ink));
+    text-decoration: underline;
+    text-decoration-color: states.eased(transparent, var(--color-line-strong));
+    text-underline-offset: var(--space-1);
+  }
 
-@media (hover: hover) and (pointer: fine) {
-  .link:hover .title {
-    @include title-cue;
+  &:is(:focus-visible, :active) .title {
+    color: var(--color-ink);
+    text-decoration-color: var(--color-line-strong);
+  }
+
+  &:active .title {
+    text-decoration-color: var(--color-ink);
+  }
+
+  &[aria-current] .title {
+    color: var(--color-ink);
+  }
+
+  // The row's squares hide their titles, so there the square answers.
+  @media not all and (min-width: breakpoints.$bp-wide) {
+    &:not([aria-current]) .square {
+      @include states.secondary-part(var(--color-surface), ".link");
+    }
   }
 }

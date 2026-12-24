@@ -1,0 +1,203 @@
+// Interactive states (DESIGN.md "Interactive states", story 17.2), one set of
+// tones and one timing for both apps: exported as `@portfolio/public-ui/
+// states.scss`, which the CMS builds its own families on (styles/_cms.scss).
+//
+// - Hover eases over 120ms, for a pointer that hovers only. What eases is one
+//   registered number, `--hover` (base.css), that a colour is mixed by; no
+//   colour has a transition itself. So press, focus, a disabled or a selected
+//   state and a theme switch change at once, also while hovered. Under
+//   reduced motion hover is instant too.
+// - Press (`:active`) is for touch and the keyboard as well, stronger than
+//   hover, and never for a disabled control.
+// - A state changes colours and line weights only: nothing moves.
+
+$enabled: ":not(:disabled, [aria-disabled='true'])";
+
+// The host of the states: include it once, then mix colours with `eased`.
+// Children and pseudo-elements read the host's `--hover`.
+@mixin ease {
+  --hover: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: --hover 120ms ease-out;
+  }
+}
+
+@mixin hoverable {
+  @include ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover#{$enabled} {
+      --hover: 1;
+    }
+  }
+}
+
+// A host that answers only while $target inside it is hovered.
+@mixin hoverable-within($target) {
+  @include ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:has(#{$target}:hover) {
+      --hover: 1;
+    }
+  }
+}
+
+@mixin pressed {
+  &:active#{$enabled} {
+    @content;
+  }
+}
+
+// $rest at rest, $hover when hovered.
+@function eased($rest, $hover) {
+  @return color-mix(in srgb, #{$hover} calc(var(--hover) * 100%), #{$rest});
+}
+
+// The quiet fills on a surface. Light's neighbouring surfaces are 1.04:1 apart,
+// so these are mixed from `line`: at least 1.15:1 from every surface, and from
+// each other (tooling/token-contrast.test.mjs).
+@function hover-fill($on) {
+  @return light-dark(
+    color-mix(in srgb, var(--color-line) 40%, #{$on}),
+    color-mix(in srgb, var(--color-line) 80%, #{$on})
+  );
+}
+
+@function press-fill($on) {
+  @return light-dark(
+    color-mix(in srgb, var(--color-line) 75%, #{$on}),
+    color-mix(in srgb, var(--color-line-strong) 40%, #{$on})
+  );
+}
+
+// The edge of a hovered control.
+$hover-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
+
+// ------------------------------------------ plates (hosts of `chamfer-frame`)
+
+// The signal plate: the fill shifts in tone, its text stays above 7:1.
+@mixin primary-plate {
+  @include hoverable;
+
+  &::after {
+    background: eased(
+      var(--color-signal),
+      color-mix(in srgb, var(--color-signal-ink) 10%, var(--color-signal))
+    );
+  }
+
+  @include pressed {
+    &::after {
+      background: color-mix(
+        in srgb,
+        var(--color-signal-ink) 20%,
+        var(--color-signal)
+      );
+    }
+  }
+}
+
+// A secondary control on the surface $on: a quiet fill and a stronger edge.
+@mixin secondary-plate($on) {
+  @include hoverable;
+
+  &::before {
+    background: eased(var(--color-line-strong), $hover-edge);
+  }
+
+  &::after {
+    background: eased($on, hover-fill($on));
+  }
+
+  @include pressed {
+    &::before {
+      background: var(--color-ink);
+    }
+
+    &::after {
+      background: press-fill($on);
+    }
+  }
+}
+
+// The same, on a part of a control: the control itself is the host.
+@mixin secondary-part($on, $host) {
+  &::before {
+    background: eased(var(--color-line-strong), $hover-edge);
+  }
+
+  &::after {
+    background: eased($on, hover-fill($on));
+  }
+
+  #{$host}:active & {
+    &::before {
+      background: var(--color-ink);
+    }
+
+    &::after {
+      background: press-fill($on);
+    }
+  }
+}
+
+$inverted-hover: color-mix(in srgb, var(--color-ink) 88%, var(--color-surface));
+$inverted-press: color-mix(in srgb, var(--color-ink) 78%, var(--color-surface));
+
+// A pressed, chosen or expanded one: it stays inverted, and has its own hover
+// and press. After `secondary-plate`, on the persistent state.
+@mixin inverted-plate {
+  color: var(--color-surface);
+
+  &::before,
+  &::after {
+    background: eased(var(--color-ink), $inverted-hover);
+  }
+
+  // As specific as the plate's own press, which it replaces.
+  @include pressed {
+    &::before,
+    &::after {
+      background: $inverted-press;
+    }
+  }
+}
+
+// ------------------------------------------------ plain controls and links
+
+// A control with no plate: a quiet fill of its own box on the surface $on.
+@mixin plain-fill($on) {
+  @include hoverable;
+  background-color: eased(transparent, hover-fill($on));
+
+  @include pressed {
+    background-color: press-fill($on);
+  }
+}
+
+// An underlined link: the line at $rest strengthens to $full; pressed, it
+// doubles too.
+@mixin underlined($rest, $full) {
+  text-decoration: underline;
+  text-decoration-color: eased($rest, $full);
+  text-decoration-thickness: var(--border-width-hairline);
+}
+
+@mixin underlined-pressed($full) {
+  text-decoration-color: $full;
+  text-decoration-thickness: var(--border-width-rule);
+}
+
+@mixin underlined-link($rest, $full) {
+  @include hoverable;
+  @include underlined($rest, $full);
+
+  @include pressed {
+    @include underlined-pressed($full);
+  }
+}
+
+// A `data` link's line, half strength at rest (DESIGN.md Colors).
+$data-line: color-mix(in srgb, var(--color-data) 50%, transparent);

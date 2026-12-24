@@ -1,3 +1,4 @@
+@use "@portfolio/public-ui/states.scss";
 @use "../../styles/cms";
 
 // Drag-and-drop reordering (DESIGN.md "Reorderable lists"): the six-dot
@@ -13,7 +14,8 @@
   justify-content: center;
   width: var(--space-8);
   min-height: var(--space-target);
-  color: var(--color-ink-muted);
+  @include states.hoverable;
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
   cursor: grab;
   // The handle alone takes touch moves for dragging; everything else
   // scrolls and selects as usual.
@@ -25,12 +27,6 @@
   &[data-disabled="true"] {
     color: var(--color-line-strong);
     cursor: not-allowed;
-  }
-}
-
-@include cms.hover {
-  .handle:not([data-disabled="true"]):hover {
-    color: var(--color-ink);
   }
 }
 

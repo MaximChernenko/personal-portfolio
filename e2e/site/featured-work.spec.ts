@@ -81,7 +81,9 @@ for (const locale of LOCALES) {
           })
           .evaluateAll((links) => {
             const signal = document.createElement("i");
-            signal.style.background = "var(--color-signal)";
+            // At rest: the hover's tone mixed in at 0%.
+            signal.style.background =
+              "color-mix(in srgb, var(--color-signal-ink) 0%, var(--color-signal))";
             document.body.append(signal);
             const fill = getComputedStyle(signal).backgroundColor;
             signal.remove();
@@ -128,6 +130,7 @@ for (const locale of LOCALES) {
     test("a title is underlined on hover and on keyboard focus, never at rest, and nothing moves", async ({
       page,
     }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(PATH);
       const link = section(page, ui.featured)
         .getByRole("heading", { level: 3 })
@@ -137,8 +140,10 @@ for (const locale of LOCALES) {
         link.evaluate((element) => {
           const { x, y, width, height } = element.getBoundingClientRect();
           const name = element.firstElementChild!;
+          // At rest the line is there, transparent, for the hover to ease in.
+          const colour = getComputedStyle(name).textDecorationColor;
           return {
-            line: getComputedStyle(name).textDecorationLine,
+            line: /[ ,/] ?0\)$/.test(colour) ? "none" : "underline",
             box: [x + scrollX, y + scrollY, width, height],
           };
         });

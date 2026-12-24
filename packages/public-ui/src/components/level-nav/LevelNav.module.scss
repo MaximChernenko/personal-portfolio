@@ -2,6 +2,7 @@
 @use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // Component-intrinsic: a wrapped title's line spacing and its underline's
@@ -153,9 +154,7 @@ $title-underline-offset: 0.25em;
   align-items: center;
   align-self: stretch;
   color: var(--color-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
-  text-decoration-thickness: var(--border-width-hairline);
+  @include states.underlined-link(var(--color-line-strong), var(--color-ink));
   text-underline-offset: var(--space-1);
 }
 

@@ -35,8 +35,7 @@
   color: var(--color-data);
   @include cms.role(body);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 
   svg {
     flex: none;
@@ -76,8 +75,7 @@
 
   a {
     color: var(--color-data);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    @include cms.data-line;
   }
 }
 
@@ -175,8 +173,7 @@
   background: none;
   color: var(--color-data);
   font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
   cursor: pointer;
 }
 
@@ -412,8 +409,7 @@ $metadata-two-columns: 880px;
   color: var(--color-data);
   @include cms.role(body);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 }
 
 // Preview, Publish and Save (story 9.12: three) on one row, at the end.
@@ -537,23 +533,14 @@ $metadata-two-columns: 880px;
 }
 
 // On raised plates it shows the plate, not the page ground, which reads as a
-// grey fill in Light. The fill alone, unavailable buttons included: the whole
-// mixin here would outrank a single class's layout (`.sheetCancel`).
-:is(.stateBlock, .banner, .dialog) .secondary::after {
-  background: var(--color-surface-raised);
+// grey fill in Light.
+:is(.stateBlock, .banner, .dialog) {
+  --button-surface: var(--color-surface-raised);
 }
 
 // Destructive: error outline and text, never filled; dialog confirms only.
 .destructive {
-  @include cms.button-base;
-  @include cms.chamfer-frame(
-    var(--chamfer-md),
-    var(--color-error),
-    var(--color-surface-raised)
-  );
-  color: var(--color-error);
-  @include cms.role(body);
-  font-weight: 600;
+  @include cms.button-destructive;
 }
 
 // ---------------------------------------------------------------- notices
@@ -693,8 +680,7 @@ $metadata-two-columns: 880px;
   align-items: center;
   min-height: var(--space-target);
   color: var(--color-data);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  @include cms.data-line;
 }
 
 .referrerText {

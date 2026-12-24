@@ -3,6 +3,7 @@
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/motion";
+@use "../../styles/states";
 @use "../../styles/type";
 
 // DESIGN.md typography.nav: the 320px fit exception for Contact.
@@ -36,6 +37,8 @@ $chevron: 6px;
     $width: var(--border-width-hairline)
   );
 
+  @include states.secondary-plate(var(--color-surface-chrome));
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -58,11 +61,7 @@ $chevron: 6px;
 }
 
 .expanded {
-  color: var(--color-surface);
-
-  &::after {
-    background: var(--color-ink);
-  }
+  @include states.inverted-plate;
 }
 
 .chevron {
@@ -215,8 +214,7 @@ $chevron: 6px;
   background: none;
   color: var(--color-ink);
   font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--color-line-strong);
+  @include states.underlined-link(var(--color-line-strong), var(--color-ink));
   text-underline-offset: var(--space-1);
   cursor: pointer;
 }
