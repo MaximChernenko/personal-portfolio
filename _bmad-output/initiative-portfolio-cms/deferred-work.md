@@ -387,3 +387,17 @@ Existing entries above are not edited. Settled by 9.5: the Story 5.5 entry on Pu
     Cost: a deployment queued behind another, and Staging smoke in the `main` pipeline, start about three minutes later. The new version is served, and the CMS shows Live, as before. The superseded deployment stays, behind Access, for those three minutes; if a run stops during the wait, until the next run.
 
     Implications for verified removal (12.1, 19.3; noted in their epics): the wait also holds back the deletion and the purge of a removal run; a 500 is never proof of removal, only a 404 is; one check from one place does not prove removal everywhere; a deletion the API confirms may not take effect at once (community reports, unverified), so per-deployment addresses stay behind Access.
+
+- source_plan: `_bmad-output/initiative-portfolio-cms/tickets/epic-bilingual-discoverable/tickets/story-translation-status-and-tier-1-warning-plan.md`
+  summary: An Owner sign-in integration test fails intermittently (TOTP). Resolve before the production launch (Owner, 2026-12-24); tracked in 19.2.
+  evidence: |
+    **Observed twice on 2026-12-24,** in `apps/api/src/cli/owner-admin.integration.test.ts`, each time `sign-in failed: 401` from `ownerSessionWithCode` and 790 other tests passing:
+
+    - PR #80, run 51669832636, attempt 1: "totp enrol aborted after removing the factor", in its setup (`twoSessions`). Attempt 2, same commit, passed.
+    - `main` at 5a713fa, run 51672123189, attempt 1: "totp enrol: a new factor", at `ownerSession(app, next, -1)`. It held back the staging deployment.
+
+    PR #80 changes no authentication code. The two full local runs for this story that day passed.
+
+    **Cause, first a hypothesis, then confirmed the same day.** The tests take the previous 30 s step's code (`codeFromUri(uri, -1)`) and only then sign in with the password. The API accepts one step either way, so a step boundary in between makes the code two steps old and refused. Confirmed with a temporary test of those steps: across a boundary 401, away from one 200, before and after. Counted back from the time each file ended, the failing tests ran at about 21:28:29.8 to 21:28:30.1 and 21:44:59.2 to 21:45:00.1 UTC: both span a boundary. Production sign-in is not at fault.
+
+    **To resolve:** a deterministic fix in the test helpers (take the code after the password step, or wait out a boundary that is near), with every use of the `-1` offset in that file checked. No retries, no weaker assertion, no change to production authentication.

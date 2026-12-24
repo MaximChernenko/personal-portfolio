@@ -122,6 +122,7 @@ A rule that answers only yes or no makes every screen that must explain the answ
 
 ## Plan Change Log
 
+- 2026-12-25, Owner, on staging: every staging step passed. One finding, from story 12.1: while an Unpublish runs its confirm button does not look unavailable. The destructive button had no unavailable style, so Delete had the same fault. Fixed with the shared style; `unpublish-delete.spec.ts` compares both with the unavailable Cancel. The Owner checks it on staging before the story is `done`.
 - 2026-12-24, Owner, at the visual review: a CMS dialog moved a little to the left as it closed. Fixed here: it no longer scales away, and it is centred on the whole window, so the scrollbar that comes back does not re-centre it. `editor-modal.spec.ts` measures every frame of a closing dialog and sheet.
 - 2026-12-24, **Owner approval:** the manual visual and functional review of the story is complete, everything works as expected, and the implementation is approved. The merge needs its own approval.
 
