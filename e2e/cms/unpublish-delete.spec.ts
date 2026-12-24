@@ -226,6 +226,61 @@ test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an ol
   await watch.expectClean();
 });
 
+test("while an Unpublish or a Delete runs, its button looks unavailable, as Cancel does", async ({
+  page,
+  request,
+}) => {
+  const live = await published(request, "busy");
+  const draftTitle = uniqueTitle("busy draft");
+  const draft = await seedProject(request, publishable(draftTitle));
+  for (const { id, title, name, busy, url } of [
+    { ...live, name: "Unpublish", busy: "Unpublishing…", url: "**/unpublish" },
+    {
+      id: draft.id,
+      title: draftTitle,
+      name: "Delete",
+      busy: "Deleting…",
+      url: `**/api/projects/${draft.id}`,
+    },
+  ] as const) {
+    await openEditor(page, id);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(url, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await action(page, name).click();
+    const dialog = page.getByRole("dialog", {
+      name: `${name} project: ${title}`,
+    });
+    const look = (button: string) =>
+      dialog
+        .getByRole("button", { name: button })
+        .evaluate((element) => [
+          getComputedStyle(element).color,
+          getComputedStyle(element).cursor,
+          getComputedStyle(element, "::before").backgroundColor,
+        ]);
+    const ready = await look(`${name} project`);
+    expect(ready[1]).toBe("pointer");
+    // The pointer stays on it: no hover or press shows either.
+    await dialog.getByRole("button", { name: `${name} project` }).click();
+    await expect(dialog.getByRole("button", { name: busy })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    const unavailable = await look("Cancel");
+    expect(unavailable[1]).toBe("not-allowed");
+    await expect.poll(() => look(busy), { message: name }).toEqual(unavailable);
+    expect(unavailable).not.toEqual(ready);
+    await expectNoBlockingViolations(page);
+    answer();
+    await expect(dialog).toBeHidden();
+    await page.unroute(url);
+  }
+});
+
 test("a check without a clear answer says why, offers [Check again] only, and announces nothing gone; a later one verifies", async ({
   page,
   request,

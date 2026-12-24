@@ -354,6 +354,7 @@ $active-width: calc(
   color: var(--color-error);
   @include role(body);
   font-weight: 600;
+  @include button-unavailable(var(--color-surface-raised));
 }
 
 // A field's label: `body` 600.
