@@ -23,33 +23,34 @@ export async function textThatDoesNotGrow(
   page: Page,
   enlarge: () => Promise<unknown>,
 ): Promise<string[]> {
-  const sizes = () =>
-    page.evaluate(() =>
-      [...document.body.querySelectorAll("*")].map((element) => {
-        const own = [...element.childNodes].some(
-          (node) =>
-            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-        );
-        const box = element.getBoundingClientRect();
-        return own &&
-          box.width > 1 &&
-          !element.closest('script, [aria-hidden="true"], h1:has(span)')
-          ? {
-              text: element.textContent!.trim().slice(0, 30),
-              size: parseFloat(getComputedStyle(element).fontSize),
-            }
-          : null;
-      }),
-    );
-  const before = await sizes();
-  await enlarge();
-  const after = await sizes();
-  return before.flatMap((text, index) => {
-    const now = after[index];
-    if (!text || !now) return [];
-    const growth = now.size / text.size;
-    return growth >= 1.9 || (now.size >= LARGE && growth > 1)
-      ? []
-      : [`"${text.text}" ${text.size}px → ${now.size}px`];
+  // By element, not by place: a page may add content meanwhile.
+  await page.evaluate(() => {
+    const sizes = new Map<Element, number>();
+    for (const element of document.body.querySelectorAll("*")) {
+      const own = [...element.childNodes].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      );
+      if (
+        own &&
+        element.getBoundingClientRect().width > 1 &&
+        !element.closest('script, [aria-hidden="true"], h1:has(span)')
+      ) {
+        sizes.set(element, parseFloat(getComputedStyle(element).fontSize));
+      }
+    }
+    (window as unknown as { __sizes: typeof sizes }).__sizes = sizes;
   });
+  await enlarge();
+  return page.evaluate((large) => {
+    const { __sizes } = window as unknown as { __sizes: Map<Element, number> };
+    return [...__sizes].flatMap(([element, size]) => {
+      if (!element.isConnected) return [];
+      const now = parseFloat(getComputedStyle(element).fontSize);
+      return now / size >= 1.9 || (now >= large && now > size)
+        ? []
+        : [
+            `"${element.textContent!.trim().slice(0, 30)}" ${size}px → ${now}px`,
+          ];
+    });
+  }, LARGE);
 }

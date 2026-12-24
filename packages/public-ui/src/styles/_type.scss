@@ -58,13 +58,12 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--space-target);
-  color: var(--color-data);
   font-family: var(--type-#{$role}-font-family);
   font-size: var(--type-#{$role}-font-size);
   font-weight: 600;
   line-height: var(--type-#{$role}-line-height);
   letter-spacing: var(--type-#{$role}-letter-spacing);
-  @include states.underlined-link(states.$data-line, var(--color-data));
+  @include states.data-link;
   text-underline-offset: var(--space-1);
   overflow-wrap: anywhere;
 }

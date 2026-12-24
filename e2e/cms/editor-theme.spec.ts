@@ -84,7 +84,7 @@ test("Light: keyboard focus, and hover, press and pressed states that show", asy
   await expect(field(page, "Title EN")).toBeFocused();
   await expect(field(page, "Title EN")).toHaveCSS(
     "outline",
-    `${rgb(tokens.colors["light-focus"])} solid 2px`,
+    `${rgb(tokens.colors["light-focus"])} solid 3px`,
   );
 
   // A toolbar tool: at rest, hovered, then pressed (an ink fill).

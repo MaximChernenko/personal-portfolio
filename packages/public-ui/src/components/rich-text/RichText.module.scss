@@ -153,8 +153,7 @@ $reading-width: var(--space-reading-max);
 
 // Links in text: data, underlined (never colour-only), at the text's size.
 .link {
-  color: var(--color-data);
-  @include states.underlined-link(states.$data-line, var(--color-data));
+  @include states.data-link;
   text-underline-offset: var(--space-1);
   overflow-wrap: anywhere;
 }

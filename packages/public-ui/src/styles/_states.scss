@@ -9,7 +9,10 @@
 //   reduced motion hover is instant too.
 // - Press (`:active`) is for touch and the keyboard as well, stronger than
 //   hover, and never for a disabled control.
-// - A state changes colours and line weights only: nothing moves.
+// - A state changes colours and line weights: nothing in the layout moves. A
+//   drawn arrow goes ahead past its own box (action-arrow).
+
+@use "./geometry";
 
 $enabled: ":not(:disabled, [aria-disabled='true'])";
 
@@ -77,28 +80,50 @@ $hover-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
 
 // ------------------------------------------ plates (hosts of `chamfer-frame`)
 
-// The signal plate: the fill shifts in tone, its text stays above 7:1.
+// The signal plate: the fill deepens and an `ink` edge closes around it, wider
+// again when pressed. Hosts are `md`-chamfered buttons; `$signal-*` alone is
+// for the current rail station.
 $signal-hover: color-mix(
   in srgb,
-  var(--color-signal-ink) 10%,
+  var(--color-signal-ink) 22%,
   var(--color-signal)
 );
 $signal-press: color-mix(
   in srgb,
-  var(--color-signal-ink) 20%,
+  var(--color-signal-ink) 34%,
   var(--color-signal)
 );
 
+@mixin _plate-edge($width) {
+  inset: $width;
+  @include geometry.chamfer-plate(calc(var(--chamfer-md) - #{$width} * 0.586));
+}
+
 @mixin primary-plate {
   @include hoverable;
+
+  &::before {
+    background: eased(var(--color-signal-edge), var(--color-ink));
+  }
 
   &::after {
     background: eased(var(--color-signal), $signal-hover);
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    &:hover#{$enabled}::after {
+      @include _plate-edge(var(--border-width-rule));
+    }
+  }
+
   @include pressed {
+    &::before {
+      background: var(--color-ink);
+    }
+
     &::after {
       background: $signal-press;
+      @include _plate-edge(var(--border-width-indicator));
     }
   }
 }
@@ -180,8 +205,12 @@ $inverted-press: color-mix(in srgb, var(--color-ink) 78%, var(--color-surface));
   }
 }
 
-// An underlined link: the line at $rest strengthens to $full; pressed, it
-// doubles too.
+// An underlined link: the line at $rest strengthens to $full. In Light, where
+// a stronger hairline is hard to see, a hovered line doubles (its width at
+// once, only its colour eases); pressed, it is one step wider in both themes.
+$line-hover: calc(2 * var(--border-width-frame) - var(--border-width-hairline));
+$line-press: calc(2 * var(--border-width-frame));
+
 @mixin underlined($rest, $full) {
   text-decoration: underline;
   text-decoration-color: eased($rest, $full);
@@ -190,17 +219,59 @@ $inverted-press: color-mix(in srgb, var(--color-ink) 78%, var(--color-surface));
 
 @mixin underlined-pressed($full) {
   text-decoration-color: $full;
-  text-decoration-thickness: var(--border-width-rule);
+  text-decoration-thickness: $line-press;
 }
 
-@mixin underlined-link($rest, $full) {
+// The states of a line drawn on $name inside the control, or on itself.
+@mixin underlined-states($rest, $full, $name: "") {
   @include hoverable;
-  @include underlined($rest, $full);
 
-  @include pressed {
+  @if $name == "" {
+    @include underlined($rest, $full);
+  } @else {
+    #{$name} {
+      @include underlined($rest, $full);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover#{$enabled} #{$name} {
+      text-decoration-thickness: $line-hover;
+    }
+  }
+
+  &:active#{$enabled} #{$name} {
     @include underlined-pressed($full);
   }
 }
 
-// A `data` link's line, half strength at rest (DESIGN.md Colors).
+@mixin underlined-link($rest, $full) {
+  @include underlined-states($rest, $full);
+}
+
+// A `data` link: its line is half strength at rest (DESIGN.md Colors). In
+// Light its text darkens too.
 $data-line: color-mix(in srgb, var(--color-data) 50%, transparent);
+$data-lit: light-dark(
+  color-mix(in srgb, var(--color-ink) 60%, var(--color-data)),
+  var(--color-data)
+);
+
+@mixin data-link($name: "") {
+  @include underlined-states($data-line, $data-lit, $name);
+  color: eased(var(--color-data), $data-lit);
+
+  @include pressed {
+    color: $data-lit;
+  }
+}
+
+// The host of a drawn arrow (action-arrow): a press and keyboard focus send it
+// off at once, a hover with the ease.
+@mixin arrow-host {
+  --engaged: 0;
+
+  &:is(:focus-visible, :active) {
+    --engaged: 1;
+  }
+}

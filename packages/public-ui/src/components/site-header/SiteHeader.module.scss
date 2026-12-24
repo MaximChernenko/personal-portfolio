@@ -207,7 +207,8 @@ li + li > .cell {
   display: contents;
 }
 
-.settingText {
+.settingText,
+.settingName {
   display: none;
 }
 
@@ -575,17 +576,14 @@ li + li > .cell {
     }
 
     .settingText {
-      display: grid;
-      gap: var(--space-1);
+      display: block;
       min-width: 0;
       @include type.role(body);
       overflow-wrap: anywhere;
     }
 
-    .settingKey {
-      @include type.label-mono;
-
-      color: var(--color-ink-muted);
+    .settingName {
+      display: block;
     }
   }
 }

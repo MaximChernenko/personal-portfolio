@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
+import { clsx } from "clsx";
 import {
   ContactDisclosure,
   type ContactDisclosureProps,
 } from "#components/contact-disclosure";
 import { newTabAttributes } from "#components/level-nav";
-import { ThemeSwitch } from "#components/theme-switch";
+import { ThemeAction, ThemeSwitch } from "#components/theme-switch";
 import { HeaderBar } from "./HeaderBar";
 import styles from "./SiteHeader.module.scss";
 
@@ -41,11 +43,13 @@ export interface SiteHeaderMenu {
   label: string;
   /** The sheet's id. */
   id: string;
-  /** The keys of the setting rows, e.g. "Language", "Theme". */
-  language: string;
-  theme: string;
+  /** The language of these strings: the page's. */
+  lang: string;
   /** What the Language Switch does, e.g. "Switch to Ukrainian". */
-  languageHint: string;
+  switchLanguage: string;
+  /** What the Theme switch does, by the theme it leads to. */
+  switchToLight: string;
+  switchToDark: string;
 }
 
 export interface SiteHeaderProps {
@@ -115,6 +119,9 @@ export function SiteHeader({
   const given = name.endsWith(surname)
     ? name.slice(0, name.length - surname.length)
     : "";
+  const themeAction = (
+    <ThemeAction toLight={menu.switchToLight} toDark={menu.switchToDark} />
+  );
   return (
     <HeaderBar
       menuLabel={menu.label}
@@ -183,10 +190,7 @@ export function SiteHeader({
               <div className={styles.tools}>
                 {languageSwitch !== undefined && (
                   <div className={styles.setting}>
-                    <SettingText
-                      settingKey={menu.language}
-                      text={menu.languageHint}
-                    />
+                    <SettingText>{menu.switchLanguage}</SettingText>
                     <a
                       className={styles.languageSwitch}
                       href={languageSwitch.href}
@@ -198,13 +202,18 @@ export function SiteHeader({
                       <span className="visually-hidden">
                         {languageSwitch.name.slice(languageSwitch.token.length)}
                       </span>
+                      <SettingName lang={menu.lang}>
+                        {menu.switchLanguage}
+                      </SettingName>
                     </a>
                   </div>
                 )}
                 {themeSwitch !== undefined && (
                   <div className={styles.setting}>
-                    <SettingText settingKey={menu.theme} text={themeSwitch} />
-                    <ThemeSwitch label={themeSwitch} />
+                    <SettingText>{themeAction}</SettingText>
+                    <ThemeSwitch label={themeSwitch}>
+                      <SettingName lang={menu.lang}>{themeAction}</SettingName>
+                    </ThemeSwitch>
                   </div>
                 )}
               </div>
@@ -217,20 +226,32 @@ export function SiteHeader({
 }
 
 /**
- * A setting row's key and short description, drawn in the Menu only. The
- * control beside it has the same words in its own name.
+ * What a setting does, drawn beside its control in the Menu only. The control
+ * says it itself (`SettingName`).
  */
-function SettingText({
-  settingKey,
-  text,
-}: {
-  settingKey: string;
-  text: string;
-}) {
+function SettingText({ children }: { children: ReactNode }) {
   return (
     <p className={styles.settingText} aria-hidden="true">
-      <span className={styles.settingKey}>{settingKey}</span>
-      {text}
+      {children}
     </p>
+  );
+}
+
+/**
+ * The same words at the end of the control's name, in the Menu only, so the
+ * text a reader sees beside it also names it (WCAG 2.5.3).
+ */
+function SettingName({
+  lang,
+  children,
+}: {
+  lang: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={clsx("visually-hidden", styles.settingName)} lang={lang}>
+      {" "}
+      {children}
+    </span>
   );
 }

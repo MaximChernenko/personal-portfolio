@@ -49,7 +49,7 @@
   --color-light-signal-edge: #1a1d21;
   --color-light-signal-text: #7a4a00;
   --color-light-data: #0b5d66;
-  --color-light-focus: #0b5d66;
+  --color-light-focus: #006d9c;
   --color-light-level-marker: #c0281f;
   --color-light-label-personal: #0b5d66;
   --color-light-label-commercial: #7a4a00;
@@ -163,7 +163,8 @@
   --border-width-light-frame: 1.5px;
   --border-width-rule: 2px;
   --border-width-indicator: 3px;
-  --border-width-focus: 2px;
+  --border-width-dark-focus: 2px;
+  --border-width-light-focus: 3px;
   --border-width-focus-offset: 3px;
   --border-width-focus-offset-compact: 1px;
   --space-0_5: 2px;
@@ -237,6 +238,7 @@
   --color-sheen-top: var(--color-dark-sheen-top);
   --color-sheen-bottom: var(--color-dark-sheen-bottom);
   --border-width-frame: var(--border-width-dark-frame);
+  --border-width-focus: var(--border-width-dark-focus);
   --space-slab-lg: var(--space-dark-slab-lg);
   --space-slab-sm: var(--space-dark-slab-sm);
 }
@@ -273,6 +275,7 @@
   --color-sheen-top: var(--color-light-sheen-top);
   --color-sheen-bottom: var(--color-light-sheen-bottom);
   --border-width-frame: var(--border-width-light-frame);
+  --border-width-focus: var(--border-width-light-focus);
   --space-slab-lg: var(--space-light-slab-lg);
   --space-slab-sm: var(--space-light-slab-sm);
 }
@@ -311,6 +314,7 @@
     --color-sheen-top: var(--color-light-sheen-top);
     --color-sheen-bottom: var(--color-light-sheen-bottom);
     --border-width-frame: var(--border-width-light-frame);
+    --border-width-focus: var(--border-width-light-focus);
     --space-slab-lg: var(--space-light-slab-lg);
     --space-slab-sm: var(--space-light-slab-sm);
   }

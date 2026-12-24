@@ -95,8 +95,8 @@ const DESIGN_PAIRS = [
   ["line-strong", "surface-chrome", EDGE, 3.83, 5.33],
   ["line-strong", "surface-sunken", EDGE, 4.06, 5.33],
   ["frame", "worst-ground", EDGE, 3.71, 12.26],
-  ["focus", "worst-ground", EDGE, 11.67, 5.49],
-  ["focus", "surface-raised", EDGE, 11.32, 7.06],
+  ["focus", "worst-ground", EDGE, 11.67, 4.15],
+  ["focus", "surface-raised", EDGE, 11.32, 5.34],
   ["level-marker", "surface", EDGE, 6.15, 4.7],
 ];
 
@@ -264,9 +264,11 @@ describe.each(THEMES)("%s interactive states", (theme) => {
 
   it("the signal plate's", () => {
     const tone = (share) => mix(own("signal-ink"), own("signal"), share);
-    expect(ratio(tone(0.1), own("signal"))).toBeGreaterThanOrEqual(1.15);
-    expect(ratio(tone(0.2), tone(0.1))).toBeGreaterThanOrEqual(1.15);
-    expect(ratio(own("signal-ink"), tone(0.2))).toBeGreaterThanOrEqual(TEXT);
+    expect(ratio(tone(0.22), own("signal"))).toBeGreaterThanOrEqual(1.5);
+    expect(ratio(tone(0.34), tone(0.22))).toBeGreaterThanOrEqual(1.3);
+    expect(ratio(own("signal-ink"), tone(0.34))).toBeGreaterThanOrEqual(TEXT);
+    // The edge that closes around it.
+    expect(ratio(own("ink"), tone(0.22))).toBeGreaterThanOrEqual(1.5);
   });
 
   it("an inverted plate's and a chosen fill's: still inverted", () => {

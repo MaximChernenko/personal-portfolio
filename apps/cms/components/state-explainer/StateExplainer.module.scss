@@ -22,12 +22,16 @@
   color: var(--color-ink);
   cursor: pointer;
   @include states.hoverable;
-  @include cms.label-line;
   @include cms.role(body);
   font-weight: 600;
   text-align: start;
+}
 
-  @include states.pressed {
+// The words alone are underlined, not the plus or minus before them.
+.text {
+  @include cms.label-line;
+
+  .toggle:active & {
     @include states.underlined-pressed(var(--color-ink));
   }
 }

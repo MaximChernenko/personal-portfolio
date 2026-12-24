@@ -145,11 +145,12 @@ $active-width: calc(
   text-decoration: underline;
   text-decoration-color: states.eased(transparent, $full);
   text-underline-offset: 0.2em;
+  text-decoration-thickness: states.$line-hover;
 }
 
 // A `data` link's line, half strength at rest as on the public site.
 @mixin data-line {
-  @include states.underlined-link(states.$data-line, var(--color-data));
+  @include states.data-link;
   text-underline-offset: 0.2em;
 }
 

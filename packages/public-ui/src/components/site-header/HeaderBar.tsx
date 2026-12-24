@@ -41,7 +41,7 @@ export interface HeaderBarProps {
 const STICKY_HEIGHT = "--sticky-header";
 
 /** Focus leaves this much around a control: the ring's offset and width. */
-const FOCUS_RING = 5;
+const FOCUS_RING = 6;
 
 export function HeaderBar({
   identity,

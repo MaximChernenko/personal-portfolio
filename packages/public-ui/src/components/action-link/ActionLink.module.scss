@@ -16,6 +16,7 @@
   padding-inline: var(--space-5);
   @include type.role(nav);
   text-decoration: none;
+  @include states.arrow-host;
   text-transform: uppercase;
 
   @media (min-width: breakpoints.$bp-medium) {

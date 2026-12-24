@@ -126,12 +126,13 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
   display: inline-flex;
   align-items: center;
   min-height: var(--space-target);
-  color: var(--color-data);
   @include states.hoverable;
-  @include cms.label-line(var(--color-data));
+  @include cms.label-line(states.$data-lit);
+  color: states.eased(var(--color-data), states.$data-lit);
 
   @include states.pressed {
-    @include states.underlined-pressed(var(--color-data));
+    @include states.underlined-pressed(states.$data-lit);
+    color: states.$data-lit;
   }
 }
 

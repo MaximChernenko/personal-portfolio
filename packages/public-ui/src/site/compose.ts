@@ -188,7 +188,7 @@ export function siteHeaderProps(
       name,
     },
     themeSwitch: dict.themeSwitch,
-    menu: { ...dict.menu, id: HEADER_MENU_ID },
+    menu: { ...dict.menu, id: HEADER_MENU_ID, lang: locale },
   };
 }
 

@@ -6,8 +6,10 @@
 // e2e/cms/states.spec.ts.
 import { expect, test } from "@playwright/test";
 import { routePath } from "@portfolio/contracts";
+import { tokens } from "@portfolio/public-ui/tokens";
 import { expectStates } from "@e2e/support/states";
-import { CASE_STUDY, UI, contactButton } from "./pages";
+import { rgb } from "@e2e/support/theme";
+import { CASE_STUDY, CROSS_ENGINE, UI, contactButton } from "./pages";
 
 const ui = UI.en;
 
@@ -133,6 +135,77 @@ test("the section row's stations answer on a phone, where their titles are hidde
     "current station": nav.locator("[aria-current]"),
   });
 });
+
+test(
+  "an arrow goes ahead with its link's hover, focus and press, and leaves two ticks",
+  CROSS_ENGINE,
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/en/work/");
+    const link = page
+      .getByRole("main")
+      .getByRole("heading", { level: 2 })
+      .first()
+      .getByRole("link");
+    const arrow = () =>
+      link.locator("svg").evaluate((svg) => {
+        const [trail, mark] = [...svg.querySelectorAll("path")];
+        return {
+          ahead: new DOMMatrix(getComputedStyle(mark!).transform).e,
+          ticks: Number(getComputedStyle(trail!).opacity),
+          box: Math.round(svg.getBoundingClientRect().x),
+        };
+      });
+    const rest = await arrow();
+    expect(rest).toMatchObject({ ahead: 0, ticks: 0 });
+    const gone = { ahead: 5, ticks: 1, box: rest.box };
+    await link.hover();
+    expect(await arrow()).toEqual(gone);
+    await page.mouse.move(0, 0);
+    expect(await arrow()).toEqual(rest);
+    await page.keyboard.press("Shift");
+    await link.focus();
+    expect(await arrow()).toEqual(gone);
+  },
+);
+
+test(
+  "scrollbars take the theme's colours; forced colours keep the system's",
+  CROSS_ENGINE,
+  async ({ page, browserName }) => {
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/en/");
+      const thumb = rgb(tokens.colors[`${colorScheme}-line-strong`]);
+      const styles = () =>
+        page.evaluate(() => {
+          const root = document.documentElement;
+          return {
+            standard: getComputedStyle(root).scrollbarColor,
+            shaped: getComputedStyle(root, "::-webkit-scrollbar-thumb")
+              .backgroundColor,
+          };
+        });
+      const { standard, shaped } = await styles();
+      if (browserName === "firefox") expect(standard).toContain(thumb);
+      if (browserName === "chromium") {
+        // The standard property would switch the shaped one off.
+        expect(standard).toBe("auto");
+        expect(shaped).toBe(thumb);
+        // A low window (400% zoom): the system's own shape, in our colours.
+        await page.setViewportSize({ width: 320, height: 180 });
+        expect((await styles()).standard).toContain(thumb);
+        await page.setViewportSize({ width: 1280, height: 720 });
+      }
+    }
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).scrollbarColor,
+      ),
+    ).toMatch(/^(auto|undefined)?$/);
+  },
+);
 
 test.describe("on a touch screen", () => {
   test.use({

@@ -79,7 +79,8 @@ for (const { status, ...sitePage } of CASES) {
       await expect(link).toHaveAttribute("lang", target);
       await expect(link).not.toHaveAttribute("aria-label", /.*/);
       // The visible token is the link's own text; the rest of the name is
-      // visually hidden DOM text, not an aria-label.
+      // visually hidden DOM text, not an aria-label. The Menu's part of the
+      // name is not drawn, so not in the name, outside the Menu (story 17.2).
       const parts = await link.evaluate((a) => ({
         token: a.firstChild?.textContent ?? "",
         hidden: [...a.querySelectorAll(".visually-hidden")].map(
@@ -88,7 +89,7 @@ for (const { status, ...sitePage } of CASES) {
       }));
       expect(parts).toEqual({
         token: UI[target].languageSwitch.token,
-        hidden: [1],
+        hidden: [1, 0],
       });
       // Outside the Primary nav, after it.
       await expect(

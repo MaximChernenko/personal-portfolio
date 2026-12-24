@@ -39,13 +39,8 @@
   gap: var(--space-1) var(--space-4);
   min-height: var(--space-target);
   padding-block: var(--space-2_5);
-  color: var(--color-data);
   text-decoration: none;
-  @include states.hoverable;
-
-  &:active .name {
-    @include states.underlined-pressed(var(--color-data));
-  }
+  @include states.data-link(".name");
 }
 
 .id {
@@ -70,6 +65,5 @@
 
 // The title only, not the space before its language tag.
 .name {
-  @include states.underlined(states.$data-line, var(--color-data));
   text-underline-offset: var(--space-1);
 }

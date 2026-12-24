@@ -6,13 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { routePath } from "@portfolio/contracts";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import { tabKey } from "@e2e/support/keyboard";
-import {
-  CASE_STUDY,
-  CROSS_ENGINE,
-  UI,
-  contactButton,
-  themeSwitch,
-} from "./pages";
+import { setLayoutSize } from "@e2e/support/viewport";
+import { CASE_STUDY, CROSS_ENGINE, UI, contactButton } from "./pages";
 
 const PATH = routePath(CASE_STUDY.locales.en.route);
 const ui = UI.en;
@@ -65,7 +60,11 @@ for (const size of [NARROW, WIDE]) {
         await scrollPast(page);
         const compact = await state(page);
         expect(compact.place).toBe(before.place);
-        expect(compact.page).toBe(before.page);
+        // Within a rounded pixel: WebKit settles a 1/64px of the page's height
+        // after its first layout, scrolled or not.
+        const samePage = (now: number) =>
+          expect(Math.abs(now - before.page)).toBeLessThanOrEqual(1);
+        samePage(compact.page);
         expect(compact.height).toBe(size === NARROW ? 53 : 57);
         expect(compact.height).toBeLessThanOrEqual(size.height / 4);
         // One set of controls, and the link keeps the whole name.
@@ -82,7 +81,9 @@ for (const size of [NARROW, WIDE]) {
 
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect.poll(async () => (await state(page)).compact).toBe(false);
-        expect(await state(page)).toEqual(before);
+        const after = await state(page);
+        samePage(after.page);
+        expect({ ...after, page: before.page }).toEqual(before);
       },
     );
 
@@ -169,7 +170,27 @@ test.describe("the Menu", () => {
       await expect(menu).toHaveAttribute("aria-expanded", "true");
       await expect(work).toBeFocused();
       await expect(work).toHaveAttribute("aria-current", "true");
-      await expect(themeSwitch(page, "en")).toBeVisible();
+      // Each setting says what it does now, beside its control and in its name.
+      const banner = page.getByRole("banner");
+      await expect(
+        banner.getByText("Switch to Ukrainian").first(),
+      ).toBeVisible();
+      await expect(
+        banner.getByRole("link", { name: /^УКР.* Switch to Ukrainian$/ }),
+      ).toBeVisible();
+      const toggle = banner.getByRole("button", { name: /^Dark theme / });
+      await expect(toggle).toHaveAccessibleName(
+        "Dark theme Switch to light theme",
+      );
+      // By key: Safari gives a clicked button no focus.
+      await toggle.focus();
+      await page.keyboard.press("Space");
+      await expect(toggle).toHaveAccessibleName(
+        "Dark theme Switch to dark theme",
+      );
+      await expect(
+        banner.locator("p", { hasText: "Switch to dark theme" }),
+      ).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(work).toBeHidden();
       await expect(menu).toBeFocused();
@@ -270,7 +291,7 @@ test(
       await page.goto(`/${locale}/`);
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 332, 360, 720, 784, 831, 832, 1280, 1600]) {
-        await page.setViewportSize({ width, height: 800 });
+        await setLayoutSize(page, { width, height: 800 });
         const lines = await page
           .getByRole("banner")
           .getByRole("link", { name: UI[locale].name, exact: true })

@@ -2,6 +2,7 @@
 // against the built site. The network, specimen and hero checks run on every
 // engine on the representative pages; the preload and fallback-stack checks
 // on Chromium (story 6.9).
+import { setLayoutSize } from "@e2e/support/viewport";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -299,7 +300,7 @@ for (const { path: homePath } of HOMEPAGES.filter(({ path }) =>
       await page.goto(homePath);
       await brandFontsLoaded(page);
       for (const width of HERO_WIDTHS) {
-        await page.setViewportSize({ width, height: 900 });
+        await setLayoutSize(page, { width, height: 900 });
         const fit = await page.evaluate(() => {
           const tops = new Set<number>();
           const split: string[] = [];
