@@ -27,11 +27,11 @@ import { createOwner } from "#api/cli/owner-admin.js";
 import { seedProject } from "#api/testing/lifecycle-seed.js";
 import {
   adminHandle,
-  enrolmentCode,
   OWNER_EMAIL,
   OWNER_PASSWORD,
   ownerSessionWithCode,
   printedUri,
+  recordedEnrolmentCode,
   ScriptedIo,
   unusedCode,
   type AdminHandle,
@@ -69,11 +69,14 @@ beforeAll(async () => {
     logStream: { write: () => undefined },
   });
   admin = adminHandle(db.url(ADMIN_ROLE));
-  const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], [enrolmentCode]);
+  // The enrolment claims its code; sign in with one it did not use.
+  const used = new Set<string>();
+  const io = new ScriptedIo(
+    [OWNER_PASSWORD, OWNER_PASSWORD],
+    [recordedEnrolmentCode(used)],
+  );
   await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
   const uri = printedUri(io.output);
-  // The enrolment claimed its code; sign in with one it did not use.
-  const used = new Set([enrolmentCode(io.output)]);
   session = await ownerSessionWithCode(app, unusedCode(uri, used));
 });
 

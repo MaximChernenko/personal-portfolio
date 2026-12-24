@@ -38,11 +38,11 @@ import { seedProject } from "#api/testing/lifecycle-seed.js";
 import { MemoryMediaStore } from "#api/testing/media-store.js";
 import {
   adminHandle,
-  enrolmentCode,
   OWNER_EMAIL,
   OWNER_PASSWORD,
   ownerSessionWithCode,
   printedUri,
+  recordedEnrolmentCode,
   sameOrigin,
   ScriptedIo,
   unusedCode,
@@ -83,13 +83,7 @@ beforeAll(async () => {
   const used = new Set<string>();
   const io = new ScriptedIo(
     [OWNER_PASSWORD, OWNER_PASSWORD],
-    [
-      (output) => {
-        const code = enrolmentCode(output);
-        used.add(code);
-        return code;
-      },
-    ],
+    [recordedEnrolmentCode(used)],
   );
   await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
   cookie = await ownerSessionWithCode(

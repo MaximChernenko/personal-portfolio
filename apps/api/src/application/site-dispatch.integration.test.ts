@@ -30,11 +30,11 @@ import {
 import { createOwner } from "#api/cli/owner-admin.js";
 import {
   adminHandle,
-  enrolmentCode,
   OWNER_EMAIL,
   OWNER_PASSWORD,
   ownerSessionWithCode,
   printedUri,
+  recordedEnrolmentCode,
   ScriptedIo,
   unusedCode,
   type AdminHandle,
@@ -83,9 +83,12 @@ beforeAll(async () => {
     siteStub: stub,
   });
   admin = adminHandle(db.url(ADMIN_ROLE));
-  const io = new ScriptedIo([OWNER_PASSWORD, OWNER_PASSWORD], [enrolmentCode]);
+  const used = new Set<string>();
+  const io = new ScriptedIo(
+    [OWNER_PASSWORD, OWNER_PASSWORD],
+    [recordedEnrolmentCode(used)],
+  );
   await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
-  const used = new Set([enrolmentCode(io.output)]);
   session = await ownerSessionWithCode(
     app,
     unusedCode(printedUri(io.output), used),

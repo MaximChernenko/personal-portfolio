@@ -70,6 +70,19 @@ export function printedBackupCodes(output: string): string[] {
 export const enrolmentCode = (output: string) =>
   codeFromUri(printedUri(output), 1);
 
+/**
+ * `enrolmentCode`, recorded in `used` as it is given. Computing it again after
+ * the enrolment is not the same: once a step has passed it is another code,
+ * and `unusedCode` would hand out the one the enrolment claimed.
+ */
+export const recordedEnrolmentCode =
+  (used: Set<string>) =>
+  (output: string): string => {
+    const code = enrolmentCode(output);
+    used.add(code);
+    return code;
+  };
+
 /** The CLI's dependencies on the admin role, with the test root's secret. */
 export interface AdminHandle {
   readonly database: Database;
