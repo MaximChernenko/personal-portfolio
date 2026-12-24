@@ -34,11 +34,11 @@ import { createOwner } from "#api/cli/owner-admin.js";
 import { seedProject, type SeededState } from "#api/testing/lifecycle-seed.js";
 import {
   adminHandle,
-  enrolmentCode,
   OWNER_EMAIL,
   OWNER_PASSWORD,
   ownerSessionWithCode,
   printedUri,
+  recordedEnrolmentCode,
   ScriptedIo,
   unusedCode,
   type AdminHandle,
@@ -230,12 +230,12 @@ let session = "";
 async function preview(): Promise<LightMyRequestResponse> {
   if (admin === undefined) {
     admin = adminHandle(db.url(ADMIN_ROLE));
+    const used = new Set<string>();
     const io = new ScriptedIo(
       [OWNER_PASSWORD, OWNER_PASSWORD],
-      [enrolmentCode],
+      [recordedEnrolmentCode(used)],
     );
     await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
-    const used = new Set([enrolmentCode(io.output)]);
     session = await ownerSessionWithCode(
       app,
       unusedCode(printedUri(io.output), used),

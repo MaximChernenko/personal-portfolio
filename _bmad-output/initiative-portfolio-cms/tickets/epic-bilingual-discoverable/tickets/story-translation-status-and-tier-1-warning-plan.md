@@ -3,7 +3,7 @@ title: 'Story 18.2: Translation status and Tier-1 warning'
 type: 'feature'
 ticket: '2'
 created: '2026-12-24'
-status: 'built'
+status: 'done'
 baseline_revision: '3c628af851e2a0909ffe2937c3a1a0fa9c44accf'
 route: 'full'
 route_source: 'auto'
@@ -159,3 +159,15 @@ Quick lens, 2026-12-24, on the diff against 3c628af. No finding in the rule, the
 **Manual, before review:** the list, both editors and the review in both themes at 1280 and 360, shown to the Owner with the draft copy (D7, D8).
 
 **Staging, after the merge:** the list and the Profile editor name the real gaps; a synthetic Project without Ukrainian is published through the warning; its Ukrainian page shows the notice, names the English page as canonical and has no alternates; after its translation is published, the page is Ukrainian with reciprocal alternates. This also closes 18.1's "not seen" if the Profile is translated.
+
+## Closure (2026-12-25)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's approvals of the copy, the visual review, both merges and staging. Times are UTC.
+
+- **Merged** as **5a713fa** (PR #80, merge commit pinned to head 3da28e8; five commits, 63266a2 to 3da28e8, after the 18.1 closure 3c628af) and **ea6beb1** (PR #81, pinned to c2ff77f): the unavailable look of a running Unpublish or Delete, found on staging.
+- **PR checks:** CI runs 51669832636 (attempt 2) and 51678264650 passed. CI runs no browser or accessibility tests; locally they passed on each final tree, 622 and then 623.
+- **`main` run 51672123189** (attempt 2, finished 21:55): API revision `portfolio-api-staging-00036-6db`, the site at content version 25. **`main` run 51678715418** (22:30 to 22:41, first attempt): revision `portfolio-api-staging-00037-4mr`, content version 28. Staging smoke passed in both. No migration to apply.
+- **Both first attempts** failed on one Owner sign-in test, not on this story: a 30 s authenticator step that passed inside the test. The cause is confirmed; the fix is due before the production launch (19.2, `deferred-work.md`).
+- **Staging, the Owner:** all six steps passed, then the running button. Details in `docs/staging-checklist.md`, row "Translation status and fallback warning".
+
+**Not seen on the real host:** `hreflang` on the Homepages and the Profile page, still because the staging Profile has no Ukrainian version. The synthetic Project showed both states; the production row of the checklist checks the rest on real content.

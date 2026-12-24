@@ -5,7 +5,16 @@
 // reach (auth tables, and two columns of site_state for post-restore).
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { sql, type Kysely } from "kysely";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { CREDENTIAL_LOCK_KEY } from "#api/adapters/auth/credential-marker.js";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { migrate, MIGRATOR_ROLE } from "#api/adapters/db/migrator.js";
@@ -28,6 +37,7 @@ import {
   ownerSessionWithCode,
   printedBackupCodes,
   printedUri,
+  recordedEnrolmentCode,
   ScriptedIo,
   SESSION_COOKIE,
   signIn,
@@ -36,7 +46,7 @@ import {
   type AdminHandle,
 } from "#api/testing/owner-fixture.js";
 import { buildTestApp } from "#api/testing/test-app.js";
-import { codeFromUri } from "#api/testing/totp.js";
+import { codeFromUri, stepAt, TOTP_PERIOD_MS } from "#api/testing/totp.js";
 import {
   AdminError,
   createOwner,
@@ -81,9 +91,19 @@ afterAll(async () => {
   if (dir) await removeDir(dir);
 });
 
-/** Every test starts without an Owner. */
+/**
+ * Every test starts without an Owner, and its clock stands still: the test's
+ * authenticator and the API in this process read the same `Date`, so no 30 s
+ * step can pass between taking a code and verifying it. Only `Date` is faked:
+ * timers, the database client and the database's own clock keep real time.
+ */
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
   await query(db.admin(), `DELETE FROM "user"; DELETE FROM verification`);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 async function count(table: string): Promise<number> {
@@ -118,13 +138,7 @@ async function create(): Promise<{ uri: string; backupCodes: string[] }> {
   usedCodes = new Set();
   const io = new ScriptedIo(
     [OWNER_PASSWORD, OWNER_PASSWORD],
-    [
-      (output) => {
-        const code = enrolmentCode(output);
-        usedCodes.add(code);
-        return code;
-      },
-    ],
+    [recordedEnrolmentCode(usedCodes)],
   );
   await createOwner(admin.deps(io), { email: OWNER_EMAIL, name: "Owner" });
   return {
@@ -277,6 +291,43 @@ describe("owner create", () => {
   });
 });
 
+describe("a TOTP step boundary between the code and its verification", () => {
+  /** The last millisecond of the current step. */
+  const stepEnd = () => (stepAt() + 1) * TOTP_PERIOD_MS - 1;
+
+  it("the previous step's code: accepted up to the boundary, refused 1 ms later", async () => {
+    vi.setSystemTime(stepEnd());
+    const { uri } = await create();
+    const code = codeFromUri(uri, -1);
+    const late = await signIn(app);
+    const inTime = await ownerSessionWithCode(app, code);
+    expect(await ownerStatus(inTime)).toBe(200);
+
+    // Unclaimed again, so that only its age can refuse the code.
+    await query(db.admin(), "DELETE FROM totp_claim");
+    vi.setSystemTime(Date.now() + 1);
+    const refused = await verify(app, "totp", late.challenge, code);
+    expect(refused.statusCode).toBe(401);
+    expect(cookieFrom(refused, SESSION_COOKIE)).toBeUndefined();
+    expect(await count(`"session"`)).toBe(1);
+  });
+
+  it("the current step's code: still accepted after the boundary, once", async () => {
+    vi.setSystemTime(stepEnd());
+    const { uri } = await create();
+    const code = codeFromUri(uri);
+    const first = await signIn(app);
+    const second = await signIn(app);
+
+    vi.setSystemTime(Date.now() + 1);
+    const accepted = await verify(app, "totp", first.challenge, code);
+    expect(accepted.statusCode).toBe(200);
+    const replayed = await verify(app, "totp", second.challenge, code);
+    expect(replayed.statusCode).toBe(401);
+    expect(await count(`"session"`)).toBe(1);
+  });
+});
+
 describe("credential commands revoke every session first and last", () => {
   it("password set: the old password stops working, the new one works; no session or stamp remains", async () => {
     const { uri, backupCodes } = await create();
@@ -391,8 +442,8 @@ describe("credential commands revoke every session first and last", () => {
       (await verify(app, "backup-code", fresh.challenge, rotated[0]))
         .statusCode,
     ).toBe(200);
-    // TOTP is untouched. A step boundary since the enrolment would make
-    // offset 0 the enrolment's claimed code: sign in with an unused one.
+    // TOTP is untouched: the authenticator still signs in, with a code this
+    // test has not spent.
     expect(
       await ownerStatus(
         await ownerSessionWithCode(app, unusedCode(uri, usedCodes)),
@@ -527,7 +578,8 @@ describe("post-restore (story 11.7)", () => {
 describe("password set racing a password sign-in (credential marker)", () => {
   /** Waits until `count` sessions of the API or admin role wait on an advisory lock. */
   async function parked(count: number): Promise<void> {
-    const deadline = Date.now() + 10_000;
+    // `Date` stands still in these tests; this clock runs.
+    const deadline = performance.now() + 10_000;
     for (;;) {
       const { rows } = await query<{ n: number }>(
         db.admin(),
@@ -537,7 +589,8 @@ describe("password set racing a password sign-in (credential marker)", () => {
         [[API_ROLE, ADMIN_ROLE]],
       );
       if (rows[0].n >= count) return;
-      if (Date.now() > deadline) throw new Error(`only ${rows[0].n} parked`);
+      if (performance.now() > deadline)
+        throw new Error(`only ${rows[0].n} parked`);
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   }
