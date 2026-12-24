@@ -91,6 +91,21 @@ If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENI
 
 The staging site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access. In an emergency, add the stable hostname to the `portfolio-site-staging` application in the dashboard. Deployments keep working, and the next `provision.sh cloudflare` run removes the restriction.
 
+### Search engines and link previews
+
+Two variables decide what a site tells search engines. Neither needs a code change.
+
+| Variable         | Where                                            | Meaning                                                                                                 |
+| ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `SITE_ORIGIN`    | The environment of the site's build job          | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
+| `SITE_INDEXABLE` | Nowhere yet; in production, from Launch sign-off | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
+
+- **Staging is never indexable.** Its build job has only `SITE_ORIGIN`, which `provision.sh cloudflare` sets, and the release refuses an indexable build for staging.
+- **Production starts as `noindex`** and can be filled and checked like that. Only you turn indexing on, at Launch sign-off (20.2): set the switch, then rebuild the site. To turn it off, remove the switch and rebuild.
+- **A wrong value stops the deployment**, and the site keeps serving. The log says which setting is wrong, or only that the build failed: then check both variables.
+- **Link previews** (`og.png` beside each page) are drawn during the build. Emoji are left out of the card and an arrow like → becomes ›; the page itself keeps the title as you wrote it. A title in a script other than Latin and Cyrillic gets a neutral card with the word "Portfolio".
+- **Messengers, LinkedIn and search engines keep their own copy** of a title, description and image. A removal on our side does not reach it.
+
 ### Withdrawn content
 
 Text and images that you remove and publish again without are not gone at once:

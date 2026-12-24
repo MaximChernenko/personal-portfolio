@@ -209,8 +209,8 @@ Every Epic 6 deferred finding (F1–F16), with its disposition and owner (Story 
   - **F7 Story 6.1 criterion 1 wording** (entry above): resolved 2026-11-13 by the Owner.
   - **F8 the `home` interim in `siteRouteHref`** (Story 6.5 entry above): resolved by Story 6.6 (Story 6.6 entry above).
   - **F9 link-scheme recheck** (Story 6.5 entry above): the future story that adds link nodes to the rich-text schema, unchanged.
-  - **F10 absolute canonical link** (Story 6.6 entry above): epic 18, once the production origin exists.
-  - **F11 real-host 404 status and `noindex`** (Story 6.6 entry above): the real-host checks in 4.4, 9.17 and 9.13; `noindex` is epic 18.
+  - **F10 absolute canonical link** (Story 6.6 entry above): epic 18, once the production origin exists. **Resolved by story 18.1** (`SITE_ORIGIN`, a build setting).
+  - **F11 real-host 404 status and `noindex`** (Story 6.6 entry above): the real-host checks in 4.4, 9.17 and 9.13; `noindex` is epic 18. **Resolved by story 18.1** (D5): the not-found bodies carry `noindex` and name no canonical, so `/en/404` may keep answering 200 on Pages; unknown paths answer 404.
   - **F12 intermittent font-swap CLS below 0.1** (SP-F2, Spike 6.8): accepted by the Owner on 2026-11-28, no change.
   - **F13 VoiceOver language** ("GitHub" and "LinkedIn" spoken with the Ukrainian voice on Ukrainian pages, Story 6.7 VoiceOver record): accepted by the Owner on 2026-11-28 as non-blocking, no change.
   - **F14 Firefox no-JS row without stored `uk`** (Story 6.6 Decision and review row 4): Playwright's Firefox hangs when seeding `localStorage` into a JavaScript-disabled context, so that one SP-7 row runs without stored `uk` on Firefox; with no script running, the stored value cannot change the result. Accepted by the Owner on 2026-11-28 (Story 6.6 plan, review row 4), no workaround.
