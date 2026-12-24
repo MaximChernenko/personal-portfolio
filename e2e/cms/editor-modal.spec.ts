@@ -348,6 +348,45 @@ test("a scrollbar that takes room leaves it: nothing moves sideways", async ({
   expect(await box()).toEqual(before);
 });
 
+test("a closing dialog only fades: it stays where it is, at its size, also when the page's scrollbar comes back", async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("::-webkit-scrollbar { width: 15px }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await open(page, request);
+  // A centred dialog, and the full-screen sheet below 720px.
+  for (const width of [1280, 600]) {
+    await page.setViewportSize({ width, height: 700 });
+    await actions(page)
+      .getByRole("button", { name: "Publish", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: /^Publish project/ });
+    await expect(dialog).toHaveCSS("opacity", "1");
+    await expect(dialog).toHaveCSS("transform", "none");
+    const { before, seen } = await dialog.evaluate(async (element) => {
+      const place = () => {
+        const box = element.getBoundingClientRect();
+        return [box.left, box.top, box.width, box.height].join(" ");
+      };
+      const before = place();
+      const seen: string[] = [];
+      element.dispatchEvent(new Event("cancel", { cancelable: true }));
+      for (;;) {
+        await new Promise(requestAnimationFrame);
+        const { display, opacity } = getComputedStyle(element);
+        if (display === "none") return { before, seen };
+        if (Number(opacity) < 1) seen.push(place());
+      }
+    });
+    expect(seen.length, `${width}px: it fades`).toBeGreaterThan(1);
+    expect([...new Set(seen)], `${width}px`).toEqual([before]);
+  }
+});
+
 test.describe("on a phone", () => {
   test.use({
     hasTouch: true,
