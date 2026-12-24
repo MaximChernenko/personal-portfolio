@@ -972,6 +972,26 @@ describe("case study and ADRs (story 14.2)", () => {
     ]);
   });
 
+  it("tags the way back to a Project that is in English (story 18.2)", () => {
+    const back = (project: ProjectRenderModel, locale: "en" | "uk") =>
+      adrPageProps(project, locale, 1, path, mediaHref).siblings.links[0]!.link;
+    // A Ukrainian record of a Project whose page is an English Fallback.
+    const base = caseStudy();
+    const fallback: ProjectRenderModel = {
+      ...base,
+      locales: {
+        ...base.locales,
+        uk: { ...base.locales.uk, fallback: true, lang: "en" },
+      },
+    };
+    expect(back(fallback, "uk")).toMatchObject({
+      lang: "en",
+      tag: "англійською",
+    });
+    expect(back(base, "uk")!.tag).toBeUndefined();
+    expect(back(fallback, "en")!.tag).toBeUndefined();
+  });
+
   it("refuses an ADR number the Project does not have", () => {
     expect(() => adrPageProps(caseStudy(), "en", 3, path, mediaHref)).toThrow(
       "ADR-003",
