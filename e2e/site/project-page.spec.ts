@@ -429,7 +429,7 @@ test("desktop text runs to the reading width, Technologies to the column, on the
       .evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(await ground("main")).toMatch(/^linear-gradient\(.*linear-gradient\(/);
   for (const solid of [
-    "body > header",
+    "body > header > div",
     `nav[aria-label="${UI.en.breadcrumb}"]`,
     "body > footer",
   ]) {

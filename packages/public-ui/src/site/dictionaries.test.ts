@@ -183,6 +183,13 @@ describe("DICTIONARIES", () => {
       // Story 13.2: Owner-approved copy (EXPERIENCE.md, 2026-12-21).
       nav: { work: "Роботи", profile: "Профіль" },
       close: "Закрити",
+      // Story 17.2: draft copy (the Owner's visual review).
+      menu: {
+        label: "Меню",
+        language: "Мова",
+        theme: "Тема",
+        languageHint: "Перейти на англійську",
+      },
       work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
       // Story 14.3: the featured copy (Owner approval at the visual review).
       home: {

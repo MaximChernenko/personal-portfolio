@@ -99,6 +99,17 @@ export interface Dictionary {
    * closes its panel.
    */
   close: string;
+  /**
+   * The compact header's Menu (story 17.2): the button, and the two setting
+   * rows' keys and descriptions (the theme's description is its switch's
+   * name).
+   */
+  menu: {
+    label: string;
+    language: string;
+    theme: string;
+    languageHint: string;
+  };
   /** The Work index (story 13.2): its H1 and the line with no Project. */
   work: { heading: string; empty: string };
   /**
@@ -257,6 +268,12 @@ export const DICTIONARIES = {
     levelNav: { label: "Breadcrumb", levelKey: "Level", home: "Home" },
     nav: { work: "Work", profile: "Profile" },
     close: "Close",
+    menu: {
+      label: "Menu",
+      language: "Language",
+      theme: "Theme",
+      languageHint: "Switch to Ukrainian",
+    },
     work: { heading: "Work", empty: "No projects are published yet." },
     home: {
       viewWork: "View work",
@@ -389,6 +406,12 @@ export const DICTIONARIES = {
     },
     nav: { work: "Роботи", profile: "Профіль" },
     close: "Закрити",
+    menu: {
+      label: "Меню",
+      language: "Мова",
+      theme: "Тема",
+      languageHint: "Перейти на англійську",
+    },
     work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
     home: {
       viewWork: "Переглянути роботи",

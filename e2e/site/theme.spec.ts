@@ -273,7 +273,9 @@ test.describe("with JavaScript disabled", () => {
           GROUND[theme],
         );
         await expect(themeSwitch(page, "en")).toHaveCount(0);
-        await expect(page.getByText("Dark theme")).toBeHidden();
+        await expect(
+          page.getByText("Dark theme").filter({ visible: true }),
+        ).toHaveCount(0);
       },
     );
   }

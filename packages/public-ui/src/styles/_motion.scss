@@ -1,0 +1,14 @@
+// Motion tier M1 (EXPERIENCE.md Motion, story 17.2): opacity and transform
+// only, one mechanical ease-out, and instant when the reader asks for less.
+// Each use names its keyframes and stands in tooling/motion-lint.mjs.
+
+$ease: cubic-bezier(0.2, 0, 0, 1);
+// The compact header's swap, and a panel dropping from it.
+$swap: 160ms;
+$drop: 120ms;
+
+@mixin enter($name, $duration) {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: #{$name} $duration $ease;
+  }
+}

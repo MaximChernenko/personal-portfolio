@@ -1,10 +1,10 @@
-import { clsx } from "clsx";
 import {
   ContactDisclosure,
   type ContactDisclosureProps,
 } from "#components/contact-disclosure";
 import { newTabAttributes } from "#components/level-nav";
 import { ThemeSwitch } from "#components/theme-switch";
+import { HeaderBar } from "./HeaderBar";
 import styles from "./SiteHeader.module.scss";
 
 export interface SiteHeaderNavItem {
@@ -35,9 +35,24 @@ export interface SiteHeaderLanguageSwitch {
   name: string;
 }
 
+/** The compact bar's Menu, on narrow screens (story 17.2). */
+export interface SiteHeaderMenu {
+  /** The button's name, e.g. "Menu". */
+  label: string;
+  /** The sheet's id. */
+  id: string;
+  /** The keys of the setting rows, e.g. "Language", "Theme". */
+  language: string;
+  theme: string;
+  /** What the Language Switch does, e.g. "Switch to Ukrainian". */
+  languageHint: string;
+}
+
 export interface SiteHeaderProps {
   /** The Owner's display name; text, never an image. */
   name: string;
+  /** The end of `name` the compact bar shows; the whole of a one-word name. */
+  surname: string;
   /**
    * The name's language when it differs from the page's (an English
    * Fallback, story 13.1); absent otherwise.
@@ -65,20 +80,25 @@ export interface SiteHeaderProps {
   languageSwitch?: SiteHeaderLanguageSwitch;
   /** The Theme switch's fixed name, after the Language Switch. */
   themeSwitch?: string;
+  menu: SiteHeaderMenu;
 }
 
 /**
- * The persistent full header (DESIGN.md Header, V2 frames 06a and 05a):
+ * The persistent header (DESIGN.md Header, V2 frames 06a, 06b, 06c and 05a):
  * identity link, the Primary nav of page cells (Work, Profile), the Contact
- * disclosure, then the Language Switch and the Theme switch (story 17.1).
- * One 72px row from bp-medium; below it row 1 holds the identity and
- * Contact, and row 2 the cells, then the two switches at its end, in their
- * own grid column so nothing overlaps (story 13.2). The header is
- * positioned so the Contact panel opens under it. The app records an
- * explicit switch through the `data-language-switch` hook.
+ * disclosure, then the Language Switch and the Theme switch (story 17.1). One
+ * 72px row while the header is wide enough for it; narrower, row 1 holds the
+ * identity and Contact, and row 2 the cells, then the two switches. Once it
+ * has scrolled away it becomes the compact bar (./HeaderBar, story 17.2).
+ *
+ * The keyboard follows the visual order in both layouts, so Contact is
+ * rendered in both of its places and CSS draws one of them; every other
+ * control exists once. The app records an explicit switch through the
+ * `data-language-switch` hook.
  */
 export function SiteHeader({
   name,
+  surname,
   nameLang,
   monogram,
   homeHref,
@@ -88,77 +108,129 @@ export function SiteHeader({
   contact,
   languageSwitch,
   themeSwitch,
+  menu,
 }: SiteHeaderProps) {
   const hasCells = cells.length > 0;
   const hasTools = languageSwitch !== undefined || themeSwitch !== undefined;
+  const given = name.endsWith(surname)
+    ? name.slice(0, name.length - surname.length)
+    : "";
   return (
-    <header
-      className={clsx(
-        styles.header,
-        hasCells && styles.hasCells,
-        (hasCells || hasTools) && styles.hasRow2,
-      )}
-    >
-      <a
-        className={styles.identity}
-        href={homeHref}
-        {...newTabAttributes(homeNewTab !== undefined)}
-      >
-        <span className={styles.monogram} aria-hidden="true">
-          {monogram}
-        </span>
-        <span className={styles.name}>
-          {nameLang === undefined ? name : <span lang={nameLang}>{name}</span>}
+    <HeaderBar
+      menuLabel={menu.label}
+      menuId={menu.id}
+      identity={
+        <a
+          className={styles.identity}
+          href={homeHref}
+          {...newTabAttributes(homeNewTab !== undefined)}
+        >
+          <span className={styles.monogram} aria-hidden="true">
+            {monogram}
+          </span>
+          <span className={styles.name} lang={nameLang}>
+            {given !== "" && <span className={styles.given}>{given}</span>}
+            {name.slice(given.length)}
+          </span>
           {homeNewTab !== undefined && (
             <span className="visually-hidden"> {homeNewTab}</span>
           )}
-        </span>
-      </a>
-      {hasCells && (
-        <nav className={styles.nav} aria-label={navLabel}>
-          <ul className={styles.cells}>
-            {cells.map((cell) => (
-              <li key={cell.label}>
-                <a
-                  className={styles.cell}
-                  href={cell.href}
-                  aria-current={cell.current}
-                  {...newTabAttributes(cell.newTab !== undefined)}
-                >
-                  {cell.label}
-                  {cell.newTab !== undefined && (
-                    <span className="visually-hidden"> {cell.newTab}</span>
-                  )}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-      {contact !== undefined && (
-        <div className={styles.contact}>
-          <ContactDisclosure {...contact} />
-        </div>
-      )}
-      {hasTools && (
-        <div className={styles.tools}>
-          {languageSwitch !== undefined && (
-            <a
-              className={styles.languageSwitch}
-              href={languageSwitch.href}
-              hrefLang={languageSwitch.hreflang}
-              lang={languageSwitch.hreflang}
-              data-language-switch=""
-            >
-              {languageSwitch.token}
-              <span className="visually-hidden">
-                {languageSwitch.name.slice(languageSwitch.token.length)}
-              </span>
-            </a>
-          )}
-          {themeSwitch !== undefined && <ThemeSwitch label={themeSwitch} />}
-        </div>
-      )}
-    </header>
+        </a>
+      }
+      narrowContact={
+        contact !== undefined && (
+          <div className={styles.narrowContact}>
+            <ContactDisclosure {...contact} />
+          </div>
+        )
+      }
+      links={
+        hasCells || hasTools || contact !== undefined ? (
+          <>
+            {hasCells && (
+              <nav className={styles.nav} aria-label={navLabel}>
+                <ul className={styles.cells}>
+                  {cells.map((cell) => (
+                    <li key={cell.label}>
+                      <a
+                        className={styles.cell}
+                        href={cell.href}
+                        aria-current={cell.current}
+                        {...newTabAttributes(cell.newTab !== undefined)}
+                      >
+                        <span className={styles.cellLabel}>{cell.label}</span>
+                        {cell.newTab !== undefined && (
+                          <span className="visually-hidden">
+                            {" "}
+                            {cell.newTab}
+                          </span>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+            {contact !== undefined && (
+              <div className={styles.wideContact}>
+                <ContactDisclosure
+                  {...contact}
+                  panelId={`${contact.panelId}-wide`}
+                />
+              </div>
+            )}
+            {hasTools && (
+              <div className={styles.tools}>
+                {languageSwitch !== undefined && (
+                  <div className={styles.setting}>
+                    <SettingText
+                      settingKey={menu.language}
+                      text={menu.languageHint}
+                    />
+                    <a
+                      className={styles.languageSwitch}
+                      href={languageSwitch.href}
+                      hrefLang={languageSwitch.hreflang}
+                      lang={languageSwitch.hreflang}
+                      data-language-switch=""
+                    >
+                      {languageSwitch.token}
+                      <span className="visually-hidden">
+                        {languageSwitch.name.slice(languageSwitch.token.length)}
+                      </span>
+                    </a>
+                  </div>
+                )}
+                {themeSwitch !== undefined && (
+                  <div className={styles.setting}>
+                    <SettingText settingKey={menu.theme} text={themeSwitch} />
+                    <ThemeSwitch label={themeSwitch} />
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/**
+ * A setting row's key and short description, drawn in the Menu only. The
+ * control beside it has the same words in its own name.
+ */
+function SettingText({
+  settingKey,
+  text,
+}: {
+  settingKey: string;
+  text: string;
+}) {
+  return (
+    <p className={styles.settingText} aria-hidden="true">
+      <span className={styles.settingKey}>{settingKey}</span>
+      {text}
+    </p>
   );
 }

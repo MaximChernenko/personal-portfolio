@@ -254,7 +254,8 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
 @media (min-width: breakpoints.$bp-wide) and (min-height: $sticky-min-height) {
   .inner {
     position: sticky;
-    inset-block-start: var(--space-5);
+    // Below the compact header, whose height it publishes (0 without one).
+    inset-block-start: calc(var(--sticky-header, 0px) + var(--space-5));
   }
 }
 

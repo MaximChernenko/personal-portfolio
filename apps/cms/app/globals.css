@@ -23,6 +23,13 @@ html {
   scroll-padding-block: var(--cms-sticky-top, 0px) var(--cms-sticky-bottom, 0px);
 }
 
+/* A Preview shows the public page: the public scroll padding (base.css), under
+   its compact header (story 17.2). */
+html:has([data-preview-view]) {
+  scroll-padding-block: calc(var(--sticky-header, 0px) + var(--space-2))
+    var(--space-2);
+}
+
 /* Programmatic focus after a pointer or touch press (lib/focus.ts): the
    element has focus, for assistive tech, but no keyboard ring until a key
    is pressed (DESIGN.md "Focus ring"). A text field focused by a press

@@ -11,7 +11,9 @@
 // `aria-expanded` and the panel follows it in DOM order: non-modal, it
 // closes on Escape, when focus leaves the trigger and panel, or on a click
 // outside them; focus returns to the trigger only when it was inside the
-// panel (Close, Escape). Opening keeps focus on the trigger. No motion (M0).
+// panel (Close, Escape). Opening keeps focus on the trigger. A change of the
+// header's layout closes it too (the compact bar, story 17.2). The panel drops
+// in (M1), instantly under reduced motion.
 import {
   type FocusEvent,
   Fragment,
@@ -19,11 +21,11 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
 import { clsx } from "clsx";
 import { ExternalLink } from "#components/external-link";
+import { useHeaderDisclosure } from "#components/header-layout";
 import styles from "./ContactDisclosure.module.scss";
 
 export interface ContactDisclosureRow {
@@ -89,10 +91,10 @@ export function ContactDisclosure({
   closeLabel,
 }: ContactDisclosureProps) {
   const hydrated = useHydrated();
-  const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useHeaderDisclosure(panel, trigger);
   // Whether the no-JavaScript link had focus when the button replaced it: a
   // keyboard user who reached Contact before hydration keeps their place.
   const linkHadFocus = useRef(false);
@@ -110,10 +112,13 @@ export function ContactDisclosure({
     }
   }, [hydrated]);
 
-  const close = useCallback((returnFocus: boolean) => {
-    setOpen(false);
-    if (returnFocus) trigger.current?.focus();
-  }, []);
+  const close = useCallback(
+    (returnFocus: boolean) => {
+      setOpen(false);
+      if (returnFocus) trigger.current?.focus();
+    },
+    [setOpen],
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -172,7 +177,7 @@ export function ContactDisclosure({
         className={clsx(styles.trigger, open && styles.expanded)}
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
       >
         {triggerContent}
       </button>

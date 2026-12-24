@@ -121,52 +121,92 @@ test("the Contact plate: one key column from the plate's own width, on one line 
   }
 });
 
-// Refinement 2026-12-22: the current page's bar. In the mobile row 2 it spans
-// the label (the first cell has no start padding, so a cell-wide bar overhung
-// one side); in the one-row header it fills the evenly padded cell.
+// The page cells (Owner, 2026-12-22; story 17.2). In the narrow header's row 2
+// Work and Profile share the free width equally, labels centred, and the
+// current page's bar spans the label; in the one-row header each cell is as
+// wide as its padded label and the bar fills it.
 for (const [locale, page_, label] of [
   ["en", "work", "Work"],
   ["en", "profile", "Profile"],
   ["uk", "work", "Роботи"],
   ["uk", "profile", "Профіль"],
 ] as const) {
-  test(`the header's current bar is symmetric on /${locale}/${page_}/`, async ({
+  test(`the header's cells and current bar on /${locale}/${page_}/`, async ({
     page,
   }) => {
     await page.goto(`/${locale}/${page_}/`);
     await page.evaluate(() => document.fonts.ready);
-    const cell = page
-      .getByRole("banner")
-      .getByRole("link", { name: label, exact: true });
+    const nav = page.getByRole("banner").getByRole("navigation");
+    const cell = nav.getByRole("link", { name: label, exact: true });
     await expect(cell).toHaveAttribute("aria-current", "page");
-    for (const width of [320, 360, 390, 719, 720, 1280]) {
+    for (const [width, oneRow] of [
+      [320, false],
+      [360, false],
+      [719, false],
+      [831, false],
+      [832, true],
+      [1280, true],
+    ] as const) {
       await page.setViewportSize({ width, height: 800 });
-      const { start, end, header, height } = await cell.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const text = range.getBoundingClientRect();
-        const bar = getComputedStyle(element, "::after");
-        const style = getComputedStyle(element);
-        const left =
-          box.left +
-          parseFloat(style.borderInlineStartWidth) +
-          parseFloat(bar.insetInlineStart);
-        // The text ends with its last letter's tracking.
-        const tracking = parseFloat(style.letterSpacing);
+      const { cells, bar } = await nav.evaluate((element) => {
+        const cells = [...element.querySelectorAll("a")].map((link) => {
+          const box = link.getBoundingClientRect();
+          const border = parseFloat(
+            getComputedStyle(link).borderInlineStartWidth,
+          );
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          const text = range.getBoundingClientRect();
+          return {
+            left: box.left,
+            width: box.width,
+            height: box.height,
+            before: text.left - box.left - border,
+            after: box.right - text.right,
+          };
+        });
+        const current = element.querySelector("[aria-current]")!;
+        const drawn = [current, current.firstElementChild!]
+          .map((host) => ({ host, style: getComputedStyle(host, "::after") }))
+          .filter(({ style }) => style.content !== "none");
+        const { host, style } = drawn[0]!;
+        const box = host.getBoundingClientRect();
         return {
-          start: text.left - left,
-          end: left + parseFloat(bar.width) - (text.right - tracking),
-          header: element.closest("header")!.getBoundingClientRect(),
-          height: parseFloat(bar.height),
+          cells,
+          bar: {
+            count: drawn.length,
+            acrossCell: host === current,
+            width: parseFloat(style.width),
+            hostWidth: box.width,
+            tracking: parseFloat(getComputedStyle(host).letterSpacing),
+            height: parseFloat(style.height),
+            bottomGap: current.getBoundingClientRect().bottom - box.bottom,
+          },
         };
       });
-      expect(height).toBe(3);
-      // One-row: the tracking after the label is part of the padded cell.
-      expect(Math.abs(start - end), `${width}`).toBeLessThan(1.2);
-      if (width < 720) expect(Math.abs(start), `${width}`).toBeLessThan(0.5);
-      else expect(start, `${width}`).toBeGreaterThan(12);
-      expect(header.width).toBe(width);
+      for (const { before, after, height } of cells) {
+        expect(Math.abs(before - after), `${width}: centred`).toBeLessThan(1);
+        expect(height).toBeGreaterThanOrEqual(44);
+      }
+      if (!oneRow) {
+        const [work, profile] = cells;
+        expect(
+          Math.abs(work!.width - profile!.width),
+          `${width}: equal cells`,
+        ).toBeLessThan(1);
+        // No free space is left before the switches.
+        const language = (await page
+          .getByRole("banner")
+          .locator("[data-language-switch]")
+          .boundingBox())!;
+        expect(language.x - (profile!.left + profile!.width)).toBeCloseTo(8, 0);
+      }
+      expect(bar.count).toBe(1);
+      expect(bar.height).toBe(3);
+      expect(bar.bottomGap).toBeCloseTo(0, 0);
+      expect(bar.acrossCell, `${width}`).toBe(oneRow);
+      const spans = oneRow ? bar.hostWidth : bar.hostWidth - bar.tracking;
+      expect(Math.abs(bar.width - spans), `${width}`).toBeLessThan(1.1);
     }
   });
 }

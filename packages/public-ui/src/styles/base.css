@@ -111,10 +111,13 @@ body {
 
 /* Keyboard focus never lands flush against the viewport edge: a control
    scrolled into view keeps its focus ring (3px offset + 2px) on screen, and
-   sub-pixel layout cannot clip it (WCAG 2.4.11; story 8.8). The CMS sets
-   its own scroll padding for its sticky bars. */
+   sub-pixel layout cannot clip it (WCAG 2.4.11; story 8.8). Under the compact
+   header (story 17.2) nothing scrolled to, an anchor's section included, ends
+   behind the bar: the header publishes the bar's rendered height, 0 where it
+   does not stick. The CMS sets its own scroll padding for its sticky bars. */
 html {
-  scroll-padding-block: var(--space-2);
+  scroll-padding-block: calc(var(--sticky-header, 0px) + var(--space-2))
+    var(--space-2);
 }
 
 /* The skip-link target receives focus only as a landing point, not as a
