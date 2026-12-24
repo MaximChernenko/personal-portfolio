@@ -1,6 +1,6 @@
 // The Verify gates of a site release (story 9.15; AD-12, AD-20, AD-24). The
 // build job runs all but the last (--static) before the release is encrypted
-// and uploaded; gate 3 needs a browser and runs locally only (Owner Decision
+// and uploaded; gate 4 needs a browser and runs locally only (Owner Decision
 // 2026-12-22):
 // 1. internal links: every root-relative or relative address in an href, src
 //    or srcset of every HTML file resolves to a file of the release (AD-8
@@ -8,9 +8,11 @@
 //    way round (story 15.2): every file under the release's top-level media/
 //    is a WebP variant by its name and some page shows it; and Cloudflare
 //    Pages' limits on files;
-// 2. public-safety scan: no Owner-only field marker (a serialized key such as
+// 2. SEO (story 18.1, ./seo.mjs): canonical and alternate links, link preview
+//    images, and the sitemap, robots.txt and the noindex header in agreement;
+// 3. public-safety scan: no Owner-only field marker (a serialized key such as
 //    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
-// 3. accessibility baseline: axe (the product's tags, serious and critical
+// 4. accessibility baseline: axe (the product's tags, serious and critical
 //    block, e2e/support/axe.ts) on every page, each 404 body requested at an
 //    unknown path of its locale, served with V1's host rules, on a dark
 //    system and again, colours only, on a light one (story 17.1); a wrong
@@ -19,8 +21,8 @@
 //   node tooling/site-release/verify.mjs --dir <release>
 //     [--static | --browser <engine>] [--show-paths]
 //
-// --static runs everything but gate 3, without a browser: CI's form. --browser
-// is chromium (default), firefox or webkit, for gate 3.
+// --static runs everything but gate 4, without a browser: CI's form. --browser
+// is chromium (default), firefox or webkit, for gate 4.
 //
 // The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
 // entry per line (the build environment's secret; it may be absent until
@@ -37,6 +39,7 @@ import {
   projectRenderModelSchema,
 } from "@portfolio/contracts";
 import { htmlFiles } from "./csp.mjs";
+import { checkSeo } from "./seo.mjs";
 import { createStaticHost } from "./static-host.mjs";
 
 const TEXT = /\.(?:html|txt|json|js|mjs|css|xml|svg|webmanifest|map)$/i;
@@ -211,7 +214,7 @@ function keyPattern(name) {
 }
 
 /**
- * Gate 2. `markers` are matched as serialized keys, `denylist` entries as
+ * Gate 3. `markers` are matched as serialized keys, `denylist` entries as
  * case-insensitive substrings. Returns { scanned, findings }; a finding names
  * the file and the term's number, never the term.
  */
@@ -274,7 +277,7 @@ const COLOUR_RULES = ["color-contrast", "link-in-text-block"];
 
 export const BROWSERS = ["chromium", "firefox", "webkit"];
 
-/** Gate 3, on one Playwright engine. Returns { pages, findings }. */
+/** Gate 4, on one Playwright engine. Returns { pages, findings }. */
 export async function checkPages(dir, engine = "chromium") {
   if (!BROWSERS.includes(engine)) {
     throw new Error(`--browser must be one of ${BROWSERS.join(", ")}`);
@@ -377,6 +380,12 @@ async function main() {
   console.log(`limits: ${limits.files} files in the release`);
   lines.push(...report("limits", limits.findings, files, show));
 
+  const seo = checkSeo(dir);
+  console.log(
+    `seo: ${seo.pages} pages, ${seo.listed} in the sitemap, ${seo.indexable ? "indexable" : "noindex"}`,
+  );
+  lines.push(...report("seo", seo.findings, files, show));
+
   const markers = ownerOnlyMarkers();
   const denylist = denylistFrom(process.env.SITE_SCAN_DENYLIST);
   const scan = scanFiles(dir, { markers, denylist });
@@ -400,7 +409,7 @@ async function main() {
     throw new Error(`${lines.length} finding(s): the release is not uploaded`);
   }
   console.log(
-    `verify: ${values.static ? "links, images, limits and public-safety gates" : "all gates"} passed`,
+    `verify: ${values.static ? "links, images, limits, SEO and public-safety gates" : "all gates"} passed`,
   );
 }
 

@@ -63,9 +63,17 @@ jobs:
       contents: read
     env:
       SITE_EXPORT_URL: ${{ vars.SITE_EXPORT_URL }}
+      # The site's own origin, for its absolute addresses (story 18.1). The
+      # staging build is never indexable: nothing here names the switch, and
+      # the release refuses an indexable build for staging.
+      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
     steps:
       - name: Check the configuration
         run: |
+          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || {
+            echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin (docs/operations.md \"Search engines and link previews\")."
+            exit 1
+          }
           [[ "$SITE_EXPORT_URL" =~ ^https://[a-z0-9.-]+/api/export$ ]] || {
             echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (README \"Staging > Site\")."
             exit 1
@@ -155,7 +163,7 @@ jobs:
       # serves on the export's origin (SITE_EXPORT_URL is checked above).
       - name: Build the site
         run: |
-          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_MEDIA_DIR="$RUNNER_TEMP/media" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
+          if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_MEDIA_DIR="$RUNNER_TEMP/media" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" SITE_ORIGIN="$SITE_ORIGIN" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "::error::The site build failed; its output is withheld because it can name content. Reproduce it locally from the export. Nothing is deployed; the site keeps serving."
             exit 1
           fi
@@ -169,7 +177,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/export.json" "$RUNNER_TEMP/media"
 
       # The accessibility gate needs a browser and runs locally only (AD-20).
-      - name: Verify gates (links, images, public-safety scan)
+      - name: Verify gates (links, images, SEO, public-safety scan)
         env:
           SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
         run: node tooling/site-release/verify.mjs --dir "$RUNNER_TEMP/release" --static

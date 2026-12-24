@@ -3,7 +3,13 @@
 // the step order, the call from the main pipeline, and the version and
 // ancestry decision step, run as the exact bash script the workflow holds.
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -122,7 +128,7 @@ describe("the build job", () => {
       "Fetch the images",
       "Build the site",
       "Prepare the release",
-      "Verify gates (links, images, public-safety scan)",
+      "Verify gates (links, images, SEO, public-safety scan)",
       "Forced build failure (drill)",
       "Encrypt the release",
       "Upload the encrypted release",
@@ -173,6 +179,79 @@ describe("the build job", () => {
     expect(site).toContain('SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/"');
     // The origin it is cut from is the checked SITE_EXPORT_URL of the job.
     expect(build.env.SITE_EXPORT_URL).toBe("${{ vars.SITE_EXPORT_URL }}");
+  });
+
+  it("builds for this environment's own origin, checked first (story 18.1, D10)", () => {
+    expect(build.env.SITE_ORIGIN).toBe("${{ vars.SITE_ORIGIN }}");
+    const site = build.steps[stepIndex(build, "Build the site")].run;
+    expect(site).toContain('SITE_ORIGIN="$SITE_ORIGIN"');
+    expect(build.steps[0].name).toBe("Check the configuration");
+    const check = (SITE_ORIGIN) =>
+      spawnSync("bash", ["-e", "-c", build.steps[0].run], {
+        env: {
+          PATH: process.env.PATH,
+          SITE_EXPORT_URL: "https://api.example.test/api/export",
+          SITE_ORIGIN,
+        },
+        encoding: "utf8",
+      }).status;
+    expect(check("https://portfolio-site.pages.dev")).toBe(0);
+    for (const origin of [
+      "",
+      "http://portfolio-site.pages.dev",
+      "https://portfolio-site.pages.dev/",
+      "https://site.example.test",
+    ]) {
+      expect(check(origin), origin).toBe(1);
+    }
+  });
+
+  it("releases for staging, and nothing outside the site's own code sets the indexing switch (story 18.1, G4)", () => {
+    const release = build.steps[stepIndex(build, "Prepare the release")].run;
+    expect(release).toContain("--environment staging");
+    const workflows = readdirSync(
+      new URL("../.github/workflows/", import.meta.url),
+    ).map((file) => `../.github/workflows/${file}`);
+    expect(workflows).toContain("../.github/workflows/deploy-site.yml");
+    for (const file of [
+      ...workflows,
+      "./site-release/provision.sh",
+      "./staging/provision.sh",
+      "../Dockerfile",
+    ]) {
+      expect(read(file), file).not.toContain("SITE_INDEXABLE");
+    }
+    // The fixture build on its made-up domain is the only one that sets it;
+    // the script every deployment builds with does not.
+    const { scripts } = JSON.parse(read("../apps/site/package.json"));
+    const setting = Object.keys(scripts).filter((name) =>
+      scripts[name].includes("SITE_INDEXABLE"),
+    );
+    expect(setting).toEqual(["build"]);
+    expect(scripts.build).toContain("SITE_ORIGIN=https://site.example.test ");
+    expect(scripts.build).toContain(
+      "SITE_EXPORT_FILE=fixtures/site-export.json ",
+    );
+  });
+
+  it("prepares a production release only to verify it, in a job that can deploy nothing (story 18.1, Owner 2026-12-24)", () => {
+    const holders = Object.values(ci.jobs).filter((job) =>
+      JSON.stringify(job).includes("--environment production"),
+    );
+    expect(holders).toEqual([ci.jobs.checks]);
+    expect(JSON.stringify(build)).not.toContain("--environment production");
+    const { checks } = ci.jobs;
+    expect(secretsOf(checks)).toEqual([]);
+    expect(checks.environment).toBeUndefined();
+    expect(checks.permissions ?? ci.permissions).toEqual({ contents: "read" });
+    expect(JSON.stringify(checks)).not.toMatch(
+      /upload-artifact|wrangler|id-token/,
+    );
+    const { run } = checks.steps[stepIndex(checks, "Release dry run")];
+    expect(run.match(/^\s*\w+ .*\.mjs/gm).map((line) => line.trim())).toEqual([
+      "node tooling/site-release/release.mjs",
+      "node tooling/site-release/verify.mjs",
+    ]);
   });
 
   it("fails the drill only when dispatched with fail_build", () => {

@@ -11,7 +11,9 @@
 #       Upload, production branch main), the Access service tokens, and two
 #       Access applications: every per-deployment and alias hostname (the
 #       Owner's e-mail only), and /version.json (also both service tokens);
-#       stores the deploy job's token pair and variables, and the API's pair
+#       stores the deploy job's token pair and variables, the site's origin
+#       for both jobs (story 18.1; the build job's environment must exist: run
+#       `github` first), and the API's pair
 #       in Secret Manager (story 9.12, Owner D1). The stable hostname's pages
 #       and assets are public and noindex (FR-42, Owner decision
 #       2026-12-19): no application covers them, and the read-back fails if
@@ -291,6 +293,9 @@ provision_cloudflare() {
   gh variable set CLOUDFLARE_ACCOUNT_ID --repo "$repo" --env "$DEPLOY_ENV" --body "$CLOUDFLARE_ACCOUNT_ID"
   gh variable set PAGES_PROJECT --repo "$repo" --env "$DEPLOY_ENV" --body "$PAGES_PROJECT"
   gh variable set SITE_ORIGIN --repo "$repo" --env "$DEPLOY_ENV" --body "https://$subdomain"
+
+  step "Build job's site origin (canonical links and link previews; story 18.1)"
+  gh variable set SITE_ORIGIN --repo "$repo" --env "$BUILD_ENV" --body "https://$subdomain"
   echo "== Done. Revoke the provisioning token now."
 }
 

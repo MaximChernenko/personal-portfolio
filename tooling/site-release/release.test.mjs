@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { inlineScripts, sha256, withMetaCsp } from "./csp.mjs";
-import { headersFile, prepareRelease, versionFile } from "./release.mjs";
+import {
+  headersFile,
+  prepareRelease,
+  releaseSettings,
+  versionFile,
+} from "./release.mjs";
 
 const COMMIT = "a".repeat(40);
 const PAGE =
@@ -12,6 +17,23 @@ const PAGE =
 
 let tmp;
 afterEach(() => tmp && fs.rmSync(tmp, { recursive: true, force: true }));
+
+/** The Homepage as the build writes it: `PAGE` with its canonical link. */
+const home = (origin) =>
+  PAGE.replace(
+    "</head>",
+    `<link rel="canonical" href="${origin}/en/"/></head>`,
+  );
+const DOMAIN = "https://site.example.test";
+const PAGES_DEV = "https://portfolio-site.pages.dev";
+const ROBOTS = "User-Agent: *\nAllow: /\n";
+/** The files that say what a build was built for (story 18.1). */
+const built = (origin, indexable) => ({
+  "index.html": home(origin),
+  "robots.txt": indexable
+    ? `${ROBOTS}\nSitemap: ${origin}/sitemap.xml\n`
+    : ROBOTS,
+});
 
 function exportDir(files) {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "site-release-"));
@@ -48,7 +70,7 @@ describe("withMetaCsp", () => {
 
 describe("headersFile", () => {
   it("sets the security headers, frame-ancestors and the cache policy", () => {
-    const text = headersFile("staging");
+    const text = headersFile({ indexable: false });
     expect(text).toContain("  Strict-Transport-Security: max-age=31536000");
     expect(text).toContain("  X-Content-Type-Options: nosniff");
     expect(text).toContain("  Content-Security-Policy: frame-ancestors 'none'");
@@ -60,7 +82,7 @@ describe("headersFile", () => {
   });
 
   it("never sets one header twice on a path (Pages would join them)", () => {
-    const rules = headersFile("staging")
+    const rules = headersFile({ indexable: false })
       .split("\n")
       .filter((line) => !line.startsWith("#") && line !== "");
     const names = (route) => {
@@ -78,9 +100,58 @@ describe("headersFile", () => {
     }
   });
 
-  it("drops noindex in production and refuses an unknown environment", () => {
-    expect(headersFile("production")).not.toContain("X-Robots-Tag");
-    expect(() => headersFile("preview")).toThrow(/environment/);
+  it("says noindex on the pages.dev addresses only, once the site is indexable (story 18.1)", () => {
+    const [site, ...rest] = headersFile({ indexable: true }).split(
+      "\nhttps://",
+    );
+    expect(site).toContain("\n/*\n");
+    expect(site).not.toContain("X-Robots-Tag");
+    expect(rest).toEqual([
+      ":project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow",
+      ":version.:project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow\n",
+    ]);
+  });
+});
+
+describe("releaseSettings (story 18.1, D1, G4)", () => {
+  const settings = (origin, indexable, environment) =>
+    releaseSettings(exportDir(built(origin, indexable)), environment);
+
+  it("reads the settings back from the build", () => {
+    expect(settings(DOMAIN, true, "production")).toEqual({
+      origin: DOMAIN,
+      indexable: true,
+    });
+    // Production before the Owner's switch, and staging: not indexable.
+    expect(settings(DOMAIN, false, "production").indexable).toBe(false);
+    expect(settings(PAGES_DEV, false, "staging")).toEqual({
+      origin: PAGES_DEV,
+      indexable: false,
+    });
+  });
+
+  it("refuses the contradictions and an unknown environment", () => {
+    expect(() => settings(DOMAIN, true, "staging")).toThrow(/staging never/);
+    for (const indexable of [true, false]) {
+      expect(() => settings(PAGES_DEV, indexable, "production")).toThrow(
+        /pages\.dev/,
+      );
+    }
+    expect(() => settings(DOMAIN, false, "preview")).toThrow(/environment/);
+  });
+
+  it("refuses a build that does not say what it is", () => {
+    const files = built(DOMAIN, false);
+    for (const broken of [
+      { "index.html": files["index.html"] },
+      { ...files, "index.html": PAGE },
+      {
+        ...files,
+        "index.html": files["index.html"].replace(DOMAIN, ""),
+      },
+    ]) {
+      expect(() => releaseSettings(exportDir(broken), "staging")).toThrow();
+    }
   });
 });
 
@@ -98,7 +169,7 @@ describe("versionFile", () => {
 describe("prepareRelease", () => {
   it("copies the export with the CSP, _headers and version.json, leaving it unchanged", () => {
     const out = exportDir({
-      "index.html": PAGE,
+      ...built(PAGES_DEV, false),
       "en/index.html": PAGE,
       "_next/static/a.js": "x",
     });
@@ -117,7 +188,7 @@ describe("prepareRelease", () => {
       'http-equiv="Content-Security-Policy"',
     );
     expect(fs.readFileSync(path.join(dest, "_headers"), "utf8")).toBe(
-      headersFile("staging"),
+      headersFile({ indexable: false }),
     );
     expect(
       JSON.parse(fs.readFileSync(path.join(dest, "version.json"), "utf8")),
@@ -127,7 +198,7 @@ describe("prepareRelease", () => {
   it.each(["_headers", "_redirects", "_worker.js", "version.json"])(
     "refuses an export that holds %s",
     (name) => {
-      const out = exportDir({ "index.html": PAGE, [name]: "x" });
+      const out = exportDir({ ...built(PAGES_DEV, false), [name]: "x" });
       expect(() =>
         prepareRelease({
           out,
@@ -141,13 +212,33 @@ describe("prepareRelease", () => {
     },
   );
 
+  it("releases nothing when the build contradicts the environment", () => {
+    const dest = () => path.join(tmp, "release");
+    const out = exportDir(built(DOMAIN, true));
+    const release = (environment) =>
+      prepareRelease({
+        out,
+        dest: dest(),
+        contentVersion: 1,
+        commit: COMMIT,
+        environment,
+        media: [],
+      });
+    expect(() => release("staging")).toThrow(/staging never/);
+    expect(fs.existsSync(dest())).toBe(false);
+    release("production");
+    expect(fs.readFileSync(path.join(dest(), "_headers"), "utf8")).toBe(
+      headersFile({ indexable: true }),
+    );
+  });
+
   // Story 15.2: the last gate that still has the export.
   describe("the images are exactly the export's", () => {
     const A = `/media/${"a".repeat(64)}/320.webp`;
     const B = `/media/${"b".repeat(64)}/320.webp`;
     const prepare = (files, media) => {
       const out = exportDir({
-        "index.html": PAGE,
+        ...built(PAGES_DEV, false),
         // Another static asset, which this check leaves alone.
         "_next/static/media/font.woff2": "x",
         ...Object.fromEntries(files.map((file) => [file.slice(1), "x"])),

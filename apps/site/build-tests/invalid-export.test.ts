@@ -21,6 +21,7 @@ import { afterAll, describe, expect, it } from "vitest";
 const SITE_DIR = path.resolve(__dirname, "..");
 const OUT_DIR = path.join(SITE_DIR, "out");
 const FIXTURE = path.join(SITE_DIR, "fixtures/site-export.json");
+const RELEASE_TOOLS = path.resolve(SITE_DIR, "../../tooling/site-release");
 
 const dir = mkdtempSync(path.join(tmpdir(), "site-build-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -28,11 +29,22 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 /** The fixture's images, laid out as deploy-site downloads them (15.2). */
 const MEDIA = path.join(SITE_DIR, "fixtures/media");
 
+/** The build settings of staging, and of production once it is indexable. */
+const STAGING = {
+  SITE_ORIGIN: "https://portfolio-site.pages.dev",
+  SITE_INDEXABLE: "",
+};
+const INDEXABLE = {
+  SITE_ORIGIN: "https://site.example.test",
+  SITE_INDEXABLE: "true",
+};
+
 /** Runs `build:export` on a changed copy of the fixture. */
 function buildWith(
   name: string,
   change: (data: Record<string, unknown>) => void,
   mediaDir = MEDIA,
+  settings: { SITE_ORIGIN: string; SITE_INDEXABLE: string } = STAGING,
 ) {
   const data = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<
     string,
@@ -54,6 +66,7 @@ function buildWith(
     // Vitest's `test`.
     env: {
       ...process.env,
+      ...settings,
       NODE_ENV: "production",
       SITE_EXPORT_FILE: file,
       SITE_MEDIA_DIR: mediaDir,
@@ -68,6 +81,53 @@ function buildWith(
     file,
   };
 }
+
+/** Prepares `environment`'s release of the build and runs its Verify gates. */
+function releaseAndVerify(exportFile: string, environment: string) {
+  const dest = mkdtempSync(path.join(dir, "release-"));
+  rmSync(dest, { recursive: true });
+  const tool = (script: string, args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [path.join(RELEASE_TOOLS, script), ...args, "--show-paths"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, SITE_SCAN_DENYLIST: "Quillfeather Analytics" },
+      },
+    );
+    return { status, output: `${stdout}\n${stderr}` };
+  };
+  const release = tool("release.mjs", [
+    ...["--out", OUT_DIR, "--export", exportFile, "--dest", dest],
+    ...["--commit", "a".repeat(40), "--environment", environment],
+  ]);
+  const verify =
+    release.status === 0
+      ? tool("verify.mjs", ["--dir", dest, "--static"])
+      : undefined;
+  return { release, verify, dest };
+}
+
+describe("build:export with settings that contradict each other (story 18.1)", () => {
+  it.each([
+    ["no origin", { SITE_ORIGIN: "", SITE_INDEXABLE: "" }, /SITE_ORIGIN must/],
+    [
+      "an indexable pages.dev address",
+      { ...STAGING, SITE_INDEXABLE: "true" },
+      /SITE_INDEXABLE is refused/,
+    ],
+  ])("fails on %s and leaves no out/", (_case, settings, message) => {
+    const { status, output } = buildWith(
+      "settings",
+      () => undefined,
+      MEDIA,
+      settings,
+    );
+    expect(status, output).not.toBe(0);
+    expect(output).toMatch(message);
+    expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
+  });
+});
 
 describe("build:export with an invalid export", () => {
   it("fails on another export schema version and leaves no out/", () => {
@@ -173,6 +233,21 @@ describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () =
     expect(ukHome).toMatch(/<span class="[^"]*"[^>]*>2024 – дотепер</);
     // The reserved parameter leaves no trace in any output file.
     expect(filesWith("_no-projects")).toBe("");
+    // Nor its link preview; the English Fallback's is not the page's own.
+    const images = (readdirSync(OUT_DIR, { recursive: true }) as string[])
+      .filter((file) => file.endsWith("og.png"))
+      .sort();
+    expect(images).toEqual([
+      "en/og.png",
+      "en/profile/og.png",
+      "en/work/og.png",
+      "uk/og.png",
+      "uk/profile/og.png",
+      "uk/work/og.png",
+    ]);
+    expect(ukHome).toContain(
+      `<link rel="canonical" href="${STAGING.SITE_ORIGIN}/en/"/>`,
+    );
     rmSync(OUT_DIR, { recursive: true, force: true });
   });
 });
@@ -212,8 +287,26 @@ describe("build:export with the fixture (story 13.3; rendered, 13.2)", () => {
     cpSync(MEDIA, extra, { recursive: true });
     mkdirSync(path.join(extra, "f".repeat(64)));
     writeFileSync(path.join(extra, "f".repeat(64), "320.webp"), "not listed");
-    const { status, output } = buildWith("fixture", () => undefined, extra);
+    const { status, output, file } = buildWith(
+      "fixture",
+      () => undefined,
+      extra,
+    );
     expect(status, output).toBe(0);
+    // Staging's form (story 18.1): crawlable, `noindex` on every response,
+    // and nothing listed; its release passes Verify.
+    expect(read("robots.txt")).toBe("User-Agent: *\nAllow: /\n\n");
+    expect(read("sitemap.xml")).not.toContain("<loc>");
+    const staged = releaseAndVerify(file, "staging");
+    expect(staged.verify?.status, staged.release.output).toBe(0);
+    expect(staged.verify?.output).toMatch(/seo: \d+ pages, 0 in .*, noindex/);
+    expect(readFileSync(path.join(staged.dest, "_headers"), "utf8")).toMatch(
+      /^\/\*\n(?: {2}.+\n)* {2}X-Robots-Tag: noindex, nofollow$/m,
+    );
+    // The same build is no production release: its address is not the domain.
+    expect(releaseAndVerify(file, "production").release.output).toContain(
+      "pages.dev address",
+    );
     const profile = read("en/profile/index.html");
     // The Profile page: every populated field of the fixture.
     for (const needle of [
@@ -342,10 +435,88 @@ describe("finalize-export", () => {
   });
 });
 
+/** Text that would break out of a tag or a script if written as it is. */
+const HOSTILE = `</script><script>alert(1)</script> "quoted" & 'more'`;
+
+/** The finished build as an indexable site (story 18.1). */
+function checkIndexable(exportFile: string) {
+  const origin = INDEXABLE.SITE_ORIGIN;
+  const production = releaseAndVerify(exportFile, "production");
+  expect(production.verify?.status, production.release.output).toBe(0);
+  expect(production.verify?.output).toMatch(/, indexable$/m);
+  // The contradiction: the site keeps serving, for nothing is prepared.
+  const staging = releaseAndVerify(exportFile, "staging");
+  expect(staging.release.status).toBe(1);
+  expect(existsSync(staging.dest)).toBe(false);
+
+  expect(read("robots.txt")).toContain(`Sitemap: ${origin}/sitemap.xml`);
+  const listed = [...read("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(
+    ([, url]) => url!.slice(origin.length),
+  );
+  // Both Locales of the bilingual pages, one of the others, and no `/`.
+  expect(listed).toHaveLength(16);
+  expect(listed).toContain("/uk/work/fixture-case-study/adr/1/");
+  expect(listed).not.toContain("/uk/work/fixture-case-study/adr/2/");
+  expect(listed).not.toContain("/uk/work/fixture-tracer-project/");
+  expect(listed).not.toContain("/");
+
+  const images = (readdirSync(OUT_DIR, { recursive: true }) as string[])
+    .filter((file) => file.endsWith("og.png"))
+    .map((file) => ({ file, bytes: readFileSync(path.join(OUT_DIR, file)) }));
+  expect(images).toHaveLength(20);
+  for (const { file, bytes } of images) {
+    expect(bytes.toString("latin1", 1, 4), file).toBe("PNG");
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], file).toEqual([
+      1200, 630,
+    ]);
+    expect(bytes.length, file).toBeLessThan(300_000);
+  }
+  // The title the card cannot draw is still the page's; the card says less.
+  const undrawable = read("en/work/fixture-tracer-project/index.html");
+  expect(undrawable).toContain("<title>日本語 🚀 — Maksym Chernenko</title>");
+  expect(undrawable).toContain(
+    '<meta property="og:image:alt" content="Portfolio"/>',
+  );
+  // One Person on each Homepage, and nowhere else.
+  const person = '<script type="application/ld+json">';
+  for (const page of ["index.html", "en/index.html", "uk/index.html"]) {
+    expect(read(page).split(person), page).toHaveLength(2);
+  }
+  expect(undrawable).not.toContain(person);
+  // Hostile text stays text, in the tags and in the JSON-LD.
+  const home = read("en/index.html");
+  expect(home).not.toContain("<script>alert(1)");
+  expect(home).toContain(
+    '<meta name="description" content="&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &quot;quoted&quot; &amp; &#x27;more&#x27;"/>',
+  );
+  const json = home.split(person)[1]!.split("</script>")[0]!;
+  expect(JSON.parse(json)).toMatchObject({
+    "@type": "Person",
+    description: HOSTILE,
+  });
+  expect(read("en/profile/index.html")).not.toContain(person);
+}
+
 describe("the files of a page (story 12.1)", () => {
   it("are the ones a removal's check asks for, on every Project and ADR page", () => {
-    const { status, output } = buildWith("pages", () => undefined);
+    const { status, output, file } = buildWith(
+      "pages",
+      (data) => {
+        // A title the card's font cannot draw, in a real build (18.1, D6).
+        const { locales } = (
+          data.projects as { locales: Record<string, { title: string }> }[]
+        )[0]!;
+        for (const page of Object.values(locales)) page.title = "日本語 🚀";
+        const { profile } = data as {
+          profile: { locales: Record<string, { introduction: string[] }> };
+        };
+        profile.locales.en!.introduction[0] = HOSTILE;
+      },
+      MEDIA,
+      INDEXABLE,
+    );
     expect(status, output).toBe(0);
+    checkIndexable(file);
     const found = { project: 0, adr: 0 };
     for (const locale of LOCALES) {
       const work = path.join(OUT_DIR, locale, "work");
