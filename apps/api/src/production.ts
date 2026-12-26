@@ -19,7 +19,9 @@ import { ownerSessionCheck } from "#api/adapters/auth/owner-session.js";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import {
   createGitHub,
+  DEPLOY_ENVIRONMENTS,
   REPOSITORY_PATTERN,
+  type DeployEnvironment,
   type GitHubPort,
 } from "#api/adapters/github.js";
 import {
@@ -67,6 +69,7 @@ export const CMS_STATIC_DIR_VARIABLE = "CMS_STATIC_DIR";
 export const AUTH_SECRET_VARIABLE = "BETTER_AUTH_SECRET";
 export const AUTH_ORIGIN_VARIABLE = "AUTH_ORIGIN";
 export const PUBLIC_SITE_ORIGIN_VARIABLE = "PUBLIC_SITE_ORIGIN";
+export const DEPLOY_ENVIRONMENT_VARIABLE = "DEPLOY_ENVIRONMENT";
 export const GITHUB_REPOSITORY_VARIABLE = "GITHUB_REPOSITORY";
 export const GITHUB_DISPATCH_TOKEN_VARIABLE = "GITHUB_DISPATCH_TOKEN";
 export const SITE_ACCESS_CLIENT_ID_VARIABLE = "SITE_ACCESS_CLIENT_ID";
@@ -200,6 +203,25 @@ function originVariable(env: NodeJS.ProcessEnv, name: string): string {
 }
 
 /**
+ * DEPLOY_ENVIRONMENT: the environment this API belongs to, `staging` or
+ * `production` (story 19.1), and so the site its Publish deploys. Required,
+ * with no default: an API that does not know where it runs must not start.
+ */
+export function deployEnvironment(env: NodeJS.ProcessEnv): DeployEnvironment {
+  const value = env[DEPLOY_ENVIRONMENT_VARIABLE];
+  if (!value) {
+    throw new ConfigurationError(`${DEPLOY_ENVIRONMENT_VARIABLE} is not set.`);
+  }
+  const environment = DEPLOY_ENVIRONMENTS.find((name) => name === value);
+  if (environment === undefined) {
+    throw new ConfigurationError(
+      `${DEPLOY_ENVIRONMENT_VARIABLE} must be ${DEPLOY_ENVIRONMENTS.join(" or ")}.`,
+    );
+  }
+  return environment;
+}
+
+/**
  * GITHUB_REPOSITORY: the repository whose `deploy-site.yml` the API
  * dispatches and whose runs it reads, `owner/repo` (story 9.12). Run links
  * are built from it.
@@ -243,9 +265,9 @@ export function githubDispatchToken(env: NodeJS.ProcessEnv): string {
 
 /**
  * SITE_ACCESS_CLIENT_ID and SITE_ACCESS_CLIENT_SECRET: the API's Cloudflare
- * Access service token, admitted only by the staging `/version.json`
- * application (story 9.12, Owner D1). Both or neither: neither means the
- * public site is read without Access (production's public origin).
+ * Access service token, admitted only by its environment's `/version.json`
+ * application (story 9.12, Owner D1; production's too, story 19.1). Both or
+ * neither: neither means the public site is read without Access.
  */
 export function siteAccess(
   env: NodeJS.ProcessEnv,
@@ -495,6 +517,7 @@ export async function buildProductionApp({
   const secret = authSecret(env);
   const origin = authOrigin(env);
   const siteOrigin = publicSiteOrigin(env);
+  const environment = deployEnvironment(env);
   const repository = githubRepository(env);
   const token = githubDispatchToken(env);
   const access = siteAccess(env);
@@ -514,7 +537,7 @@ export async function buildProductionApp({
         ownerAuth: auth,
         commit,
         publicSiteOrigin: siteOrigin,
-        github: createGitHub({ repository, token }),
+        github: createGitHub({ repository, token, environment }),
         siteVersion: createSiteVersion({ origin: siteOrigin, access }),
         askSite: createRemovalProbe({ origin: siteOrigin }),
         mediaStorage: createMediaStorage({ bucket }),

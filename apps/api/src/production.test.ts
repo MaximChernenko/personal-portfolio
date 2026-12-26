@@ -273,6 +273,32 @@ describe("MEDIA_BUCKET (story 15.1)", () => {
   });
 });
 
+describe("DEPLOY_ENVIRONMENT (story 19.1)", () => {
+  const message = "DEPLOY_ENVIRONMENT must be staging or production.";
+
+  it.each([
+    ["unset", undefined, "DEPLOY_ENVIRONMENT is not set."],
+    ["empty", "", "DEPLOY_ENVIRONMENT is not set."],
+    ["unknown", "preview", message],
+    ["in capitals", "Production", message],
+    ["with a space", "staging ", message],
+  ])("%s fails startup naming the variable", async (_name, value, expected) => {
+    const error = await startupError(
+      { ...VALID, DEPLOY_ENVIRONMENT: value },
+      [],
+    );
+    expect((error as Error).message).toBe(expected);
+  });
+
+  it.each(["staging", "production"])("%s starts the app", async (value) => {
+    const app = await buildProductionApp({
+      env: { ...VALID, DEPLOY_ENVIRONMENT: value },
+      logStream: silent,
+    });
+    await app.close();
+  });
+});
+
 describe("GITHUB_REPOSITORY, GITHUB_DISPATCH_TOKEN and the Access pair (story 9.12)", () => {
   const REPO = "GITHUB_REPOSITORY";
   const TOKEN = "GITHUB_DISPATCH_TOKEN";

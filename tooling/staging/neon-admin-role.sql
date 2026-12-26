@@ -1,5 +1,5 @@
 -- The admin CLI's database role (story 7.1; AD-1, AD-22, Owner Decisions 2
--- and 3; README "Staging"). Run by `tooling/staging/provision.sh admin-role`
+-- and 3). Run by `tooling/staging/provision.sh admin-role`
 -- as the Neon project's owner role, connected to the project's default
 -- database (roles are cluster-wide).
 -- Targeted and idempotent: it creates portfolio_admin when it is missing and

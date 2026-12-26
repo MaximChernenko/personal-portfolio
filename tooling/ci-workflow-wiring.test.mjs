@@ -1,6 +1,7 @@
 // Workflow wiring for the change scope (CI performance initiative,
-// 2026-12-02). Evaluates every job and step condition in ci.yml with a small
-// model of GitHub's expression rules, and runs the `scope` job's shell with a
+// 2026-12-02) and for the delivery to staging and production (stories 4.1 and
+// 19.1). Evaluates every job and step condition in ci.yml with a small
+// model of GitHub's expression rules (workflow-expressions.mjs), and runs the `scope` job's shell with a
 // fake `node`, to show which checks run for each scope and that a failed,
 // missing or unexpected scope runs everything.
 //
@@ -10,9 +11,10 @@
 // was cancelled; `==` compares strings case-insensitively and coerces other
 // type mixes to numbers; `&&` and `||` return an operand. It is a model, not
 // GitHub: the hosted runs remain the evidence that GitHub agrees.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -23,219 +25,35 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import {
+  condition,
+  envString,
+  STATUS_FUNCTIONS,
+  truthy,
+  unwrap,
+  value,
+} from "./workflow-expressions.mjs";
 
 const ci = parse(
   readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
 );
 
-// --- A minimal GitHub Actions expression evaluator --------------------------
-
-const STATUS_FUNCTIONS = ["success", "failure", "cancelled", "always"];
-
-function tokenize(text) {
-  const tokens = [];
-  let i = 0;
-  while (i < text.length) {
-    const c = text[i];
-    if (/\s/.test(c)) {
-      i += 1;
-    } else if (c === "'") {
-      let value = "";
-      i += 1;
-      for (;;) {
-        if (i >= text.length) throw new Error(`unterminated string: ${text}`);
-        if (text[i] === "'" && text[i + 1] === "'") {
-          value += "'";
-          i += 2;
-        } else if (text[i] === "'") {
-          i += 1;
-          break;
-        } else {
-          value += text[i];
-          i += 1;
-        }
-      }
-      tokens.push({ type: "string", value });
-    } else if (["==", "!=", "&&", "||"].includes(text.slice(i, i + 2))) {
-      tokens.push({ type: "op", value: text.slice(i, i + 2) });
-      i += 2;
-    } else if ("!(),".includes(c)) {
-      tokens.push({ type: "op", value: c });
-      i += 1;
-    } else {
-      const match = /^[A-Za-z_][A-Za-z0-9_.-]*/.exec(text.slice(i));
-      if (!match) throw new Error(`unsupported expression syntax: ${text}`);
-      tokens.push({ type: "name", value: match[0] });
-      i += match[0].length;
-    }
-  }
-  return tokens;
-}
-
-function parseExpression(text) {
-  const tokens = tokenize(text);
-  let at = 0;
-  const peek = () => tokens[at];
-  const take = (value) => {
-    const token = tokens[at];
-    if (value !== undefined && token?.value !== value) {
-      throw new Error(`expected ${value} in: ${text}`);
-    }
-    at += 1;
-    return token;
-  };
-  const binary = (next, ops) => () => {
-    let node = next();
-    while (peek()?.type === "op" && ops.includes(peek().value)) {
-      const op = take().value;
-      node = { op, left: node, right: next() };
-    }
-    return node;
-  };
-  const primary = () => {
-    const token = take();
-    if (!token) throw new Error(`unexpected end of: ${text}`);
-    if (token.value === "(" && token.type === "op") {
-      const node = or();
-      take(")");
-      return node;
-    }
-    if (token.value === "!" && token.type === "op") {
-      return { op: "!", operand: primary() };
-    }
-    if (token.type === "string") return { literal: token.value };
-    if (token.type !== "name") throw new Error(`unexpected ${token.value}`);
-    if (token.value === "true") return { literal: true };
-    if (token.value === "false") return { literal: false };
-    if (token.value === "null") return { literal: null };
-    if (peek()?.value === "(") {
-      take("(");
-      const args = [];
-      while (peek()?.value !== ")") {
-        args.push(or());
-        if (peek()?.value === ",") take(",");
-      }
-      take(")");
-      return { call: token.value, args };
-    }
-    return { path: token.value.split(".") };
-  };
-  const equality = binary(primary, ["==", "!="]);
-  const and = binary(equality, ["&&"]);
-  const or = binary(and, ["||"]);
-  const tree = or();
-  if (at !== tokens.length) throw new Error(`trailing tokens in: ${text}`);
-  return tree;
-}
-
-const truthy = (v) =>
-  !(v === false || v === 0 || v === "" || v === null || Number.isNaN(v));
-
-function toNumber(v) {
-  if (v === null) return 0;
-  if (typeof v === "boolean") return v ? 1 : 0;
-  if (typeof v === "string") return v.trim() === "" ? 0 : Number(v);
-  return typeof v === "number" ? v : Number.NaN;
-}
-
-function looseEqual(a, b) {
-  if (typeof a === "string" && typeof b === "string") {
-    return a.toLowerCase() === b.toLowerCase();
-  }
-  if (typeof a === typeof b && a !== null && b !== null) return a === b;
-  if (a === null && b === null) return true;
-  const x = toNumber(a);
-  const y = toNumber(b);
-  return !Number.isNaN(x) && !Number.isNaN(y) && x === y;
-}
-
-function evaluate(node, ctx) {
-  if ("literal" in node) return node.literal;
-  if (node.path) {
-    let value = ctx;
-    for (const key of node.path) {
-      value =
-        value !== null && typeof value === "object" ? value[key] : undefined;
-      if (value === undefined) return null;
-    }
-    return value;
-  }
-  if (node.call) {
-    const args = node.args.map((arg) => evaluate(arg, ctx));
-    switch (node.call) {
-      case "success":
-        return ctx.$status.success;
-      case "failure":
-        return ctx.$status.failure;
-      case "cancelled":
-        return ctx.$status.cancelled;
-      case "always":
-        return true;
-      case "format":
-        return String(args[0]).replace(/\{(\d+)\}/g, (_, n) =>
-          String(args[Number(n) + 1] ?? ""),
-        );
-      default:
-        throw new Error(`unsupported function ${node.call}`);
-    }
-  }
-  switch (node.op) {
-    case "!":
-      return !truthy(evaluate(node.operand, ctx));
-    case "&&": {
-      const left = evaluate(node.left, ctx);
-      return truthy(left) ? evaluate(node.right, ctx) : left;
-    }
-    case "||": {
-      const left = evaluate(node.left, ctx);
-      return truthy(left) ? left : evaluate(node.right, ctx);
-    }
-    case "==":
-      return looseEqual(evaluate(node.left, ctx), evaluate(node.right, ctx));
-    case "!=":
-      return !looseEqual(evaluate(node.left, ctx), evaluate(node.right, ctx));
-    default:
-      throw new Error(`unsupported operator ${node.op}`);
-  }
-}
-
-const unwrap = (text) => {
-  const match = /^\s*\$\{\{([\s\S]*)\}\}\s*$/.exec(String(text));
-  return match ? match[1] : String(text);
-};
-
-/** A value written as `${{ expr }}`, evaluated as GitHub would. */
-const value = (text, ctx) => evaluate(parseExpression(unwrap(text)), ctx);
-
-/** An `if:`; without a status function GitHub adds `success() &&`. */
-function condition(text, ctx) {
-  if (text === undefined) return ctx.$status.success;
-  const source = unwrap(text);
-  const explicit = STATUS_FUNCTIONS.some((name) =>
-    new RegExp(`\\b${name}\\s*\\(`).test(source),
-  );
-  const result = truthy(evaluate(parseExpression(source), ctx));
-  return explicit ? result : ctx.$status.success && result;
-}
-
-/** An env value: GitHub stores the expression's result as a string; a
- * value without `${{ }}` is a literal. */
-const envString = (text, ctx) => {
-  if (!/^\s*\$\{\{/.test(String(text))) return String(text);
-  const v = value(text, ctx);
-  return v === null ? "" : String(v);
-};
-
 // --- Scenarios ---------------------------------------------------------------
 
-// The staging delivery chain (story 4.1), in order.
+// The delivery (stories 4.1 and 19.1), in order: one image, then two chains
+// that must not need each other.
 const STAGING_JOBS = [
-  "staging-image",
   "staging-migrate",
   "staging-deploy",
   "deploy-site",
   "staging-smoke",
 ];
+const PRODUCTION_JOBS = [
+  "production-release",
+  "deploy-site-production",
+  "production-smoke",
+];
+const DELIVERY_JOBS = ["release-image", ...STAGING_JOBS, ...PRODUCTION_JOBS];
 // Every job that checks the commit; the image job needs them all.
 const CHECK_JOBS = [
   "checks",
@@ -330,7 +148,7 @@ describe("the jobs", () => {
         "secret-scan",
         "supply-chain",
         "tokens",
-        ...STAGING_JOBS,
+        ...DELIVERY_JOBS,
       ].sort(),
     );
   });
@@ -671,12 +489,17 @@ describe("the scope job's shell", () => {
   });
 });
 
-describe("the staging delivery chain (story 4.1)", () => {
-  const needsOf = (jobId) => [ci.jobs[jobId].needs ?? []].flat();
+const needsOf = (jobId) => [ci.jobs[jobId].needs ?? []].flat();
+const stepOf = (jobId, name) => {
+  const step = ci.jobs[jobId].steps.find((s) => s.name === name);
+  if (!step) throw new Error(`${jobId} has no step ${name}`);
+  return step;
+};
 
+describe("the delivery (stories 4.1 and 19.1)", () => {
   /**
-   * Walks the chain as GitHub would: each check job ends with `checks`
-   * (default success), each staging job runs when its `if` holds given its
+   * Walks both chains as GitHub would: each check job ends with `checks`
+   * (default success), each delivery job runs when its `if` holds given its
    * needed jobs' results and outputs, and then ends with `results[jobId]`
    * (default success) and `outputs[jobId]`. A job that does not run is
    * skipped, which makes `success()` false for the jobs that need it.
@@ -684,6 +507,7 @@ describe("the staging delivery chain (story 4.1)", () => {
   function simulate({
     event = "push",
     ref = "refs/heads/main",
+    enabled = "true",
     checks = {},
     results = {},
     outputs = {},
@@ -692,12 +516,13 @@ describe("the staging delivery chain (story 4.1)", () => {
     for (const jobId of CHECK_JOBS) {
       final[jobId] = { result: checks[jobId] ?? "success", outputs: {} };
     }
-    for (const jobId of STAGING_JOBS) {
+    for (const jobId of DELIVERY_JOBS) {
       const needs = Object.fromEntries(
         needsOf(jobId).map((id) => [id, final[id]]),
       );
       const ctx = {
         github: { event_name: event, ref, sha: "0123abcd" },
+        vars: enabled === null ? {} : { PRODUCTION_ENABLED: enabled },
         needs,
         $status: {
           success: Object.values(needs).every((n) => n.result === "success"),
@@ -708,49 +533,91 @@ describe("the staging delivery chain (story 4.1)", () => {
       final[jobId] = condition(ci.jobs[jobId].if, ctx)
         ? {
             result: results[jobId] ?? "success",
-            outputs: outputs[jobId] ?? {},
+            outputs: { ...CURRENT[jobId], ...outputs[jobId] },
           }
         : { result: "skipped", outputs: {} };
     }
     return Object.fromEntries(
-      STAGING_JOBS.map((jobId) => [jobId, final[jobId].result]),
+      DELIVERY_JOBS.map((jobId) => [jobId, final[jobId].result]),
     );
   }
 
   // What each job reports when it ran and found its commit current.
   const CURRENT = {
     "staging-migrate": { current: "true" },
-    "staging-deploy": { deployed: "true", url: "https://x.run.app" },
+    "staging-deploy": { deployed: "true", url: "https://s.run.app" },
+    "production-release": { deployed: "true", url: "https://p.run.app" },
   };
-  const ALL_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "success"]));
-  const NONE_RUN = Object.fromEntries(STAGING_JOBS.map((j) => [j, "skipped"]));
+  const all = (jobs, result) =>
+    Object.fromEntries(jobs.map((j) => [j, result]));
+  const ALL_RUN = all(DELIVERY_JOBS, "success");
+  const NONE_RUN = all(DELIVERY_JOBS, "skipped");
+  const NO_PRODUCTION = { ...ALL_RUN, ...all(PRODUCTION_JOBS, "skipped") };
 
-  it("chains image, migrate, deploy, deploy-site and smoke, after every check job", () => {
-    expect(needsOf("staging-image").sort()).toEqual([...CHECK_JOBS].sort());
-    expect(needsOf("staging-migrate")).toEqual(["staging-image"]);
-    expect(needsOf("staging-deploy").sort()).toEqual([
-      "staging-image",
+  it("builds one image after every check job, and gives it to two chains", () => {
+    expect(needsOf("release-image").sort()).toEqual([...CHECK_JOBS].sort());
+    expect(needsOf("staging-migrate")).toEqual(["release-image"]);
+    expect(needsOf("staging-deploy")).toEqual([
+      "release-image",
       "staging-migrate",
     ]);
     expect(needsOf("deploy-site")).toEqual(["staging-deploy"]);
     expect(needsOf("staging-smoke")).toEqual(["staging-deploy", "deploy-site"]);
+    expect(needsOf("production-release")).toEqual(["release-image"]);
+    expect(needsOf("deploy-site-production")).toEqual(["production-release"]);
+    expect(needsOf("production-smoke")).toEqual([
+      "production-release",
+      "deploy-site-production",
+    ]);
   });
 
-  it("runs the whole chain on a push to main when every check passes", () => {
-    expect(simulate({ outputs: CURRENT })).toEqual(ALL_RUN);
+  it("runs both chains on a push to main when every check passes", () => {
+    expect(simulate()).toEqual(ALL_RUN);
   });
 
-  it("never runs on a pull request, or on a push to another ref", () => {
+  it("skips production, and nothing else, unless PRODUCTION_ENABLED is true", () => {
+    for (const enabled of [null, "", "false", "0", "yes"]) {
+      expect(simulate({ enabled }), String(enabled)).toEqual(NO_PRODUCTION);
+    }
+  });
+
+  it("releases production whatever happens to staging", () => {
+    for (const jobId of STAGING_JOBS) {
+      for (const result of ["failure", "cancelled", "skipped"]) {
+        expect(
+          simulate({ results: { [jobId]: result } }),
+          `${jobId} ${result}`,
+        ).toMatchObject(all(PRODUCTION_JOBS, "success"));
+      }
+    }
+    // Not even indirectly.
+    const reaches = (jobId) =>
+      needsOf(jobId).flatMap((id) => [id, ...reaches(id)]);
+    for (const jobId of PRODUCTION_JOBS) {
+      for (const other of STAGING_JOBS) {
+        expect(reaches(jobId), jobId).not.toContain(other);
+      }
+    }
+  });
+
+  it("deploys staging whatever happens to production", () => {
+    for (const jobId of PRODUCTION_JOBS) {
+      expect(
+        simulate({ results: { [jobId]: "failure" } }),
+        jobId,
+      ).toMatchObject(all(STAGING_JOBS, "success"));
+    }
+  });
+
+  it("never runs on a pull request, on a push to another ref or by a dispatch", () => {
+    expect(ci.on).toEqual({ pull_request: null, push: { branches: ["main"] } });
     for (const scenario of [
       { event: "pull_request", ref: "refs/pull/42/merge" },
       { event: "pull_request", ref: "refs/heads/main" },
       { event: "push", ref: "refs/heads/feature" },
       { event: "workflow_dispatch", ref: "refs/heads/main" },
     ]) {
-      expect(
-        simulate({ ...scenario, outputs: CURRENT }),
-        JSON.stringify(scenario),
-      ).toEqual(NONE_RUN);
+      expect(simulate(scenario), JSON.stringify(scenario)).toEqual(NONE_RUN);
     }
   });
 
@@ -758,81 +625,76 @@ describe("the staging delivery chain (story 4.1)", () => {
     for (const jobId of CHECK_JOBS) {
       for (const result of ["failure", "skipped", "cancelled"]) {
         expect(
-          simulate({ checks: { [jobId]: result }, outputs: CURRENT }),
+          simulate({ checks: { [jobId]: result } }),
           `${jobId} ${result}`,
         ).toEqual(NONE_RUN);
       }
     }
   });
 
-  it("skips migrate, deploy and smoke when the image job fails", () => {
-    expect(
-      simulate({ results: { "staging-image": "failure" }, outputs: CURRENT }),
-    ).toEqual({ ...NONE_RUN, "staging-image": "failure" });
+  it("delivers nothing when the image job fails", () => {
+    expect(simulate({ results: { "release-image": "failure" } })).toEqual({
+      ...NONE_RUN,
+      "release-image": "failure",
+    });
   });
 
-  it("skips deploy and smoke when the migration fails, whatever it reported", () => {
+  it("stops staging when the migration fails, whatever it reported", () => {
     for (const current of ["true", "false", undefined]) {
       expect(
         simulate({
+          enabled: "",
           results: { "staging-migrate": "failure" },
-          outputs: { ...CURRENT, "staging-migrate": { current } },
+          outputs: { "staging-migrate": { current } },
         }),
         String(current),
       ).toEqual({
         ...NONE_RUN,
-        "staging-image": "success",
+        "release-image": "success",
         "staging-migrate": "failure",
       });
     }
   });
 
-  it("skips deploy and smoke when migrate found the run superseded", () => {
+  it("stops staging when migrate found the run superseded", () => {
     for (const current of ["false", "", undefined, "TRUE "]) {
       expect(
-        simulate({ outputs: { ...CURRENT, "staging-migrate": { current } } }),
+        simulate({ enabled: "", outputs: { "staging-migrate": { current } } }),
         String(current),
       ).toEqual({
         ...NONE_RUN,
-        "staging-image": "success",
+        "release-image": "success",
         "staging-migrate": "success",
       });
     }
   });
 
-  it("skips deploy-site and smoke when the deploy fails or did not deploy", () => {
-    expect(
-      simulate({ results: { "staging-deploy": "failure" }, outputs: CURRENT }),
-    ).toEqual({
-      ...ALL_RUN,
-      "staging-deploy": "failure",
-      "deploy-site": "skipped",
-      "staging-smoke": "skipped",
-    });
-    expect(
-      simulate({
-        outputs: { ...CURRENT, "staging-deploy": { deployed: "false" } },
-      }),
-    ).toEqual({
-      ...ALL_RUN,
-      "deploy-site": "skipped",
-      "staging-smoke": "skipped",
-    });
-  });
+  it.each([
+    ["staging-deploy", "deploy-site", "staging-smoke"],
+    ["production-release", "deploy-site-production", "production-smoke"],
+  ])(
+    "skips the site and smoke when %s fails or did not deploy",
+    (api, site, smoke) => {
+      const stopped = { ...ALL_RUN, [site]: "skipped", [smoke]: "skipped" };
+      expect(simulate({ results: { [api]: "failure" } })).toEqual({
+        ...stopped,
+        [api]: "failure",
+      });
+      for (const deployed of ["false", "", undefined]) {
+        expect(simulate({ outputs: { [api]: { deployed } } })).toEqual(stopped);
+      }
+      // AD-20 order: no smoke after a failed site.
+      expect(simulate({ results: { [site]: "failure" } })).toEqual({
+        ...ALL_RUN,
+        [site]: "failure",
+        [smoke]: "skipped",
+      });
+    },
+  );
 
-  it("skips smoke when deploy-site fails (AD-20 order)", () => {
-    expect(
-      simulate({ results: { "deploy-site": "failure" }, outputs: CURRENT }),
-    ).toEqual({
-      ...ALL_RUN,
-      "deploy-site": "failure",
-      "staging-smoke": "skipped",
-    });
-  });
-
-  it("uses no status function or continue-on-error anywhere in the chain", () => {
+  it("uses no status function or continue-on-error anywhere", () => {
     const statusCall = new RegExp(`\\b(${STATUS_FUNCTIONS.join("|")})\\s*\\(`);
-    for (const jobId of STAGING_JOBS) {
+    for (const jobId of DELIVERY_JOBS) {
       const job = ci.jobs[jobId];
       expect(String(job.if), jobId).not.toMatch(statusCall);
       expect(job["continue-on-error"], jobId).toBeUndefined();
@@ -848,52 +710,89 @@ describe("the staging delivery chain (story 4.1)", () => {
     }
   });
 
-  it("grants id-token: write only to the image, migrate and deploy jobs", () => {
+  it("grants id-token: write only to the image, migrate, deploy and release jobs", () => {
+    const token = { contents: "read", "id-token": "write" };
+    const expected = {
+      "release-image": { ...token, deployments: "read" },
+      "staging-migrate": token,
+      "staging-deploy": token,
+      "production-release": token,
+      "deploy-site": { contents: "read" },
+      "deploy-site-production": { contents: "read" },
+    };
     for (const [jobId, job] of Object.entries(ci.jobs)) {
-      const expected = [
-        "staging-image",
-        "staging-migrate",
-        "staging-deploy",
-      ].includes(jobId)
-        ? { contents: "read", "id-token": "write" }
-        : jobId === "deploy-site"
-          ? { contents: "read" }
-          : undefined;
-      expect(job.permissions, jobId).toEqual(expected);
+      expect(job.permissions, jobId).toEqual(expected[jobId]);
     }
     expect(ci.permissions).toEqual({ contents: "read" });
   });
 
-  it("puts only migrate and deploy in the staging environment, each in its own non-cancelling group", () => {
-    for (const jobId of STAGING_JOBS) {
-      const inEnvironment = ["staging-migrate", "staging-deploy"].includes(
-        jobId,
-      );
-      expect(ci.jobs[jobId].environment, jobId).toBe(
-        inEnvironment ? "staging" : undefined,
-      );
+  it("puts each API job in its environment, in its own non-cancelling group", () => {
+    const environments = {
+      "staging-migrate": "staging",
+      "staging-deploy": "staging",
+      "production-release": {
+        name: "production",
+        url: "${{ steps.verify.outputs.url }}",
+      },
+    };
+    for (const jobId of DELIVERY_JOBS) {
+      const environment = environments[jobId];
+      expect(ci.jobs[jobId].environment, jobId).toEqual(environment);
       expect(ci.jobs[jobId].concurrency, jobId).toEqual(
-        inEnvironment
-          ? { group: jobId, "cancel-in-progress": false }
-          : undefined,
+        environment && { group: jobId, "cancel-in-progress": false },
       );
     }
   });
 
-  it("checks the head of main before migrate's and deploy's credentialed steps", () => {
-    for (const jobId of ["staging-migrate", "staging-deploy"]) {
+  it.each(["staging-migrate", "staging-deploy", "production-release"])(
+    "%s checks the head of main first, and does nothing more once main has moved on",
+    (jobId) => {
       const [first, ...rest] = ci.jobs[jobId].steps;
-      expect(first.id, jobId).toBe("head");
-      expect(first.run, jobId).toContain(
-        '"repos/$GITHUB_REPOSITORY/commits/main"',
-      );
+      expect(first.id).toBe("head");
+      expect(first.if).toBeUndefined();
       for (const step of rest) {
-        expect(step.if, `${jobId}: ${step.name}`).toBe(
-          "steps.head.outputs.current == 'true'",
-        );
+        expect(step.if, step.name).toBe("steps.head.outputs.current == 'true'");
       }
-    }
-  });
+      const dir = mkdtempSync(path.join(tmpdir(), "ci-head-"));
+      try {
+        writeFileSync(
+          path.join(dir, "gh"),
+          '#!/bin/sh\n[ "$2" = "repos/owner/repo/commits/main" ] || exit 1\n[ -n "$FAKE_HEAD" ] || exit 1\necho "$FAKE_HEAD"\n',
+        );
+        chmodSync(path.join(dir, "gh"), 0o755);
+        const check = (head) => {
+          writeFileSync(path.join(dir, "output"), "");
+          const { status, stdout } = spawnSync(
+            "bash",
+            ["-e", "-c", first.run],
+            {
+              env: {
+                PATH: `${dir}:${process.env.PATH}`,
+                FAKE_HEAD: head,
+                GITHUB_OUTPUT: path.join(dir, "output"),
+                GITHUB_REPOSITORY: "owner/repo",
+                GITHUB_SHA: "aaa",
+              },
+              encoding: "utf8",
+            },
+          );
+          const output = readFileSync(path.join(dir, "output"), "utf8");
+          return { status, stdout, output };
+        };
+        expect(check("aaa")).toMatchObject({
+          status: 0,
+          output: "current=true\n",
+        });
+        const late = check("bbb");
+        expect(late).toMatchObject({ status: 0, output: "current=false\n" });
+        expect(late.stdout).toContain("::notice title=Superseded::");
+        // GitHub does not answer: the job fails and changes nothing.
+        expect(check("").status).not.toBe(0);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("CI uses Cloud Run only on the API's service, all that gha-deploy may reach (story 11.7)", () => {
     const commands = Object.entries(ci.jobs).flatMap(([jobId, job]) =>
@@ -905,60 +804,383 @@ describe("the staging delivery chain (story 4.1)", () => {
     );
     // A new command here needs a permission: provision.sh, limit_deploy_access.
     expect(commands).toEqual([
-      ["staging-deploy", "run deploy", '"$CLOUD_RUN_SERVICE"'],
-      ["staging-deploy", "run services describe", '"$CLOUD_RUN_SERVICE"'],
-      // The service's own latest ready revision.
-      ["staging-deploy", "run revisions describe", '"$revision"'],
+      ...["staging-deploy", "production-release"].flatMap((jobId) => [
+        [jobId, "run deploy", '"$CLOUD_RUN_SERVICE"'],
+        [jobId, "run services describe", '"$CLOUD_RUN_SERVICE"'],
+        // The service's own latest ready revision.
+        [jobId, "run revisions describe", '"$revision"'],
+      ]),
     ]);
   });
 
-  it("deploys the image job's digest and verifies the serving revision runs it", () => {
-    const deploy = ci.jobs["staging-deploy"];
-    expect(deploy.env.IMAGE).toBe("${{ needs.staging-image.outputs.image }}");
-    expect(ci.jobs["staging-migrate"].env.IMAGE).toBe(
-      "${{ needs.staging-image.outputs.image }}",
+  // The settings of each deployment that differ between the environments.
+  const DEPLOYMENTS = [
+    ["staging", "staging-deploy", "staging-migrate", "STAGING_URL"],
+    [
+      "production",
+      "production-release",
+      "production-release",
+      "PRODUCTION_URL",
+    ],
+  ];
+
+  it.each(DEPLOYMENTS)(
+    "deploys the image job's digest to %s and verifies the serving revision runs it",
+    (name, deployJob, migrateJob, url) => {
+      const deploy = ci.jobs[deployJob];
+      for (const jobId of [deployJob, migrateJob]) {
+        expect(ci.jobs[jobId].env.IMAGE, jobId).toBe(
+          "${{ needs.release-image.outputs.image }}",
+        );
+      }
+      const { run } = stepOf(deployJob, "Deploy by digest");
+      for (const flag of [
+        '--image "$IMAGE"',
+        `--service-account "api-${name}@$GCP_PROJECT_ID.iam.gserviceaccount.com"`,
+        "--cpu 1 --memory 1Gi",
+        "--min-instances 0 --max-instances 1",
+        "--concurrency 80 --timeout 120 --cpu-throttling",
+        `--set-secrets "DATABASE_URL=${name}-database-url:latest,BETTER_AUTH_SECRET=${name}-auth-secret:latest,GITHUB_DISPATCH_TOKEN=${name}-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=${name}-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=${name}-site-access-client-secret:latest"`,
+        `,AUTH_ORIGIN=$${url},PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,DEPLOY_ENVIRONMENT=${name},GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET"`,
+      ]) {
+        expect(run, flag).toContain(flag);
+      }
+      // Secrets reach the service from Secret Manager only, never as a plain
+      // variable or a workflow secret (stories 7.1 and 9.12).
+      for (const secret of [
+        "BETTER_AUTH_SECRET",
+        "GITHUB_DISPATCH_TOKEN",
+        "SITE_ACCESS_CLIENT_ID",
+        "SITE_ACCESS_CLIENT_SECRET",
+      ]) {
+        expect(run).not.toMatch(new RegExp(`${secret}=\\$`));
+        expect(JSON.stringify(deploy)).not.toContain(`secrets.${secret}`);
+      }
+      // Variables of the job's environment, checked before the deploy.
+      const { run: check } = stepOf(deployJob, "Check the configuration");
+      for (const variable of [url, "SITE_ORIGIN", "MEDIA_BUCKET"]) {
+        expect(deploy.env[variable]).toBe(`\${{ vars.${variable} }}`);
+        expect(check).toContain(` ${variable} `);
+      }
+      expect(run).not.toContain("allow-unauthenticated");
+      const { run: verify } = stepOf(deployJob, "Verify the serving revision");
+      expect(verify).toContain('[ "$image" = "$IMAGE" ]');
+      expect(verify).toContain(".percent == 100");
+      const { run: migrate, env } = stepOf(migrateJob, `Migrate ${name}`);
+      expect(env).toEqual({
+        MIGRATION_DATABASE_URL: `\${{ secrets.${name.toUpperCase()}_MIGRATION_DATABASE_URL }}`,
+      });
+      expect(migrate).toContain('"$IMAGE" node dist/adapters/db/migrate.js');
+    },
+  );
+
+  it("migrates and deploys production as staging, the names apart", () => {
+    const script = (jobId, step) =>
+      stepOf(jobId, step)
+        .run.replaceAll("PRODUCTION", "STAGING")
+        .replaceAll("production", "staging");
+    for (const step of ["Deploy by digest", "Verify the serving revision"]) {
+      expect(script("production-release", step), step).toBe(
+        script("staging-deploy", step),
+      );
+    }
+    expect(script("production-release", "Migrate production")).toBe(
+      script("staging-migrate", "Migrate staging"),
     );
-    const run = deploy.steps.find((s) => s.name === "Deploy by digest").run;
-    for (const flag of [
-      '--image "$IMAGE"',
-      "--cpu 1 --memory 1Gi",
-      "--min-instances 0 --max-instances 1",
-      "--concurrency 80 --timeout 120 --cpu-throttling",
-      '--set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest"',
-      ',AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET"',
-    ]) {
-      expect(run, flag).toContain(flag);
+  });
+});
+
+describe("the image check (story 19.1)", () => {
+  const { steps } = ci.jobs["release-image"];
+  const at = (name) => steps.indexOf(stepOf("release-image", name));
+
+  it("runs the built image before any credential exists, and pushes that image", () => {
+    const check = at("Run the image on a throwaway database");
+    expect(at("Build the image")).toBeLessThan(check);
+    const auth = at("Authenticate to Google Cloud (image push)");
+    expect(check).toBeLessThan(auth);
+    expect(auth).toBeLessThan(at("Push the image"));
+    expect(
+      steps.findIndex((s) => String(s.uses).includes("google-github-actions")),
+    ).toBe(auth);
+    expect(steps[check].if).toBeUndefined();
+    expect(steps[check].env).toBeUndefined();
+    // The same tag is built, checked and pushed; no later step builds.
+    expect(steps[check].run).toContain('tooling/check-image.sh "$TAG"');
+    expect(steps[check].run).toContain("-u ACTIONS_ID_TOKEN_REQUEST_TOKEN");
+    expect(stepOf("release-image", "Push the image").run).toContain(
+      'docker push "$TAG"',
+    );
+    expect(JSON.stringify(steps).match(/docker build /g)).toHaveLength(1);
+  });
+
+  it("uses the real roles, the release's own migration command and the pinned PostgreSQL 18", () => {
+    const script = readFileSync(
+      new URL("./check-image.sh", import.meta.url),
+      "utf8",
+    );
+    expect(script).toContain(ci.jobs.integration.services.postgres.image);
+    expect(script).toContain("neon-roles neon-admin-role neon-backup-role");
+    expect(script).toContain('"$IMAGE" node dist/adapters/db/migrate.js');
+    expect(script).toContain("staging-smoke.mjs");
+    expect(script).toMatch(/^set -euo pipefail$/m);
+  });
+});
+
+describe("the list of new migrations (story 19.1)", () => {
+  const step = stepOf("release-image", "List the migrations new to production");
+  const dir = mkdtempSync(path.join(tmpdir(), "ci-migrations-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, "apps/api/migrations"), { recursive: true });
+  for (const name of ["0001_a.sql", "0002_b.sql", "0003_c.sql"]) {
+    writeFileSync(path.join(dir, "apps/api/migrations", name), "");
+  }
+  // A stand-in gh: $FAKE_GH maps a path to its JSON, read with the real jq.
+  writeFileSync(
+    path.join(dir, "gh"),
+    `#!/bin/sh
+body="$(jq -c --arg path "\${2#repos/owner/repo/}" '.[$path]' "$FAKE_GH")"
+[ "$body" != null ] || exit 1
+printf '%s' "$body" | jq -r "$4"
+`,
+  );
+  chmodSync(path.join(dir, "gh"), 0o755);
+  const LIST = "deployments?environment=production&per_page=100";
+  const statuses = (id) => `deployments/${id}/statuses?per_page=100`;
+  const contents = (sha) => `contents/apps/api/migrations?ref=${sha}`;
+  const released = [
+    { state: "inactive", environment_url: "https://p.run.app" },
+    { state: "success", environment_url: "https://p.run.app" },
+  ];
+  function list(answers) {
+    const summary = path.join(dir, "summary");
+    writeFileSync(summary, "");
+    writeFileSync(path.join(dir, "gh.json"), JSON.stringify(answers));
+    execFileSync("bash", ["-e", "-c", step.run], {
+      cwd: dir,
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        FAKE_GH: path.join(dir, "gh.json"),
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_STEP_SUMMARY: summary,
+      },
+      stdio: "pipe",
+    });
+    return readFileSync(summary, "utf8");
+  }
+  const ALL = "- 0001_a.sql\n- 0002_b.sql\n- 0003_c.sql\n";
+
+  it("names what the last real release did not have, passing over waiting and superseded runs", () => {
+    const text = list({
+      [LIST]: [
+        { id: 9, sha: "waiting" },
+        { id: 8, sha: "superseded" },
+        { id: 7, sha: "live" },
+        { id: 6, sha: "older" },
+      ],
+      [statuses(9)]: [{ state: "waiting", environment_url: "" }],
+      [statuses(8)]: [{ state: "success", environment_url: "" }],
+      [statuses(7)]: released,
+      [contents("live")]: [{ name: "0001_a.sql" }, { name: "0002_b.sql" }],
+    });
+    expect(text).toContain("make a backup before you approve");
+    expect(text).toContain("`live`");
+    expect(text).toMatch(/:\n- 0003_c\.sql\n$/);
+  });
+
+  it("says none only when it has compared", () => {
+    const names = ["0001_a.sql", "0002_b.sql", "0003_c.sql"];
+    const text = list({
+      [LIST]: [{ id: 7, sha: "live" }],
+      [statuses(7)]: released,
+      [contents("live")]: names.map((name) => ({ name })),
+    });
+    expect(text).toContain("None since the last release (`live`).");
+    expect(text).not.toContain("- 0");
+  });
+
+  it("lists every migration before the first release", () => {
+    const text = list({ [LIST]: [] });
+    expect(text).toContain("No production release yet");
+    expect(text).toContain(ALL);
+  });
+
+  it.each([
+    ["the deployments", {}],
+    ["a deployment's state", { [LIST]: [{ id: 7, sha: "live" }] }],
+    [
+      "the released migrations",
+      { [LIST]: [{ id: 7, sha: "live" }], [statuses(7)]: released },
+    ],
+  ])(
+    "lists every migration as unknown when GitHub does not give %s",
+    (_case, answers) => {
+      const text = list(answers);
+      expect(text).toContain("**Unknown:");
+      expect(text).toContain(ALL);
+    },
+  );
+
+  it("never stops the delivery to staging, which has no production to compare with", () => {
+    expect(step.if).toBe("vars.PRODUCTION_ENABLED == 'true'");
+  });
+});
+
+describe("the authorization of a production release (story 19.1)", () => {
+  const dir = new URL("../.github/workflows/", import.meta.url);
+  const workflows = Object.fromEntries(
+    readdirSync(dir).map((file) => [
+      file,
+      parse(readFileSync(new URL(file, dir), "utf8")),
+    ]),
+  );
+  const jobs = Object.entries(workflows).flatMap(([file, { jobs }]) =>
+    Object.entries(jobs).map(([jobId, job]) => ({ file, jobId, job })),
+  );
+
+  it("exists in one job only: no other job can reach the production environment", () => {
+    // The names a job can run in. An expression must end in a fixed suffix,
+    // so no input can turn it into `production`.
+    const inProduction = jobs.filter(({ job }) => {
+      const name = job.environment?.name ?? job.environment;
+      if (name === undefined) return false;
+      if (!name.includes("${{")) return name === "production";
+      expect(name).toMatch(
+        /^\$\{\{ inputs\.environment \}\}-site-(build|deploy)$/,
+      );
+      return false;
+    });
+    expect(inProduction.map(({ file, jobId }) => [file, jobId])).toEqual([
+      ["ci.yml", "production-release"],
+    ]);
+  });
+
+  it("cannot be started by the CMS's token: only deploy-site can be dispatched", () => {
+    const dispatchable = Object.entries(workflows).filter(([, workflow]) =>
+      Object.keys(workflow.on).some((event) =>
+        ["workflow_dispatch", "repository_dispatch"].includes(event),
+      ),
+    );
+    expect(dispatchable.map(([file]) => file)).toEqual(["deploy-site.yml"]);
+    // And what it can start holds neither the API nor the database.
+    const text = JSON.stringify(workflows["deploy-site.yml"].jobs);
+    expect(text).not.toMatch(
+      /MIGRATION_DATABASE_URL|gcloud|google-github-actions|id-token/,
+    );
+  });
+
+  it("is never given by a workflow", () => {
+    for (const { file, jobId, job } of jobs) {
+      expect(JSON.stringify(job), `${file} ${jobId}`).not.toMatch(
+        /pending_deployments|deployment_protection_rule/,
+      );
+      expect(job.permissions?.deployments, jobId).not.toBe("write");
+      expect(job.permissions?.actions, jobId).toBeUndefined();
     }
-    // The auth secret reaches the service from Secret Manager only, never as
-    // a plain environment variable or a workflow value (story 7.1).
-    expect(run).not.toMatch(/BETTER_AUTH_SECRET=\$/);
-    expect(run).not.toContain("secrets.BETTER_AUTH_SECRET");
-    // Story 9.12: the dispatch token and the Access pair likewise, from
-    // Secret Manager only; no workflow secret or plain value carries them.
+  });
+
+  it("covers the migration and the deployment, in this order, in the one job", () => {
+    const names = ci.jobs["production-release"].steps.map((s) => s.name);
+    expect(names).toEqual([
+      "Check that this commit is still the head of main",
+      "Check the configuration",
+      "Authenticate to Google Cloud (image pull)",
+      "Pull the image",
+      "Migrate production",
+      "Authenticate to Google Cloud (deploy)",
+      "Set up gcloud",
+      "Deploy by digest",
+      "Verify the serving revision",
+    ]);
+  });
+
+  it("names nothing of staging in a production job", () => {
+    for (const jobId of PRODUCTION_JOBS) {
+      const text = JSON.stringify(ci.jobs[jobId])
+        // The smoke script serves both (its name is older than production).
+        .replaceAll("tooling/staging-smoke.mjs", "");
+      expect(text, jobId).not.toMatch(/staging/i);
+    }
+  });
+
+  const DIGEST = "c".repeat(64);
+  const OWN = "europe-west3-docker.pkg.dev/prod/portfolio/api";
+  const configured = (overrides) =>
+    spawnSync(
+      "bash",
+      ["-e", "-c", stepOf("production-release", "Check the configuration").run],
+      {
+        env: {
+          PATH: process.env.PATH,
+          IMAGE: `${OWN}@sha256:${DIGEST}`,
+          GCP_PROJECT_ID: "prod",
+          GCP_REGION: "europe-west3",
+          GCP_AR_REPOSITORY: "portfolio",
+          CLOUD_RUN_SERVICE: "portfolio-api-production",
+          PRODUCTION_URL: "https://p.run.app",
+          SITE_ORIGIN: "https://example.test",
+          MEDIA_BUCKET: "media",
+          TRUST_PROXY_HOPS: "1",
+          EXPORT_CREDENTIAL_SHA256: "d".repeat(64),
+          ...overrides,
+        },
+        encoding: "utf8",
+      },
+    ).status;
+
+  it("releases only a digest in production's own registry", () => {
+    expect(configured({})).toBe(0);
+    for (const IMAGE of [
+      "",
+      `${OWN}:latest`,
+      `${OWN}@sha256:${DIGEST}0`,
+      `${OWN}@sha256:abc`,
+      `europe-west3-docker.pkg.dev/staging/portfolio/api@sha256:${DIGEST}`,
+      `europe-west3-docker.pkg.dev/prod/portfolio-backup/backup@sha256:${DIGEST}`,
+      `evil.example/${OWN}@sha256:${DIGEST}`,
+    ]) {
+      expect(configured({ IMAGE }), IMAGE).toBe(1);
+    }
+  });
+
+  it("refuses a missing setting or a pages.dev address before the migration", () => {
+    for (const overrides of [
+      { GCP_PROJECT_ID: "" },
+      { PRODUCTION_URL: "" },
+      { SITE_ORIGIN: "https://x.pages.dev" },
+      { SITE_ORIGIN: "http://example.test" },
+      { TRUST_PROXY_HOPS: "" },
+    ]) {
+      expect(configured(overrides), JSON.stringify(overrides)).toBe(1);
+    }
+  });
+});
+
+describe("the image registry (story 19.1)", () => {
+  it("comes from variables only, so the switch and the way back change no code", () => {
+    const image = ci.jobs["release-image"];
+    // No environment: the repository variables decide where the image goes.
+    expect(image.environment).toBeUndefined();
     for (const name of [
-      "GITHUB_DISPATCH_TOKEN",
-      "SITE_ACCESS_CLIENT_ID",
-      "SITE_ACCESS_CLIENT_SECRET",
+      "GCP_PROJECT_ID",
+      "GCP_REGION",
+      "GCP_AR_REPOSITORY",
+      "GCP_WIF_PROVIDER",
     ]) {
-      expect(run).not.toMatch(new RegExp(`${name}=\\$`));
-      expect(JSON.stringify(deploy)).not.toContain(`secrets.${name}`);
+      expect(image.env[name]).toBe(`\${{ vars.${name} }}`);
     }
-    expect(deploy.env.STAGING_URL).toBe("${{ vars.STAGING_URL }}");
-    // Preview's public origin (story 8.8): a variable of the staging
-    // environment, checked before the deploy, never a request header.
-    expect(deploy.env.SITE_ORIGIN).toBe("${{ vars.SITE_ORIGIN }}");
-    const check = deploy.steps.find(
-      (s) => s.name === "Check the configuration",
-    ).run;
-    expect(check).toContain("STAGING_URL SITE_ORIGIN");
-    expect(check).toContain('[[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]');
-    // The media bucket (story 15.1): a variable, since the API reaches it as
-    // its own service account.
-    expect(deploy.env.MEDIA_BUCKET).toBe("${{ vars.MEDIA_BUCKET }}");
-    expect(check).toContain("SITE_ORIGIN MEDIA_BUCKET");
-    expect(run).not.toContain("allow-unauthenticated");
-    const verify = deploy.steps.find((s) => s.id === "verify").run;
-    expect(verify).toContain('[ "$image" = "$IMAGE" ]');
-    expect(verify).toContain(".percent == 100");
+    // Staging pulls whatever registry the digest names, as its own account.
+    const pull = stepOf("staging-migrate", "Pull the image").run;
+    expect(pull).toContain('registry="${IMAGE%%/*}"');
+    expect(pull).toContain('docker pull "$IMAGE"');
+    for (const jobId of ["staging-migrate", "staging-deploy"]) {
+      for (const step of ci.jobs[jobId].steps) {
+        if (!String(step.uses).includes("google-github-actions/auth")) continue;
+        expect(step.with.service_account).toMatch(
+          /^gha-[a-z-]+@\$\{\{ vars\.GCP_PROJECT_ID \}\}\.iam\.gserviceaccount\.com$/,
+        );
+      }
+    }
+    expect(JSON.stringify(ci)).not.toMatch(/personal-portfolio-staging/);
   });
 });

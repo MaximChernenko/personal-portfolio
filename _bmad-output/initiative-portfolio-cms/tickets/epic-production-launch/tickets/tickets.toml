@@ -4,7 +4,7 @@
 id = 1
 type = "story"
 title = "Production environment"
-description = "Production on the staging providers: custom domain and registrar lock, production database, Pages project and secrets, manual approval in the main pipeline, the same image and migration steps, and the external uptime monitor."
+description = "Production in its final form, on the providers and accounts staging uses, with nothing that depends on staging: its own registry, database, media, secrets, Pages project and backups, a custom domain with registrar lock, manual approval in the main pipeline of an image that CI has run and checked, a protected main branch, and an uptime monitor."
 verify = "The pipeline deploys production with manual approval; the monitor alerts on a forced failure; the production checks in docs/staging-checklist.md pass, SEO included: production is deployed as noindex."
 covers = []
 after = ["12.1", "11.7"]
@@ -12,6 +12,7 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Owner, 2026-12-26: production is the only permanent environment after Launch; the decisions are in the story's plan. Staging stays only until 19.4.",
   "From 18.1 (Owner, 2026-12-24): the production build job gets SITE_ORIGIN (the custom domain) and passes SITE_INDEXABLE from a variable that stays unset, and releases with --environment production; the deploy job's exposure check expects noindex until 20.2. The wiring test that keeps SITE_INDEXABLE out of every workflow changes with it: it must then prove that no workflow or script sets a value. No site code changes.",
 ]
 
@@ -39,5 +40,25 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Owner, 2026-12-26: every check runs on production. The restore drill uses a production backup, which 19.4 needs as evidence. The provider-account list covers the reused accounts, and the backup account.",
+  "Repository: it is public already. A gitleaks scan of the whole history on 2026-12-26 (298 commits, merges left out) found nothing; the full audit stays here.",
   "Owner, 2026-12-24: resolve the intermittent TOTP failure of owner-admin.integration.test.ts before the production launch (deferred-work.md, seen twice that day, once holding back a staging deployment). The step-boundary cause is confirmed; the fix belongs in the test helpers. Resolved 2026-12-25 by a standalone, tests-only fix; nothing of it is left for this story.",
+]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Decommission staging"
+description = "Makes production the only cloud environment, before Launch sign-off (Owner, 2026-12-26). (1) Detach, by PR: the staging jobs and options leave the workflows; the provisioning scripts stay, for recovery or a later temporary environment. (2) Switch staging off, reversibly: API closed, schedule and monitor paused, GitHub identity provider disabled, its read access to production's registry removed. (3) Collect the evidence in `verify`. (4) Show the Owner the inventory of what would be deleted, and delete only what they approve: dispatch token and GitHub environments; Pages deploy token, Access applications and tokens, Pages project; Neon project; Google Cloud project; last the backup bucket, its token, the monitor check and the old age key. (5) List what remains in every account, and update FR-42, AD-20, AD-23, README, CLAUDE.md, the runbook and the checklist."
+verify = "With staging switched off: a production application deployment succeeds; a synthetic item is published and withdrawn again; at least one backup started by the schedule completes; the smoke checks pass and the uptime check is up and sends a test alert; no production setting, secret, permission or workflow names a staging resource or credential. The Owner's dated approval of the inventory comes before any deletion, and the list of what remains after it."
+covers = []
+after = [2]
+hitl = true
+risk = "high"
+refine = false
+notes = [
+  "Owner, 2026-12-26: evidence decides, not a waiting period. About 24 hours should be enough, because the backup schedule runs every 12 hours; do not wait longer than the evidence needs.",
+  "Merging the detach PR is itself the application deployment: switch staging off after the merge and before approving the release.",
+  "Going back, until the deletion: revert the PR and switch staging on again. Google keeps a deleted project for 30 days; the other deletions are final.",
+  "The locks on staging's backup bucket have to be lifted in the backup account first. Take care that it is staging's bucket: production's is in the same account.",
 ]

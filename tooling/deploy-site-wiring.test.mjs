@@ -1,10 +1,12 @@
-// deploy-site wiring (story 9.15; AD-10, AD-20, AD-22): the job split and the
+// deploy-site wiring (stories 9.15 and 19.1; AD-10, AD-20, AD-22): whose site a
+// run deploys and which commit it builds, the job split and the
 // credentials each job can reach, the deploy job's no-repository-code shape,
-// the step order, the call from the main pipeline, and the version and
-// ancestry decision step, run as the exact bash script the workflow holds.
+// the step order, the calls from the main pipeline, and the decision steps,
+// run as the exact bash scripts the workflow holds.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -14,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { condition } from "./workflow-expressions.mjs";
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const site = parse(read("../.github/workflows/deploy-site.yml"));
@@ -30,6 +33,29 @@ function secretsOf(job) {
 
 const stepIndex = (job, name) => job.steps.findIndex((s) => s.name === name);
 
+/** Runs a step's own script as GitHub does, with only `env` and PATH. */
+const runStep = (job, name, env = {}) =>
+  spawnSync(
+    "bash",
+    [
+      "--noprofile",
+      "--norc",
+      "-eo",
+      "pipefail",
+      "-c",
+      job.steps[stepIndex(job, name)].run,
+    ],
+    { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" },
+  );
+
+/** A folder with one fake command, for the front of PATH. */
+function fakeCommand(name, body) {
+  const bin = mkdtempSync(join(tmpdir(), `deploy-site-${name}-`));
+  writeFileSync(join(bin, name), body);
+  chmodSync(join(bin, name), 0o755);
+  return bin;
+}
+
 describe("deploy-site triggers and serialization", () => {
   it("runs only by dispatch (with the fail_build drill) or as a called workflow", () => {
     expect(Object.keys(site.on).sort()).toEqual([
@@ -37,15 +63,42 @@ describe("deploy-site triggers and serialization", () => {
       "workflow_dispatch",
     ]);
     expect(site.on.workflow_dispatch.inputs).toEqual({
+      environment: expect.objectContaining({
+        type: "choice",
+        options: ["staging", "production"],
+        // Never production by omission.
+        default: "staging",
+      }),
       fail_build: expect.objectContaining({ type: "boolean", default: false }),
+    });
+    expect(site.on.workflow_call.inputs).toEqual({
+      environment: { type: "string", required: true },
     });
   });
 
-  it("puts every run in one never-cancelling group with read-only permissions", () => {
+  it("does nothing for production until PRODUCTION_ENABLED is true, and nothing for another name", () => {
+    const runs = (environment, enabled) =>
+      condition(build.if, {
+        inputs: { environment },
+        vars: enabled === undefined ? {} : { PRODUCTION_ENABLED: enabled },
+        $status: { success: true, failure: false, cancelled: false },
+      });
+    for (const enabled of [undefined, "", "false", "1", "yes"]) {
+      expect(runs("production", enabled), String(enabled)).toBe(false);
+      expect(runs("staging", enabled), String(enabled)).toBe(true);
+    }
+    expect(runs("production", "true")).toBe(true);
+    expect(runs("staging", "true")).toBe(true);
+    for (const other of ["", "preview", "production-site"]) {
+      expect(runs(other, "true"), other).toBe(false);
+    }
+  });
+
+  it("puts every run of an environment in one never-cancelling group with read-only permissions", () => {
     // queue: max keeps up to 100 pending runs FIFO (GitHub, 2026-05-07);
     // it is only valid with cancel-in-progress false.
     expect(site.concurrency).toEqual({
-      group: "deploy-site-staging",
+      group: "deploy-site-${{ inputs.environment }}",
       "cancel-in-progress": false,
       queue: "max",
     });
@@ -72,7 +125,7 @@ describe("deploy-site triggers and serialization", () => {
 
 describe("credentials per job (AD-22)", () => {
   it("gives the build job the export credential, denylist and artifact key only", () => {
-    expect(build.environment).toBe("staging-site-build");
+    expect(build.environment).toBe("${{ inputs.environment }}-site-build");
     expect(secretsOf(build)).toEqual([
       "SITE_ARTIFACT_KEY",
       "SITE_EXPORT_CREDENTIAL",
@@ -81,7 +134,7 @@ describe("credentials per job (AD-22)", () => {
   });
 
   it("gives the deploy job host credentials and the artifact key, never the export credential", () => {
-    expect(deploy.environment).toBe("staging-site-deploy");
+    expect(deploy.environment).toBe("${{ inputs.environment }}-site-deploy");
     expect(secretsOf(deploy)).toEqual([
       "CF_ACCESS_CLIENT_ID",
       "CF_ACCESS_CLIENT_SECRET",
@@ -123,7 +176,10 @@ describe("credentials per job (AD-22)", () => {
 describe("the build job", () => {
   it("fetches, builds, prepares and verifies before it encrypts and uploads", () => {
     const order = [
+      "Check the configuration",
       "Fetch the export",
+      "Read the commit to build",
+      "Check out that commit",
       "Check the export schema version",
       "Fetch the images",
       "Build the site",
@@ -141,11 +197,17 @@ describe("the build job", () => {
   it("uploads only the encrypted file, kept for 1 day", () => {
     const upload = build.steps.at(-1);
     expect(upload.with).toEqual({
-      name: "site",
+      // A main run calls this workflow twice, and artifact names are unique
+      // within a run.
+      name: "site-${{ inputs.environment }}",
       path: "${{ runner.temp }}/site.tar.gpg",
       "retention-days": 1,
       "if-no-files-found": "error",
     });
+    const download = deploy.steps.find((s) =>
+      String(s.uses).startsWith("actions/download-artifact@"),
+    );
+    expect(download.with.name).toBe(upload.with.name);
   });
 
   it("withholds the build output and the export body", () => {
@@ -186,37 +248,70 @@ describe("the build job", () => {
     const site = build.steps[stepIndex(build, "Build the site")].run;
     expect(site).toContain('SITE_ORIGIN="$SITE_ORIGIN"');
     expect(build.steps[0].name).toBe("Check the configuration");
-    const check = (SITE_ORIGIN) =>
-      spawnSync("bash", ["-e", "-c", build.steps[0].run], {
-        env: {
-          PATH: process.env.PATH,
-          SITE_EXPORT_URL: "https://api.example.test/api/export",
-          SITE_ORIGIN,
-        },
-        encoding: "utf8",
+    const check = (job, DEPLOY_ENVIRONMENT, SITE_ORIGIN, extra = {}) =>
+      runStep(job, "Check the configuration", {
+        SITE_EXPORT_URL: "https://api.example.test/api/export",
+        SITE_INDEXABLE: "",
+        CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+        PAGES_PROJECT: "portfolio-site",
+        CLOUDFLARE_ZONE_ID: "b".repeat(32),
+        DEPLOY_ENVIRONMENT,
+        SITE_ORIGIN,
+        ...extra,
       }).status;
-    expect(check("https://portfolio-site.pages.dev")).toBe(0);
-    for (const origin of [
-      "",
-      "http://portfolio-site.pages.dev",
-      "https://portfolio-site.pages.dev/",
-      "https://site.example.test",
-    ]) {
-      expect(check(origin), origin).toBe(1);
+    for (const job of [build, deploy]) {
+      expect(job.env.DEPLOY_ENVIRONMENT).toBe("${{ inputs.environment }}");
+      expect(check(job, "staging", "https://portfolio-site.pages.dev")).toBe(0);
+      for (const domain of ["https://example.test", "https://a.example.test"]) {
+        expect(check(job, "production", domain), domain).toBe(0);
+      }
+      for (const origin of [
+        "",
+        "http://portfolio-site.pages.dev",
+        "https://portfolio-site.pages.dev/",
+        "https://site.example.test",
+      ]) {
+        expect(check(job, "staging", origin), origin).toBe(1);
+      }
+      for (const origin of [
+        "",
+        "http://example.test",
+        "https://example.test/",
+        "https://localhost",
+        "https://portfolio-site.pages.dev",
+      ]) {
+        expect(check(job, "production", origin), origin).toBe(1);
+      }
     }
+    expect(check(build, "preview", "https://example.test")).toBe(1);
+    // Production cannot be deployed without its cache purge.
+    const noZone = { CLOUDFLARE_ZONE_ID: "" };
+    expect(check(deploy, "production", "https://example.test", noZone)).toBe(1);
+    expect(check(deploy, "staging", "https://x.pages.dev", noZone)).toBe(0);
   });
 
-  it("releases for staging, and nothing outside the site's own code sets the indexing switch (story 18.1, G4)", () => {
+  it("releases for its own environment, and only the Owner's variable can make production indexable (stories 18.1 G4, 19.1)", () => {
     const release = build.steps[stepIndex(build, "Prepare the release")].run;
-    expect(release).toContain("--environment staging");
-    const workflows = readdirSync(
+    expect(release).toContain('--environment "$DEPLOY_ENVIRONMENT"');
+    const passed =
+      "${{ inputs.environment == 'production' && vars.SITE_INDEXABLE || '' }}";
+    expect(build.env.SITE_INDEXABLE).toBe(passed);
+    // The only place that gives it a value, comments apart: no workflow sets
+    // one of its own, and the scripts do not know the name.
+    const giving = readdirSync(
       new URL("../.github/workflows/", import.meta.url),
-    ).map((file) => `../.github/workflows/${file}`);
-    expect(workflows).toContain("../.github/workflows/deploy-site.yml");
+    ).flatMap((file) =>
+      read(`../.github/workflows/${file}`)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => /SITE_INDEXABLE["']?\s*[:=]/.test(line))
+        .filter((line) => !line.startsWith("#")),
+    );
+    expect(giving).toEqual([`SITE_INDEXABLE: ${passed}`]);
     for (const file of [
-      ...workflows,
       "./site-release/provision.sh",
       "./staging/provision.sh",
+      "./check-image.sh",
       "../Dockerfile",
     ]) {
       expect(read(file), file).not.toContain("SITE_INDEXABLE");
@@ -234,12 +329,28 @@ describe("the build job", () => {
     );
   });
 
-  it("prepares a production release only to verify it, in a job that can deploy nothing (story 18.1, Owner 2026-12-24)", () => {
+  it("refuses the switch before anything is built, as long as the deployment requires noindex (story 19.1)", () => {
+    expect(build.steps[0].name).toBe("Check the configuration");
+    const check = (SITE_INDEXABLE) =>
+      runStep(build, "Check the configuration", {
+        DEPLOY_ENVIRONMENT: "production",
+        SITE_ORIGIN: "https://example.test",
+        SITE_EXPORT_URL: "https://api.example.test/api/export",
+        SITE_INDEXABLE,
+      });
+    expect(check("").status).toBe(0);
+    for (const value of ["true", "false", " "]) {
+      const { status, stdout } = check(value);
+      expect(status, value).toBe(1);
+      expect(stdout).toContain("SITE_INDEXABLE is set");
+    }
+  });
+
+  it("prepares a production release of the fixture only to verify it, in a job that can deploy nothing (story 18.1, Owner 2026-12-24)", () => {
     const holders = Object.values(ci.jobs).filter((job) =>
       JSON.stringify(job).includes("--environment production"),
     );
     expect(holders).toEqual([ci.jobs.checks]);
-    expect(JSON.stringify(build)).not.toContain("--environment production");
     const { checks } = ci.jobs;
     expect(secretsOf(checks)).toEqual([]);
     expect(checks.environment).toBeUndefined();
@@ -267,6 +378,7 @@ describe("the deploy job", () => {
     );
     expect(checkouts).toHaveLength(1);
     expect(checkouts[0].with).toEqual({
+      ref: "${{ needs.build.outputs.commit }}",
       "persist-credentials": false,
       "sparse-checkout-cone-mode": false,
       "sparse-checkout":
@@ -295,6 +407,7 @@ describe("the deploy job", () => {
       "Decrypt the release",
       "Check that Access refuses unauthenticated version.json reads",
       "Read the deployed version",
+      "Check that Access refuses the pages.dev address",
       "Compare commits",
       "Refuse a stale release",
       "Deploy to Pages",
@@ -305,6 +418,7 @@ describe("the deploy job", () => {
       "Wait before deleting superseded deployments",
       "Delete superseded deployments",
       "Purge the cache",
+      "Check that the domain serves the release unchanged",
       "Record the deployment",
     ].map((name) => stepIndex(deploy, name));
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -439,7 +553,94 @@ describe("the version and ancestry decision (AD-10)", () => {
   });
 });
 
-describe("the staging access checks (FR-42)", () => {
+describe("the commit a site is built from (AD-10, story 19.1)", () => {
+  const A = "a".repeat(40);
+  // A stand-in gh: `compare/<commit>...main` answers STUB_STATUS.
+  const bin = fakeCommand(
+    "gh",
+    [
+      "#!/usr/bin/env bash",
+      'echo "$*" >"$STUB_LOG"',
+      '[ "$STUB_STATUS" = fail ] && exit 1',
+      'echo "$STUB_STATUS"',
+      "",
+    ].join("\n"),
+  );
+  const pin = (exported, status) => {
+    writeFileSync(join(bin, "export.json"), exported);
+    writeFileSync(join(bin, "output"), "");
+    const result = runStep(build, "Read the commit to build", {
+      PATH: `${bin}:${process.env.PATH}`,
+      RUNNER_TEMP: bin,
+      GITHUB_OUTPUT: join(bin, "output"),
+      GITHUB_REPOSITORY: "owner/repo",
+      // The commit of the run, which must play no part.
+      GITHUB_SHA: "b".repeat(40),
+      DEPLOY_ENVIRONMENT: "production",
+      STUB_LOG: join(bin, "log"),
+      STUB_STATUS: status,
+    });
+    return { ...result, output: readFileSync(join(bin, "output"), "utf8") };
+  };
+
+  it.each(["ahead", "identical"])(
+    "builds the commit the export names, not the run's, while main is %s",
+    (status) => {
+      const result = pin(JSON.stringify({ commit: A }), status);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.output).toBe(`commit=${A}\n`);
+      expect(readFileSync(join(bin, "log"), "utf8")).toContain(
+        `repos/owner/repo/compare/${A}...main`,
+      );
+    },
+  );
+
+  it.each(["behind", "diverged", "fail", ""])(
+    "refuses a commit that is not on main (%s)",
+    (status) => {
+      const result = pin(JSON.stringify({ commit: A }), status);
+      expect(result.status).toBe(1);
+      expect(result.output).toBe("");
+      expect(result.stdout).toMatch(/^::error title=Refused::/m);
+    },
+  );
+
+  it.each([
+    ["no commit", "{}"],
+    ["a short commit", JSON.stringify({ commit: "abc" })],
+    ["a commit with a command", JSON.stringify({ commit: `${A}\n$(id)` })],
+    ["a number", JSON.stringify({ commit: 1 })],
+    ["no JSON", "<html>private</html>"],
+  ])("refuses an export with %s and prints none of it", (_case, exported) => {
+    const result = pin(exported, "identical");
+    expect(result.status).toBe(1);
+    expect(result.output).toBe("");
+    expect(result.stdout + result.stderr).not.toContain("private");
+  });
+
+  it("checks out, releases and deploys that commit; nothing uses the run's own", () => {
+    const checkouts = build.steps.filter((s) =>
+      String(s.uses).startsWith("actions/checkout@"),
+    );
+    expect(checkouts.map((s) => s.with)).toEqual([
+      {
+        ref: "${{ steps.commit.outputs.commit }}",
+        "persist-credentials": false,
+      },
+    ]);
+    expect(build.outputs).toEqual({
+      commit: "${{ steps.commit.outputs.commit }}",
+    });
+    const release = build.steps[stepIndex(build, "Prepare the release")];
+    expect(release.env).toEqual({
+      RELEASE_COMMIT: "${{ steps.commit.outputs.commit }}",
+    });
+    expect(release.run).toContain('--commit "$RELEASE_COMMIT"');
+    expect(JSON.stringify(site.jobs)).not.toMatch(/GITHUB_SHA|github\.sha/);
+  });
+});
+
+describe("the access checks (FR-42)", () => {
   // A stand-in curl on PATH: it writes STUB_HEADERS to the --dump-header
   // file and prints "<status> <redirect>" as the --write-out answer.
   const bin = mkdtempSync(join(tmpdir(), "deploy-site-curl-"));
@@ -541,12 +742,110 @@ describe("the staging access checks (FR-42)", () => {
   });
 });
 
-describe("the call from the main pipeline (AD-20)", () => {
-  it("runs deploy-site after a successful API deploy, then smoke", () => {
-    const job = ci.jobs["deploy-site"];
+describe("production's own checks (story 19.1)", () => {
+  const only = "${{ inputs.environment == 'production' }}";
+  const PAGES = "Check that Access refuses the pages.dev address";
+  const SAME = "Check that the domain serves the release unchanged";
+  // A stand-in curl: STUB_STATUS and STUB_LOCATION, and as the body the
+  // release's own file for the path, with STUB_ADDED behind it.
+  const bin = fakeCommand(
+    "curl",
+    [
+      "#!/usr/bin/env bash",
+      'out=/dev/null url="${@: -1}"',
+      'while [ "$#" -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done',
+      'path="${url#https://*/}"; path="${path%%\\?*}"',
+      'case "$path" in "" | */) path="${path}index.html" ;; esac',
+      '[ "$out" = /dev/null ] || { cat "$RUNNER_TEMP/release/$path"; printf "%s" "$STUB_ADDED"; } >"$out"',
+      'printf "%s %s\\n" "$STUB_STATUS" "${STUB_LOCATION:--}"',
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(join(bin, "sleep"), "#!/bin/sh\n");
+  chmodSync(join(bin, "sleep"), 0o755);
+  for (const folder of ["", "en", "uk"]) {
+    mkdirSync(join(bin, "release", folder), { recursive: true });
+    writeFileSync(join(bin, "release", folder, "index.html"), `p ${folder}`);
+  }
+  writeFileSync(join(bin, "release/robots.txt"), "User-Agent: *\n");
+  const run = (name, env) =>
+    runStep(deploy, name, {
+      PATH: `${bin}:${process.env.PATH}`,
+      RUNNER_TEMP: bin,
+      SITE_ORIGIN: "https://example.test",
+      SUBDOMAIN: "portfolio-site.pages.dev",
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+      STUB_STATUS: "200",
+      STUB_ADDED: "",
+      ...env,
+    });
+  const login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/x";
+
+  it("run on production only, so staging's deployment is unchanged", () => {
+    const limited = [...build.steps, ...deploy.steps].filter((s) =>
+      String(s.if).includes("inputs.environment"),
+    );
+    expect(limited.map((s) => [s.name, s.if])).toEqual([
+      [PAGES, only],
+      [SAME, only],
+    ]);
+  });
+
+  it.each([
+    ["the Access login", { STUB_STATUS: "302", STUB_LOCATION: login }, 0],
+    ["403", { STUB_STATUS: "403" }, 0],
+    ["the site itself", {}, 1],
+    ["a missing page", { STUB_STATUS: "404" }, 1],
+    [
+      "a redirect elsewhere",
+      { STUB_STATUS: "302", STUB_LOCATION: "https://example.test/" },
+      1,
+    ],
+    ["nothing, for the address is unknown", { SUBDOMAIN: "" }, 1],
+  ])("a pages.dev address that answers %s", (_case, env, status) => {
+    expect(run(PAGES, env).status).toBe(status);
+  });
+
+  it("accept a domain that serves the release's own bytes", () => {
+    const result = run(SAME, {});
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.stdout).toContain("serves the release unchanged");
+  });
+
+  it.each([
+    ["adds a script", { STUB_ADDED: "<script></script>" }],
+    ["answers with an error", { STUB_STATUS: "500" }],
+  ])("fail when the domain %s, without printing a page", (_case, env) => {
+    const result = run(SAME, env);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toMatch(/^::error::/m);
+    expect(result.stdout + result.stderr).not.toContain("<script>");
+  });
+
+  it("let a restricted site be deployed, as in a takedown (AD-11)", () => {
+    const env = { STUB_STATUS: "302", STUB_LOCATION: login };
+    const result = run(SAME, env);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("::notice title=Restricted::");
+  });
+});
+
+describe("the calls from the main pipeline (AD-20)", () => {
+  it.each([
+    ["staging", "deploy-site", "staging-deploy", "staging-smoke"],
+    [
+      "production",
+      "deploy-site-production",
+      "production-release",
+      "production-smoke",
+    ],
+  ])("deploy %s's site after its API, then smoke", (name, id, api, smoke) => {
+    const job = ci.jobs[id];
     expect(job.uses).toBe("./.github/workflows/deploy-site.yml");
-    expect(job.needs).toBe("staging-deploy");
-    expect(job.if).toBe(ci.jobs["staging-smoke"].if);
+    expect(job.with).toEqual({ environment: name });
+    expect(job.needs).toBe(api);
+    expect(job.if).toBe(ci.jobs[smoke].if);
     expect(job.permissions).toEqual({ contents: "read" });
     // Environment secrets reach a called job only when the caller passes
     // them (main run 48627309075 failed without this): every name either job
@@ -560,10 +859,7 @@ describe("the call from the main pipeline (AD-20)", () => {
     }
     expect(Object.keys(site.on.workflow_call.secrets).sort()).toEqual(used);
     expect(job.environment).toBeUndefined();
-    expect(ci.jobs["staging-smoke"].needs).toEqual([
-      "staging-deploy",
-      "deploy-site",
-    ]);
+    expect(ci.jobs[smoke].needs).toEqual([api, id]);
   });
 
   it("uses a group that differs from the caller's, so a called run cannot deadlock", () => {

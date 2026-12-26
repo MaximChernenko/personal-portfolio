@@ -1,0 +1,201 @@
+---
+title: 'Production environment'
+type: 'feature'
+ticket: '1'
+created: '2026-12-26'
+status: 'built'
+baseline_revision: '9c0df136395844a62972a2cfff03a6f8dc3f3243'
+route: 'full'
+route_source: 'auto'
+risk: 'high'
+review: 'quick'
+review_source: 'pinned'
+lenses_ran: ['quick']
+review_loop_iteration: 0
+context: ['{project-root}/docs/operations.md']
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Only staging exists. Launch needs production on a real domain, and after Launch production is to be the only permanent cloud environment.
+
+**Approach:** Build production in its final form from the first day: its own registry, pipeline path, credentials and backups, with nothing that needs staging. Staging stays beside it until production is verified, then a separate story deletes it. CI takes over staging's part of the proof by running the exact release image before it can be approved.
+
+## Boundaries & Constraints
+
+**Final approval: Owner, 2026-12-26**, with the updated roadmap and the two transition and approval rules below. It covers Part A. Provisioning, the domain purchase, external configuration, the ruleset's activation and every production release each need the Owner's separate approval; so do commit, push, PR and merge (CLAUDE.md).
+
+**Owner decisions, 2026-12-26:**
+- Production is the only permanent environment after Launch. Staging is removed in Story 19.4, before the sign-off 20.2, and nothing is deleted without the Owner's approval of an inventory.
+- Existing Google Cloud, Neon, Cloudflare, GitHub and monitoring accounts are reused. The separate backup account stays. No new account.
+- Updates go: local development, PR, CI, merge, approved production deployment.
+- Domain: the Owner has named a candidate, subject to availability, renewal price and their final confirmation. It blocks no code. This repository is public, so the name stays out of it until the domain is bought.
+- Production may be public before Launch with `noindex`, which is an indexing directive and never access control: nothing confidential is published on the strength of it.
+- Neon Free; the CMS stays on its `run.app` address; a one-year GitHub token for this repository with Actions read and write only, with documented rotation and an expiry reminder.
+- Recovery never depends on a provider feature we have not verified.
+- Approved CI changes: the image check, the production jobs, and a ruleset on `main` that works for one person.
+
+**Always:**
+- Production has no runtime, deployment, registry, credential or backup dependency on staging. During the transition, staging may depend on production.
+- One approval covers migrate and deploy of one image digest. A Publish needs no approval and never deploys code that production has not approved.
+- Staging keeps deploying from its own registry until production's registry, settings and permissions exist and are checked. Merging Part A changes neither the registry nor staging's settings, and the switch can be undone by restoring the repository variables.
+- A production release needs the Owner's explicit approval. The CMS dispatch token cannot give it, skip it or get a different commit released, by a dispatch or by a re-run.
+- A credential usable without approval can change the public site or add an image, never the API or the database.
+- The Owner runs every cloud, DNS and purchase step. Secrets are typed only at hidden prompts.
+
+**Never:** a value for `SITE_INDEXABLE` in a workflow or script (20.2 sets it); real NDA-sensitive content before 19.3 passes; deleting anything of staging in this story; a load balancer, Terraform, a second pipeline or runbook; browser tests in CI.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Release | `main` green, image checked, approved | That digest is migrated and deployed, then site, then smoke | A failure stops the chain; the old revision and site keep serving |
+| Broken image | It does not migrate, start or pass smoke in CI | Not pushed, so nothing to approve | The run fails |
+| Staging broken or gone | Any staging job fails or is removed | The production release is unaffected | None |
+| Not enabled yet | `PRODUCTION_ENABLED` is not `true` | Production jobs skipped, run green | None |
+| Dispatch token misused | It dispatches, re-runs or tries to approve | At most the approved commit's site is built again | GitHub refuses the approval; `ci.yml` cannot be dispatched; an older commit is refused |
+| Registry not ready | Repository variables still name staging's registry | Staging builds, pushes and deploys as today | None |
+| Late approval | `main` has moved on | Nothing migrated or deployed, with a notice | Approve the newest run |
+| Publish while `main` is ahead | Production API at commit A, `main` at B | The site is built from A | A commit that is not on `main` is refused |
+| `SITE_INDEXABLE` absent | Any production build | `noindex` everywhere, empty sitemap | A production root without `noindex` fails the run |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `.github/workflows/ci.yml` -- `staging-image` to `staging-smoke`. Reuse the head-of-main check, deploy-by-digest and serving-revision check. The image job reads repository variables; the staging jobs read the same names, which their GitHub environment can override.
+- `.github/workflows/deploy-site.yml` -- fixed to staging: environments, concurrency group, `pages.dev` origin patterns, `--environment staging`; builds `$GITHUB_SHA`. The zone purge exists and waits for `CLOUDFLARE_ZONE_ID`.
+- `packages/contracts/src/project-render-model.ts` `exportSchema.commit` -- the commit the API runs; pins the site build.
+- `apps/api/src/adapters/github.ts` `dispatch()` -- sends `{ref: "main"}`; runs are read by id.
+- `tooling/staging/provision.sh`, `tooling/site-release/provision.sh` -- every resource name is a constant.
+- `tooling/backup/recipient.txt` -- the public key, built into the job's image.
+- `docs/operations.md` "Rehearsal" -- throwaway PostgreSQL with the real roles; the model for the image check.
+- `tooling/site-release/{release,seo}.mjs`, `tooling/staging-smoke.mjs` -- already fit production. Do not change.
+- `tooling/{deploy-site-wiring,ci-workflow-wiring}.test.mjs`, `tooling/staging/provision.test.mjs` -- pin all of the above.
+
+## Tasks & Acceptance
+
+**Part A: code, one PR, no cloud change**
+- [x] `apps/api/src/production.ts`, `adapters/github.ts` (+tests) -- required `DEPLOY_ENVIRONMENT` (`staging` or `production`), sent as the dispatch input.
+- [x] `.github/workflows/deploy-site.yml` -- input `environment` choosing environments, group, origin rule and release flag. Read the export first, check that its commit is on `main`, build that commit. Production only: pass `vars.SITE_INDEXABLE`; check that `pages.dev` is refused and that the served HTML equals the release.
+- [x] `.github/workflows/ci.yml` -- `staging-image` becomes `release-image`: before any credential exists, run the built image against a throwaway PostgreSQL 18 with the real roles (migrate, start, smoke); list the migrations new since the last production release in the summary. Add `production-release` (one job, one approval), `deploy-site-production` and `production-smoke`, which need `release-image` and never a staging job. `ci.yml` keeps `push` and `pull_request` as its only triggers, and the head-of-main check runs again after the approval.
+- [x] `tooling/staging/provision.sh`, `tooling/site-release/provision.sh` (+tests) -- `PROVISION_ENVIRONMENT` required, no default; the files stay where they are, because applied migrations name the path. Production adds: the reviewer; no Editor role for the default compute account; custom domain, `www` redirect, purge-only token, zone settings with a read-back; Access on the whole `pages.dev` host and on `/version.json`; a Cloud Monitoring uptime check with an e-mail alert.
+- [x] Wiring tests -- the matrix above, no path from a production job to a staging name, `ci.yml` has no dispatch trigger, only `production-release` reaches the `production` environment, and no value for `SITE_INDEXABLE`.
+- [x] `tooling/staging/provision.sh` step `ruleset` -- on `main`: a pull request with 0 required approvals, the six checks that run on every PR (Change scope, Checks, Integration, Secret scan, Dependency audit and public bundle, Tokens), no force push, no deletion, nobody on the bypass list. A branch need not be up to date, because `main` runs every check again before a release.
+- [x] `docs/operations.md`, `README.md`, AD-10, AD-20 to AD-23, `docs/staging-checklist.md`, `docs/contribution-log.md` -- in place.
+
+**Part B: the Owner, after Part A is merged and staging is green**
+- [ ] First everything that needs no domain; then, once the Owner has confirmed it, the domain and the Cloudflare step.
+- [ ] By hand: Google Cloud project under the existing billing account; Neon project; R2 bucket in the backup account with lock and lifecycle rules, and a token for that bucket only; new age key; second Healthchecks check; dispatch token.
+- [ ] Replace the key in `recipient.txt` by PR. Staging's job keeps its old image; never provision it again.
+- [ ] `provision.sh` for production in the runbook's order; $5 spend cap; `SITE_SCAN_DENYLIST`.
+- [ ] Switch the registry, in this order, with `PRODUCTION_ENABLED` still unset:
+  1. Copy the current `GCP_*` repository variables into the `staging` GitHub environment. A `main` run still deploys staging as before.
+  2. Create production's registry and push identity. Give staging's pull and deploy accounts and its Cloud Run service agent read access, and read the grants back.
+  3. Point the repository variables at production. The next `main` run pushes there and deploys staging from there.
+  4. If it fails, restore the variables. Staging's running revision is not affected, and its old registry stays until 19.4.
+- [ ] Note the dispatch token's expiry date in the runbook's inventory and set a calendar reminder 30 days before it. The Access tokens expire after a year too: rotate them on the same day.
+- [ ] `provision.sh ruleset`. In the `production` environment, turn off the administrators' bypass; the Owner may approve their own run.
+- [ ] Set `PRODUCTION_ENABLED=true`; run `main`; approve; then `owner create`, which needs the tables the first release makes.
+
+**Part C: verification, recorded in a docs PR**
+
+**Acceptance Criteria:**
+- Given an approved run, then production serves exactly the digest CI checked, and the site serves its commit on the domain; without approval nothing changes.
+- Given the merge of Part A alone, then staging deploys from its own registry as before; given the switch, then the next run deploys staging from production's registry; given restored variables, then staging deploys from its own again.
+- Given the production dispatch token, when it is used to approve a waiting release, then GitHub refuses. When it re-runs a finished release, then nothing deploys without a new approval. GitHub does not document the second case: it is tested before `PRODUCTION_ENABLED` stays on, and if a re-run does not ask again, the release job has to refuse re-runs itself.
+- Given a Publish on production, when `main` is ahead, then only the content changes and staging is untouched.
+- Given production without `SITE_INDEXABLE`, then every page on the domain answers with `noindex`, the sitemap is empty, and the `pages.dev` addresses are refused.
+- Given production's settings, secrets and permissions, when they are listed, then none names a staging resource; and no staging credential works on production, except the one recorded in Design Notes.
+- Given a forced failure, then the uptime alert e-mails the Owner, and it never calls the API.
+- Given production's first backup, then `backup.complete` is logged, the lock test answers 409, 409 and 403, and a rehearsal restores it with the new key.
+- Given a pull request with a failing check, then it cannot be merged; with all checks green, the Owner merges it alone; a direct or forced push to `main` is refused.
+- Given a release with migrations, when its pre-release backup is taken on demand, then that backup restores in a rehearsal.
+
+## Implementation Notes
+
+**Part A approved: Owner, 2026-12-26**, for local commits only. Push, PR, merge and everything in Part B each need their own approval. The story stays open until Parts B and C are done.
+
+**Open for Part B: proven by nothing so far.** The rows of `docs/staging-checklist.md` with story 19.1 hold the pass conditions and take the results.
+1. After the merge, before any provisioning: staging still deploys from its own registry with the image check in front, production's jobs are skipped, a staging Publish reaches Live.
+2. The registry switch and the way back.
+3. Whether re-running a finished release asks for a new approval. Undocumented; tested before `PRODUCTION_ENABLED` stays on. If it does not ask, the release job has to refuse re-runs itself.
+4. That GitHub refuses an approval by the dispatch token.
+5. Whether a run that waits for approval holds back a newer one. Undocumented; the runbook covers that case.
+6. The first release, and going back to the previous image on Cloud Run as the runbook describes.
+7. A Publish while `main` is ahead changes only the content.
+8. The real Cloudflare zone: its settings, `www`, the closed `pages.dev` address, a custom domain that has no deployment yet, and that the domain serves the release unchanged.
+9. The rules of `main`, with a docs-only pull request whose integration job is skipped.
+10. The uptime e-mail, the first backup with its lock test and rehearsal, one Neon snapshot, and the list that shows nothing of staging in production.
+
+Part A, 2026-12-26. Nothing was provisioned, bought, configured or switched on.
+
+- **Image check:** `tooling/check-image.sh`. Besides migrate, start and smoke it reads one export, because no smoke check touches the database: only that shows that the API's role can read what the migrations made.
+- **New migrations in the summary:** GitHub also marks a superseded run's deployment as successful, so the last real release is the newest one that names a URL, which only a finished release sets. No answer from GitHub lists every migration as unknown.
+- **One run, two sites:** staging's and production's `deploy-site` run inside the same `main` run, so the artifact's name carries the environment. With one name the second upload would fail.
+- **`deploy-site` dispatched without an environment means staging:** the API that runs until Part A is deployed sends none.
+- **The deploy job's wrangler** comes from the released commit too, not from `main`.
+- **The registry switch became three small steps** of `provision.sh`: `gcp-variables`, `share-registry`, `image-registry`. The last one refuses until the others are done, and the release refuses an image outside production's registry.
+- **Provisioning guards:** a run stops when the project or the Pages project is the other environment's. Neon's address does not say whose it is, so `neon` has no such guard; the runbook warns.
+- **Left to a person, because the provider documents no way:** GitHub's administrator bypass, and turning off Web Analytics' automatic setup. The scripts look and say so. `deploy-site` compares the served pages with the release on every production run.
+- **`owner create` comes after the first release**, not before as first planned: it needs the tables that release makes.
+- **Provisioning tests** run both scripts against stand-ins for GitHub, Google Cloud and Cloudflare (`tooling/testing/fake-providers.mjs`). They prove the scripts' logic, not the providers' answers.
+
+- **After the Owner's review, 2026-12-26:** production's registry has no clean-up policy (an image adds about 14 MB); a `SITE_INDEXABLE` set too early stops the run at its first step, before the build; the runbook has the first release and the recovery of a failed one. The path of the first release was tried on this computer: a database with only the migrations gives an export from which a production site builds and passes every gate. That site already shows the seeded Profile.
+
+### Owner Learning Summary (AI-generated)
+
+- **Why CI can replace staging for the image:** the risk was "this exact image does not migrate or start". Running it on an empty database with the real roles answers that before anyone is asked to approve. What it cannot answer is how Cloudflare, Neon and GitHub really behave.
+- **Why approval sits on an environment, not on a token:** the token inside the CMS can start workflows. So nothing it can start may hold a dangerous credential. The database and the API are reachable only from one job, in one environment that waits for you.
+- **Why a site is built from its API's commit:** a dispatch always runs on `main`. Without the pin, pressing Publish would have released merged code you had not approved.
+
+## Plan Change Log
+
+## Review Triage Log
+
+Quick lens, 2026-12-26. It found no broken authorization, pinning or independence guarantee.
+
+| Finding | Verdict | Evidence | Route |
+| --- | --- | --- | --- |
+| The clean-up policy (5 images, 14 days) can delete the image production runs | medium | Production pushes on every `main` run and deploys only on approval, so the running image need not be among the newest; a restore or a rotation then needs a new revision of it | patch: first 20 images and 90 days; then, on the Owner's request, no clean-up policy at all, because no count or age protects the running image; the scripts refuse one; tested |
+| The runbook says indexing needs no code change and tells to set the switch | medium | "Check the stable origin's exposure" fails without `noindex` on production too, after the upload and before the clean-up and the purge | patch: runbook |
+| The `REVOKE TEMP` paragraph ended up under "The rules of `main`" | low | Four sections were inserted above it | patch: moved back |
+| "Setting up backups": a paragraph splits the lead-in from its list | low | Read in place | patch: moved |
+| Three comments still point to the README's "Staging" section | low | `ci.yml`, `Dockerfile`, `neon-admin-role.sql` | patch: comments |
+| The plan has no records yet | low | They are written after the review | rejected: its fix edits this plan; written as the workflow asks |
+
+## Design Notes
+
+- **What replaces staging.** CI runs the real image: its migrations as the real role, its start, its smoke checks. Integration tests cover SQL, local browser tests cover the CMS, and Cloud Run moves traffic only to a revision that started. What remains unproven before production: real Cloudflare, Neon and GitHub behaviour. A failure there leaves the static site serving.
+- **Migrations.** Expand-only, so the running API works before, during and after; a contracting change is a later release. The run's summary lists new migrations. If there are any, the Owner starts the backup job and approves only after `backup.complete`; that copy is restored by the rehearsed procedure. A migration that rewrites existing data is first rehearsed on a restored production backup, on the Owner's computer.
+- **Neon snapshots.** Neon documents one manual snapshot on Free, without an expiry (read 2026-12-26). Not tried on our account, so it is an optional faster way back: 19.1 tries it once and records the result, and no procedure relies on it.
+- **Registry.** Production owns it. During the transition staging reads from it, which needs settings and three grants, no workflow code.
+- **Site build pin.** A dispatch always runs on `main`, so today a Publish would ship merged but unapproved site code. The export names the API's commit; building that commit closes the gap. The workflow file still comes from `main` and must keep working with the released commit. After an API rollback, Publishes are refused until it moves forward.
+- **Accepted for the transition:** a Pages token covers every project in its account, so staging's token could replace the production site. It is held only by a job on `main`. 19.4 revokes it.
+- **`version.json` stays behind Access**, so a deployment still works while the site is restricted in a takedown.
+- **Zone settings that would break the site:** Email Address Obfuscation (on by default; rewrites the contact link and adds a script) and a Browser Cache TTL above our headers. Also off: Rocket Loader, analytics injection, managed `robots.txt`.
+- **The API's dispatch token** has Actions read and write. Approving needs Deployments write, and changing the environment's rules needs Administration (GitHub's permission reference, read 2026-12-26). It can still start and re-run workflows, so the pipeline, not only the token, has to hold the rule.
+- **Uptime:** Cloud Monitoring, in the existing Google account: a check with a keyword every 5 minutes. Healthchecks.io only waits for pings.
+- **Domain, once confirmed:** Cloudflare Registrar in the existing account, served without `www`; auto-renewal, transfer lock and DNSSEC on; SPF and DMARC refuse mail in its name.
+
+## Verification
+
+**Commands:**
+- The full gate in CLAUDE.md "Local verification" -- expected: every step passes on the final tree.
+- The image check's script, locally, and once with a deliberately broken migration -- expected: pass, then fail before any push.
+
+**Results, 2026-12-26, on the final tree (Node 26.13.0, PostgreSQL 18.6):**
+
+- `format:check`, `lint`, `lint:motion`, `typecheck`, `tokens:check`, `check:workflows`, `audit:deps`, `check:bundle`, `build`: passed.
+- `test`: 3,616 passed. `test:integration`: 793 passed. `test:build`: 15 passed.
+- `test:e2e` (Chromium, accessibility included): 623 passed. No page changed; it ran because the API's configuration and the e2e environment did. The cross-engine run was not needed.
+- Image check on the built image: passed, in about 6 s. It failed, as it must, with a broken migration, a migration that takes a right from the API's role, an image that does not start, and one that fails the smoke checks. Each time before a push would happen.
+- The hidden prompt for the purge token was tried once in a terminal: a purge-only token is stored; a wider one, a useless one and a malformed one are refused.
+- After the review's patches, only what they touched ran again: format, lint, `check:workflows`, all unit tests, the image check; the same, without the image check, after the changes from the Owner's review. The patches changed no application code.
+- Not run: anything on GitHub, Google Cloud, Neon or Cloudflare.
+
+**Manual checks:**
+- After Part A: a `main` run deploys staging, a staging Publish reaches Live, and the production jobs are skipped.
+- After Part B: every acceptance criterion on the real environment, and the 19.1 rows of `docs/staging-checklist.md`.

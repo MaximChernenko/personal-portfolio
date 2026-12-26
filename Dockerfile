@@ -1,6 +1,6 @@
 # The API image (story 4.1; AD-1, AD-20): the Fastify API with the static CMS
 # export, built once in CI and deployed by digest. Configuration and secrets
-# come from the environment at run time (README "Staging"); none exists at
+# come from the environment at run time (docs/operations.md); none exists at
 # build time, so dependency code run here never sees a credential.
 #
 # The build context is an allowlist (.dockerignore). Both stages use the same

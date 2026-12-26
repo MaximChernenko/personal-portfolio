@@ -1,27 +1,92 @@
 # Operations
 
-How to run staging: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on the real environment is in [staging-checklist.md](staging-checklist.md). There is no production environment yet.
+How to run the environments: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on the real environments is in [staging-checklist.md](staging-checklist.md).
+
+There are two environments, staging and production. The code for production is in place, but production itself does not exist until its part of [Provisioning](#provisioning) is done and `PRODUCTION_ENABLED` is set. After that, Story 19.4 removes staging, and production is the only one.
+
+Every resource is named after its environment, `<env>` below. The commands read it from the shell, together with that environment's Google Cloud project. Set both first, and again whenever you change sides:
+
+```sh
+export PROVISION_ENVIRONMENT=staging   # or production; there is no default
+export GCP_PROJECT_ID=<its project>
+```
 
 ## Provisioning
 
-Two idempotent scripts, run by the Owner and never by CI. Their header comments list every step, variable and side effect.
+Two idempotent scripts, run by the Owner and never by CI. Their header comments list every step, variable and side effect. Both stop when the project or the Pages project is the other environment's.
 
-- [`tooling/staging/provision.sh`](../tooling/staging/provision.sh): Google Cloud, Neon and the `staging` environment on GitHub.
-- [`tooling/site-release/provision.sh`](../tooling/site-release/provision.sh): Cloudflare Pages, Cloudflare Access and the two `deploy-site` environments.
+- [`tooling/staging/provision.sh`](../tooling/staging/provision.sh): Google Cloud, Neon and the environment on GitHub. It serves both environments; its folder's name is older than production.
+- [`tooling/site-release/provision.sh`](../tooling/site-release/provision.sh): Cloudflare Pages, Cloudflare Access, the two `deploy-site` environments and, for production, the domain.
 
-They need `gcloud` and `gh` signed in as the Owner, with `GCP_PROJECT_ID` and `GITHUB_REPOSITORY` set. For a new environment:
+They need `gcloud` and `gh` signed in as the Owner, with `PROVISION_ENVIRONMENT`, `GCP_PROJECT_ID` and `GITHUB_REPOSITORY` set. For a new environment:
 
 1. Create the Google Cloud project with billing and the Neon project (PostgreSQL 18, `aws-eu-central-1`), and turn on MFA for both accounts.
-2. Run `tooling/staging/provision.sh` with `gcp`, `neon`, `probe`, `github`, `auth`, `admin-role`, `publish`, `media` and `backup-role`, in this order. After `gcp`, set the Cloud Run spend cap ($5 a month) in the console: `gcloud` cannot. Before `publish`, create the [dispatch token](#the-github-dispatch-token).
-3. In the Cloudflare dashboard, create a short-lived provisioning token (Pages Edit, Access: Apps and Policies Edit, Access: Service Tokens Edit) and the CI deploy token (Pages Edit only).
+2. Run `tooling/staging/provision.sh` with `gcp`, `neon`, `probe`, `github`, `auth`, `admin-role`, `publish`, `media` and `backup-role`, in this order. After `gcp`, set the Cloud Run spend cap ($5 a month) in the console: `gcloud` cannot. Before `publish`, create the [dispatch token](#the-github-dispatch-token). Before `neon`, check `NEON_DIRECT_HOST` twice: it sets new passwords, and nothing in the address says whose database it is.
+3. In the Cloudflare dashboard, create a short-lived provisioning token (Pages Edit, Access: Apps and Policies Edit, Access: Service Tokens Edit) and the CI deploy token (Pages Edit only). For production, see also [The production domain](#the-production-domain).
 4. Run `tooling/site-release/provision.sh` with `github`, then `cloudflare`, then revoke the provisioning token.
-5. Store the deploy token: `gh secret set CLOUDFLARE_API_TOKEN --env staging-site-deploy`.
-6. Merge to `main`, watch the staging jobs and record the result in the checklist.
+5. Store the deploy token: `gh secret set CLOUDFLARE_API_TOKEN --env "$PROVISION_ENVIRONMENT-site-deploy"`. If the site's text must never contain certain names, store them as `SITE_SCAN_DENYLIST` in `<env>-site-build`.
+6. Staging: `provision.sh image-registry`, unless production's registry is in use. Merge to `main`, watch the staging jobs and record the result in the checklist. Production: go on [below](#turning-production-on).
 7. [Set up backups](#setting-up-backups).
 
 If `media` stops because the new role "does not exist", wait a minute and run it again: Google needs time to register it.
 
 A new database also needs `REVOKE TEMP, CREATE ON DATABASE … FROM PUBLIC` (`neon-roles.sql` does it): PostgreSQL lets every role create temporary tables by default.
+
+### Turning production on
+
+Everything that needs no domain comes first. Until `PRODUCTION_ENABLED` is `true`, every production job is skipped and staging is delivered as before.
+
+1. Steps 1 to 3 above for production. On GitHub, in Settings, Environments, `production`, turn off "Allow administrators to bypass configured protection rules": the script cannot, and says so as long as it is on. You are the only reviewer and may approve your own run.
+2. [The production domain](#the-production-domain), then steps 4 and 5, and the [backups](#setting-up-backups) with a key of their own.
+3. [Switch the image registry](#switching-the-image-registry).
+4. `provision.sh ruleset`, which [protects `main`](#the-rules-of-main).
+5. Set the repository variable, `gh variable set PRODUCTION_ENABLED --body true`, and make [the first release](#the-first-production-release).
+6. Create the Owner with the [admin CLI](#admin-cli): the first release has made the tables it needs. Then finish the [backups](#setting-up-backups), whose job needs the database.
+7. Before the variable stays on, test what the dispatch token can do, because GitHub does not document all of it. Call GitHub as the token, with `GH_TOKEN="$(gcloud secrets versions access latest --secret=production-github-dispatch-token --project="$GCP_PROJECT_ID")"` before each command, and record both answers in the [checklist](staging-checklist.md):
+   - approve a waiting release: `gh api -X POST repos/<owner>/<repo>/actions/runs/<run id>/pending_deployments …` must be refused;
+   - run a finished release again: it must wait for a new approval. If it does not, set `PRODUCTION_ENABLED` to `false`: the release job then has to refuse re-runs itself. Every recovery below also works without a re-run.
+8. `SITE_DOMAIN=… ALERT_EMAIL=… provision.sh uptime`, and [prove the alert](#the-uptime-alert).
+
+To turn production's pipeline off again, set `PRODUCTION_ENABLED` to `false`. The running API and the site stay as they are; a Publish is saved and does not reach the site.
+
+### The first production release
+
+It goes the way of every later one: a merged pull request, then your approval. Nothing pushes to `main` directly, and the rules of `main` stay on.
+
+1. Merge any small pull request after setting `PRODUCTION_ENABLED`, for example the one that records the [expiry dates](#expiry-dates). A documentation change is enough: a `main` run always checks and builds everything.
+2. Open the run and [approve it](#approving-a-production-release). The summary lists every migration as new. There is nothing to back up yet.
+3. The run creates the schema, starts the API in place of Google's placeholder, and deploys the site.
+
+**The site is public from this moment, with content:** a migration brings your Profile, so your name, role, introduction and contact links appear on the domain, with `noindex`. Check that text in the repository first, or restrict the site ([how](#restricting-the-public-site)) until you have edited it in the CMS.
+
+If something fails, nothing public is lost, and every step can be repeated: see [When a production release fails](#when-a-production-release-fails). Should `provision.sh cloudflare` have ended with only the domain "still pending", go on with the release: the domain may need a deployment first. If the site's job then cannot read the domain, run `provision.sh cloudflare` again and then only that job.
+
+### The production domain
+
+Bought at Cloudflare Registrar in the account that hosts the site, served without `www`. By hand in the dashboard: automatic renewal, transfer lock and DNSSEC on.
+
+Give the provisioning token also, for this zone only: Zone Read, Zone Settings Edit, DNS Edit, Single Redirect Edit and Bot Management Edit. Create the purge token with one permission, Zone, Cache Purge, for this zone; the script asks for it at a hidden prompt and refuses one that can do more. Then `SITE_DOMAIN=<domain without https://> tooling/site-release/provision.sh cloudflare`. It
+
+- closes the project's own `pages.dev` address with Cloudflare Access, so the domain is the only public one, and leaves only `/version.json` closed on the domain;
+- connects the domain, sends `www` to it, and declares that no mail comes from it (SPF, DMARC);
+- turns off what would rewrite the pages: Email Address Obfuscation (on by default, it breaks the contact link), Rocket Loader, HTTPS rewrites, bot scripts and the managed `robots.txt`; and sets the browser cache to respect our headers.
+
+It ends with "Not finished" and a list when something is left to do by hand or the domain is not active yet: do it and run the step again. It cannot turn off Web Analytics' automatic setup and only looks for it. Every production `deploy-site` run compares the served pages with the release, so a setting that changes them later fails that run at "Check that the domain serves the release unchanged".
+
+### Switching the image registry
+
+The image job pushes each image once, to the registry that the repository's `GCP_*` variables name, and both environments deploy that image. Production owns its registry, so before its first release the variables move from staging's to production's. Do it in this order, with `PRODUCTION_ENABLED` not set:
+
+1. Give staging its own copy of the variables: `provision.sh gcp-variables`, for staging. A `main` run still deploys staging as before.
+2. For production, after `gcp`: `provision.sh share-registry`. It lets staging's pull and deploy accounts and its Cloud Run service agent read the images, and reads the grants back. Wait 10 minutes.
+3. For production: `provision.sh image-registry`. It refuses while step 1 or 2 is missing. The next `main` run pushes to production's registry and deploys staging from there.
+4. If that run fails, go back: `provision.sh image-registry`, for staging. Staging's running revision is not affected, and its old registry stays until Story 19.4.
+
+A production release refuses an image that is not in production's own registry.
+
+### The rules of `main`
+
+`provision.sh ruleset` allows changes to `main` only through a pull request whose six checks passed (the ones every pull request runs), with no force push, no deletion and nobody exempt, administrators included. It asks for no approval, so one person can work with it, and a branch need not be up to date: `main` runs every check again before anything is released. A renamed check needs a change in the script and a new run of it: a test compares the names with `ci.yml`, but only you can run the script.
 
 ### Proxy trust
 
@@ -29,12 +94,76 @@ A new database also needs `REVOKE TEMP, CREATE ON DATABASE … FROM PUBLIC` (`ne
 
 ## Deployments
 
-A push to `main` deploys the API and the site. `deploy-site` also runs after a Publish, from [Rebuild site] in the CMS, and by hand from the Actions tab. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
+A push to `main` builds the API image once and runs it on a throwaway database: its migrations with the real roles, its start, the smoke checks. Only an image that passes is pushed. Staging then deploys it and its site by itself. Production waits for [your approval](#approving-a-production-release) and does not depend on staging: a broken staging holds nothing back.
 
+`deploy-site` also runs after a Publish, from [Rebuild site] in the CMS, and by hand from the Actions tab, where you choose the environment. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
+
+- **The site is built from the commit its API runs**, whatever `main` holds by then. So a Publish on production changes only the content and never brings merged code that you have not approved. The workflow itself still comes from `main` and has to keep working with the commit production runs.
 - **An older release never replaces a newer one:** `deploy-site` refuses a lower content version, or a commit that does not descend from the deployed one.
 - **Re-running an old deploy job** while a newer one is waiting can cancel the newer one. Run the newer one again.
-- **Rolling back the API** to an older image works only while the image is in the registry, which always keeps the newest five and deletes others after 14 days. Otherwise rebuild that commit through the pipeline.
+- **After rolling back the API**, the site stops updating: `deploy-site` refuses a commit older than the deployed one until the API moves forward again.
+- **Rolling back the API** to an older image works only while the image is in the registry. Staging's keeps the newest five and deletes others after 14 days. **Production's keeps every image:** the one that runs can be older than many that were never approved, and a restart after a rotation, a restore or a rollback needs it. Never give that registry a clean-up policy. If you ever delete images by hand, keep those of every revision that `gcloud run revisions list` shows.
 - **Drill:** run `deploy-site` with `fail_build`. It stops after the checks, and the live site must not change.
+
+### Approving a production release
+
+Each `main` run that passed waits at "Production release". One approval covers the migration and the deployment of exactly the image that this run checked.
+
+1. Open the run and read its summary: the image, and the list of migrations that production does not have yet. "Unknown" means that GitHub did not answer: treat it as a release with migrations.
+2. **With new migrations**, make a backup first and approve only when `backup.complete` appears for it. The very first release has nothing to save.
+
+   ```sh
+   gcloud run jobs execute portfolio-backup-production --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
+   ```
+
+   If the release damages data, that copy is [restored](#restoring-a-backup). A migration that rewrites existing data is first tried on a restored production backup, on your computer ([Rehearsal](#rehearsal)). Migrations only add, so the running API works before, during and after; what an older version still needs is removed in a later release.
+
+3. Review deployments, `production`, Approve.
+
+- **Approve the newest run.** A run that `main` has moved past changes nothing when it is approved: it ends green with the notice "Superseded".
+- **The newest run says "Pending" instead of "Waiting"** when an older one still waits for you: only one release runs at a time. Reject the older one, or approve it, which does nothing. Of several pending runs GitHub keeps only the newest and cancels the others.
+- **After 30 days** without an answer the job fails. Nothing is lost: the next run holds the change too.
+- **No waiting run left?** After a rejected, cancelled or expired one, merge any small pull request: its run holds everything that `main` has.
+
+### When a production release fails
+
+A failure stops the chain, and what ran before keeps serving. Everything here goes through a pull request and your approval, or is a command you run yourself as the project's owner. No case needs a direct push, a lifted rule of `main` or an administrator's bypass.
+
+"Run the job again" means "Re-run failed jobs" in the run. "Production release" should then wait for your approval again; GitHub does not document this, so [step 7](#turning-production-on) tests it. The jobs after it need no approval. It works while `main` has not moved on; afterwards, merge a small pull request and approve its run instead.
+
+| What failed                                           | What still runs                                                  | What to do                                                                                                                                                              |
+| ----------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Release image"                                       | Everything                                                       | Nothing was pushed, and there is nothing to approve. Fix it in a pull request                                                                                           |
+| "Production release", before "Migrate production"     | Everything                                                       | A setting or a permission: the message names it. Correct it, run the job again                                                                                          |
+| "Migrate production"                                  | The old API and site                                             | [When a migration fails](#when-a-migration-fails). A lock: run the job again. An error: fix it in a pull request; until then the old API works with the schema as it is |
+| "Deploy by digest" or "Verify the serving revision"   | The old API and site, with the new schema                        | Read the new revision's log in Cloud Run. A setting: correct it, run the job again. The code: a pull request                                                            |
+| "Deploy site (production)"                            | The new API; the old site, if it failed before "Deploy to Pages" | Run the job again, or start `deploy-site` for production from the Actions tab                                                                                           |
+| "Production smoke", or the release is green but wrong | The new API and site                                             | Go back, below, if it cannot wait. Then a pull request                                                                                                                  |
+
+**Going back at once**, from the second release on. Migrations only add, so the previous API runs on the new schema; read [Rolling back](#rolling-back) for the content it may not understand. Every production image is kept, so the previous one is there. Find the release before the failed one, its image and commit:
+
+```sh
+gcloud run revisions list --service=portfolio-api-production --region=europe-west3 --project="$GCP_PROJECT_ID"
+gcloud run revisions describe <revision> --region=europe-west3 --project="$GCP_PROJECT_ID" --format=json |
+  jq -r '.spec.containers[0] | .image, (.env[] | select(.name == "API_COMMIT_SHA").value)'
+```
+
+Then start it as a new revision, with both values:
+
+```sh
+gcloud run services update portfolio-api-production --image=<image@sha256:…> \
+  --update-env-vars=API_COMMIT_SHA=<commit> --region=europe-west3 --project="$GCP_PROJECT_ID"
+```
+
+Do not move the traffic to the old revision instead (`update-traffic`): the next release would start without getting any, and fail. The site stays as it is, and a Publish does not reach it until the API has moved forward again.
+
+**Moving forward again.** `main` still holds the bad change, so fix or revert it in a pull request (`git revert`, never a reset), let the six checks pass, merge, and approve that run. The revert is a newer commit, so the site follows. If data was damaged, [restore](#backup-and-restore) the backup made before the release first.
+
+### The uptime alert
+
+Google's Cloud Monitoring opens the production Homepage every 5 minutes from several regions and looks for the page's own canonical link. When it fails, you get an e-mail after about 5 to 10 minutes, and another when it works again. It never calls the API. An Access restriction during a takedown raises it too: that is expected.
+
+To prove it, change the text that the check `portfolio-production-site` expects to something the page does not contain, wait for the e-mail, and change it back. When it is real, open the site from another network, then look at Cloudflare's status page and the last `deploy-site` run.
 
 ### When the images stop a deployment
 
@@ -51,15 +180,15 @@ A later step can also refuse the release: "Verify gates" names Cloudflare Pages'
 
 ### CI's deploy permission
 
-`gha-deploy`, the account the "Staging deploy" job uses, reaches three things and holds no role on the project:
+`gha-deploy`, the account of the "Staging deploy" and "Production release" jobs, one in each project, reaches three things and holds no role on the project:
 
 | Resource                                     | Role                     |
 | -------------------------------------------- | ------------------------ |
-| Cloud Run service `portfolio-api-staging`    | Cloud Run Developer      |
-| Service account `api-staging`                | Service Account User     |
+| Cloud Run service `portfolio-api-<env>`      | Cloud Run Developer      |
+| Service account `api-<env>`                  | Service Account User     |
 | Registry repository `portfolio` (API images) | Artifact Registry Reader |
 
-Until Story 11.7 it was Cloud Run Developer on the whole project. That role can also run any Cloud Run job with changed settings, and so could read the backup job's secrets. `provision.sh deploy-access` grants the role on the service, then removes it from the project. It can be repeated. `provision.sh backup` refuses to run while a CI account or the API holds any role on the project.
+Staging's also reads the images in production's registry, while both exist. Until Story 11.7 it was Cloud Run Developer on the whole project. That role can also run any Cloud Run job with changed settings, and so could read the backup job's secrets. `provision.sh deploy-access` grants the role on the service, then removes it from the project. It can be repeated. `provision.sh backup` refuses to run while a CI account or the API holds any role on the project.
 
 To prove it, wait 10 minutes (Google needs 2 to 7, sometimes more, and until then the old permission may still answer), then run the last successful staging deployment again. While `main` has not moved, it deploys the same image:
 
@@ -71,10 +200,10 @@ gh run rerun --job "$(gh run view <run id> --json jobs --jq '.jobs[] | select(.n
 If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENIED`, the old revision keeps serving, and a migration that already ran is compatible with it:
 
 1. Wait 10 minutes and run only the failed job again. Then run `provision.sh deploy-access` again and repeat.
-2. If a deployment cannot wait, do it as the Owner. The image is in the summary of the "Staging image" job ("Pushed …"). This is enough unless the commit also changed the settings in the deploy step of `ci.yml`; then use that whole command. Afterwards start `deploy-site` from the Actions tab.
+2. If a deployment cannot wait, do it as the Owner. The image is in the summary of the "Release image" job ("Pushed …"). This is enough unless the commit also changed the settings in the deploy step of `ci.yml`; then use that whole command. Afterwards start `deploy-site` from the Actions tab.
 
    ```sh
-   gcloud run services update portfolio-api-staging --image=<image@sha256:…> \
+   gcloud run services update "portfolio-api-$PROVISION_ENVIRONMENT" --image=<image@sha256:…> \
      --update-env-vars=API_COMMIT_SHA=<commit> --region=europe-west3 --project="$GCP_PROJECT_ID"
    ```
 
@@ -89,19 +218,19 @@ If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENI
 
 ### Restricting the public site
 
-The staging site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access. In an emergency, add the stable hostname to the `portfolio-site-staging` application in the dashboard. Deployments keep working, and the next `provision.sh cloudflare` run removes the restriction.
+Each site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access, and so does production's whole `pages.dev` address. In an emergency, add the site's public hostname (staging: the `pages.dev` one; production: the domain) to the `portfolio-site-<env>` application in the dashboard. Deployments keep working, and the next `provision.sh cloudflare` run removes the restriction.
 
 ### Search engines and link previews
 
-Two variables decide what a site tells search engines. Neither needs a code change.
+Two variables decide what a site tells search engines.
 
-| Variable         | Where                                            | Meaning                                                                                                 |
-| ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `SITE_ORIGIN`    | The environment of the site's build job          | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
-| `SITE_INDEXABLE` | Nowhere yet; in production, from Launch sign-off | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
+| Variable         | Where                                                                         | Meaning                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `SITE_ORIGIN`    | The environment of the site's build job                                       | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
+| `SITE_INDEXABLE` | Nowhere yet; from Launch sign-off, in the environment `production-site-build` | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
 
 - **Staging is never indexable.** Its build job has only `SITE_ORIGIN`, which `provision.sh cloudflare` sets, and the release refuses an indexable build for staging.
-- **Production starts as `noindex`** and can be filled and checked like that. Only you turn indexing on, at Launch sign-off (20.2): set the switch, then rebuild the site. To turn it off, remove the switch and rebuild.
+- **Production starts as `noindex`** and can be filled and checked like that; `deploy-site` fails if its Homepage lacks it. `noindex` keeps nobody out: publish nothing confidential on the strength of it. Only you turn indexing on, at Launch sign-off (20.2). Until that story is released, a run with the switch set stops at its first step, before it builds or deploys anything. After it, turning indexing off is removing the switch and rebuilding.
 - **A wrong value stops the deployment**, and the site keeps serving. The log says which setting is wrong, or only that the build failed: then check both variables.
 - **Link previews** (`og.png` beside each page) are drawn during the build. Emoji are left out of the card and an arrow like → becomes ›; the page itself keeps the title as you wrote it. A title in a script other than Latin and Cyrillic gets a neutral card with the word "Portfolio".
 - **Messengers, LinkedIn and search engines keep their own copy** of a title, description and image. A removal on our side does not reach it.
@@ -112,7 +241,7 @@ Two variables decide what a site tells search engines. Neither needs a code chan
 Text and images that you remove and publish again without are not gone at once:
 
 - They stay public until the next **successful** deployment. If that deployment fails, or a build that was already running deploys them once more, they stay until one succeeds. Check that the CMS shows Live.
-- After it, edge copies can live for about seven days: `pages.dev` has no purge.
+- After it, edge copies can live for about seven days on staging: `pages.dev` has no purge. Production's domain is purged at the end of every deployment; Story 19.3 proves how well that works.
 - Older deployments still hold them, behind Cloudflare Access, until the end of the next successful `deploy-site` run, which deletes them.
 
 Two manual actions can bring them back. Never promote an older deployment in Cloudflare's dashboard after a removal: revert the commit instead, which rebuilds from the current content. After restoring an older database, review the content before you press [Rebuild site] ([After every restore](#after-every-restore)).
@@ -154,9 +283,9 @@ The only way to manage the Owner's credentials. It runs from the Owner's machine
 
 ```sh
 pnpm install --frozen-lockfile && pnpm build:contracts && pnpm --filter @portfolio/api build
-export ADMIN_DATABASE_URL="$(gcloud secrets versions access latest --secret=staging-admin-database-url --project="$GCP_PROJECT_ID")"
-export BETTER_AUTH_SECRET="$(gcloud secrets versions access latest --secret=staging-auth-secret --project="$GCP_PROJECT_ID")"
-export AUTH_ORIGIN="<STAGING_URL>"
+export ADMIN_DATABASE_URL="$(gcloud secrets versions access latest --secret="$PROVISION_ENVIRONMENT-admin-database-url" --project="$GCP_PROJECT_ID")"
+export BETTER_AUTH_SECRET="$(gcloud secrets versions access latest --secret="$PROVISION_ENVIRONMENT-auth-secret" --project="$GCP_PROJECT_ID")"
+export AUTH_ORIGIN="<STAGING_URL or PRODUCTION_URL>"
 pnpm --filter @portfolio/api admin <command>
 unset ADMIN_DATABASE_URL BETTER_AUTH_SECRET AUTH_ORIGIN
 ```
@@ -176,58 +305,72 @@ If the process is killed during `owner create`, run `totp enrol` to finish the e
 
 ## Secret inventory and rotation
 
+Each environment has its own set; no credential of one works on the other, with one exception while both exist: a Pages token covers every project of its account, so staging's deploy token could replace the production site. Story 19.4 revokes it.
+
 After rotating a value in Secret Manager, redeploy (a `main` run, or the deploy job again), then destroy the older versions.
 
-| Secret                               | Stored in                                                              | Rotation                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Database passwords, API and migrator | Secret Manager `staging-database-url`; `staging` environment secret    | `provision.sh neon` rotates both                                                                               |
-| Neon owner password                  | Neon console, password manager                                         | In the Neon console; `provision.sh` with `neon`, `admin-role` and `backup-role`, and a recovery, ask for it    |
-| Admin database URL                   | Secret Manager `staging-admin-database-url`, the Owner only            | `ROTATE_ADMIN_PASSWORD=1 provision.sh admin-role`                                                              |
-| Auth secret                          | Secret Manager `staging-auth-secret`                                   | [Below](#the-auth-secret)                                                                                      |
-| Export credential, artifact key      | `deploy-site` environment secrets; only a digest reaches the API       | `tooling/site-release/provision.sh github`, then a `main` run                                                  |
-| GitHub dispatch token                | Secret Manager `staging-github-dispatch-token`                         | Expires after 90 days. Create a new one, `ROTATE_GITHUB_DISPATCH_TOKEN=1 provision.sh publish`, revoke the old |
-| API's Access service token           | Secret Manager `staging-site-access-client-id`, `-secret`              | Expires after a year. `ROTATE_API_SERVICE_TOKEN=1 tooling/site-release/provision.sh cloudflare`                |
-| CI's Access service token            | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`                       | Expires after a year. `ROTATE_SERVICE_TOKEN=1 tooling/site-release/provision.sh cloudflare`                    |
-| Cloudflare Pages deploy token        | `CLOUDFLARE_API_TOKEN`                                                 | Create a new one (Pages Edit only), store it with `gh secret set`, revoke the old                              |
-| Backup job's database password       | Secret Manager `staging-backup-database-password`                      | `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`; the next run reads it                                     |
-| Backup job's R2 token                | Secret Manager `staging-backup-r2-access-key-id`, `-secret-access-key` | Create a new one, `ROTATE_BACKUP_R2_TOKEN=1 provision.sh backup`, revoke the old                               |
-| Monitor's ping address               | Secret Manager `staging-backup-ping-url`                               | New address at the monitor, then `ROTATE_BACKUP_PING_URL=1 provision.sh backup`                                |
-| Backup private key                   | The Owner's password manager and one offline copy, nowhere else        | [Change the key](#the-backup-key)                                                                              |
-| Google Cloud access for CI           | Nowhere: short-lived tokens per job                                    | Nothing to rotate                                                                                              |
-| Media bucket                         | Nowhere: the API uses its own service account                          | Nothing to rotate                                                                                              |
+| Secret                               | Stored in                                                            | Rotation                                                                                                                                                                  |
+| ------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database passwords, API and migrator | Secret Manager `<env>-database-url`; `<env>` environment secret      | `provision.sh neon` rotates both                                                                                                                                          |
+| Neon owner password                  | Neon console, password manager                                       | In the Neon console; `provision.sh` with `neon`, `admin-role` and `backup-role`, and a recovery, ask for it                                                               |
+| Admin database URL                   | Secret Manager `<env>-admin-database-url`, the Owner only            | `ROTATE_ADMIN_PASSWORD=1 provision.sh admin-role`                                                                                                                         |
+| Auth secret                          | Secret Manager `<env>-auth-secret`                                   | [Below](#the-auth-secret)                                                                                                                                                 |
+| Export credential, artifact key      | `deploy-site` environment secrets; only a digest reaches the API     | `tooling/site-release/provision.sh github`, then a `main` run                                                                                                             |
+| GitHub dispatch token                | Secret Manager `<env>-github-dispatch-token`                         | Expires: staging after 90 days, production after a year ([dates](#expiry-dates)). Create a new one, `ROTATE_GITHUB_DISPATCH_TOKEN=1 provision.sh publish`, revoke the old |
+| API's Access service token           | Secret Manager `<env>-site-access-client-id`, `-secret`              | Expires after a year. `ROTATE_API_SERVICE_TOKEN=1 tooling/site-release/provision.sh cloudflare`                                                                           |
+| CI's Access service token            | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`                     | Expires after a year. `ROTATE_SERVICE_TOKEN=1 tooling/site-release/provision.sh cloudflare`                                                                               |
+| Cloudflare purge token (production)  | `CLOUDFLARE_PURGE_TOKEN` in `production-site-deploy`                 | Create a new one (Cache Purge, this zone only), `ROTATE_PURGE_TOKEN=1 tooling/site-release/provision.sh cloudflare`, revoke the old                                       |
+| Cloudflare Pages deploy token        | `CLOUDFLARE_API_TOKEN`                                               | Create a new one (Pages Edit only), store it with `gh secret set`, revoke the old                                                                                         |
+| Backup job's database password       | Secret Manager `<env>-backup-database-password`                      | `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`; the next run reads it                                                                                                |
+| Backup job's R2 token                | Secret Manager `<env>-backup-r2-access-key-id`, `-secret-access-key` | Create a new one, `ROTATE_BACKUP_R2_TOKEN=1 provision.sh backup`, revoke the old                                                                                          |
+| Monitor's ping address               | Secret Manager `<env>-backup-ping-url`                               | New address at the monitor, then `ROTATE_BACKUP_PING_URL=1 provision.sh backup`                                                                                           |
+| Backup private key                   | The Owner's password manager and one offline copy, nowhere else      | [Change the key](#the-backup-key)                                                                                                                                         |
+| Google Cloud access for CI           | Nowhere: short-lived tokens per job                                  | Nothing to rotate                                                                                                                                                         |
+| Media bucket                         | Nowhere: the API uses its own service account                        | Nothing to rotate                                                                                                                                                         |
 
 Between an export credential's rotation and the API's next deploy, `deploy-site` fails with 401 and the site keeps serving. Run it again afterwards.
+
+### Expiry dates
+
+What stops working by itself. Set a calendar reminder 30 days before each production date, and rotate the three on the same day. An expired dispatch token shows in the CMS as a failed deployment start; an expired Access token stops every deployment.
+
+| Credential                                | Environment | Expires on      |
+| ----------------------------------------- | ----------- | --------------- |
+| GitHub dispatch token                     | production  | Not created yet |
+| Access service tokens, the API's and CI's | production  | Not created yet |
+| Domain (renews by itself; check the card) | production  | Not bought yet  |
 
 ### The auth secret
 
 ```sh
-openssl rand -base64 32 | gcloud secrets versions add staging-auth-secret --data-file=- --project="$GCP_PROJECT_ID"
+openssl rand -base64 32 | gcloud secrets versions add "$PROVISION_ENVIRONMENT-auth-secret" --data-file=- --project="$GCP_PROJECT_ID"
 ```
 
 Then redeploy and run `totp enrol` with the new secret. Rotation signs everyone out and makes the stored authenticator secret and the backup codes unreadable.
 
 ### The GitHub dispatch token
 
-A fine-grained personal access token that expires after 90 days, for this repository only, with one permission: Actions, read and write. Type it only at the hidden prompt of `provision.sh publish`.
+A fine-grained personal access token for this repository only, with one permission: Actions, read and write. It expires after 90 days on staging and after a year on production. Do not add another permission: with Deployments or Administration it could approve a release or change who does. Type it only at the hidden prompt of `provision.sh publish`.
 
 ## When a secret is compromised
 
 Rotate it at once as above, then:
 
-| Compromised                   | What it allows                                                                    | Then                                                                                           |
-| ----------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| API or migrator password      | The content database                                                              | Redeploy so running instances pick up the new one                                              |
-| Backup database password      | Reading the whole database, the sign-in tables included                           | `sessions revoke`, `password set`, `totp enrol`                                                |
-| Backup job's R2 token         | Reading encrypted files; deleting dumps older than 30 days; adding a false backup | Compare each backup with the [job's log](#restoring-a-backup) before using it                  |
-| Backup private key            | Reading a backup, for someone who can also read the bucket                        | [The backup key](#the-backup-key)                                                              |
-| Admin database URL            | The sign-in tables, no content                                                    | `sessions revoke`, `password set`, and review the sign-in tables                               |
-| Auth secret                   | Forged sessions; with the database, the authenticator secret and codes            | `totp enrol`, and review the sessions                                                          |
-| Export credential             | Reading the published content                                                     | Check when `/api/export` answered 200. The logs hold no address, so they cannot show who asked |
-| GitHub dispatch token         | Starting, cancelling and reading workflow runs; no code, secret or setting        | Review the Actions runs. A run can deploy only what is already published                       |
-| Cloudflare Pages deploy token | Replacing or deleting the public site                                             | Review the project's deployments, then run `deploy-site`                                       |
-| An Access service token       | Reading `version.json`                                                            | Nothing more                                                                                   |
-| Artifact key                  | A build at most a day old, for someone who can also download the artifact         | Nothing more                                                                                   |
-| Google account or CI access   | The staging project                                                               | Disable the identity provider (below), then review the Cloud Run revisions and the images      |
+| Compromised                   | What it allows                                                                                  | Then                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| API or migrator password      | The content database                                                                            | Redeploy so running instances pick up the new one                                              |
+| Backup database password      | Reading the whole database, the sign-in tables included                                         | `sessions revoke`, `password set`, `totp enrol`                                                |
+| Backup job's R2 token         | Reading encrypted files; deleting dumps older than 30 days; adding a false backup               | Compare each backup with the [job's log](#restoring-a-backup) before using it                  |
+| Backup private key            | Reading a backup, for someone who can also read the bucket                                      | [The backup key](#the-backup-key)                                                              |
+| Admin database URL            | The sign-in tables, no content                                                                  | `sessions revoke`, `password set`, and review the sign-in tables                               |
+| Auth secret                   | Forged sessions; with the database, the authenticator secret and codes                          | `totp enrol`, and review the sessions                                                          |
+| Export credential             | Reading the published content                                                                   | Check when `/api/export` answered 200. The logs hold no address, so they cannot show who asked |
+| GitHub dispatch token         | Starting, repeating, cancelling and reading workflow runs; no code, secret, setting or approval | Review the Actions runs. A run can deploy only what is published, from the commit the API runs |
+| Cloudflare Pages deploy token | Replacing or deleting the public site                                                           | Review the project's deployments, then run `deploy-site`                                       |
+| Cloudflare purge token        | Emptying the domain's cache                                                                     | Nothing more                                                                                   |
+| An Access service token       | Reading `version.json`                                                                          | Nothing more                                                                                   |
+| Artifact key                  | A build at most a day old, for someone who can also download the artifact                       | Nothing more                                                                                   |
+| Google account or CI access   | That environment's project                                                                      | Disable the identity provider (below), then review the Cloud Run revisions and the images      |
 
 ```sh
 gcloud iam workload-identity-pools providers update-oidc github-actions \
@@ -291,7 +434,7 @@ It means 15 hours without a success. About 9 hours are left before the 24-hour t
 
    ```sh
    gcloud logging read 'jsonPayload.event:"backup."' --project="$GCP_PROJECT_ID" --freshness=2d \
-     --bucket=portfolio-backup-staging --location=europe-west3 --view=_AllLogs \
+     --bucket="portfolio-backup-$PROVISION_ENVIRONMENT" --location=europe-west3 --view=_AllLogs \
      --format='table(timestamp,jsonPayload.run_id,jsonPayload.event,jsonPayload.step,jsonPayload.reason,jsonPayload.http_status,jsonPayload.exit_code)'
    ```
 
@@ -299,7 +442,7 @@ It means 15 hours without a success. About 9 hours are left before the 24-hour t
 3. Otherwise fix the cause, start the job by hand, and check that `backup.complete` appears:
 
    ```sh
-   gcloud run jobs execute portfolio-backup-staging --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
+   gcloud run jobs execute "portfolio-backup-$PROVISION_ENVIRONMENT" --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
    ```
 
 | Step                      | Usual cause                                                                                                                                                                  |
@@ -318,10 +461,10 @@ A database migration can fail while a backup is reading, because both need the s
 
 ### Closing the API
 
-Before any restore into the staging database, and until `post-restore` has finished:
+Before any restore into an environment's database, and until `post-restore` has finished:
 
 1. Check that no `deploy-site` or `main` run is active, and do not merge: `gh run list --limit 5`.
-2. Close the API: `gcloud run services update portfolio-api-staging --ingress=internal --region=europe-west3 --project="$GCP_PROJECT_ID"`. The public site keeps serving.
+2. Close the API: `gcloud run services update "portfolio-api-$PROVISION_ENVIRONMENT" --ingress=internal --region=europe-west3 --project="$GCP_PROJECT_ID"`. The public site keeps serving.
 
 ### After every restore
 
@@ -355,7 +498,7 @@ tooling/staging/provision.sh neon
 The API has a new password now, so start a revision that reads it:
 
 ```sh
-gcloud run services update portfolio-api-staging --revision-suffix="restored-$(date +%s)" --region=europe-west3 --project="$GCP_PROJECT_ID"
+gcloud run services update "portfolio-api-$PROVISION_ENVIRONMENT" --revision-suffix="restored-$(date +%s)" --region=europe-west3 --project="$GCP_PROJECT_ID"
 ```
 
 ### Restoring from Neon
@@ -373,7 +516,7 @@ You need Docker, this repository, a read-only R2 token ("Object Read only", this
 
 ```sh
 docker build -t portfolio-backup:local tooling/backup
-export BACKUP_REMOTE=r2:portfolio-backup-staging
+export BACKUP_REMOTE="r2:portfolio-backup-$PROVISION_ENVIRONMENT"
 export RCLONE_CONFIG_R2_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
 restore() { docker run --rm -it -e BACKUP_REMOTE -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_GCS_ACCESS_TOKEN portfolio-backup:local /opt/backup/restore.sh "$@"; }
 restore list
@@ -383,7 +526,7 @@ Then find what the job logged about the backup you chose:
 
 ```sh
 gcloud logging read 'jsonPayload.event="backup.complete"' --project="$GCP_PROJECT_ID" --freshness=90d \
-  --bucket=portfolio-backup-staging --location=europe-west3 --view=_AllLogs \
+  --bucket="portfolio-backup-$PROVISION_ENVIRONMENT" --location=europe-west3 --view=_AllLogs \
   --format='table(jsonPayload.backup,jsonPayload.run_id,jsonPayload.marker_sha256)'
 ```
 
@@ -418,7 +561,7 @@ For a lost bucket, run `provision.sh media` first. An image deleted by hand in t
 
 ### Rehearsal
 
-Restores the newest backup into a throwaway PostgreSQL on this computer. It uses the read-only R2 token and no credential of the staging database or media bucket. Record the time in the [checklist](staging-checklist.md).
+Restores the newest backup into a throwaway PostgreSQL on this computer. It uses the read-only R2 token and no credential of a live database or media bucket. Record the time in the [checklist](staging-checklist.md).
 
 ```sh
 docker run -d --rm --name portfolio-rehearsal -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust \
@@ -434,17 +577,19 @@ docker run --rm -it --network container:portfolio-rehearsal -e BACKUP_REMOTE -e 
   portfolio-backup:local /opt/backup/restore.sh restore <backup> --job-sha256 <sha256>
 ```
 
-Then try `post-restore` on it, with throwaway settings instead of the staging ones: `ADMIN_DATABASE_URL=postgres://portfolio_admin@127.0.0.1:55432/portfolio`, `BETTER_AUTH_SECRET="$(openssl rand -base64 32)"` and `AUTH_ORIGIN=http://localhost`. At the end, `docker stop portfolio-rehearsal` deletes the restored database.
+Then try `post-restore` on it, with throwaway settings instead of the live ones: `ADMIN_DATABASE_URL=postgres://portfolio_admin@127.0.0.1:55432/portfolio`, `BETTER_AUTH_SECRET="$(openssl rand -base64 32)"` and `AUTH_ORIGIN=http://localhost`. At the end, `docker stop portfolio-rehearsal` deletes the restored database.
 
 [`tooling/backup/test-local.sh`](../tooling/backup/test-local.sh) rehearses everything with synthetic content and no cloud access, failures included. Run it after changing the backup scripts, the role scripts or a migration.
 
 ### Setting up backups
 
+The backup account is shared by both environments; the bucket, the token, the key and the monitor's check are each environment's own.
+
 Once per environment, after `provision.sh media`:
 
-1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`.
+1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`. The file holds one key: once production's is in it, never run `provision.sh backup` for staging again. Staging's job keeps its old image and key.
 2. **The account.** Create a Cloudflare account used only for backups, with its own e-mail and password login and MFA: not the account that hosts the site, and not a Google sign-in, so that losing either leaves the backups reachable. Store its recovery codes offline.
-3. **The bucket.** In R2, create `portfolio-backup-staging`: Standard storage, no public access. Staging's is in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
+3. **The bucket.** In R2, create `portfolio-backup-<env>`: Standard storage, no public access. Staging's is in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
 
    | Section                | Rule name  | Prefix   | Setting                      |
    | ---------------------- | ---------- | -------- | ---------------------------- |
@@ -521,6 +666,6 @@ What a new environment needs, by name and never by value:
 
 ## Cost
 
-Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. The backup images in the registry are not cleaned up; delete old ones by hand if it grows. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. Neon stops when its free allowance is used up, which costs availability, not money.
+Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. Neither the backup images nor production's API images are cleaned up. An API image adds about 14 MB, so 500 `main` runs are about 7 GB, or $0.70 a month. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. While both environments exist, each has its own cap. The uptime check costs nothing: it stays far below the free million a month, and Google exempts alerts on uptime checks from the charge for alerting it announced for September 2027 at the earliest (read 2026-12-26). The domain is the one fixed cost, once a year. Neon stops when its free allowance is used up, which costs availability, not money.
 
 After a quiet period the first request takes a few seconds, because Cloud Run and Neon both start from zero.

@@ -1,21 +1,32 @@
 name: deploy-site
 
-# The only way the site reaches Cloudflare Pages (story 9.15; AD-10, AD-12,
-# AD-20, AD-22; README "Staging > Site"). Staging only for now.
-# - workflow_dispatch: the Owner (Actions tab), later the API's dispatch and
-#   Rebuild site (9.12). `fail_build` is the forced-build-failure drill.
+# The only way a site reaches Cloudflare Pages (stories 9.15 and 19.1; AD-10,
+# AD-12, AD-20, AD-22; docs/operations.md "Deployments"). `environment` says
+# whose: staging or production.
+# - workflow_dispatch: an API's Publish and Rebuild site (9.12), which name
+#   their own environment, and the Owner (Actions tab). `fail_build` is the
+#   forced-build-failure drill.
 # - workflow_call: the main pipeline, after a successful API deploy.
-# Every run, however started, is in the one concurrency group below and is
-# never cancelled while it runs, so runs never overlap; each build job fetches
-# the current export when it starts. `queue: max` (GitHub, 2026-05-07) keeps
-# up to 100 pending runs in FIFO order instead of a newer pending run
-# cancelling an older one, so no dispatched run ends as cancelled.
 #
-# Build job (environment staging-site-build): the export credential and the
-# artifact key, never a deploy or database credential. Deploy job (environment
-# staging-site-deploy): the Pages deploy token, the Access read token and the
-# artifact key; it installs only the locked wrangler and runs no repository
-# code. The repository is public, so logs show no content (no response body,
+# The site is built from the commit its API runs, not from main (story 19.1):
+# the export names that commit. A dispatch always runs on main, so otherwise a
+# Publish would release merged site code that production has not approved.
+# Only this file comes from main; it must keep working with the tooling of the
+# commit that production runs.
+#
+# Every run of one environment is in one concurrency group and is never
+# cancelled while it runs, so runs never overlap; each build job fetches the
+# current export when it starts. `queue: max` (GitHub, 2026-05-07) keeps up to
+# 100 pending runs in FIFO order instead of a newer pending run cancelling an
+# older one, so no dispatched run ends as cancelled.
+#
+# Build job (environment <environment>-site-build): the export credential and
+# the artifact key, never a deploy or database credential. Deploy job
+# (<environment>-site-deploy): the Pages deploy token, the Access read token,
+# the purge token and the artifact key; it installs only the locked wrangler
+# and runs no repository code. Neither environment needs an approval, because
+# a Publish does not; the `production` environment, which does, is never used
+# here. The repository is public, so logs show no content (no response body,
 # build or wrangler output, path or slug) and the one artifact, the verified
 # site, is encrypted (Owner Decision, 2026-12-10) and kept for 1 day.
 # tooling/deploy-site-wiring.test.mjs pins this shape and runs the version
@@ -24,6 +35,13 @@ name: deploy-site
 on:
   workflow_dispatch:
     inputs:
+      # An API from before story 19.1 sends no input and is staging's, so
+      # staging is the default; production is always named.
+      environment:
+        description: "Whose site to build and deploy"
+        type: choice
+        options: [staging, production]
+        default: staging
       fail_build:
         description: "Drill: fail the build after its gates, before upload (the deployed site must keep serving)"
         type: boolean
@@ -33,6 +51,10 @@ on:
   # passes each by name; the caller has no environment, so each resolves only
   # inside the job whose environment holds it.
   workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
     secrets:
       SITE_EXPORT_CREDENTIAL: { required: false }
       SITE_SCAN_DENYLIST: { required: false }
@@ -49,7 +71,7 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 concurrency:
-  group: deploy-site-staging
+  group: deploy-site-${{ inputs.environment }}
   cancel-in-progress: false
   queue: max
 
@@ -58,46 +80,51 @@ jobs:
     name: Build and verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    environment: staging-site-build
+    # Production stays off until the Owner sets PRODUCTION_ENABLED.
+    if: ${{ inputs.environment == 'staging' || (inputs.environment == 'production' && vars.PRODUCTION_ENABLED == 'true') }}
+    environment: ${{ inputs.environment }}-site-build
     permissions:
       contents: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
     env:
+      DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
       SITE_EXPORT_URL: ${{ vars.SITE_EXPORT_URL }}
-      # The site's own origin, for its absolute addresses (story 18.1). The
-      # staging build is never indexable: nothing here names the switch, and
-      # the release refuses an indexable build for staging.
+      # The site's own origin, for its absolute addresses (story 18.1).
       SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+      # Production's only, and set by the Owner alone: absent or empty, the
+      # site is `noindex`. Staging's build never sees it.
+      SITE_INDEXABLE: ${{ inputs.environment == 'production' && vars.SITE_INDEXABLE || '' }}
     steps:
       - name: Check the configuration
         run: |
-          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || {
-            echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin (docs/operations.md \"Search engines and link previews\")."
+          # Until Launch sign-off the deploy job requires `noindex` ("Check the
+          # stable origin's exposure"), which it can only see after the upload.
+          # So a switch set too early stops here, before anything is built or
+          # deployed. Story 20.2 changes the two together.
+          [ -z "$SITE_INDEXABLE" ] || {
+            echo "::error::SITE_INDEXABLE is set, but production must be noindex until Launch sign-off (story 20.2). Remove the variable. Nothing is deployed; the site keeps serving."
             exit 1
           }
+          case "$DEPLOY_ENVIRONMENT" in
+            staging)
+              [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || {
+                echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin (docs/operations.md \"Search engines and link previews\")."
+                exit 1
+              }
+              ;;
+            production)
+              [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || {
+                echo "::error::SITE_ORIGIN must be the custom domain's https:// origin, not a pages.dev address (docs/operations.md \"Search engines and link previews\")."
+                exit 1
+              }
+              ;;
+            *) echo "::error::The environment must be staging or production."; exit 1 ;;
+          esac
           [[ "$SITE_EXPORT_URL" =~ ^https://[a-z0-9.-]+/api/export$ ]] || {
-            echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (README \"Staging > Site\")."
+            echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (docs/operations.md \"Provisioning\")."
             exit 1
           }
-
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - name: Install pnpm
-        run: npm install -g pnpm@12.18.0
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build contracts
-        run: pnpm build:contracts
 
       # The credential reaches curl on stdin, never on a command line. Any
       # failure answers a generic problem with no content (9.6); the body is
@@ -119,6 +146,52 @@ jobs:
             echo "::error::The export answered: $status (body withheld). Nothing is deployed; the site keeps serving."
             exit 1
           fi
+
+      # The commit this environment's API runs (story 19.1). It is set by the
+      # deployment of the API, never by whoever started this run, and it must
+      # be on main: `main` compared with it is ahead or identical.
+      # tooling/deploy-site-wiring.test.mjs runs this exact script.
+      - name: Read the commit to build
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit="$(jq -r '.commit | strings' "$RUNNER_TEMP/export.json" 2>/dev/null)" || commit=""
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::The export names no commit. Nothing is deployed; the site keeps serving."
+            exit 1
+          }
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...main" --jq .status 2>/dev/null)" || status="unknown"
+          case "$status" in
+            ahead | identical) ;;
+            *)
+              echo "::error title=Refused::The API runs ${commit:0:12}, which is not on main ($status). Nothing is deployed; the site keeps serving."
+              exit 1
+              ;;
+          esac
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+          echo "Building the site of ${commit:0:12}, the commit the $DEPLOY_ENVIRONMENT API runs."
+
+      - name: Check out that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.commit.outputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.18.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build contracts
+        run: pnpm build:contracts
 
       # The site build validates the whole export with Zod; this step only
       # names a schema-version mismatch, which the withheld build log would hide.
@@ -161,6 +234,8 @@ jobs:
       # content, so its output stays on the runner (AD-22).
       # The footer's Admin link targets this environment's CMS, which the API
       # serves on the export's origin (SITE_EXPORT_URL is checked above).
+      # SITE_INDEXABLE comes from the job's environment, checked above; the
+      # release refuses an indexable build for staging.
       - name: Build the site
         run: |
           if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_MEDIA_DIR="$RUNNER_TEMP/media" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" SITE_ORIGIN="$SITE_ORIGIN" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
@@ -170,10 +245,12 @@ jobs:
           rm -f "$RUNNER_TEMP/build.log"
 
       - name: Prepare the release
+        env:
+          RELEASE_COMMIT: ${{ steps.commit.outputs.commit }}
         run: |
           node tooling/site-release/release.mjs --out apps/site/out \
-            --export "$RUNNER_TEMP/export.json" --commit "$GITHUB_SHA" \
-            --dest "$RUNNER_TEMP/release" --environment staging
+            --export "$RUNNER_TEMP/export.json" --commit "$RELEASE_COMMIT" \
+            --dest "$RUNNER_TEMP/release" --environment "$DEPLOY_ENVIRONMENT"
           rm -rf "$RUNNER_TEMP/export.json" "$RUNNER_TEMP/media"
 
       # The accessibility gate needs a browser and runs locally only (AD-20).
@@ -202,10 +279,12 @@ jobs:
               --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/site.tar.gpg" 3<<<"$SITE_ARTIFACT_KEY"
           rm -rf "$RUNNER_TEMP/release"
 
+      # Named by environment: a main run calls this workflow for both, and
+      # one run cannot hold two artifacts of one name.
       - name: Upload the encrypted release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: site
+          name: site-${{ inputs.environment }}
           path: ${{ runner.temp }}/site.tar.gpg
           retention-days: 1
           if-no-files-found: error
@@ -215,10 +294,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: staging-site-deploy
+    environment: ${{ inputs.environment }}-site-deploy
     permissions:
       contents: read
     env:
+      DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
       SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
@@ -229,14 +309,22 @@ jobs:
         run: |
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ACCOUNT_ID must be 32 hex characters."; exit 1; }
           [[ "$PAGES_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]] || { echo "::error::PAGES_PROJECT is not a Pages project name."; exit 1; }
-          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin."; exit 1; }
+          if [ "$DEPLOY_ENVIRONMENT" = "production" ]; then
+            [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || { echo "::error::SITE_ORIGIN must be the custom domain's https:// origin."; exit 1; }
+            # Without the zone, withdrawn content would stay in the edge caches.
+            [ -n "$CLOUDFLARE_ZONE_ID" ] || { echo "::error::CLOUDFLARE_ZONE_ID must be set for production."; exit 1; }
+          else
+            [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin."; exit 1; }
+          fi
           [ -z "$CLOUDFLARE_ZONE_ID" ] || [[ "$CLOUDFLARE_ZONE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ZONE_ID must be empty or 32 hex characters."; exit 1; }
 
-      # Exactly three files: the wrangler manifest and lockfile and .nvmrc
-      # (no cone mode, which would add every root file); nothing is run.
+      # Exactly three files of the commit being released: the wrangler manifest
+      # and lockfile and .nvmrc (no cone mode, which would add every root
+      # file); nothing is run.
       - name: Check out the wrangler lockfile
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.build.outputs.commit }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -258,7 +346,7 @@ jobs:
       - name: Download the encrypted release
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: site
+          name: site-${{ inputs.environment }}
           path: ${{ runner.temp }}/artifact
 
       - name: Decrypt the release
@@ -279,7 +367,8 @@ jobs:
           echo "version=$(jq -r .contentVersion "$version_file")" >>"$GITHUB_OUTPUT"
           echo "commit=$(jq -r .commit "$version_file")" >>"$GITHUB_OUTPUT"
 
-      # The staging access model (FR-42, Owner decision 2026-12-19): the stable
+      # The access model (FR-42, Owner decision 2026-12-19; production's
+      # custom domain the same, story 19.1): the stable
       # origin's pages and assets are public and noindex (checked after the
       # upload); version.json and every per-deployment and alias hostname stay
       # behind Access. Deploy nothing unless Access refuses an unauthenticated
@@ -317,6 +406,7 @@ jobs:
             echo "::error::Reading the Pages project failed ($status)."
             exit 1
           fi
+          echo "subdomain=$(jq -r '.result.subdomain // ""' "$project_file")" >>"$GITHUB_OUTPUT"
           if jq -e '.result.canonical_deployment == null' "$project_file" >/dev/null; then
             echo "Nothing is deployed yet."
             echo "state=none" >>"$GITHUB_OUTPUT"
@@ -337,6 +427,24 @@ jobs:
             echo "version=$(jq -r .contentVersion "$served")"
             echo "commit=$(jq -r .commit "$served")"
           } >>"$GITHUB_OUTPUT"
+
+      # Production's one public address is the custom domain (AD-12): the
+      # project's own pages.dev address serves the same pages, so Access must
+      # refuse it before anything is uploaded.
+      - name: Check that Access refuses the pages.dev address
+        if: ${{ inputs.environment == 'production' }}
+        env:
+          SUBDOMAIN: ${{ steps.deployed.outputs.subdomain }}
+        run: |
+          [[ "$SUBDOMAIN" =~ ^[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::The project's pages.dev address is unknown. Nothing is deployed."; exit 1; }
+          read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
+            --write-out '%{http_code} %{redirect_url}\n' "https://$SUBDOMAIN/" || echo "error -")
+          if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+            echo "Access refuses an unauthenticated request to the pages.dev address ($status)."
+          else
+            echo "::error::The project's pages.dev address answered $status to an unauthenticated request. Nothing is deployed."
+            exit 1
+          fi
 
       - name: Compare commits
         id: compare
@@ -475,6 +583,8 @@ jobs:
       # behind Access while the Owner restricts it during an emergency
       # takedown (AD-11), when a rebuild must still deploy. Anything else, a
       # public page without noindex included, fails the run.
+      # Production is `noindex` too until Launch sign-off, when 20.2 changes
+      # this check together with the build job's refusal of SITE_INDEXABLE.
       # tooling/deploy-site-wiring.test.mjs runs this exact script.
       - name: Check the stable origin's exposure
         run: |
@@ -563,12 +673,48 @@ jobs:
           fi
           echo "Purged the zone."
 
+      # A zone can rewrite pages on their way out (address obfuscation, injected
+      # analytics or bot scripts, a managed robots.txt): that breaks the CSP and
+      # links, and nothing else here would notice. So the domain must serve the
+      # release's own bytes. After the purge, so that a wrong zone setting never
+      # keeps withdrawn content in the caches; polled, because the edge can
+      # serve the old deployment for a while. No content is printed.
+      # tooling/deploy-site-wiring.test.mjs runs this exact script.
+      - name: Check that the domain serves the release unchanged
+        if: ${{ inputs.environment == 'production' }}
+        run: |
+          served="$RUNNER_TEMP/served-page"
+          for pair in "/ index.html" "/en/ en/index.html" "/uk/ uk/index.html" "/robots.txt robots.txt"; do
+            route="${pair% *}" file="$RUNNER_TEMP/release/${pair#* }"
+            [ -f "$file" ] || { echo "::error::The release has no file for $route."; exit 1; }
+            same=0
+            for attempt in $(seq 1 24); do
+              read -r status location < <(curl --silent --proto '=https' --max-time 15 --output "$served" \
+                --header 'Cache-Control: no-cache' --write-out '%{http_code} %{redirect_url}\n' \
+                "$SITE_ORIGIN$route?deploy-site=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" || echo "error -")
+              if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
+                echo "::notice title=Restricted::Access refuses the site ($status), so its pages are not compared."
+                exit 0
+              fi
+              if [ "$status" = "200" ] && cmp --silent "$served" "$file"; then
+                same=1
+                break
+              fi
+              sleep 5
+            done
+            [ "$same" = 1 ] || {
+              echo "::error::The domain does not serve $route as released (last answer: $status). Check the zone's settings (docs/operations.md \"The production domain\")."
+              exit 1
+            }
+          done
+          echo "The domain serves the release unchanged."
+
       - name: Record the deployment
         env:
           ARTIFACT_VERSION: ${{ steps.artifact.outputs.version }}
           ARTIFACT_COMMIT: ${{ steps.artifact.outputs.commit }}
         run: |
           {
-            echo "### deploy-site"
+            echo "### deploy-site ($DEPLOY_ENVIRONMENT)"
             echo "Serving content version $ARTIFACT_VERSION at \`$ARTIFACT_COMMIT\`; Access refuses unauthenticated version.json and per-deployment requests; superseded deployments deleted."
           } >>"$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,4 @@
--- Staging database roles (story 4.1; AD-1, AD-3, AD-22; README "Staging").
+-- Database roles of an environment (story 4.1; AD-1, AD-3, AD-22).
 -- Run by `tooling/staging/provision.sh neon` as the Neon project's owner role
 -- (`neondb_owner`: CREATEROLE and CREATEDB, not a superuser), connected to the
 -- project's default database. Idempotent: a re-run sets both passwords again

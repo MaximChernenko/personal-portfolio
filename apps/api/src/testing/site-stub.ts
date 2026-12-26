@@ -236,6 +236,7 @@ export class SiteStub {
     return createGitHub({
       repository: TEST_GITHUB_REPOSITORY,
       token: TEST_GITHUB_TOKEN,
+      environment: "staging",
       fetch: this.fetch,
     });
   }
