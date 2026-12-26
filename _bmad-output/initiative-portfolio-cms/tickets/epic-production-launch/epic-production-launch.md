@@ -21,6 +21,7 @@ Production is provisioned and every Launch gate is ready to run.
 ## Done when
 
 - The Owner approved the production environment (V1-style production host check); performance and link gates run in CI; the Launch restore drill (DB + media) is documented within 24 h; the external monitor alerts; ASVS 5.0 L1 documented; provider-account inventory, privacy inventory and Git-history audit complete; accessibility statement drafted.
+- Staging is decommissioned on recorded evidence, with the Owner's approval of the inventory (19.4).
 - R47 (INP) handled as conditional and parked.
 
 ## Boundaries
@@ -42,6 +43,7 @@ Production is provisioned and every Launch gate is ready to run.
 - For 19.3 (2026-12-24, Owner, from the staging trial of 12.1, `docs/staging-checklist.md` "Verified removal"):
   - Verify the production cache purge explicitly. On staging, which has none, the API's check in Frankfurt found all 24 addresses gone while Cloudflare Kyiv still served every one of them from its cache. In production: open the addresses from at least two locations, withdraw the item, and show that the plain addresses answer 404 in each of them after the purge.
   - Consider renaming "Removed — verified" to "Removal check passed", which says better what one check from one place covers. Decide with the drill's result; it changes the contracts label, the CMS texts and EXPERIENCE.md.
+- Decision: 2026-12-26, Owner. Production is the only permanent cloud environment after Launch and depends on nothing of staging. All existing accounts are reused, the separate backup account included. CI runs the release image before it can be approved, in place of staging. Staging goes in 19.4, before the sign-off 20.2, on evidence and not after a fixed wait. The details are in the plan of 19.1.
 - Waits on epic-media because: media backups for the full restore drill.
 - Waits on epic-nda-publishing because: the NDA flows for ASVS and FR-34 review.
 - Waits on epic-design-system-themes because: the final design for performance and a11y verification.

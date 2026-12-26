@@ -189,7 +189,7 @@ after = [{ epic = 13, needs = "Profile and Homepage (13.1, 13.2)" }, { epic = 14
 id = 19
 slug = "epic-production-launch"
 title = "Production is provisioned and every Launch gate is ready to run"
-description = "Production on the staging providers with a custom domain and manual approval, an uptime monitor, and the Launch checks: performance and link gates, ASVS 5.0 L1 self-assessment, provider-account MFA, Git-history audit, the manual accessibility pass, the accessibility statement and the Launch restore drill."
+description = "Production on the staging providers with a custom domain and manual approval, an uptime monitor, and the Launch checks: performance and link gates, ASVS 5.0 L1 self-assessment, provider-account MFA, Git-history audit, the manual accessibility pass, the accessibility statement and the Launch restore drill. Staging is then decommissioned: production is the only permanent environment (Owner, 2026-12-26)."
 covers = ["R35", "R45", "R46", "R47", "R49", "R55", "R56", "R58", "R65", "R67", "R68"]
 milestone = "Launch"
 gates = ["Launch restore drill", "Launch security gate", "removal drill (19.3)"]
@@ -202,4 +202,4 @@ title = "Real Launch content is published on production and Launch is signed off
 description = "Real EN and UK Launch content on production, including the Deep Case Study of this system with 2–3 Public ADRs, and the Launch sign-off against LR-1..LR-5. Content writing can start now, outside the CMS."
 covers = ["R46", "R60", "R67", "R69", "R70", "R71", "R72", "R73"]
 milestone = "Launch"
-after = [{ epic = 16, needs = "the NDA checklist (16.1)" }, { epic = 19, needs = "the production environment and Launch checks (19.1, 19.2)" }]
+after = [{ epic = 16, needs = "the NDA checklist (16.1)" }, { epic = 19, needs = "the production environment, the Launch checks and the end of staging (19.1, 19.2, 19.4)" }]
