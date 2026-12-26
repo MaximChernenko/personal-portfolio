@@ -95,9 +95,9 @@
 # `backup-role` runs before the first pipeline run that migrates
 # 0014_backup_role.sql, whose grants name the role, and before a dump is
 # restored. `backup` runs after `media` and `backup-role`, with the Owner's
-# public key in tooling/backup/recipient.txt and the R2 bucket, its rules and
-# its token made by hand (docs/operations.md, "Setting up backups"). Both keep
-# existing secrets. `backup` refuses to start while a CI account or the API
+# public key in tooling/backup/recipient.txt (staging's: recipient.staging.txt,
+# until story 19.4) and the R2 bucket, its rules and its token made by hand
+# (docs/operations.md, "Setting up backups"). Both keep existing secrets. `backup` refuses to start while a CI account or the API
 # holds a project-wide role: Cloud Run Developer on the project could run the
 # job with changed settings and so read its secrets. `deploy-access` comes
 # first, and one deployment has to pass after it.
@@ -1042,14 +1042,21 @@ provision_backup() {
   check_deploy_access
   check_default_editor
   local folder="$HERE/../backup" account image tag registry digest name
+  # Staging's own key, until story 19.4: its backups must stay readable with
+  # the private key made for them, and never be written to production's.
+  local recipient="recipient.txt" other="recipient.staging.txt" key
+  [ "$ENVIRONMENT" != staging ] || recipient="recipient.staging.txt" other="recipient.txt"
   local r2_bucket="${BACKUP_R2_BUCKET:-portfolio-backup-$ENVIRONMENT}"
   local media_bucket="${MEDIA_BUCKET:-$GCP_PROJECT_ID-media-$ENVIRONMENT}"
   account="$(sa_email "$BACKUP_ACCOUNT")"
   [[ "$BACKUP_R2_ENDPOINT" =~ ^https://[0-9a-f]{32}(\.eu)?\.r2\.cloudflarestorage\.com$ ]] ||
     die "BACKUP_R2_ENDPOINT must be https://<account id>.eu.r2.cloudflarestorage.com, or without .eu"
   [[ "$r2_bucket" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || die "BACKUP_R2_BUCKET is not a bucket name"
-  [ "$(grep -cE '^age1[a-z0-9]{58}$' "$folder/recipient.txt")" = 1 ] ||
-    die "tooling/backup/recipient.txt must hold one public key (docs/operations.md, \"The backup key\")"
+  key="$(grep -E '^age1[a-z0-9]{58}$' "$folder/$recipient" || true)"
+  [[ "$key" =~ ^age1[a-z0-9]{58}$ ]] ||
+    die "tooling/backup/$recipient must hold one public key (docs/operations.md, \"The backup key\")"
+  ! grep -qsxF -- "$key" "$folder/$other" ||
+    die "tooling/backup/$recipient and $other hold the same key; each environment needs its own"
   gcloud secrets describe "$BACKUP_PASSWORD_SECRET" "$(project_args)" >/dev/null 2>&1 ||
     die "run $0 backup-role first"
 
@@ -1083,12 +1090,13 @@ provision_backup() {
 
   # Tagged by the content of its files, so an unchanged image is not rebuilt.
   registry="$REGION-docker.pkg.dev"
-  tag="$(cd "$folder" && cat Dockerfile lib.sh backup.sh restore.sh recipient.txt |
+  tag="$(cd "$folder" && cat Dockerfile lib.sh backup.sh restore.sh "$recipient" |
     shasum -a 256 | cut -c1-16)"
   image="$registry/$GCP_PROJECT_ID/$BACKUP_REPOSITORY/backup"
   step "Image $image:$tag"
   if ! gcloud artifacts docker images describe "$image:$tag" "$(project_args)" >/dev/null 2>&1; then
-    docker build --platform linux/amd64 --provenance=false -t "$image:$tag" "$folder"
+    docker build --platform linux/amd64 --provenance=false \
+      --build-arg "RECIPIENT=$recipient" -t "$image:$tag" "$folder"
     # A one-hour token, removed again whatever the push does.
     trap 'docker logout "https://$REGION-docker.pkg.dev" >/dev/null' EXIT
     gcloud auth print-access-token |

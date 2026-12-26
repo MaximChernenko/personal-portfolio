@@ -2,7 +2,8 @@
 # server, in the major version staging runs, with age and rclone. The job runs
 # backup.sh; the Owner runs restore.sh from the same image, so what restores a
 # dump is what wrote it. It holds no credential: only the public key in
-# recipient.txt. Build context: this folder. Never built by CI
+# recipient.txt, or in the file RECIPIENT names: staging's, until Story 19.4.
+# Build context: this folder. Never built by CI
 # (tooling/staging/provision.sh backup builds and pushes it).
 #
 # Both images are pinned by their multi-platform index digests. age, curl and
@@ -15,7 +16,9 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 COPY --chmod=0755 backup.sh restore.sh /opt/backup/
-COPY --chmod=0644 lib.sh recipient.txt /opt/backup/
+COPY --chmod=0644 lib.sh /opt/backup/
+ARG RECIPIENT=recipient.txt
+COPY --chmod=0644 ${RECIPIENT} /opt/backup/recipient.txt
 
 # The two rclone remotes, without their credentials: `r2:` is the backup
 # bucket (its endpoint and keys come from the environment), `gcs:` the media

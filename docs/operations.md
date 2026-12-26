@@ -587,9 +587,9 @@ The backup account is shared by both environments; the bucket, the token, the ke
 
 Once per environment, after `provision.sh media`:
 
-1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`. The file holds one key: once production's is in it, never run `provision.sh backup` for staging again. Staging's job keeps its old image and key.
+1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`. Staging has its own file, `recipient.staging.txt`, until Story 19.4: `provision.sh backup` takes the environment's own key, and refuses to run when both files hold the same one.
 2. **The account.** Create a Cloudflare account used only for backups, with its own e-mail and password login and MFA: not the account that hosts the site, and not a Google sign-in, so that losing either leaves the backups reachable. Store its recovery codes offline.
-3. **The bucket.** In R2, create `portfolio-backup-<env>`: Standard storage, no public access. Staging's is in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
+3. **The bucket.** In R2, create `portfolio-backup-<env>`: Standard storage, no public access. Both are in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
 
    | Section                | Rule name  | Prefix   | Setting                      |
    | ---------------------- | ---------- | -------- | ---------------------------- |
@@ -626,12 +626,19 @@ Once per environment, after `provision.sh media`:
 ### The backup key
 
 ```sh
-docker run --rm portfolio-backup:local age-keygen
+docker run --rm portfolio-backup:local age-keygen | pbcopy
 ```
 
-Run it in your own terminal, never through an assistant or a CI job. Store the line `AGE-SECRET-KEY-1…` in the password manager and in one independent offline copy, then clear the terminal. Only the public key, `age1…`, goes into the repository. The private key is never stored in Google Cloud, Cloudflare or GitHub.
+Run it in your own terminal, never through an assistant or a CI job, and with every clipboard history and sync off. It prints only the public key; the private one goes to the clipboard. Store the line `AGE-SECRET-KEY-1…` in the password manager and in one independent offline copy, then clear the clipboard (`pbcopy </dev/null`). To test a copy, enter it at this hidden prompt: it must give the same public key.
 
-To change the key, replace the line in `recipient.txt`, run `provision.sh backup`, start the job and commit the file. The first run stores every image again under the new key. Keep the old private key for as long as you may need an older backup: 90 days.
+```sh
+printf 'Private key line (hidden): '; read -rs K; echo
+printf '%s\n' "$K" | docker run --rm -i portfolio-backup:local age-keygen -y; unset K
+```
+
+Only the public key, `age1…`, goes into the repository. The private key is never stored in Google Cloud, Cloudflare or GitHub.
+
+To change the key, replace the line in `recipient.txt` (staging: `recipient.staging.txt`), run `provision.sh backup`, start the job and commit the file. The first run stores every image again under the new key. Keep the old private key for as long as you may need an older backup: 90 days.
 
 - **Lost:** every existing backup is unreadable, and the live data is untouched. Change the key at once.
 - **Compromised:** whoever has it still needs to read the bucket. Replace the job's R2 token, revoke every other token, and change the key. The older backups stay readable with the old key, so if the bucket itself may have been read, treat their content as disclosed: `password set`, `totp enrol`.
