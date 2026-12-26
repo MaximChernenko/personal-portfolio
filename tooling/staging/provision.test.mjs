@@ -95,8 +95,16 @@ case "$text" in
 "monitoring policies create"*)
   for arg; do case "$arg" in --policy=*) echo "${"$"}{arg#--policy=}" >"$FAKE/alert" ;; esac; done ;;
 *image_summary.digest*) echo "sha256:${"0".repeat(64)}" ;;
+*"docker images describe"*) exit 1 ;;
 "billing budgets list"* | "secrets versions list"*) echo one ;;
 esac
+`;
+
+// Reads the token of `docker login` as the real one does: otherwise the script's
+// pipe breaks whenever this command ends first.
+const FAKE_DOCKER = `#!/bin/sh
+echo "$*" >>"$FAKE/docker"
+[ "$1" != login ] || cat >/dev/null
 `;
 
 // The two Monitoring calls gcloud has no released command for.
@@ -144,7 +152,7 @@ beforeEach(() => {
   for (const [name, body] of [
     ["gcloud", FAKE_GCLOUD],
     ["curl", FAKE_CURL],
-    ["docker", "#!/bin/sh\nexit 0\n"],
+    ["docker", FAKE_DOCKER],
   ]) {
     writeFileSync(path.join(dir, "bin", name), body);
     chmodSync(path.join(dir, "bin", name), 0o755);
@@ -155,11 +163,15 @@ beforeEach(() => {
       recursive: true,
     });
   }
-  writeFileSync(
-    path.join(dir, "backup/recipient.txt"),
-    `age1${"q".repeat(58)}\n`,
-  );
+  recipient("recipient.txt", "q");
+  recipient("recipient.staging.txt", "s");
 });
+/** Puts one public key, or none, into a recipient file of the copy. */
+const recipient = (file, letter) =>
+  writeFileSync(
+    path.join(dir, "backup", file),
+    letter ? `age1${letter.repeat(58)}\n` : "# none yet\n",
+  );
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -279,6 +291,64 @@ describe("provision.sh gcp", () => {
     expect(read().log.join("\n")).not.toContain(
       "projects add-iam-policy-binding",
     );
+  });
+});
+
+describe("provision.sh backup, the key each environment encrypts to", () => {
+  const backup = async (environment) => {
+    const env = { PROVISION_ENVIRONMENT: environment };
+    start(
+      { [PROJECT]: [["roles/owner", "user:owner@example.org"]] },
+      { project: `api-${environment}` },
+    );
+    await provision("deploy-access", env);
+    writeFileSync(path.join(dir, "log"), "");
+    writeFileSync(path.join(dir, "docker"), "");
+    return provision("backup", env);
+  };
+
+  it.each([
+    ["staging", "recipient.staging.txt"],
+    ["production", "recipient.txt"],
+  ])("builds %s's image with %s", async (environment, file) => {
+    const { status, output } = await backup(environment);
+    expect(status, output).toBe(0);
+    const builds = lines("docker").filter((line) => line.startsWith("build "));
+    expect(builds).toHaveLength(1);
+    expect(builds[0]).toContain(`--build-arg RECIPIENT=${file} `);
+  });
+
+  it.each([
+    ["staging", "the same key in both files", ["q", "q"], "the same key"],
+    ["production", "the same key in both files", ["q", "q"], "the same key"],
+    ["staging", "no key of its own", ["q", ""], "recipient.staging.txt must"],
+    ["production", "no key of its own", ["", "s"], "recipient.txt must"],
+  ])(
+    "stops for %s with %s, before any change",
+    async (environment, _what, [production, staging], message) => {
+      recipient("recipient.txt", production);
+      recipient("recipient.staging.txt", staging);
+      const { status, stderr } = await backup(environment);
+      expect(status).toBe(1);
+      expect(stderr).toContain(message);
+      expect(lines("docker")).toEqual([]);
+      expect(
+        lines("log").filter(
+          (line) => !/get-iam-policy|accounts describe/.test(line),
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  // Story 19.4 deletes staging's file and this test.
+  it("has a key for staging that is not production's", () => {
+    const keys = (file) =>
+      readFileSync(path.join(TOOLING, "backup", file), "utf8").match(
+        /^age1[a-z0-9]{58}$/gm,
+      ) ?? [];
+    const staging = keys("recipient.staging.txt");
+    expect(staging).toHaveLength(1);
+    expect(keys("recipient.txt")).not.toContain(staging[0]);
   });
 });
 

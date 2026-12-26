@@ -13,6 +13,7 @@ risk = "high"
 refine = false
 notes = [
   "Owner, 2026-12-26: production is the only permanent environment after Launch; the decisions are in the story's plan. Staging stays only until 19.4.",
+  "Part A (code) is complete: merged 2026-12-26 (PR #83, 1fe401c) and verified on staging. Part B (provisioning) has begun: Google Cloud, Neon, the API's settings and the backup preparation are done (2026-12-27, the story's plan). The story stays open for the rest of Part B and for Part C (verification).",
   "From 18.1 (Owner, 2026-12-24): the production build job gets SITE_ORIGIN (the custom domain) and passes SITE_INDEXABLE from a variable that stays unset, and releases with --environment production; the deploy job's exposure check expects noindex until 20.2. The wiring test that keeps SITE_INDEXABLE out of every workflow changes with it: it must then prove that no workflow or script sets a value. No site code changes.",
 ]
 
@@ -60,5 +61,6 @@ notes = [
   "Owner, 2026-12-26: evidence decides, not a waiting period. About 24 hours should be enough, because the backup schedule runs every 12 hours; do not wait longer than the evidence needs.",
   "Merging the detach PR is itself the application deployment: switch staging off after the merge and before approving the release.",
   "Going back, until the deletion: revert the PR and switch staging on again. Google keeps a deleted project for 30 days; the other deletions are final.",
+  "Staging's backup key has a file of its own only for the transition (19.1): delete tooling/backup/recipient.staging.txt, the RECIPIENT argument in tooling/backup/Dockerfile, the choice and the comparison of the two files in provision_backup, their tests, and the mentions in recipient.txt and the runbook. Do it with the deletion of staging's backups, not in the detach PR: until then staging must stay restorable.",
   "The locks on staging's backup bucket have to be lifted in the backup account first. Take care that it is staging's bucket: production's is in the same account.",
 ]

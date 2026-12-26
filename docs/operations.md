@@ -11,6 +11,14 @@ export PROVISION_ENVIRONMENT=staging   # or production; there is no default
 export GCP_PROJECT_ID=<its project>
 ```
 
+**The CMS has one address:** `STAGING_URL` or `PRODUCTION_URL`, a variable of the environment on GitHub.
+
+```sh
+gh variable get STAGING_URL --env staging
+```
+
+Cloud Run also answers at a second address with the project's number in it, and prints that one after a deployment. Do not use it: sign-in works only at the first, which is the API's `AUTH_ORIGIN`.
+
 ## Provisioning
 
 Two idempotent scripts, run by the Owner and never by CI. Their header comments list every step, variable and side effect. Both stop when the project or the Pages project is the other environment's.
@@ -336,7 +344,7 @@ What stops working by itself. Set a calendar reminder 30 days before each produc
 
 | Credential                                | Environment | Expires on      |
 | ----------------------------------------- | ----------- | --------------- |
-| GitHub dispatch token                     | production  | Not created yet |
+| GitHub dispatch token                     | production  | 2027-12-25      |
 | Access service tokens, the API's and CI's | production  | Not created yet |
 | Domain (renews by itself; check the card) | production  | Not bought yet  |
 
@@ -587,9 +595,9 @@ The backup account is shared by both environments; the bucket, the token, the ke
 
 Once per environment, after `provision.sh media`:
 
-1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`. The file holds one key: once production's is in it, never run `provision.sh backup` for staging again. Staging's job keeps its old image and key.
+1. **The key.** Build the image, `docker build -t portfolio-backup:local tooling/backup`, then see [The backup key](#the-backup-key). Commit the public key in `tooling/backup/recipient.txt`. Staging has its own file, `recipient.staging.txt`, until Story 19.4: `provision.sh backup` takes the environment's own key, and refuses to run when both files hold the same one.
 2. **The account.** Create a Cloudflare account used only for backups, with its own e-mail and password login and MFA: not the account that hosts the site, and not a Google sign-in, so that losing either leaves the backups reachable. Store its recovery codes offline.
-3. **The bucket.** In R2, create `portfolio-backup-<env>`: Standard storage, no public access. Staging's is in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
+3. **The bucket.** In R2, create `portfolio-backup-<env>`: Standard storage, no public access. Both are in the EU jurisdiction. The jurisdiction decides the address and cannot be changed later: `https://<account id>.eu.r2.cloudflarestorage.com` for the EU, without `.eu` for a bucket with only a location hint. The wrong one answers 403 `AccessDenied`, although the token is right. In its settings:
 
    | Section                | Rule name  | Prefix   | Setting                      |
    | ---------------------- | ---------- | -------- | ---------------------------- |
@@ -626,12 +634,19 @@ Once per environment, after `provision.sh media`:
 ### The backup key
 
 ```sh
-docker run --rm portfolio-backup:local age-keygen
+docker run --rm portfolio-backup:local age-keygen | pbcopy
 ```
 
-Run it in your own terminal, never through an assistant or a CI job. Store the line `AGE-SECRET-KEY-1…` in the password manager and in one independent offline copy, then clear the terminal. Only the public key, `age1…`, goes into the repository. The private key is never stored in Google Cloud, Cloudflare or GitHub.
+Run it in your own terminal, never through an assistant or a CI job, and with every clipboard history and sync off. It prints only the public key; the private one goes to the clipboard. Store the line `AGE-SECRET-KEY-1…` in the password manager and in one independent offline copy, then clear the clipboard (`pbcopy </dev/null`). To test a copy, enter it at this hidden prompt: it must give the same public key.
 
-To change the key, replace the line in `recipient.txt`, run `provision.sh backup`, start the job and commit the file. The first run stores every image again under the new key. Keep the old private key for as long as you may need an older backup: 90 days.
+```sh
+printf 'Private key line (hidden): '; read -rs K; echo
+printf '%s\n' "$K" | docker run --rm -i portfolio-backup:local age-keygen -y; unset K
+```
+
+Only the public key, `age1…`, goes into the repository. The private key is never stored in Google Cloud, Cloudflare or GitHub.
+
+To change the key, replace the line in `recipient.txt` (staging: `recipient.staging.txt`), run `provision.sh backup`, start the job and commit the file. The first run stores every image again under the new key. Keep the old private key for as long as you may need an older backup: 90 days.
 
 - **Lost:** every existing backup is unreadable, and the live data is untouched. Change the key at once.
 - **Compromised:** whoever has it still needs to read the bucket. Replace the job's R2 token, revoke every other token, and change the key. The older backups stay readable with the old key, so if the bucket itself may have been read, treat their content as disclosed: `password set`, `totp enrol`.
@@ -666,6 +681,6 @@ What a new environment needs, by name and never by value:
 
 ## Cost
 
-Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. Neither the backup images nor production's API images are cleaned up. An API image adds about 14 MB, so 500 `main` runs are about 7 GB, or $0.70 a month. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. While both environments exist, each has its own cap. The uptime check costs nothing: it stays far below the free million a month, and Google exempts alerts on uptime checks from the charge for alerting it announced for September 2027 at the earliest (read 2026-12-26). The domain is the one fixed cost, once a year. Neon stops when its free allowance is used up, which costs availability, not money.
+Expected to be under $1 a month. The fixed part is the stored secrets: Google gives 6 active secret versions free for the whole billing account, then charges about $0.06 a month for each (read 2026-12-26). Each environment has 10, so about $0.84 while both exist and about $0.24 with production alone. A rotated secret's old version counts until it is destroyed. The rest stays inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. Neither the backup images nor production's API images are cleaned up. An API image adds about 14 MB, so 500 `main` runs are about 7 GB, or $0.70 a month. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. While both environments exist, each has its own cap. The uptime check costs nothing: it stays far below the free million a month, and Google exempts alerts on uptime checks from the charge for alerting it announced for September 2027 at the earliest (read 2026-12-26). The domain is paid once a year. Neon stops when its free allowance is used up, which costs availability, not money.
 
 After a quiet period the first request takes a few seconds, because Cloud Run and Neon both start from zero.

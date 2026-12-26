@@ -89,7 +89,7 @@ context: ['{project-root}/docs/operations.md']
 **Part B: the Owner, after Part A is merged and staging is green**
 - [ ] First everything that needs no domain; then, once the Owner has confirmed it, the domain and the Cloudflare step.
 - [ ] By hand: Google Cloud project under the existing billing account; Neon project; R2 bucket in the backup account with lock and lifecycle rules, and a token for that bucket only; new age key; second Healthchecks check; dispatch token.
-- [ ] Replace the key in `recipient.txt` by PR. Staging's job keeps its old image; never provision it again.
+- [ ] Production's key in `recipient.txt` by PR. Staging's moves to `recipient.staging.txt` until 19.4: `provision.sh backup` takes the environment's own key and refuses when both files hold the same one (Owner, 2026-12-26, instead of a rule never to provision staging's job again).
 - [ ] `provision.sh` for production in the runbook's order; $5 spend cap; `SITE_SCAN_DENYLIST`.
 - [ ] Switch the registry, in this order, with `PRODUCTION_ENABLED` still unset:
   1. Copy the current `GCP_*` repository variables into the `staging` GitHub environment. A `main` run still deploys staging as before.
@@ -116,10 +116,20 @@ context: ['{project-root}/docs/operations.md']
 
 ## Implementation Notes
 
-**Part A approved: Owner, 2026-12-26**, for local commits only. Push, PR, merge and everything in Part B each need their own approval. The story stays open until Parts B and C are done.
+**Part A complete, 2026-12-26.** Approved by the Owner, merged as `1fe401c` (PR #83), `main` run 51999830928 green on attempt 1, and verified on staging, a Publish included (`docs/staging-checklist.md`, "Image check and unchanged staging delivery").
 
-**Open for Part B: proven by nothing so far.** The rows of `docs/staging-checklist.md` with story 19.1 hold the pass conditions and take the results.
-1. After the merge, before any provisioning: staging still deploys from its own registry with the image check in front, production's jobs are skipped, a staging Publish reaches Live.
+**The story stays open.** Every step of Part B needs its own approval, and `PRODUCTION_ENABLED` does not exist.
+
+**Part B, step 1, Google Cloud: complete, 2026-12-26.** The project is `personal-portfolio-prod-4827`, because the ID `personal-portfolio-production` belongs to someone else. `provision.sh gcp` ran, and its registry, accounts, permissions, sign-in rule, placeholder service and budget alert were read back. Its first run stopped at the registry, while Google was still activating the new project's permissions; the second one finished. The Owner set the $5 monthly spend cap, `portfolio-production-cloud-run-cap`: read back as configured, for this project and Cloud Run only. Its enforcement is untested. Staging's settings were the same before and after.
+
+**Part B, step 2, Neon: complete, 2026-12-26.** Neon project `personal-portfolio-production` (PostgreSQL 18.7, `aws-eu-central-1`, Free). Before anything changed, its host was compared with staging's and the database was found empty of our roles. The Owner ran `neon`, `admin-role` and `backup-role`, the last two earlier than the runbook lists them, to finish Neon at once. Read back: four plain login roles without memberships; `portfolio` owned by the migrator, without tables; the API's, the admin's and the backup's stored credentials each sign in, and each secret has its one intended reader. The GitHub environment `production` deploys from `main` only and waits for the Owner; it holds the migrator's credential, which only the first release can prove. The administrators' bypass was still on, until step 3. Staging's settings and secret versions are unchanged.
+
+**Part B, step 3, the API's settings: complete, 2026-12-26.** `probe` measured one proxy hop, as on staging, and deleted its service. `github` set the environment's variables, `auth` generated the auth secret, and `media` created the private bucket; its first run stopped because Google had not registered the new role yet, and the second finished. The Owner created the dispatch token (this repository, Actions read and write, expires 2027-12-25), stored it with `publish`, and turned off the administrators' bypass, which stayed off after `github` sent the approval rules again. Read back: each secret has its intended readers, the bucket refuses anonymous access, and GitHub refuses the token for secrets, webhooks and administration. Whether the token can approve a release is tested with the first one. The Access pair is empty until the Cloudflare step. The runbook's cost was too low by the stored secrets and is corrected. Staging is unchanged.
+
+**Part B, step 4, preparing the backups: complete, 2026-12-27.** Production's public key is in `recipient.txt`. The Owner created the key pair and reports: the private key is in the password manager and in one offline copy, and both gave the same public key; the bucket `portfolio-backup-production` in the existing backup account (EU jurisdiction, Standard, no public access) with the locks `dumps` and `images` and the lifecycle rule `dumps-90`; the monitor's check, 12 hours with 3 hours of grace, not used yet. These settings are Owner-reported; the lock is proven later, with the job's own token. On the Owner's request the script, not a rule, keeps the keys apart: staging's is in `recipient.staging.txt` until 19.4. Checked: both images built, each with its own key; the local backup rehearsal passes; staging's job and schedule are untouched. The R2 token, the monitor's address and the job itself come after the first release, because the job needs its tables. Next: this pull request, then the registry switch.
+
+**What only the real environment proves.** Open, except the first. The rows of `docs/staging-checklist.md` with story 19.1 hold the pass conditions and take the results.
+1. Done 2026-12-26. After the merge, before any provisioning: staging still deploys from its own registry with the image check in front, production's jobs are skipped, a staging Publish reaches Live.
 2. The registry switch and the way back.
 3. Whether re-running a finished release asks for a new approval. Undocumented; tested before `PRODUCTION_ENABLED` stays on. If it does not ask, the release job has to refuse re-runs itself.
 4. That GitHub refuses an approval by the dispatch token.
@@ -195,6 +205,8 @@ Quick lens, 2026-12-26. It found no broken authorization, pinning or independenc
 - The hidden prompt for the purge token was tried once in a terminal: a purge-only token is stored; a wider one, a useless one and a malformed one are refused.
 - After the review's patches, only what they touched ran again: format, lint, `check:workflows`, all unit tests, the image check; the same, without the image check, after the changes from the Owner's review. The patches changed no application code.
 - Not run: anything on GitHub, Google Cloud, Neon or Cloudflare.
+
+**Results, 2026-12-27, for the pull request of Part B, steps 1 to 4 (Node 26.13.0, PostgreSQL 18.6):** the full gate passed: unit 3,623, integration 793, build 15, Chromium with accessibility 623. `tooling/backup/test-local.sh`: 91 checks passed. No page or application code changed, so no cross-engine run.
 
 **Manual checks:**
 - After Part A: a `main` run deploys staging, a staging Publish reaches Live, and the production jobs are skipped.
