@@ -11,6 +11,14 @@ export PROVISION_ENVIRONMENT=staging   # or production; there is no default
 export GCP_PROJECT_ID=<its project>
 ```
 
+**The CMS has one address:** `STAGING_URL` or `PRODUCTION_URL`, a variable of the environment on GitHub.
+
+```sh
+gh variable get STAGING_URL --env staging
+```
+
+Cloud Run also answers at a second address with the project's number in it, and prints that one after a deployment. Do not use it: sign-in works only at the first, which is the API's `AUTH_ORIGIN`.
+
 ## Provisioning
 
 Two idempotent scripts, run by the Owner and never by CI. Their header comments list every step, variable and side effect. Both stop when the project or the Pages project is the other environment's.
@@ -336,7 +344,7 @@ What stops working by itself. Set a calendar reminder 30 days before each produc
 
 | Credential                                | Environment | Expires on      |
 | ----------------------------------------- | ----------- | --------------- |
-| GitHub dispatch token                     | production  | Not created yet |
+| GitHub dispatch token                     | production  | 2027-12-25      |
 | Access service tokens, the API's and CI's | production  | Not created yet |
 | Domain (renews by itself; check the card) | production  | Not bought yet  |
 
@@ -673,6 +681,6 @@ What a new environment needs, by name and never by value:
 
 ## Cost
 
-Expected to be about $0 a month, inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. Neither the backup images nor production's API images are cleaned up. An API image adds about 14 MB, so 500 `main` runs are about 7 GB, or $0.70 a month. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. While both environments exist, each has its own cap. The uptime check costs nothing: it stays far below the free million a month, and Google exempts alerts on uptime checks from the charge for alerting it announced for September 2027 at the earliest (read 2026-12-26). The domain is the one fixed cost, once a year. Neon stops when its free allowance is used up, which costs availability, not money.
+Expected to be under $1 a month. The fixed part is the stored secrets: Google gives 6 active secret versions free for the whole billing account, then charges about $0.06 a month for each (read 2026-12-26). Each environment has 10, so about $0.84 while both exist and about $0.24 with production alone. A rotated secret's old version counts until it is destroyed. The rest stays inside the free tiers; 200 images add about $0.03. Backups stay inside them too: about two short job runs a day, and less than R2's free 10 GB. Every site build downloads every published image from Cloud Run, at $0.12 per GiB (Frankfurt, read 2026-12-23): 50 images of about 1 MB each and 100 builds a month are about 5 GB, or $0.60. Look again above 20 GB a month. Neither the backup images nor production's API images are cleaned up. An API image adds about 14 MB, so 500 `main` runs are about 7 GB, or $0.70 a month. The Cloud Run spend cap is $5 a month and pauses the service until the next month. It is not a hard limit: enforcement lags, and outgoing traffic is not fully covered, so a bad month could cost about $10 to $15. The budgets only send alerts. While both environments exist, each has its own cap. The uptime check costs nothing: it stays far below the free million a month, and Google exempts alerts on uptime checks from the charge for alerting it announced for September 2027 at the earliest (read 2026-12-26). The domain is paid once a year. Neon stops when its free allowance is used up, which costs availability, not money.
 
 After a quiet period the first request takes a few seconds, because Cloud Run and Neon both start from zero.
