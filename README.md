@@ -85,7 +85,7 @@ Ctrl+C stops the server and drops its database and images.
 
 ### Integration tests
 
-They need a throwaway PostgreSQL 18, the version staging runs:
+They need a throwaway PostgreSQL 18, the version the environments run:
 
 ```sh
 docker run -d --rm --name portfolio-pg18 -p 127.0.0.1:54318:5432 -e POSTGRES_HOST_AUTH_METHOD=trust \
@@ -110,9 +110,14 @@ These run locally only, never in CI: a green pull request says nothing about bro
 
 ## CI and deployment
 
-[ci.yml](.github/workflows/ci.yml) checks every pull request. A push to `main` runs every check again, then deploys staging: image, database migration, API, public site, smoke tests. There is no production environment yet.
+[ci.yml](.github/workflows/ci.yml) checks every pull request. A push to `main` runs every check again, builds the API image once and runs it on a throwaway database. Then:
 
-GitHub does not enforce the checks on this plan. **Never merge a red pull request.**
+- **staging** gets it at once: database migration, API, public site, smoke tests;
+- **production** gets the same image, in the same order, after the owner approves the run. This is switched off until production exists (`PRODUCTION_ENABLED`).
+
+A publish builds the site from the commit its API runs, so it never releases merged code that production has not approved.
+
+**Never merge a red pull request.** The rules that enforce this on GitHub are prepared (`provision.sh ruleset`) and not active yet.
 
 ### Change scope
 
@@ -122,7 +127,9 @@ A pull request skips the jobs its files cannot affect. [ci-scope.mjs](tooling/ci
 
 Targets to watch, not gates: about 60 s for the integration tests, 150 s for the Checks job and 4 minutes for a pull request. React to a trend, not to one slow run. Profile first (`gh run view <run-id> --json jobs`), then parallelize, cut setup or remove redundant tests.
 
-## Staging
+## Environments
+
+Staging runs today. Production is prepared in code, on the same providers and with nothing that depends on staging; it is not provisioned yet. Once it is verified, staging is removed.
 
 | Part          | Where                                                                       |
 | ------------- | --------------------------------------------------------------------------- |
@@ -130,30 +137,18 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 | Database      | Neon PostgreSQL 18, Frankfurt                                               |
 | Images        | A private Cloud Storage bucket                                              |
 | Backups       | Encrypted, in a Cloudflare R2 bucket of a separate account                  |
-| Public site   | Cloudflare Pages, public but `noindex`                                      |
+| Public site   | Cloudflare Pages, public but `noindex` until Launch                         |
 | Configuration | GitHub environments and Secret Manager; nothing secret is in the repository |
 
 Staging holds only synthetic content and the owner's approved public identity, because a page removed from `pages.dev` can stay readable for days. Backups run every 12 hours, and a restore has been rehearsed ([checklist](docs/staging-checklist.md)).
 
-[docs/operations.md](docs/operations.md) covers provisioning, the admin CLI, secrets and their rotation, backup and restore, incidents, failed migrations, rollbacks and cost.
+[docs/operations.md](docs/operations.md) covers provisioning, production releases, the admin CLI, secrets and their rotation, backup and restore, incidents, failed migrations, rollbacks and cost.
 
-To check the API image locally, without a database or any cloud access:
+To check an API image as CI does before it is pushed, with only Docker and no cloud access (about 10 seconds after the build):
 
 ```sh
 docker build -t portfolio-api:local .
-docker run --rm -d --name pf-api -p 127.0.0.1:8080:8080 \
-  -e DATABASE_URL=postgres://fake:fake@127.0.0.1:9/fake \
-  -e API_COMMIT_SHA="$(git rev-parse HEAD)" \
-  -e EXPORT_CREDENTIAL_SHA256="$(printf x | shasum -a 256 | cut -d' ' -f1)" \
-  -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
-  -e AUTH_ORIGIN=http://localhost:8080 \
-  -e PUBLIC_SITE_ORIGIN=http://localhost:3100 \
-  -e GITHUB_REPOSITORY=example/example \
-  -e GITHUB_DISPATCH_TOKEN=placeholder-not-a-token \
-  -e MEDIA_BUCKET=placeholder-bucket \
-  portfolio-api:local
-node tooling/staging-smoke.mjs --allow-http http://127.0.0.1:8080
-docker stop pf-api
+tooling/check-image.sh portfolio-api:local
 ```
 
 ## Security
@@ -164,11 +159,11 @@ docker stop pf-api
 
 ## Documentation
 
-| Document                                                                                                                                                                                                     | Content                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| [Architecture](_bmad-output/initiative-portfolio-cms/architecture-portfolio-cms/architecture-portfolio-cms.md), [requirements](_bmad-output/initiative-portfolio-cms/prd-portfolio-cms/prd-portfolio-cms.md) | Decisions (AD-n) and what the product must do              |
-| [Design](_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/DESIGN.md), [experience](_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/EXPERIENCE.md)                                               | How it looks and how it behaves                            |
-| [Tickets and plans](_bmad-output/initiative-portfolio-cms/tickets), [deferred work](_bmad-output/initiative-portfolio-cms/deferred-work.md)                                                                  | The roadmap, the plan of each story and what was postponed |
-| [CLAUDE.md](CLAUDE.md)                                                                                                                                                                                       | Conventions, verification, CI policy and delivery workflow |
-| [Operations](docs/operations.md), [staging checklist](docs/staging-checklist.md)                                                                                                                             | Running staging, and what has been verified on it          |
-| [Dependency review](docs/dependency-review.md)                                                                                                                                                               | How audit findings are handled                             |
+| Document                                                                                                                                                                                                     | Content                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [Architecture](_bmad-output/initiative-portfolio-cms/architecture-portfolio-cms/architecture-portfolio-cms.md), [requirements](_bmad-output/initiative-portfolio-cms/prd-portfolio-cms/prd-portfolio-cms.md) | Decisions (AD-n) and what the product must do                |
+| [Design](_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/DESIGN.md), [experience](_bmad-output/initiative-portfolio-cms/ux-portfolio-cms/EXPERIENCE.md)                                               | How it looks and how it behaves                              |
+| [Tickets and plans](_bmad-output/initiative-portfolio-cms/tickets), [deferred work](_bmad-output/initiative-portfolio-cms/deferred-work.md)                                                                  | The roadmap, the plan of each story and what was postponed   |
+| [CLAUDE.md](CLAUDE.md)                                                                                                                                                                                       | Conventions, verification, CI policy and delivery workflow   |
+| [Operations](docs/operations.md), [staging checklist](docs/staging-checklist.md)                                                                                                                             | Running the environments, and what has been verified on them |
+| [Dependency review](docs/dependency-review.md)                                                                                                                                                               | How audit findings are handled                               |

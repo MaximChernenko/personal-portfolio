@@ -1280,3 +1280,17 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **AI proposed**: an audit of the remaining scope with five decisions: one serialized `deploy-site` workflow with status and Rebuild site instead of automatic catch-up; CLI-only credential management with one MFA stamp and backup codes as an ordinary second factor; the static CMS served by the API; two content types (Project with case-study and ADR sections, the Profile Singleton) with Markdown-subset editing; a 27-story backlog and a one-session delivery workflow. Estimated remaining effort ≈ 321–586 h instead of ≈ 570–1,006 h.
 - **Owner**: changed. Approved all five, choosing fixed 12-hour sessions, and added safeguards: stale workflow re-runs must never overwrite a newer release; a failed dispatch is shown; Live is confirmed against the deployed version; NFR-REL-1 is checked, not assumed; the 3.1 recovery finding counts as resolved only when tested; NDA approval covers nested content and media, and the existing Publish and export protections stay until their replacement is verified; the removal drill runs on the production-relevant configuration before NDA-sensitive content; the Work index and the final Homepage visual refinement stay on the roadmap; 27 is a roadmap, not a quota.
 - **Notes**: decision record `_bmad-output/initiative-portfolio-cms/simplification-proposal-2026-12-09.md`. From here on this log records only significant AI-vs-Owner decisions, not per-story completion details.
+
+## Story 19.1: Production environment
+
+### 2026-12-26: the plan and the code
+
+- **AI proposed**: production that depends on staging for nothing; CI running the release image as the proof that staging gives today; one approval for the migration and the deployment of one digest; the site built from the commit its API runs; a ruleset for one person.
+- **Owner**: approved it and decided what AI had left open or proposed differently:
+  - production is the only permanent environment, and staging is removed before the Launch sign-off, on evidence instead of a waiting period;
+  - every existing account is reused, against a second Cloudflare account; the separate backup account stays;
+  - Neon Free, the CMS on its `run.app` address, a one-year dispatch token with a reminder;
+  - added two rules: staging keeps its own registry until production's is ready and checked, and the dispatch token must not get around the approval, by a re-run either.
+- **AI** implemented Part A, code only. Nothing is provisioned, bought or switched on.
+- **Owner**, reviewing it, replaced a proposed limit of 20 images and 90 days for production's registry: count and age alone must not put the running release at risk, so nothing is deleted there. They also asked that a contradictory indexing switch stops before the deployment, and that the runbook covers the first release and a failed one. Part A approved 2026-12-26.
+- **Not claimed:** that GitHub asks for a new approval on a re-run; anything about production's real behaviour.
