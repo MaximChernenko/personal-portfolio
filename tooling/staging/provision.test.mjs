@@ -100,6 +100,13 @@ case "$text" in
 esac
 `;
 
+// Reads the token of `docker login` as the real one does: otherwise the script's
+// pipe breaks whenever this command ends first.
+const FAKE_DOCKER = `#!/bin/sh
+echo "$*" >>"$FAKE/docker"
+[ "$1" != login ] || cat >/dev/null
+`;
+
 // The two Monitoring calls gcloud has no released command for.
 const FAKE_CURL = String.raw`#!/bin/bash
 cat >/dev/null
@@ -145,7 +152,7 @@ beforeEach(() => {
   for (const [name, body] of [
     ["gcloud", FAKE_GCLOUD],
     ["curl", FAKE_CURL],
-    ["docker", '#!/bin/sh\necho "$*" >>"$FAKE/docker"\n'],
+    ["docker", FAKE_DOCKER],
   ]) {
     writeFileSync(path.join(dir, "bin", name), body);
     chmodSync(path.join(dir, "bin", name), 0o755);
