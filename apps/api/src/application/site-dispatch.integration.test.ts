@@ -223,7 +223,10 @@ describe("Publish, then one dispatch", () => {
     expect(request?.url).toBe(
       `https://api.github.com/repos/${TEST_GITHUB_REPOSITORY}/actions/workflows/deploy-site.yml/dispatches`,
     );
-    expect(JSON.parse(String(request?.body))).toEqual({ ref: "main" });
+    expect(JSON.parse(String(request?.body))).toEqual({
+      ref: "main",
+      inputs: { environment: "staging" },
+    });
     expect(request?.headers["x-github-api-version"]).toBe("2026-03-10");
     expect(request?.headers.accept).toBe("application/vnd.github+json");
 

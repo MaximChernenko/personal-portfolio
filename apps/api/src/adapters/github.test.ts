@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   createGitHub,
   GITHUB_API_VERSION,
+  type DeployEnvironment,
   type DispatchResult,
 } from "./github.js";
 
@@ -15,7 +16,10 @@ interface Call {
   readonly init: RequestInit;
 }
 
-function stub(answer: (call: Call) => Response | Promise<Response>) {
+function stub(
+  answer: (call: Call) => Response | Promise<Response>,
+  environment: DeployEnvironment = "staging",
+) {
   const calls: Call[] = [];
   const fetchImpl: typeof fetch = async (input, init = {}) => {
     const call = { url: String(input), init };
@@ -25,6 +29,7 @@ function stub(answer: (call: Call) => Response | Promise<Response>) {
   const github = createGitHub({
     repository: "owner/repo",
     token: TOKEN,
+    environment,
     fetch: fetchImpl,
     timeoutMs: 50,
   });
@@ -50,7 +55,7 @@ function expectNothingSecret(result: unknown) {
 }
 
 describe("dispatch", () => {
-  it("sends one pinned POST of {ref: main} and returns the run id", async () => {
+  it("sends one pinned POST of {ref: main} with its environment and returns the run id", async () => {
     const { github, calls } = stub(() => json(200, DOCUMENTED));
     expect(await github.dispatch()).toEqual({
       kind: "dispatched",
@@ -62,7 +67,10 @@ describe("dispatch", () => {
       "https://api.github.com/repos/owner/repo/actions/workflows/deploy-site.yml/dispatches",
     );
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ ref: "main" });
+    expect(JSON.parse(String(init.body))).toEqual({
+      ref: "main",
+      inputs: { environment: "staging" },
+    });
     const headers = new Headers(init.headers);
     expect(headers.get("x-github-api-version")).toBe(GITHUB_API_VERSION);
     expect(GITHUB_API_VERSION).toBe("2026-03-10");
@@ -70,6 +78,15 @@ describe("dispatch", () => {
     expect(headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
     expect(init.redirect).toBe("manual");
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("deploys its own environment's site: production's API names production (story 19.1)", async () => {
+    const { github, calls } = stub(() => json(200, DOCUMENTED), "production");
+    await github.dispatch();
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      ref: "main",
+      inputs: { environment: "production" },
+    });
   });
 
   it.each<[string, () => Response | Promise<Response>, DispatchResult]>([
@@ -196,9 +213,9 @@ describe("runUrl and configuration", () => {
 
   it("refuses a repository that is not owner/repo", () => {
     for (const repository of ["owner", "owner/repo/x", "../x/y", ""]) {
-      expect(() => createGitHub({ repository, token: TOKEN })).toThrow(
-        "the repository must be owner/repo",
-      );
+      expect(() =>
+        createGitHub({ repository, token: TOKEN, environment: "staging" }),
+      ).toThrow("the repository must be owner/repo");
     }
   });
 });

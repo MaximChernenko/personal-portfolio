@@ -5,8 +5,9 @@
 // The REST API version is pinned (`X-GitHub-Api-Version: 2026-03-10`). In
 // that version the dispatch takes no `return_run_details` parameter and
 // answers 200 with `{workflow_run_id, run_url, html_url}`; the body sent is
-// `{ref: "main"}` only. Every answer is handled defensively and nothing is
-// retried here or by any caller:
+// `{ref: "main", inputs: {environment}}`: this API's own environment, whose
+// site the run deploys (story 19.1). Every answer is handled defensively and
+// nothing is retried here or by any caller:
 //
 // - 200 with a valid body: `dispatched`, with the run id. Only that id ever
 //   links an attempt to a run (Owner D6); the URLs in the body are ignored.
@@ -23,6 +24,9 @@ import { z } from "zod";
 export const GITHUB_API_ORIGIN = "https://api.github.com";
 /** The pinned REST API version (Owner D6). */
 export const GITHUB_API_VERSION = "2026-03-10";
+/** The environments `deploy-site.yml` accepts as its input (story 19.1). */
+export const DEPLOY_ENVIRONMENTS = ["staging", "production"] as const;
+export type DeployEnvironment = (typeof DEPLOY_ENVIRONMENTS)[number];
 /** The workflow the API dispatches (AD-10). */
 export const DEPLOY_SITE_WORKFLOW = "deploy-site.yml";
 /** Every external call's bound (plan Boundaries, Owner D5). */
@@ -97,6 +101,8 @@ export interface GitHubSettings {
   readonly repository: string;
   /** The fine-grained token (Actions: read and write on this repository). */
   readonly token: string;
+  /** Whose site a dispatch deploys: the environment this API runs in. */
+  readonly environment: DeployEnvironment;
   /** For tests: the stub GitHub. */
   readonly fetch?: typeof fetch;
   /** For tests: a shorter bound. */
@@ -123,6 +129,7 @@ async function jsonOf(response: Response): Promise<unknown> {
 export function createGitHub({
   repository,
   token,
+  environment,
   fetch: fetchImpl = fetch,
   timeoutMs = EXTERNAL_TIMEOUT_MS,
 }: GitHubSettings): GitHubPort {
@@ -162,7 +169,10 @@ export function createGitHub({
     async dispatch() {
       const response = await send(
         `${base}/workflows/${DEPLOY_SITE_WORKFLOW}/dispatches`,
-        { method: "POST", body: JSON.stringify({ ref: "main" }) },
+        {
+          method: "POST",
+          body: JSON.stringify({ ref: "main", inputs: { environment } }),
+        },
       );
       if (typeof response === "string") {
         return { kind: "unknown", cause: response };
