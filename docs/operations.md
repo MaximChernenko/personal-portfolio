@@ -87,7 +87,7 @@ The image job pushes each image once, to the registry that the repository's `GCP
 
 1. Give staging its own copy of the variables: `provision.sh gcp-variables`, for staging. A `main` run still deploys staging as before.
 2. For production, after `gcp`: `provision.sh share-registry`. It lets staging's pull and deploy accounts and its Cloud Run service agent read the images, and reads the grants back. Wait 10 minutes.
-3. For production: `provision.sh image-registry`. It refuses while step 1 or 2 is missing. The next `main` run pushes to production's registry and deploys staging from there.
+3. For production: `provision.sh image-registry`. It refuses while step 1 or 2 is missing. The next `main` run pushes to production's registry and deploys staging from there. Running all jobs of the newest `main` run again is enough: it reads the current variables, and every attempt gets a tag of its own.
 4. If that run fails, go back: `provision.sh image-registry`, for staging. Staging's running revision is not affected, and its old registry stays until Story 19.4.
 
 A production release refuses an image that is not in production's own registry.
