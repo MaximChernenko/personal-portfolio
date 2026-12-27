@@ -137,7 +137,7 @@ Each `main` run that passed waits at "Production release". One approval covers t
 
 A failure stops the chain, and what ran before keeps serving. Everything here goes through a pull request and your approval, or is a command you run yourself as the project's owner. No case needs a direct push, a lifted rule of `main` or an administrator's bypass.
 
-"Run the job again" means "Re-run failed jobs" in the run. "Production release" should then wait for your approval again; GitHub does not document this, so [step 7](#turning-production-on) tests it. The jobs after it need no approval. It works while `main` has not moved on; afterwards, merge a small pull request and approve its run instead.
+"Run the job again" means "Re-run failed jobs" in the run. "Production release" then waits for your approval again: GitHub does not document this, but it did on 2026-12-27. The jobs after it need no approval. It works while `main` has not moved on; afterwards, merge a small pull request and approve its run instead.
 
 | What failed                                           | What still runs                                                  | What to do                                                                                                                                                              |
 | ----------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
