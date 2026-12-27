@@ -36,7 +36,7 @@ They need `gcloud` and `gh` signed in as the Owner, with `PROVISION_ENVIRONMENT`
 6. Staging: `provision.sh image-registry`, unless production's registry is in use. Merge to `main`, watch the staging jobs and record the result in the checklist. Production: go on [below](#turning-production-on).
 7. [Set up backups](#setting-up-backups).
 
-If `media` stops because the new role "does not exist", wait a minute and run it again: Google needs time to register it.
+If a step stops because a role or an account it has just made "does not exist", or right after making one, wait a minute and run it again: Google needs time to register it. Stored secrets are kept.
 
 A new database also needs `REVOKE TEMP, CREATE ON DATABASE … FROM PUBLIC` (`neon-roles.sql` does it): PostgreSQL lets every role create temporary tables by default.
 
@@ -307,7 +307,7 @@ unset ADMIN_DATABASE_URL BETTER_AUTH_SECRET AUTH_ORIGIN
 | `sessions revoke`                     | Signs every session out                                          |
 | `post-restore --deployed-version <N>` | Needed [after every database restore](#after-every-restore)      |
 
-Every command ends all sessions. The authenticator address and the backup codes are shown once: store the codes offline, apart from the providers' recovery codes.
+Every command ends all sessions. The authenticator address and the backup codes are shown once. The app labels every environment's entry the same, so name it after the environment before you type a code: the code of another entry is refused. Store the codes offline, apart from the providers' recovery codes.
 
 If the process is killed during `owner create`, run `totp enrol` to finish the enrolment. If it is killed during another command, run `sessions revoke`.
 
@@ -621,15 +621,16 @@ Once per environment, after `provision.sh media`:
    # In the container; both values are hidden while you type.
    read -rs RCLONE_CONFIG_R2_ACCESS_KEY_ID; read -rs RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
    export RCLONE_CONFIG_R2_ACCESS_KEY_ID RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
-   marker="$BACKUP_REMOTE/db/<backup>/complete.json"
-   rclone --config "" --retries 1 deletefile "$marker"
-   echo x | rclone --config "" --retries 1 rcat "$marker"
+   probe="$BACKUP_REMOTE/db/lock-test-<date>/probe.txt"
+   echo x | rclone --config "" --retries 1 rcat "$probe"
+   rclone --config "" --retries 1 deletefile "$probe"
+   echo y | rclone --config "" --retries 1 rcat "$probe"
    printf 'user = "%s:%s"\n' "$RCLONE_CONFIG_R2_ACCESS_KEY_ID" "$RCLONE_CONFIG_R2_SECRET_ACCESS_KEY" |
-     curl --config - --aws-sigv4 aws:amz:auto:s3 --request DELETE --output /dev/null --silent \
-       --write-out '%{http_code}\n' "$RCLONE_CONFIG_R2_ENDPOINT/${BACKUP_REMOTE#r2:}?lifecycle"
+     curl --config - --aws-sigv4 aws:amz:auto:s3 --output /dev/null --silent \
+       --write-out '%{http_code}\n' "$RCLONE_CONFIG_R2_ENDPOINT/${BACKUP_REMOTE#r2:}?lifecycle="
    ```
 
-   Expected: 409 twice (`ObjectLockedByBucketPolicy`), then 403. If the last answers 204, the token is too strong: revoke it, and set the lifecycle rule again.
+   Expected: the first line succeeds, then 409 twice (`ObjectLockedByBucketPolicy`), then 403. If the last answers 200, the token can manage the bucket: revoke it. The probe is an object of its own, so no backup is at risk; it stays for 90 days, and `restore.sh` ignores it.
 
 ### The backup key
 
