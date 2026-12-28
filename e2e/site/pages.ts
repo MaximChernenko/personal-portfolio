@@ -82,10 +82,17 @@ export const PROFILE_PAGES: readonly SitePage[] = LOCALES.map((locale) => ({
   locale,
 }));
 
+/** The accessibility statement (FR-43, story 19.2), one per Locale. */
+export const STATEMENT_PAGES: readonly SitePage[] = LOCALES.map((locale) => ({
+  path: routePath({ kind: "accessibility", locale }),
+  locale,
+}));
+
 export const PAGES: readonly SitePage[] = [
   ...HOMEPAGES,
   ...WORK_INDEXES,
   ...PROFILE_PAGES,
+  ...STATEMENT_PAGES,
   ...LOCALES.flatMap((locale) =>
     PROJECTS.map((project) => ({
       path: routePath(project.locales[locale].route),
@@ -272,6 +279,8 @@ export const UI = {
     languageSwitch: { token: "EN", name: "EN — English version" },
     // The Theme switch's fixed name (story 17.1).
     themeSwitch: "Dark theme",
+    // Story 19.2: the footer's link and the statement's H1.
+    accessibility: "Accessibility",
   },
   uk: {
     name: "Максим Черненко",
@@ -344,6 +353,7 @@ export const UI = {
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
     themeSwitch: "Темна тема",
+    accessibility: "Доступність",
   },
 } as const satisfies Record<Locale, unknown>;
 

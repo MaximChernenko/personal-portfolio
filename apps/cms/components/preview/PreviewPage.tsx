@@ -168,7 +168,13 @@ function PreviewPage({ id, view, adr }: PreviewPageProps) {
           )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
-            {...siteFooterProps(profile, locale, `${window.location.origin}/`)}
+            {...siteFooterProps(
+              profile,
+              locale,
+              `${window.location.origin}/`,
+              composition.routeHref,
+              composition.opensInNewTab,
+            )}
           />
         </PreviewedPage>
       </>

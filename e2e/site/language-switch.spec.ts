@@ -38,8 +38,9 @@ function expectedTarget({ path, locale }: SitePage): string {
     ({ number }) => adrPath(locale, number) === path,
   );
   if (adr) return adrPath(other(locale), adr.number);
-  // The Work index and the Profile page (story 13.2) switch to themselves.
-  for (const kind of ["work_index", "profile"] as const) {
+  // The Work index, the Profile page (story 13.2) and the accessibility
+  // statement (story 19.2) switch to themselves.
+  for (const kind of ["work_index", "profile", "accessibility"] as const) {
     if (routePath({ kind, locale }) === path) {
       return routePath({ kind, locale: other(locale) });
     }

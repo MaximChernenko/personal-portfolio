@@ -306,6 +306,8 @@ describe("indexablePages", () => {
       "/uk/work/",
       "/en/profile/",
       "/uk/profile/",
+      "/en/accessibility/",
+      "/uk/accessibility/",
       `/en/work/${TRACER}/`,
       `/en/work/${BILINGUAL}/`,
       `/uk/work/${BILINGUAL}/`,
@@ -319,14 +321,21 @@ describe("indexablePages", () => {
     ]);
   });
 
-  it("is the six fixed pages without Projects", () => {
+  it("is the eight fixed pages without Projects", () => {
     const empty = { ...data, projects: [], featured: [] };
-    expect(indexablePages(empty)).toHaveLength(6);
+    expect(indexablePages(empty)).toHaveLength(8);
     expect(
       indexablePages({ ...englishProfile(), projects: [], featured: [] }).map(
         routePath,
       ),
-    ).toEqual(["/en/", "/en/work/", "/uk/work/", "/en/profile/"]);
+    ).toEqual([
+      "/en/",
+      "/en/work/",
+      "/uk/work/",
+      "/en/profile/",
+      "/en/accessibility/",
+      "/uk/accessibility/",
+    ]);
   });
 
   it("agrees with every page's canonical and alternates (G2)", () => {

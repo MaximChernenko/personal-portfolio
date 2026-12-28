@@ -160,7 +160,13 @@ function ProfilePreview({
           )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter
-            {...siteFooterProps(model, locale, `${window.location.origin}/`)}
+            {...siteFooterProps(
+              model,
+              locale,
+              `${window.location.origin}/`,
+              routeHref,
+              profilePreviewOpensInNewTab,
+            )}
           />
         </PreviewedPage>
       </>

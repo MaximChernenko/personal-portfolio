@@ -110,11 +110,11 @@ export interface Dictionary {
     switchToDark: string;
   };
   /**
-   * What search engines and link previews say about the two pages without a
+   * What search engines and link previews say about the pages without a
    * summary of their own (story 18.1): the end of `pageDescription`, after
    * the Owner's name, which therefore stays uninflected.
    */
-  descriptions: { work: string; profile: string };
+  descriptions: { work: string; profile: string; accessibility: string };
   /** The fixed text of a link preview card that shows no content (18.1). */
   previewFallback: string;
   /** The Work index (story 13.2): its H1 and the line with no Project. */
@@ -150,6 +150,8 @@ export interface Dictionary {
     skills: string;
     education: string;
   };
+  /** The accessibility statement (FR-43): its H1 and the footer's link. */
+  accessibility: { heading: string };
   /** The not-found page: H1, its one line and the links back. */
   notFound: {
     heading: string;
@@ -284,6 +286,8 @@ export const DICTIONARIES = {
     descriptions: {
       work: "projects and case studies, with the role, technologies and key outcomes of each.",
       profile: "primary expertise, work experience, skills and education.",
+      accessibility:
+        "how accessible this site is, how it was checked and what is still open.",
     },
     previewFallback: "Portfolio",
     work: { heading: "Work", empty: "No projects are published yet." },
@@ -306,6 +310,7 @@ export const DICTIONARIES = {
       skills: "Skills",
       education: "Education",
     },
+    accessibility: { heading: "Accessibility" },
     notFound: {
       heading: "Page not found",
       line: "This page does not exist or is not available.",
@@ -427,6 +432,8 @@ export const DICTIONARIES = {
     descriptions: {
       work: "проєкти та кейси з описом ролі, технологій і ключових результатів.",
       profile: "основна експертиза, досвід роботи, навички та освіта.",
+      accessibility:
+        "наскільки доступний цей сайт, як це перевірено і що ще не завершено.",
     },
     previewFallback: "Портфоліо",
     work: { heading: "Роботи", empty: "Ще немає опублікованих проєктів." },
@@ -449,6 +456,7 @@ export const DICTIONARIES = {
       skills: "Навички",
       education: "Освіта",
     },
+    accessibility: { heading: "Доступність" },
     notFound: {
       heading: "Сторінку не знайдено",
       line: "Такої сторінки немає або вона недоступна.",

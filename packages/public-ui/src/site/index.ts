@@ -17,6 +17,7 @@ export {
   identity,
 } from "./identity";
 export {
+  accessibilityPageProps,
   adrId,
   adrPageProps,
   currentMonth,

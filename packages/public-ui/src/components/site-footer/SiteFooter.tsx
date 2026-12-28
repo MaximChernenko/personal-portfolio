@@ -1,4 +1,5 @@
 import { ExternalLink } from "#components/external-link";
+import { newTabAttributes } from "#components/level-nav";
 import styles from "./SiteFooter.module.scss";
 
 export interface SiteFooterLink {
@@ -29,8 +30,18 @@ export interface SiteFooterAdminLink {
   newTab: string;
 }
 
+/** The link to the accessibility statement (FR-43), on every page. */
+export interface SiteFooterStatementLink {
+  href: string;
+  /** Visible text, e.g. "Accessibility" (localized by the app). */
+  label: string;
+  /** In CMS Preview the page is on the live site: a new tab, and this note. */
+  newTab?: string;
+}
+
 export interface SiteFooterProps {
   contact?: SiteFooterContact;
+  accessibility: SiteFooterStatementLink;
   /** Omitted when the build has no CMS URL: then there is no link. */
   admin?: SiteFooterAdminLink;
 }
@@ -38,11 +49,12 @@ export interface SiteFooterProps {
 /**
  * Site footer (DESIGN.md Footer): surface-chrome bar with a line-strong top
  * edge and a minor-tick row, holding the contact group that the header's
- * Contact link jumps to, then (when configured) an understated Admin link to
- * the CMS in ink-muted. Every link is a 44px target; links to other
- * websites open in a new tab (ExternalLink), `mailto:` links do not.
+ * Contact link jumps to, then two understated links in ink-muted: the
+ * accessibility statement and (when configured) Admin, to the CMS. Every link
+ * is a 44px target; links to other websites open in a new tab (ExternalLink),
+ * `mailto:` links do not.
  */
-export function SiteFooter({ contact, admin }: SiteFooterProps) {
+export function SiteFooter({ contact, accessibility, admin }: SiteFooterProps) {
   const labelId = contact ? `${contact.id}-label` : undefined;
 
   return (
@@ -67,9 +79,19 @@ export function SiteFooter({ contact, admin }: SiteFooterProps) {
           </ul>
         </div>
       )}
+      <a
+        className={styles.quiet}
+        href={accessibility.href}
+        {...newTabAttributes(accessibility.newTab !== undefined)}
+      >
+        {accessibility.label}
+        {accessibility.newTab !== undefined && (
+          <span className="visually-hidden"> {accessibility.newTab}</span>
+        )}
+      </a>
       {admin && (
         <ExternalLink
-          className={styles.admin}
+          className={styles.quiet}
           href={admin.href}
           newTab={admin.newTab}
         >

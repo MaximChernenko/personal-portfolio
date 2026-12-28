@@ -112,6 +112,7 @@ function contentLang(ref: RouteRef, data: Export): Locale {
       return data.profile.locales[ref.locale].lang;
     // The site's own words, so available in every Locale (D3).
     case "work_index":
+    case "accessibility":
       return ref.locale;
     case "project":
       return exportedProject(data, ref.slug).locales[ref.locale].lang;
@@ -159,6 +160,12 @@ export function pageFacts(ref: RouteRef, data: Export): PageFacts {
         dict.nav.profile,
         pageDescription(identity, dict.descriptions.profile),
         { title: dict.nav.profile },
+      );
+    case "accessibility":
+      return page(
+        dict.accessibility.heading,
+        pageDescription(identity, dict.descriptions.accessibility),
+        { title: dict.accessibility.heading },
       );
     case "project": {
       const { title, summary } = exportedProject(data, ref.slug).locales[
@@ -274,6 +281,7 @@ export function indexablePages(data: Export): RouteRef[] {
     { kind: "home", locale },
     { kind: "work_index", locale },
     { kind: "profile", locale },
+    { kind: "accessibility", locale },
     ...data.projects.flatMap(({ slug, locales }): RouteRef[] => [
       { kind: "project", locale, slug },
       ...locales.en.adrs.map(({ number }): RouteRef => ({

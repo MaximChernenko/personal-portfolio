@@ -72,10 +72,11 @@
   @include type.data-link(body-sm);
 }
 
-// The Admin link to the CMS: understated (body-sm in ink-muted, a
-// line-strong underline), after the contact group in reading order; it wraps
-// under it on narrow screens. A 44px target like every footer link.
-.admin {
+// The accessibility statement and the Admin link to the CMS: understated
+// (body-sm in ink-muted, a line-strong underline), after the contact group in
+// reading order; they wrap under it on narrow screens. 44px targets like every
+// footer link.
+.quiet {
   @include type.role(body-sm);
 
   display: inline-flex;

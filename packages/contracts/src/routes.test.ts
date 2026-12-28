@@ -26,6 +26,7 @@ describe.each(LOCALES)("routePath in %s", (locale) => {
       `/${locale}/work/static-export/adr/7/`,
     ],
     [{ kind: "profile", locale }, `/${locale}/profile/`],
+    [{ kind: "accessibility", locale }, `/${locale}/accessibility/`],
   ])("%o -> %s", (ref, path) => {
     expect(routePath(ref)).toBe(path);
     expect(path.endsWith("/")).toBe(true);

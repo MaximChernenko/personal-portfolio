@@ -51,6 +51,7 @@ export const FILE_ROUTES = [
   "/[locale]/og.png",
   "/[locale]/work/og.png",
   "/[locale]/profile/og.png",
+  "/[locale]/accessibility/og.png",
   "/[locale]/work/[slug]/og.png",
   "/[locale]/work/[slug]/adr/[number]/og.png",
 ];

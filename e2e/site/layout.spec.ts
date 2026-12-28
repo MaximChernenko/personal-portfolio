@@ -15,7 +15,8 @@ test("the footer's links, Admin included, sit at one even gap", async ({
   const boxes = await Promise.all(
     (await links.all()).map(async (link) => (await link.boundingBox())!),
   );
-  expect(boxes.length).toBe(4);
+  // Three contacts, the accessibility statement (story 19.2) and Admin.
+  expect(boxes.length).toBe(5);
   const gaps = boxes
     .slice(1)
     .map((box, index) => box.x - (boxes[index]!.x + boxes[index]!.width));

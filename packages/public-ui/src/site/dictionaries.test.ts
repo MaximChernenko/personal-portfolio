@@ -215,6 +215,8 @@ describe("DICTIONARIES", () => {
         skills: "Навички",
         education: "Освіта",
       },
+      // Story 19.2 (Owner, 2026-12-28).
+      accessibility: { heading: "Доступність" },
       notFound: {
         heading: "Сторінку не знайдено",
         line: "Такої сторінки немає або вона недоступна.",
