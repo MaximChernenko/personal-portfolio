@@ -144,12 +144,15 @@ $switch-tracking: 0.08em;
 // in row 2, across the cell in the one-row header.
 .cell {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex: 1;
   align-items: stretch;
   justify-content: center;
   min-height: var(--space-target);
-  padding-inline: var(--space-2);
+  // The least there is: the free width goes around the label, and two equal
+  // cells fit beside the EN / УКР control at 320px in both languages.
+  padding-inline: var(--space-1);
   color: var(--color-ink);
   @include type.role(nav);
   // A quiet fill, as a row of the CMS navigation; the current bar stays.
@@ -166,9 +169,11 @@ $switch-tracking: 0.08em;
   align-items: center;
 }
 
+// Under the cell's own ring, which is drawn inside it.
 @mixin current-bar {
   content: "";
   position: absolute;
+  z-index: -1;
   inset-block-end: 0;
   height: var(--border-width-indicator);
   background-color: var(--color-signal-edge);
@@ -249,9 +254,9 @@ li + li > .cell {
   stroke-width: var(--border-width-rule);
 }
 
-// Language Switch (DESIGN.md language-switch): a chamfered link on the chrome,
-// line-strong edge, code-mono 600 target token, 44px target, 48px wide
-// (56px from bp-medium).
+// Language Switch (DESIGN.md language-switch): EN and УКР as two 44px segments
+// of one chamfered plate, code-mono 600. The page's language is the `ink` fill,
+// as in the CMS's EN / УКР switch, and not a control; the other is the link.
 .languageSwitch {
   @include geometry.chamfer-frame(
     var(--chamfer-md),
@@ -259,17 +264,39 @@ li + li > .cell {
     var(--header-control-face, var(--color-surface-chrome)),
     $width: var(--border-width-hairline)
   );
-  @include states.secondary-plate(
-    var(--header-control-face, var(--color-surface-chrome))
+
+  display: inline-flex;
+  flex: none;
+
+  // The plate's ring, not the segment's: the link is its only control, and a
+  // ring of its own would run across the filled segment.
+  &:has(:focus-visible) {
+    outline: var(--border-width-focus) solid var(--color-focus);
+    outline-offset: var(--border-width-focus-offset);
+  }
+}
+
+// The part of the plate a segment covers, its cut corner included.
+@mixin segment-shape {
+  clip-path: polygon(
+    var(--cut-start) 0,
+    100% 0,
+    100% calc(100% - var(--cut-end)),
+    calc(100% - var(--cut-end)) 100%,
+    0 100%,
+    0 var(--cut-start)
   );
+}
+
+.language {
+  --cut-start: 0px;
+  --cut-end: 0px;
 
   display: inline-grid;
-  flex: none;
   place-items: center;
-  min-width: var(--space-12);
+  min-width: var(--space-target);
   min-height: var(--space-target);
-  padding-inline: var(--space-2_5);
-  color: var(--color-ink);
+  padding-inline: var(--space-2);
   font-family: var(--type-code-mono-font-family);
   font-size: var(--type-code-mono-font-size);
   font-weight: $switch-weight;
@@ -277,6 +304,60 @@ li + li > .cell {
   letter-spacing: $switch-tracking;
   font-stretch: 87.5%;
   text-decoration: none;
+
+  &:first-child {
+    --cut-start: var(--chamfer-md);
+  }
+
+  &:last-child {
+    --cut-end: var(--chamfer-md);
+  }
+}
+
+.currentLanguage {
+  @include segment-shape;
+  // No target, so on a phone it leaves its spare width to the page links.
+  min-width: calc(var(--space-target) - var(--space-2));
+  padding-inline: var(--space-1);
+  background-color: var(--color-ink);
+  color: var(--color-surface);
+
+  // The fill is what marks it, and forced colours would drop it.
+  @media (forced-colors: active) {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+.otherLanguage {
+  $on: var(--header-control-face, var(--color-surface-chrome));
+  @include states.hoverable;
+
+  position: relative;
+  isolation: isolate;
+  color: states.eased(var(--color-ink-muted), var(--color-ink));
+
+  &::before {
+    @include segment-shape;
+    content: "";
+    position: absolute;
+    inset: var(--border-width-hairline);
+    z-index: -1;
+    background-color: states.eased(transparent, states.hover-fill($on));
+  }
+
+  @include states.pressed {
+    color: var(--color-ink);
+
+    &::before {
+      background-color: states.press-fill($on);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
 }
 
 @media (min-width: breakpoints.$bp-small) {
@@ -383,13 +464,13 @@ li + li > .cell {
     border-inline-start: var(--border-width-hairline) solid var(--color-line);
   }
 
+  .currentLanguage {
+    min-width: var(--space-target);
+  }
+
   .wideContact + .tools {
     padding-inline-start: var(--space-2);
     border-inline-start: 0;
-  }
-
-  .languageSwitch {
-    min-width: var(--space-14);
   }
 }
 
@@ -423,9 +504,17 @@ li + li > .cell {
   }
 
   // DESIGN.md focus-ring.offsetCompact: whole inside the bar.
-  :focus-visible {
+  :focus-visible,
+  .languageSwitch:has(:focus-visible) {
     outline-offset: var(--border-width-focus-offset-compact);
   }
+}
+
+// A cell fills the header from edge to edge, and a row the Menu's sheet, so in
+// every layout its ring is drawn inside it: outside, the viewport's top would
+// cut it (story 19.2). After the compact bar's own offset, which it replaces.
+.header .cell:focus-visible {
+  outline-offset: calc(-1 * var(--border-width-focus));
 }
 
 // The swap while scrolling: the bar slides in; on the way back the full header's
@@ -455,11 +544,6 @@ li + li > .cell {
   .header[data-compact] {
     .row {
       grid-template-rows: minmax(var(--space-header-compact-desktop), auto);
-    }
-
-    // A cell fills the bar, so its ring is drawn inside it.
-    .cell:focus-visible {
-      outline-offset: calc(-1 * var(--border-width-focus));
     }
   }
 }
@@ -553,15 +637,11 @@ li + li > .cell {
       &[aria-current]::after {
         content: "";
         position: absolute;
+        z-index: -1;
         inset-block: 0;
         inset-inline-start: 0;
         width: var(--border-width-indicator);
         background-color: var(--color-signal-edge);
-      }
-
-      // A row runs to the sheet's edges, so its ring is drawn inside it.
-      &:focus-visible {
-        outline-offset: calc(-1 * var(--border-width-focus));
       }
     }
 
@@ -600,6 +680,10 @@ li + li > .cell {
 
     .settingName {
       display: block;
+    }
+
+    .currentLanguage {
+      min-width: var(--space-target);
     }
   }
 }

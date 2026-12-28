@@ -147,12 +147,13 @@ export function siteHeaderProps(
     };
   };
   // The target Locale names itself, in its own language (Decision 6).
-  const { token, name } = dictionary(switchTo.locale).languageSwitch;
-  if (!name.startsWith(token)) {
-    throw new Error(
-      `The "${switchTo.locale}" switch name must start with "${token}".`,
-    );
-  }
+  const language = (of: Locale) => {
+    const { token, name } = dictionary(of).languageSwitch;
+    if (!name.startsWith(token)) {
+      throw new Error(`The "${of}" switch name must start with "${token}".`);
+    }
+    return { hreflang: of, token, name };
+  };
   return {
     name: page.name.trim(),
     surname: surnameOf(page.name),
@@ -187,9 +188,9 @@ export function siteHeaderProps(
           },
     languageSwitch: {
       href: routeHref(switchTo),
-      hreflang: switchTo.locale,
-      token,
-      name,
+      ...language(switchTo.locale),
+      label: dict.language,
+      current: language(locale),
     },
     themeSwitch: dict.themeSwitch,
     menu: { ...dict.menu, id: HEADER_MENU_ID, lang: locale },

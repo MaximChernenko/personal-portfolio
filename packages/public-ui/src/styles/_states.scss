@@ -80,17 +80,18 @@ $hover-edge: color-mix(in srgb, var(--color-ink) 40%, var(--color-frame));
 
 // ------------------------------------------ plates (hosts of `chamfer-frame`)
 
-// The signal plate: the fill deepens and an `ink` edge closes around it, wider
-// again when pressed. Hosts are `md`-chamfered buttons; `$signal-*` alone is
-// for the current rail station.
+// The signal plate keeps its yellow (Owner, story 19.2): hovered it lights up a
+// little, pressed it dips a little below its rest tone, and an `ink` edge
+// closes around it, wider again when pressed. Hosts are `md`-chamfered buttons;
+// `$signal-*` alone is for the current rail station.
 $signal-hover: color-mix(
   in srgb,
-  var(--color-signal-ink) 22%,
+  light-dark(var(--color-surface-raised), var(--color-ink)) 24%,
   var(--color-signal)
 );
 $signal-press: color-mix(
   in srgb,
-  var(--color-signal-ink) 34%,
+  var(--color-signal-ink) 9%,
   var(--color-signal)
 );
 

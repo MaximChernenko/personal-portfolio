@@ -151,8 +151,21 @@ for (const { path, locale } of [
           page.evaluate(() => {
             const el = document.activeElement;
             if (!el || el === document.body) return null;
-            const style = getComputedStyle(el);
+            // The ring of the EN / УКР plate is drawn around its one link.
+            const plate = el.closest("[role=group]:has(> [aria-current])");
+            const style = getComputedStyle(plate ?? el);
+            const reach =
+              parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+            const box = (plate ?? el).getBoundingClientRect();
+            const inset = el.closest("header nav li, nav > ol > li:has(+ li)");
             return {
+              inset: inset !== null && plate === null,
+              // How far the ring is from the viewport's nearest edge.
+              room: Math.min(
+                box.left - reach,
+                box.top - reach,
+                document.documentElement.clientWidth - box.right - reach,
+              ),
               id: `${el.tagName.toLowerCase()} ${el.getAttribute("href") ?? ""} ${el.textContent?.trim()}`,
               focusVisible: el.matches(":focus-visible"),
               outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
@@ -187,7 +200,12 @@ for (const { path, locale } of [
           expect(focused!.outline, focused!.id).toBe(
             `solid 2px ${FOCUS_COLOR}`,
           );
-          expect(focused!.offset, focused!.id).toBe("3px");
+          // Inside a cell that fills its bar, or 3px outside: never cut off
+          // by the viewport's edge (story 19.2).
+          expect(focused!.offset, focused!.id).toBe(
+            focused!.inset ? "-2px" : "3px",
+          );
+          expect(focused!.room, focused!.id).toBeGreaterThanOrEqual(0);
           // Focus not obscured (WCAG 2.4.11): every focused control is
           // fully in the viewport, including the switch and the breadcrumb.
           await expect(page.locator(":focus"), focused!.id).toBeInViewport({

@@ -35,7 +35,7 @@
 // the width that keeps the Owner's name on one line beside every control,
 // measured in the brand faces (story 17.2). In rem and against the header's
 // own box, so enlarged text takes the narrow layout instead of squeezing it.
-$header-row-min: 52rem;
+$header-row-min: 54rem;
 
 @mixin header-row {
   @container site-header (min-width: #{$header-row-min}) {

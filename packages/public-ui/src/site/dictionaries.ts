@@ -165,6 +165,8 @@ export interface Dictionary {
    * which starts with the token; the rest of the name is visually hidden.
    */
   languageSwitch: { token: string; name: string };
+  /** The name of the EN / УКР group (story 19.2), in the page's language. */
+  language: string;
   /** The Theme switch's fixed name (story 17.1); its state is not in it. */
   themeSwitch: string;
   /** The footer's Admin link to the CMS (story 8.1 follow-up). */
@@ -318,6 +320,7 @@ export const DICTIONARIES = {
       workLink: "Work",
     },
     languageSwitch: { token: "EN", name: "EN — English version" },
+    language: "Language",
     themeSwitch: "Dark theme",
     admin: { label: "Admin" },
     newTab: "(opens in a new tab)",
@@ -464,6 +467,7 @@ export const DICTIONARIES = {
       workLink: "Роботи",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    language: "Мова",
     themeSwitch: "Темна тема",
     admin: { label: "Адмін" },
     newTab: "(відкривається в новій вкладці)",

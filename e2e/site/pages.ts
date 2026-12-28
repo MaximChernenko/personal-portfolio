@@ -277,6 +277,7 @@ export const UI = {
     },
     // How the Locale names itself on the other Locale's switch (6.7).
     languageSwitch: { token: "EN", name: "EN — English version" },
+    language: "Language",
     // The Theme switch's fixed name (story 17.1).
     themeSwitch: "Dark theme",
     // Story 19.2: the footer's link and the statement's H1.
@@ -352,6 +353,7 @@ export const UI = {
       title: "Сторінку не знайдено — Максим Черненко",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    language: "Мова",
     themeSwitch: "Темна тема",
     accessibility: "Доступність",
   },
@@ -385,6 +387,10 @@ export function themeSwitch(page: Page, locale: Locale): Locator {
 
 /** The Language Switch: the header link with the app's `data-` hook. */
 export const LANGUAGE_SWITCH = "header a[data-language-switch]";
+
+/** The whole EN / УКР control: the current language and that link. */
+export const LANGUAGE_GROUP =
+  "header [role=group]:has(> [data-language-switch])";
 
 /**
  * Resolves once the page has hydrated and its locale-choice island records
