@@ -378,6 +378,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
       - **Framework upgrades:** any Next.js or React upgrade requires an explicit review of the framework baseline, re-measured with the same method, before the budget is applied again.
       - **Enforced** by the release's Verify step since story 19.2 (NFR-CI-2), in CI and in every deployment.
     - **Lab profile:** the Lighthouse mobile profile used is recorded as the *proposed* NFR-PERF-1 lab profile (PRD OQ-3). OQ-3 was closed with it on 2026-12-28 (story 19.2); no real-device equivalence is claimed.
+    - **Images and LCP (story 19.2):** every image is lazy but one: the first image of a Project's Summary or an ADR's Context can be the largest thing in the first screen, so it loads at once and at high priority. Lazy, it missed the 2.5 s on production by 60 ms.
   - **Limits on these results:**
     - LOCAL lab only. Host-delivered compression, HTTP version and CSP were not run (4.4, 9.17, 9.13), and there is no Field data (NFR-PERF-2). Option B stays a candidate (approval in 2.11), and the V1 gate stays pending.
     - Simulated 4× CPU throttling on fast hardware (`benchmarkIndex` ≈ 4,000) understates a mid-range phone. FCP, LCP, Speed Index, TTI and TBT are simulated.

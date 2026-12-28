@@ -65,6 +65,13 @@ export interface RichTextProps {
    * Overview's text only (Owner decision D5, 2026-12-22).
    */
   readonly media: RichTextMedia | null;
+  /**
+   * Whether this is the page's first text. Its first image can stand in the
+   * first screen and be the largest thing there, so it loads at once and before
+   * the scripts (story 19.2: lazy, it missed NFR-PERF-1's LCP). Every other
+   * image waits until the reader comes near it.
+   */
+  readonly first?: boolean;
   readonly className?: string;
 }
 
@@ -136,6 +143,8 @@ interface BlockContext {
   readonly headingLevel: HeadingLevel;
   readonly newTab: string;
   readonly media: RichTextMedia | null;
+  /** The one image that does not wait, if any. */
+  readonly urgent: RichTextBlock | undefined;
 }
 
 /** The content column's widest: `page-max` less the desktop gutters. */
@@ -149,10 +158,11 @@ const COLUMN_WIDTH = 1344;
  * Illustrative one carries its label in a caption.
  */
 function image(
-  { attrs }: RichTextImage,
+  node: RichTextImage,
   key: number,
-  { lang, media }: BlockContext,
+  { lang, media, urgent }: BlockContext,
 ): ReactNode {
+  const { attrs } = node;
   const ref = media?.refs.find(({ assetId }) => assetId === attrs.assetId);
   if (media === null || ref === undefined) return null;
   const { width: share = IMAGE_WIDTH.max, align } = attrs;
@@ -177,7 +187,8 @@ function image(
       height={ref.height}
       alt={attrs.decorative ? "" : attrs.alt}
       lang={lang}
-      loading="lazy"
+      loading={node === urgent ? "eager" : "lazy"}
+      fetchPriority={node === urgent ? "high" : undefined}
       decoding="async"
     />
   );
@@ -279,12 +290,16 @@ export function RichText({
   headingLevel,
   newTab,
   media,
+  first = false,
   className,
 }: RichTextProps) {
+  const urgent = first
+    ? doc.content.find(({ type }) => type === "image")
+    : undefined;
   return (
     <div className={clsx(styles.flow, className)}>
       {doc.content.map((node, index) =>
-        block(node, index, { lang, headingLevel, newTab, media }),
+        block(node, index, { lang, headingLevel, newTab, media, urgent }),
       )}
     </div>
   );

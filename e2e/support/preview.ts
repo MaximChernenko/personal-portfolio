@@ -117,6 +117,26 @@ export async function loadImages(page: Page): Promise<void> {
 }
 
 /**
+ * Keeps every image of `main` at the variant the browser chose, and returns
+ * the widths chosen. A full-page screenshot resizes the viewport, Chromium then
+ * chooses again, and takes a larger variant if another placement of the image
+ * has left it in the cache: the same page could be captured in two ways.
+ */
+export function holdImages(page: Page): Promise<string[]> {
+  return page.locator("main img").evaluateAll((all) =>
+    Promise.all(
+      (all as HTMLImageElement[]).map(async (img) => {
+        const chosen = img.currentSrc;
+        img.removeAttribute("srcset");
+        img.src = chosen;
+        await img.decode();
+        return /(\d+)(?:\.webp)?$/.exec(chosen)![1]!;
+      }),
+    ),
+  );
+}
+
+/**
  * The stored content a fixture Project is built from: every non-fallback
  * page's fields, its technologies and period, and its Evidence Label
  * (Commercial with the NDA flag the save tier requires); a case study and

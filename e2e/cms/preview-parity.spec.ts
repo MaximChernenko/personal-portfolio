@@ -33,6 +33,7 @@ import {
 import {
   compositionTree,
   fixtureContent,
+  holdImages,
   loadImages,
   previewBar,
   previewUrl,
@@ -296,6 +297,7 @@ for (const { slug, locale, adr, theme } of [
     expect(tree).toEqual(await compositionTree(site.locator("body")));
     await loadImages(site);
     await loadImages(page);
+    expect(await holdImages(page)).toEqual(await holdImages(site));
     const height = await site.evaluate(
       () => document.documentElement.scrollHeight,
     );
