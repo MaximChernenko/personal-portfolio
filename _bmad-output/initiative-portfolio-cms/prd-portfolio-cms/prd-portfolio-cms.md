@@ -26,6 +26,9 @@ This PRD turns the final Product Brief (`../brief-portfolio-cms/`) into testable
 
 ### 0.1 Change log
 
+- **2026-12-28 — Story 19.2, Owner-approved.** The PRD stays final.
+  - NFR-CI-2: CI checks internal links and the JavaScript budget; external links and page speed are checked by hand before Launch and before a release that can change them, because CI runs no browser and another website must not stop a Publish.
+  - NFR-A11Y-3: the NVDA pass is done at the Launch sign-off (20.2), a Launch criterion. OQ-3 is resolved: the budget and the lab profile are in AD-17.
 - **2026-12-28 — Story 19.3, Owner-approved.** The PRD stays final.
   - FR-31: removal after an Unpublish is eventual. The host can keep old copies in its caches for up to about two weeks; the CMS reports what its check asked and does not claim removal everywhere. Content that must go at once is closed with the emergency takedown.
 - **2026-12-24 — Story 12.1, Owner-approved.** The PRD stays final.
@@ -733,7 +736,7 @@ These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implemen
 
 ### 5.7 CI/CD Quality Gates
 - **NFR-CI-1:** From the Technical MVP onward, every deployment passes build and type checks, linting, automated tests of critical functionality and applicable critical security checks (NFR-SEC-4). A failed gate blocks deployment. Accessibility checks are not a deployment gate (NFR-A11Y-2, Owner Decision 2026-12-22).
-- **NFR-CI-2:** By Professional Launch, the gates also include validation of internal, contact and Evidence Links, and controlled performance-regression checks against NFR-PERF-1. Gates are not based on isolated single-run performance measurements.
+- **NFR-CI-2:** By Professional Launch, the gates also include validation of internal links and the JavaScript budget (NFR-PERF-4). Contact and Evidence Links, and NFR-PERF-1 as medians of several runs, are checked locally before Launch and before a release that can change them (Owner, 2026-12-28). Gates are not based on isolated single-run performance measurements.
 
 ### 5.8 Privacy
 - **NFR-PRIV-1:** At Launch, the Public Site loads no third-party behavioral trackers and no unnecessary analytics. Basic privacy-friendly analytics (Could) may be added only after it passes NFR-PRIV-4. *Testable:* inspection of network traffic on key pages shows no requests to tracking domains or to undocumented analytics endpoints.
@@ -917,7 +920,7 @@ Each item has an owner and a revisit condition.
 
 1. **OQ-1 — MFA feasibility in the MVP** (FR-20). *Owner: Architecture.* Assess a safe method that avoids unnecessary custom authentication. If it threatens the MVP target, raise the trade-off. Security is not weakened. *Status (2026-11-07): Architecture chose authentication inside the product's own API, conditional on its AU-1 validation gate (§4.5, addendum A). AU-1 confirmed 2026-12-07; simplified 2026-12-09 (FR-20..FR-23).*
 2. **OQ-2 — Publish visibility ≤ 1 min** (NFR-PUB-1). *Owner: Architecture.* Validate against the publishing and rendering strategy before the Architecture document is finalized. *Status (2026-12-09): closed. V2 measured a median of 136 s; NFR-PUB-1 is now a non-gating ~5-minute expectation (Simplification 2).*
-3. **OQ-3 — Public JavaScript budget** (NFR-PERF-4) and the **mobile lab profile** (NFR-PERF-1). *Owner: Architecture / Implementation Planning.* Resolve before the performance gate in NFR-CI-2 is introduced.
+3. **OQ-3 — Public JavaScript budget** (NFR-PERF-4) and the **mobile lab profile** (NFR-PERF-1). *Owner: Architecture / Implementation Planning.* Resolved 2026-12-28 (story 19.2): 160,835 B and the Lighthouse mobile profile in AD-17.
 4. **OQ-4 — Security parameters:** brute-force thresholds, session idle and absolute limits, recovery factor, log retention (FR-21 to FR-23). *Owner: Architecture.*
 5. **OQ-5 — Media limits:** accepted file types and size limits (FR-33). *Owner: Architecture.* Resolve before the FR-33 stories are written.
 6. **OQ-6 — Preview feasibility with the chosen rendering strategy** (FR-28). This is the Brief's top technical risk. *Owner: Architecture.* Validate early.
