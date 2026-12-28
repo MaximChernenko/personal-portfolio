@@ -78,12 +78,13 @@ context: ['{project-root}/docs/operations.md', '{project-root}/docs/staging-chec
 - [x] The Owner's findings and refinements of 2026-12-28 (Plan Change Log).
 
 **Part B, on production, after the release:**
-- [ ] Agent: Lighthouse, headers and 404s, requests, cookies and storage, links; the Git history with every branch, merge and pull request.
-- [ ] Agent, locally: the browser suite on Chromium, Firefox and WebKit.
+- [x] Agent: headers and 404s, requests, cookies and storage, links; the Git history with every branch, merge and pull request.
+- [ ] Agent: Lighthouse. Five of six kinds of page pass; the ADR page missed LCP, is fixed, and is measured again after the release.
+- [x] Agent, locally: the browser suite on Chromium, Firefox and WebKit.
 - [x] Owner: publish "Launch check"; keyboard and VoiceOver through UJ-1 to UJ-5; sign-in protection and recovery codes of every provider, and the registrar lock.
 - [x] Owner: the text of the accessibility statement in both languages, and the changes of the Plan Change Log after a local review, approved 2026-12-28.
-- [ ] Owner: one new image in "Launch check" instead of the drill's; new Healthchecks addresses.
-- [ ] Together: the restore drill; the public site with the API closed for a few minutes (NFR-REL-1).
+- [x] Owner: one new image in "Launch check" instead of the drill's; a new Healthchecks address for production (staging's goes with it in 19.4).
+- [x] Together: the restore drill; the public site with the API closed for a few minutes (NFR-REL-1).
 
 **Acceptance Criteria:**
 - Given production, when the performance script has run, then the medians of every page type meet the targets in both languages and themes, or the miss is recorded and decided by the Owner.
@@ -118,6 +119,12 @@ context: ['{project-root}/docs/operations.md', '{project-root}/docs/staging-chec
 Found on the way: the CMS replaced the page's scroll padding without its 8px for the ring, so controls stopped flush with the bottom action bar on a phone. Fixed.
 
 How it was checked: a script pressed Tab through every control of seven public pages, the Projects list, both editors and sign-in, in both themes at two widths, and compared the ring's pixels on all four sides, before and after.
+
+**2026-12-28 and 29, found by Part B.** Evidence: `docs/staging-checklist.md`.
+
+- **Cloudflare's Web Analytics** had been adding its script to every page a browser asked for. The CSP blocked it. The Owner turned it off, and the pages then asked no other host for anything.
+- **The ADR page missed LCP by about 60 ms.** An image stood in its first screen, and every image was `loading="lazy"`, so it came after fonts and scripts. Now the first image of a page's first text (a Project's Summary, an ADR's Context) loads at once and at high priority. Measured on a local copy with production's delays, before and after: 2.3 s and 1.5 s with real throttling, 1.7 s and 1.2 to 1.4 s in the simulated profile. A first theory, priority alone, was refuted by the first measurement, because a local host without delays hides the effect.
+- **The Preview pixel test** then failed every time: a full-page screenshot resizes the window, Chromium chooses image sizes again and takes a larger one from its cache. The test now holds the chosen sizes and compares them too. Visitors see no difference.
 
 ## Review Triage Log
 
