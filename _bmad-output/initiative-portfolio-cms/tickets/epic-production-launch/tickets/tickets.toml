@@ -21,13 +21,16 @@ notes = [
 id = 3
 type = "story"
 title = "Removal safety drill and emergency-takedown runbook"
-description = "Writes the emergency-takedown section of the ops runbook: Access path restriction, deletion of deployments holding the content, purge with the purge-only token, external verification, repair, lifting the restriction. Runs one timeboxed drill on the production-relevant configuration (the production Pages project on the custom domain): publish a test item with media, remove it, and verify from outside that it and its media are unreachable on every URL, including stale assets and pages.dev aliases. The V1 R3 failure and the V2 limits stay recorded; removal safety is claimed only from this evidence. Required before any NDA-sensitive content is published."
-verify = "The runbook exists; the drill evidence (date, configuration, requests, responses) and the Owner's dated verdict are recorded in docs/staging-checklist.md; if the drill fails, NDA-sensitive content stays unpublished and the gap is recorded as a Launch blocker."
+description = "Writes the emergency-takedown section of the ops runbook: close the domain with Access, withdraw the content, restrict only the withdrawn addresses, check from more than one location, lift the restriction. Runs one timeboxed drill on the production-relevant configuration (the production Pages project on the custom domain): publish test items with media, remove one normally and one by the takedown, and measure from outside what every URL answers, including stale assets and pages.dev aliases. The V1 R3 failure and the V2 limits stay recorded; removal safety is claimed only from this evidence. Required before any NDA-sensitive content is published."
+verify = "The runbook exists; the drill evidence (date, configuration, requests, responses) and the Owner's dated verdict are recorded in docs/staging-checklist.md; the emergency takedown keeps anonymous visitors from the withdrawn pages and media, old cached copies included. Eventual removal after an Unpublish is enough (Owner, 2026-12-28); if the takedown fails, NDA-sensitive content stays unpublished and the gap is a Launch blocker."
 covers = ["R7", "R8"]
 after = ["12.1", 1]
 hitl = true
 risk = "high"
 refine = false
+notes = [
+  "Drill, 2026-12-28: the normal removal failed (old copies outlive the purge), the emergency takedown passed. The Owner accepted the first as a known limitation the same day. Follow-up, not before 2027-01-05: end the restrictions on the two drill Projects (docs/staging-checklist.md). It holds nothing back.",
+]
 
 [[entry]]
 id = 2
@@ -58,6 +61,7 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Owner, 2026-12-28: no waiting for the 12-hour schedule. With staging switched off, the existing production Cloud Scheduler job gets a temporary schedule so that a real scheduled backup starts soon; its completion and its ping to the monitor are verified, then the original schedule is restored and read back. A manual start does not count.",
   "Owner, 2026-12-26: evidence decides, not a waiting period. About 24 hours should be enough, because the backup schedule runs every 12 hours; do not wait longer than the evidence needs.",
   "Merging the detach PR is itself the application deployment: switch staging off after the merge and before approving the release.",
   "Going back, until the deletion: revert the PR and switch staging on again. Google keeps a deleted project for 30 days; the other deletions are final.",

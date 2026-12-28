@@ -35,9 +35,10 @@ Production is provisioned and every Launch gate is ready to run.
 
 ## Notes
 
+- Decision: 2026-12-28, Owner (drill of 19.3). Production's purge does not reach the copies that Cloudflare Pages keeps, so withdrawn content can stay public for a while after an Unpublish. That is accepted as a known limitation, not a Launch blocker, provided that the emergency takedown works, and the drill showed that it does. Had it failed, that would be a Launch blocker. It replaces the rule that both have to pass. Evidence: `docs/staging-checklist.md`, "Removal drill".
 - For 19.3 (2026-12-24, from the 500s investigation, `../../deferred-work.md`):
   - `deploy-site` waits 180 s before it deletes superseded deployments and purges the custom domain (AD-12). The drill must measure what stays reachable during that time.
-  - The emergency takedown stays a manual procedure and does not go through this wait: the runbook deletes and purges directly.
+  - The emergency takedown stays a manual procedure and does not go through this wait: the runbook closes the domain first. (Changed 2026-12-28: deleting and purging by hand reaches no old copy, so the runbook leaves both to the run.)
   - Count only a 404 (or Access's refusal, where Access is the measure) as unreachable, never a 500, and check from more than one network.
   - A deleted deployment's own address may keep answering for a while (community reports, unverified). Check it, and keep Access on every per-deployment address.
 - For 19.3 (2026-12-24, Owner, from the staging trial of 12.1, `docs/staging-checklist.md` "Verified removal"):

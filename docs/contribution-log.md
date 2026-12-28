@@ -1294,3 +1294,11 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **AI** implemented Part A, code only. Nothing is provisioned, bought or switched on.
 - **Owner**, reviewing it, replaced a proposed limit of 20 images and 90 days for production's registry: count and age alone must not put the running release at risk, so nothing is deleted there. They also asked that a contradictory indexing switch stops before the deployment, and that the runbook covers the first release and a failed one. Part A approved 2026-12-26.
 - **Not claimed:** that GitHub asks for a new approval on a re-run; anything about production's real behaviour.
+
+## Story 19.3: Removal safety drill
+
+### 2026-12-28: the drill and what follows from it
+
+- **AI proposed** that both a normal removal and the emergency takedown have to pass, and ran the measurements. The normal removal failed: Cloudflare Pages kept serving the withdrawn pages after the purge.
+- **Owner**: approved the rule, then replaced it on that evidence. Eventual removal is enough for a personal portfolio; what has to work at once is the takedown. No other host and no new infrastructure. The failure stays recorded as a failure, and the CMS must not claim more than its check shows.
+- **Owner** also required that the site opens again with only the withdrawn addresses closed, and that these restrictions end on evidence, not on a date.
