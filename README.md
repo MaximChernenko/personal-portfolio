@@ -129,7 +129,7 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 
 ## Environments
 
-Staging runs today. Production is prepared in code, on the same providers and with nothing that depends on staging; it is not provisioned yet. Once it is verified, staging is removed.
+Staging and production both run, on the same providers; production depends on nothing of staging. It is live on its domain with `noindex` until Launch. Before Launch, staging is removed.
 
 | Part          | Where                                                                       |
 | ------------- | --------------------------------------------------------------------------- |

@@ -2,7 +2,7 @@
 
 How to run the environments: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on the real environments is in [staging-checklist.md](staging-checklist.md).
 
-There are two environments, staging and production. The code for production is in place, but production itself does not exist until its part of [Provisioning](#provisioning) is done and `PRODUCTION_ENABLED` is set. After that, Story 19.4 removes staging, and production is the only one.
+There are two environments, staging and production. Production has been live since 2026-12-27, with `noindex` until Launch. Story 19.4 removes staging, and production is the only one.
 
 Every resource is named after its environment, `<env>` below. The commands read it from the shell, together with that environment's Google Cloud project. Set both first, and again whenever you change sides:
 

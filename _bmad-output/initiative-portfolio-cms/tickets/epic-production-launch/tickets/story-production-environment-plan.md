@@ -3,7 +3,7 @@ title: 'Production environment'
 type: 'feature'
 ticket: '1'
 created: '2026-12-26'
-status: 'built'
+status: 'done'
 baseline_revision: '9c0df136395844a62972a2cfff03a6f8dc3f3243'
 route: 'full'
 route_source: 'auto'
@@ -87,18 +87,18 @@ context: ['{project-root}/docs/operations.md']
 - [x] `docs/operations.md`, `README.md`, AD-10, AD-20 to AD-23, `docs/staging-checklist.md`, `docs/contribution-log.md` -- in place.
 
 **Part B: the Owner, after Part A is merged and staging is green**
-- [ ] First everything that needs no domain; then, once the Owner has confirmed it, the domain and the Cloudflare step.
-- [ ] By hand: Google Cloud project under the existing billing account; Neon project; R2 bucket in the backup account with lock and lifecycle rules, and a token for that bucket only; new age key; second Healthchecks check; dispatch token.
+- [x] First everything that needs no domain; then, once the Owner has confirmed it, the domain and the Cloudflare step.
+- [x] By hand: Google Cloud project under the existing billing account; Neon project; R2 bucket in the backup account with lock and lifecycle rules, and a token for that bucket only; new age key; second Healthchecks check; dispatch token.
 - [x] Production's key in `recipient.txt` by PR. Staging's moves to `recipient.staging.txt` until 19.4: `provision.sh backup` takes the environment's own key and refuses when both files hold the same one (Owner, 2026-12-26, instead of a rule never to provision staging's job again).
-- [ ] `provision.sh` for production in the runbook's order; $5 spend cap; `SITE_SCAN_DENYLIST`.
+- [x] `provision.sh` for production in the runbook's order; $5 spend cap. `SITE_SCAN_DENYLIST` waits for the first NDA-sensitive content, which may not come before 19.3: only the Owner knows the names (`docs/staging-checklist.md`).
 - [x] Switch the registry, in this order, with `PRODUCTION_ENABLED` still unset:
   1. Copy the current `GCP_*` repository variables into the `staging` GitHub environment. A `main` run still deploys staging as before.
   2. Create production's registry and push identity. Give staging's pull and deploy accounts and its Cloud Run service agent read access, and read the grants back.
   3. Point the repository variables at production. The next `main` run pushes there and deploys staging from there.
   4. If it fails, restore the variables. Staging's running revision is not affected, and its old registry stays until 19.4.
-- [ ] Note the dispatch token's expiry date in the runbook's inventory and set a calendar reminder 30 days before it. The Access tokens expire after a year too: rotate them on the same day.
+- [x] Note the dispatch token's expiry date in the runbook's inventory and set a calendar reminder 30 days before it. The Access tokens expire after a year too: rotate them on the same day.
 - [x] `provision.sh ruleset`. In the `production` environment, turn off the administrators' bypass; the Owner may approve their own run.
-- [ ] Set `PRODUCTION_ENABLED=true`; run `main`; approve; then `owner create`, which needs the tables the first release makes.
+- [x] Set `PRODUCTION_ENABLED=true`; run `main`; approve; then `owner create`, which needs the tables the first release makes.
 
 **Part C: verification, recorded in a docs PR**
 
@@ -118,7 +118,7 @@ context: ['{project-root}/docs/operations.md']
 
 **Part A complete, 2026-12-26.** Approved by the Owner, merged as `1fe401c` (PR #83), `main` run 51999830928 green on attempt 1, and verified on staging, a Publish included (`docs/staging-checklist.md`, "Image check and unchanged staging delivery").
 
-**The story stays open.** Every step of Part B needs its own approval, and `PRODUCTION_ENABLED` does not exist.
+**Parts B and C complete, 2026-12-27.** Every step of Part B had its own approval; the steps are recorded below.
 
 **Part B, step 1, Google Cloud: complete, 2026-12-26.** The project is `personal-portfolio-prod-4827`, because the ID `personal-portfolio-production` belongs to someone else. `provision.sh gcp` ran, and its registry, accounts, permissions, sign-in rule, placeholder service and budget alert were read back. Its first run stopped at the registry, while Google was still activating the new project's permissions; the second one finished. The Owner set the $5 monthly spend cap, `portfolio-production-cloud-run-cap`: read back as configured, for this project and Cloud Run only. Its enforcement is untested. Staging's settings were the same before and after.
 
@@ -138,19 +138,19 @@ context: ['{project-root}/docs/operations.md']
 
 **Part B, step 9, the first production release: complete, 2026-12-27.** `PRODUCTION_ENABLED` is `true`. PR #87 merged as `fee8a89`; `main` run 52036067282 waited for the Owner, who approved it. It ran 16 migrations, deployed the image that CI had checked, published the seeded Profile on `https://maksymchernenko.com` with `noindex`, and passed smoke. While it waited, GitHub refused the CMS's token a rejection of the release (403, it lacks Deployments write); approving uses the same endpoint and permission and was not tried, on the Owner's decision. Afterwards that token could start the finished release job again, but the job waited for a new approval, so the release job does not have to refuse re-runs itself.
 
-**Part B, step 10, account, backups and monitoring: 2026-12-27.** The Owner's account exists, with a second factor. The first attempt was refused three times and left nothing behind; tried on a throwaway database, the command accepts the code of the right authenticator entry and refuses that of a look-alike, and both environments label theirs the same, so no code changed. `provision.sh backup` stopped once after making the scheduler's account and finished on the second run. The first backup, its lock, its restore, the uptime alert, a Publish while `main` was ahead and the isolation from staging are proven: `docs/staging-checklist.md`. To do before Launch: new Healthchecks addresses, because the current ones appeared in a screenshot. Open: the first scheduled backups of both environments after the changes, a superseded approval, and the way back to the previous image.
+**Part B, step 10, account, backups and monitoring: 2026-12-27.** The Owner's account exists, with a second factor. The first attempt was refused three times and left nothing behind; tried on a throwaway database, the command accepts the code of the right authenticator entry and refuses that of a look-alike, and both environments label theirs the same, so no code changed. `provision.sh backup` stopped once after making the scheduler's account and finished on the second run. The first backup, its lock, its restore, the uptime alert, a Publish while `main` was ahead and the isolation from staging are proven: `docs/staging-checklist.md`. To do before Launch: new Healthchecks addresses, because the current ones appeared in a screenshot. The rest is under "Closure".
 
-**What only the real environment proves.** Open, except the first. The rows of `docs/staging-checklist.md` with story 19.1 hold the pass conditions and take the results.
+**What only the real environment proves.** All done. The rows of `docs/staging-checklist.md` with story 19.1 hold the pass conditions and take the results.
 1. Done 2026-12-26. After the merge, before any provisioning: staging still deploys from its own registry with the image check in front, production's jobs are skipped, a staging Publish reaches Live.
 2. Done 2026-12-27. The registry switch and the way back.
 3. Done 2026-12-27: it asks. Whether re-running a finished release asks for a new approval. Undocumented; tested before `PRODUCTION_ENABLED` stays on. If it does not ask, the release job has to refuse re-runs itself.
 4. Done 2026-12-27, with a rejection: that GitHub refuses an approval by the dispatch token.
-5. Whether a run that waits for approval holds back a newer one. Undocumented; the runbook covers that case.
-6. The first release, and going back to the previous image on Cloud Run as the runbook describes.
+5. Done 2026-12-27: it does. Whether a run that waits for approval holds back a newer one. Undocumented; the runbook covers that case.
+6. Done 2026-12-27. The first release, and going back to the previous image on Cloud Run as the runbook describes.
 7. Done 2026-12-27. A Publish while `main` is ahead changes only the content.
-8. The real Cloudflare zone: its settings, `www`, the closed `pages.dev` address, a custom domain that has no deployment yet, and that the domain serves the release unchanged.
-9. The rules of `main`, with a docs-only pull request whose integration job is skipped.
-10. The uptime e-mail, the first backup with its lock test and rehearsal, one Neon snapshot, and the list that shows nothing of staging in production.
+8. Done 2026-12-27. The real Cloudflare zone: its settings, `www`, the closed `pages.dev` address, a custom domain that has no deployment yet, and that the domain serves the release unchanged.
+9. Done 2026-12-27. The rules of `main`, with a docs-only pull request whose integration job is skipped.
+10. Done 2026-12-27. The uptime e-mail, the first backup with its lock test and rehearsal, one Neon snapshot, and the list that shows nothing of staging in production.
 
 Part A, 2026-12-26. Nothing was provisioned, bought, configured or switched on.
 
@@ -172,6 +172,10 @@ Part A, 2026-12-26. Nothing was provisioned, bought, configured or switched on.
 - **Why CI can replace staging for the image:** the risk was "this exact image does not migrate or start". Running it on an empty database with the real roles answers that before anyone is asked to approve. What it cannot answer is how Cloudflare, Neon and GitHub really behave.
 - **Why approval sits on an environment, not on a token:** the token inside the CMS can start workflows. So nothing it can start may hold a dangerous credential. The database and the API are reachable only from one job, in one environment that waits for you.
 - **Why a site is built from its API's commit:** a dispatch always runs on `main`. Without the pin, pressing Publish would have released merged code you had not approved.
+- **Why the approval had to be tested, not only configured:** GitHub does not document what a re-run of an approved job does. It asks again, so the CMS's token can start work but never decide. That is known now because it was tried.
+- **Why a copy is not yet a backup:** three things had to be shown: that nobody holding the job's token can delete it (the lock), that it restores with the key kept offline, and that a missing one is noticed (the monitor).
+- **Why a rollback is a new revision:** the old image starts again with today's settings, and the database stays as it is, because migrations only add. The site did not notice.
+- **What a new cloud account teaches:** right after something is created, Google may still say that it does not exist. The scripts can be repeated safely, so waiting a minute was the whole repair, three times.
 
 ## Plan Change Log
 
@@ -223,3 +227,15 @@ Quick lens, 2026-12-26. It found no broken authorization, pinning or independenc
 **Manual checks:**
 - After Part A: a `main` run deploys staging, a staging Publish reaches Live, and the production jobs are skipped.
 - After Part B: every acceptance criterion on the real environment, and the 19.1 rows of `docs/staging-checklist.md`.
+
+## Closure (2026-12-27)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's approval of every merge and of each production release. Merged as `1fe401c` (PR #83, Part A), `8588ab5` (#84), `4140342` (#86), `fee8a89` (#87), `7f92736` (#88) and `dcd825c` (#89); `main` run 52042667089 green.
+
+- **Production runs** `dcd825c`, image `sha256:41291157…`, revision `portfolio-api-production-00005-h95`, on `https://maksymchernenko.com` with `noindex`. `PRODUCTION_ENABLED` stays `true`.
+- **Two releases at once:** while run 52038353131 waited for approval, the newer run 52042667089 showed "Pending" and asked for none. The Owner approved the older one: it ended green with "Superseded", every later step skipped, production's revision unchanged. Only then did the newer one ask; the Owner approved it, and it deployed with no new migration.
+- **The way back:** the previous image was started as a new revision with the runbook's command (`00004-khp`), then the current one again (`00005-h95`). The other settings, content version 2 and the published content stayed the same, the smoke checks passed each time, and the site answered 200 throughout. The site itself was not rolled back.
+- **Scheduled backups, 02:17 UTC:** both environments' completed and reached the monitor. Staging's is the first after the registry switch. Production's `backup.complete` is in its 90-day log; that line of the very first run, minutes after the log was made, is only in the standard log, which keeps 30 days.
+- **Accepted by the Owner:** the on-demand backup and its restore stand for the backup before a release with migrations.
+
+**Left for later, each with its place:** new Healthchecks addresses and the names for `SITE_SCAN_DENYLIST` (`docs/staging-checklist.md`), indexing (20.2), staging's credentials and its backup key (19.4).
