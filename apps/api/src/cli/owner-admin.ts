@@ -29,6 +29,7 @@ import { makeSignature } from "better-auth/crypto";
 import { sql, type Kysely } from "kysely";
 import type { Auth } from "#api/adapters/auth/auth.js";
 import { revokeCredentials } from "#api/adapters/auth/credential-marker.js";
+import { isCommonPassword } from "./common-passwords.js";
 
 /** The terminal: hidden secrets, visible lines, and output. */
 export interface AdminIo {
@@ -146,6 +147,11 @@ async function newPassword({ auth, io }: AdminDeps): Promise<string> {
   if (password.length > maxPasswordLength) {
     throw new AdminError(
       `The password must be at most ${maxPasswordLength} characters.`,
+    );
+  }
+  if (isCommonPassword(password)) {
+    throw new AdminError(
+      "This password is on the list of the most common ones. Choose another.",
     );
   }
   if ((await io.secret("Repeat the new password: ")) !== password) {

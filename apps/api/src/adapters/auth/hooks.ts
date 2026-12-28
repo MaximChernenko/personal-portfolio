@@ -19,7 +19,9 @@
 //   and refuses with 401 when it changed. Any other successful sign-in-path
 //   verification, a changed marker, or a failed insert deletes the new
 //   session and throws, so no unstamped session is handed out from here and a
-//   stamp never exists without its own verification.
+//   stamp never exists without its own verification. A completed sign-in also
+//   removes the sessions that have expired, with the address and browser they
+//   hold (story 19.2): nothing else would, short of an admin command.
 //
 // The marker is keyed by the request's auth context object, which Better
 // Auth's dispatcher shares between the before hooks, the endpoint and the
@@ -190,6 +192,11 @@ export function authHooks({ db, claimKey }: AuthHooksOptions) {
       }
       throw error instanceof APIError ? error : stampFailure();
     }
+    // Housekeeping: it never fails a completed sign-in, and the next one
+    // tries again.
+    await sql`DELETE FROM "session" WHERE "expiresAt" <= ${new Date()}`
+      .execute(db)
+      .catch(() => undefined);
   });
 
   return { before, after };
