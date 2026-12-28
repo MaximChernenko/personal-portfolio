@@ -5,7 +5,9 @@ import { runUrlSchema } from "./run-url.js";
 
 /*
  * Removal statuses (AD-11, Consistency Conventions "Visibility status"),
- * derived by the API (story 12.1). The publication visibility statuses are in
+ * derived by the API (story 12.1). `verified` is shown as "Removal check
+ * passed": one check from one place cannot say that no copy is left (story
+ * 19.3). The publication visibility statuses are in
  * site-publication.ts (story 9.12). `verified` stands for evidence from
  * outside, recorded by the API; a finished deployment is never that evidence.
  */
@@ -40,7 +42,7 @@ export const REMOVAL_PRESENTATION = {
     action: null,
     dated: false,
   },
-  verified: { label: "Removed — verified", action: null, dated: true },
+  verified: { label: "Removal check passed", action: null, dated: true },
   failed: {
     label: "Removal failed — act now",
     action: "emergency_takedown",

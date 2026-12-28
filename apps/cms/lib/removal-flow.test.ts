@@ -333,15 +333,15 @@ describe("removalText", () => {
       checkedAt,
       runUrl: undefined,
     });
-    expect(text.explanation).toContain("up to about 7 days");
+    expect(text.explanation).toContain("up to about two weeks");
     expect(text.explanation).toContain("Rebuild site does not clear it");
     expect(text).toMatchObject({ rebuild: true, check: true });
   });
 
   it("a verified removal names its time and its limits; an unread one is never a failure or a success", () => {
     const text = removalText(verified);
-    expect(text.label).toMatch(/^Removed — verified 24 Dec 2026, \d\d:00$/);
-    expect(text.explanation).toContain("Copies cached elsewhere");
+    expect(text.label).toMatch(/^Removal check passed 24 Dec 2026, \d\d:00$/);
+    expect(text.explanation).toContain("asked from one place");
     expect(text).toMatchObject({ rebuild: false, check: false });
     expect(removalText(null)).toMatchObject({
       status: null,

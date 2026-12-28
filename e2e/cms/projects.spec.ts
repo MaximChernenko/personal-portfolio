@@ -32,7 +32,7 @@ const EXPLANATIONS = [
   ],
   [
     "Unpublished",
-    "Withdrawn in the CMS. Public copies may remain accessible until removal is verified. Kept so you can publish again.",
+    "Withdrawn in the CMS. Cached copies can stay public for up to about two weeks. Kept so you can publish again.",
   ],
   // The publication statuses (story 9.12).
   ["Live", "The public site shows the published version."],
@@ -52,11 +52,11 @@ const EXPLANATIONS = [
   // The removal statuses (story 12.1).
   [
     "Removal requested — still publicly reachable",
-    "Its pages count as publicly reachable until a check from outside finds them gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
+    "Nothing has confirmed yet that its pages are gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
   ],
   [
-    "Removed — verified",
-    "Every checked public address returned not-found. Copies cached elsewhere can last up to about 7 days.",
+    "Removal check passed",
+    "Every checked public address returned not-found, asked from one place. Elsewhere, cached copies can stay public for up to about two weeks.",
   ],
   [
     "Removal failed — act now",
