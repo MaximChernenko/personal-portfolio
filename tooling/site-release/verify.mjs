@@ -1,6 +1,6 @@
 // The Verify gates of a site release (story 9.15; AD-12, AD-20, AD-24). The
 // build job runs all but the last (--static) before the release is encrypted
-// and uploaded; gate 4 needs a browser and runs locally only (Owner Decision
+// and uploaded; gate 5 needs a browser and runs locally only (Owner Decision
 // 2026-12-22):
 // 1. internal links: every root-relative or relative address in an href, src
 //    or srcset of every HTML file resolves to a file of the release (AD-8
@@ -10,9 +10,12 @@
 //    Pages' limits on files;
 // 2. SEO (story 18.1, ./seo.mjs): canonical and alternate links, link preview
 //    images, and the sitemap, robots.txt and the noindex header in agreement;
-// 3. public-safety scan: no Owner-only field marker (a serialized key such as
+// 3. JavaScript budget (story 19.2; AD-17, NFR-PERF-4): the scripts a page
+//    loads from the start, gzip level 6, against the approved limit. Page
+//    speed itself needs a browser: tooling/lighthouse.mjs, by hand;
+// 4. public-safety scan: no Owner-only field marker (a serialized key such as
 //    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
-// 4. accessibility baseline: axe (the product's tags, serious and critical
+// 5. accessibility baseline: axe (the product's tags, serious and critical
 //    block, e2e/support/axe.ts) on every page, each 404 body requested at an
 //    unknown path of its locale, served with V1's host rules, on a dark
 //    system and again, colours only, on a light one (story 17.1); a wrong
@@ -21,8 +24,8 @@
 //   node tooling/site-release/verify.mjs --dir <release>
 //     [--static | --browser <engine>] [--show-paths]
 //
-// --static runs everything but gate 4, without a browser: CI's form. --browser
-// is chromium (default), firefox or webkit, for gate 4.
+// --static runs everything but gate 5, without a browser: CI's form. --browser
+// is chromium (default), firefox or webkit, for gate 5.
 //
 // The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
 // entry per line (the build environment's secret; it may be absent until
@@ -33,6 +36,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { gzipSync } from "node:zlib";
 import {
   PROFILE_OWNER_ONLY_KEYS,
   PROJECT_FIELDS,
@@ -166,6 +170,62 @@ export function checkLimits(dir, limits = PAGES_LIMITS) {
 }
 
 /**
+ * The most JavaScript a page may load from the start: external scripts,
+ * gzip level 6 over the files (Owner, 2026-11-28; AD-17 Results). A Next.js or
+ * React upgrade reviews the framework's part before this number is raised.
+ */
+export const SCRIPT_BUDGET = 160_835;
+
+const SCRIPT = /<script\b([^>]*)>/gi;
+
+/** The release's scripts one page loads from the start, each once. */
+export function initialScripts(html) {
+  const sources = [...html.matchAll(SCRIPT)]
+    .map(([, attributes]) => attributes)
+    // Browsers with modules, the only supported ones, skip these.
+    .filter((attributes) => !/\snomodule\b/i.test(attributes))
+    .map((attributes) => /\ssrc="(\/[^"]*)"/.exec(attributes)?.[1])
+    .filter((src) => src !== undefined);
+  return [...new Set(sources.map((src) => src.split("?")[0]))];
+}
+
+/** Gate 3. Returns { pages, largest, findings }; a broken link is gate 1's. */
+export function checkScripts(dir, budget = SCRIPT_BUDGET) {
+  const sizes = new Map();
+  const size = (src) => {
+    if (!sizes.has(src)) {
+      const file = path.join(dir, src);
+      sizes.set(
+        src,
+        fs.existsSync(file)
+          ? gzipSync(fs.readFileSync(file), { level: 6 }).length
+          : 0,
+      );
+    }
+    return sizes.get(src);
+  };
+  const files = htmlFiles(dir);
+  const findings = [];
+  let largest = 0;
+  for (const file of files) {
+    const bytes = initialScripts(
+      fs.readFileSync(path.join(dir, file), "utf8"),
+    ).reduce((sum, src) => sum + size(src), 0);
+    largest = Math.max(largest, bytes);
+    if (bytes > budget) {
+      findings.push({
+        file,
+        detail: `${bytes} bytes of initial JavaScript (gzip), over the budget of ${budget}`,
+      });
+    }
+  }
+  if (largest === 0) {
+    findings.push({ file: ".", detail: "no script found: nothing measured" });
+  }
+  return { pages: files.length, largest, findings };
+}
+
+/**
  * Owner-only field names that must never be serialized into public output
  * (AD-24): every Project field outside the public render model, the
  * Profile's Owner-only keys (story 13.3: an Experience entry's employer
@@ -214,7 +274,7 @@ function keyPattern(name) {
 }
 
 /**
- * Gate 3. `markers` are matched as serialized keys, `denylist` entries as
+ * Gate 4. `markers` are matched as serialized keys, `denylist` entries as
  * case-insensitive substrings. Returns { scanned, findings }; a finding names
  * the file and the term's number, never the term.
  */
@@ -277,7 +337,7 @@ const COLOUR_RULES = ["color-contrast", "link-in-text-block"];
 
 export const BROWSERS = ["chromium", "firefox", "webkit"];
 
-/** Gate 4, on one Playwright engine. Returns { pages, findings }. */
+/** Gate 5, on one Playwright engine. Returns { pages, findings }. */
 export async function checkPages(dir, engine = "chromium") {
   if (!BROWSERS.includes(engine)) {
     throw new Error(`--browser must be one of ${BROWSERS.join(", ")}`);
@@ -386,6 +446,12 @@ async function main() {
   );
   lines.push(...report("seo", seo.findings, files, show));
 
+  const scripts = checkScripts(dir);
+  console.log(
+    `scripts: ${scripts.largest} bytes at most on one page (gzip), budget ${SCRIPT_BUDGET}`,
+  );
+  lines.push(...report("scripts", scripts.findings, files, show));
+
   const markers = ownerOnlyMarkers();
   const denylist = denylistFrom(process.env.SITE_SCAN_DENYLIST);
   const scan = scanFiles(dir, { markers, denylist });
@@ -409,7 +475,7 @@ async function main() {
     throw new Error(`${lines.length} finding(s): the release is not uploaded`);
   }
   console.log(
-    `verify: ${values.static ? "links, images, limits, SEO and public-safety gates" : "all gates"} passed`,
+    `verify: ${values.static ? "links, images, limits, SEO, script budget and public-safety gates" : "all gates"} passed`,
   );
 }
 

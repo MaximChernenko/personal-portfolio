@@ -1,12 +1,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   checkLimits,
   checkLinks,
   checkMedia,
+  checkScripts,
   denylistFrom,
+  initialScripts,
   ownerOnlyMarkers,
   pageRequest,
   report,
@@ -117,6 +120,46 @@ describe("checkLimits", () => {
     expect(report("limits", findings, ["a.html", "b.webp"], false)).toEqual([
       "limits: file #1: larger than the Pages limit of 3 bytes per file",
       "limits: .: 3 files, over the Pages limit of 2",
+    ]);
+  });
+});
+
+describe("the JavaScript budget (story 19.2)", () => {
+  const PAGE = `<html><head>
+    <script src="/_next/a.js" async=""></script>
+    <script src="/_next/b.js?v=1" async=""></script>
+    <script src="/_next/a.js"></script>
+    <script src="/_next/old.js" noModule=""></script>
+    <script>inline()</script></head></html>`;
+
+  it("counts each external script once, without the legacy and inline ones", () => {
+    expect(initialScripts(PAGE)).toEqual(["/_next/a.js", "/_next/b.js"]);
+  });
+
+  it("fails when it finds nothing to measure", () => {
+    const dir = release({ "index.html": "<html></html>" });
+    expect(checkScripts(dir).findings).toEqual([
+      { file: ".", detail: "no script found: nothing measured" },
+    ]);
+  });
+
+  it("sums gzip sizes and names the page that is over", () => {
+    const code = "export const value = 1;\n".repeat(50);
+    const dir = release({
+      "index.html": PAGE,
+      "en/index.html": "<html></html>",
+      "_next/a.js": code,
+      "_next/b.js": code,
+      "_next/old.js": code,
+    });
+    const both = 2 * gzipSync(code, { level: 6 }).length;
+    expect(checkScripts(dir, both)).toEqual({
+      pages: 2,
+      largest: both,
+      findings: [],
+    });
+    expect(checkScripts(dir, both - 1).findings).toEqual([
+      { file: "index.html", detail: expect.stringContaining(`${both} bytes`) },
     ]);
   });
 });
