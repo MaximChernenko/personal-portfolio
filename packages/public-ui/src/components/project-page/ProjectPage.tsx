@@ -201,7 +201,12 @@ export function ProjectPage({
 }: ProjectPageProps) {
   const text = (
     body: RichTextDoc,
-    options: { lang?: string; level?: HeadingLevel; className?: string } = {},
+    options: {
+      lang?: string;
+      level?: HeadingLevel;
+      first?: boolean;
+      className?: string;
+    } = {},
   ) => (
     <RichText
       doc={body}
@@ -209,6 +214,7 @@ export function ProjectPage({
       headingLevel={options.level ?? SECTION_LEVEL}
       newTab={labels.newTab}
       media={media}
+      first={options.first}
       className={options.className}
     />
   );
@@ -249,7 +255,7 @@ export function ProjectPage({
           {
             id: "project-summary",
             heading: labels.summary,
-            content: text(summary),
+            content: text(summary, { first: true }),
           },
           { id: "project-role", heading: labels.role, content: text(role) },
           outcomes,
@@ -260,7 +266,7 @@ export function ProjectPage({
             heading: labels.summary,
             content: (
               <>
-                {text(summary, { className: styles.standfirst })}
+                {text(summary, { first: true, className: styles.standfirst })}
                 <div className={styles.pairs}>
                   <RoleProblemPairs
                     pairs={[

@@ -25,6 +25,7 @@ function render(
   headingLevel: HeadingLevel = 2,
   lang = "en",
   media: RichTextMedia | null = null,
+  first = false,
 ): string {
   return renderToStaticMarkup(
     <RichText
@@ -33,6 +34,7 @@ function render(
       headingLevel={headingLevel}
       newTab="(opens in a new tab)"
       media={media}
+      first={first}
     />,
   );
 }
@@ -278,6 +280,19 @@ describe("images (story 15.1)", () => {
     );
     expect(wide).toContain('sizes="(min-width: 1344px) 1344px, 100vw"');
     expect(wide).toContain('src="/m/0b9f/1920"');
+  });
+
+  it("lets one image load at once: the first, in the page's first text (story 19.2)", () => {
+    const value = valid(doc(p(t("a")), image(), p(t("b")), image()));
+    const loading = (first: boolean) =>
+      [...render(value, 2, "en", SMALL, first).matchAll(/<img [^>]*>/g)].map(
+        ([tag]) => /loading="[^>]*(?= decoding)/.exec(tag)![0],
+      );
+    expect(loading(true)).toEqual([
+      'loading="eager" fetchPriority="high"',
+      'loading="lazy"',
+    ]);
+    expect(loading(false)).toEqual(['loading="lazy"', 'loading="lazy"']);
   });
 
   it("gives a decorative image an empty alt, and an Illustrative one its label", () => {

@@ -123,6 +123,16 @@ for (const locale of LOCALES) {
       await page.goto(path);
       // As many as the fields place, in the page's order.
       await expect(images(page)).toHaveCount(placements.length);
+      // Only one in the page's first text loads at once (story 19.2).
+      expect(
+        await images(page).evaluateAll((all) =>
+          all.map((img) => img.getAttribute("loading")),
+        ),
+      ).toEqual(
+        placements.map(({ field }) =>
+          ["Overview", "ADR 1, Context"].includes(field) ? "eager" : "lazy",
+        ),
+      );
       for (const [index, placement] of placements.entries()) {
         const { field, alt, illustrative, width, align } = placement;
         const image = images(page).nth(index);

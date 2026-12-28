@@ -153,6 +153,7 @@ export function AdrPage({
                 headingLevel={SECTION_LEVEL}
                 newTab={labels.newTab}
                 media={media}
+                first={index === 0}
                 className={section.className}
               />
             </section>
