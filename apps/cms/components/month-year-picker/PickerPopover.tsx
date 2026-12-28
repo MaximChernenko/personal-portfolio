@@ -3,7 +3,11 @@
 // What the date pickers share (story 14.2, from story 8.3's month picker):
 // the Field-frame trigger naming the chosen date, the raised popover it
 // opens, and [Clear date]. Escape closes without a change and focus returns
-// to the trigger. When the popover changes its view (days, months, years),
+// to the trigger. Tab and Shift+Tab stay in the popover, from its last control
+// to its first (the APG's date picker dialog; story 19.2): focus opens on the
+// grid, after the steps and the title in the order, so a forward Tab would
+// otherwise leave, and close, without ever reaching them. A press outside
+// still closes it. When the popover changes its view (days, months, years),
 // focus moves to the new view's target, since the pressed control is gone.
 // The popover flips and shifts to stay in the viewport (Ariakit, inline
 // style only) and renders in place, after its trigger.
@@ -14,7 +18,13 @@ import {
   useStoreState,
 } from "@ariakit/react";
 import { clsx } from "clsx";
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { CalendarIcon } from "@/components/icons/Icons";
 import { Held } from "@/components/held/Held";
 import { focusFor } from "@/lib/focus";
@@ -47,6 +57,23 @@ export interface PickerPopoverProps extends PickerProps {
     close: () => void,
     initialFocus: RefObject<HTMLButtonElement | null>,
   ): ReactNode;
+}
+
+/**
+ * Tab from the last control goes to the first, and back. The page behind is
+ * inert, so without this it would go to the browser's own controls. Every
+ * control here is a button; a grid's roving tab index leaves one in the order.
+ */
+function keepTabInside(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || event.ctrlKey || event.metaKey) return;
+  const controls = [...event.currentTarget.querySelectorAll("button")].filter(
+    ({ tabIndex }) => tabIndex === 0,
+  );
+  const ends = [controls.at(0), controls.at(-1)];
+  const [to, from] = event.shiftKey ? ends.reverse() : ends;
+  if (event.target !== from) return;
+  event.preventDefault();
+  focusFor(to);
 }
 
 export function PickerPopover({
@@ -100,7 +127,12 @@ export function PickerPopover({
         {...usePopupSide(popover)}
         unmountOnHide
         gutter={4}
+        // The page behind is inert, but stays undimmed and free to scroll.
+        modal
+        onKeyDown={keepTabInside}
         portal={false}
+        backdrop={false}
+        preventBodyScroll={false}
         aria-label={label}
         className={clsx(styles.popover, className)}
         initialFocus={initialFocus}

@@ -18,9 +18,11 @@ a {
 }
 
 /* Sticky chrome (story 8.3): the editor's action bar publishes its measured
-   height, so focus and in-page scrolling never end under it (2.4.11). */
+   height, so focus and in-page scrolling never end under it (2.4.11). The
+   space beside it is base.css's own: the focus ring stays whole. */
 html {
-  scroll-padding-block: var(--cms-sticky-top, 0px) var(--cms-sticky-bottom, 0px);
+  scroll-padding-block: calc(var(--cms-sticky-top, 0px) + var(--space-2))
+    calc(var(--cms-sticky-bottom, 0px) + var(--space-2));
 }
 
 /* A Preview shows the public page: the public scroll padding (base.css), under

@@ -548,6 +548,37 @@ test("leaving in the app asks first; Stay keeps everything, Leave goes", async (
   await watch.expectClean();
 });
 
+test("the skip link is no way out: unsaved, it moves to the content, and leaving still asks (story 19.2)", async ({
+  page,
+}) => {
+  await page.goto("/projects/edit/");
+  const title = field(page, "Title EN");
+  await title.fill("Synthetic skipped");
+  const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+  const entries = await page.evaluate(() => window.history.length);
+
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await expect(title).toHaveValue("Synthetic skipped");
+  await expect(status(page)).toHaveText("Unsaved changes");
+  // No history entry of its own, so one Back is still the way out.
+  expect(await page.evaluate(() => window.history.length)).toBe(entries);
+  expect(new URL(page.url()).hash).toBe("");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Back to projects" }),
+  ).toBeFocused();
+
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Stay on page" }).click();
+  await expect(title).toHaveValue("Synthetic skipped");
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(dialog).toBeVisible();
+});
+
 test("Back while unsaved asks; Stay keeps the URL, content and state; Leave goes back once", async ({
   page,
   request,
@@ -1169,8 +1200,41 @@ test("the ADR date picker: keyboard across months, Escape, Clear with a live err
   await expect(date).toBeFocused();
   await expect(date).toHaveText("31 March 2026");
 
-  // The month and year views take the focus with them.
+  // Tab goes round inside, forwards and back: the day, [Clear date], the
+  // step back, the month, the step on (story 19.2). Everything stays open.
   await page.keyboard.press("Enter");
+  const round = [
+    "31 March 2026, Tuesday",
+    "Clear date",
+    "Previous month",
+    "March 2026, choose another month",
+    "Next month",
+  ];
+  for (const name of [...round.slice(1), round[0]!]) {
+    await page.keyboard.press("Tab");
+    await expect(day(name)).toBeFocused();
+  }
+  for (const name of [...round].reverse()) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(day(name)).toBeFocused();
+  }
+  // A step keeps the focus and moves the month.
+  await day("Next month").focus();
+  await page.keyboard.press("Enter");
+  await expect(day("Next month")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(day("30 April 2026, Thursday")).toBeFocused();
+  await page.keyboard.press("PageUp");
+  await expect(day("30 March 2026, Monday")).toBeFocused();
+  // The focused day's ring is painted over its neighbours.
+  expect(
+    await day("30 March 2026, Monday").evaluate(
+      (element) => getComputedStyle(element).zIndex,
+    ),
+  ).toBe("1");
+  await page.keyboard.press("ArrowRight");
+
+  // The month and year views take the focus with them.
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");

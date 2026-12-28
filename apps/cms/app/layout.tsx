@@ -3,8 +3,8 @@ import { clsx } from "clsx";
 import "@portfolio/public-ui/tokens.css";
 import "@portfolio/public-ui/base.css";
 import "./globals.css";
-import { SkipLink } from "@portfolio/public-ui";
 import { THEME_HEAD_SCRIPT, ThemeSync } from "@portfolio/public-ui/theme";
+import { CmsSkipLink } from "@/components/cms-shell/CmsSkipLink";
 import { SessionProvider } from "@/lib/session";
 import { UnsavedChangesProvider } from "@/lib/unsaved-guard";
 import { displayFont, monoFont, textFont } from "./brand-fonts";
@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <ThemeSync />
-        <SkipLink label="Skip to content" />
+        <CmsSkipLink />
         <SessionProvider>
           <UnsavedChangesProvider>{children}</UnsavedChangesProvider>
         </SessionProvider>
