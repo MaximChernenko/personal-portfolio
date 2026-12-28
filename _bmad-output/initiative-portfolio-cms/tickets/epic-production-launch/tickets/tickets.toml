@@ -29,6 +29,7 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Done, 2026-12-28 (merge f8ba8ac). The closure is in the story's plan.",
   "Drill, 2026-12-28: the normal removal failed (old copies outlive the purge), the emergency takedown passed. The Owner accepted the first as a known limitation the same day. Follow-up, not before 2027-01-05: end the restrictions on the two drill Projects (docs/staging-checklist.md). It holds nothing back.",
 ]
 
