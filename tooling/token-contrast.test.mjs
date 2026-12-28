@@ -263,12 +263,19 @@ describe.each(THEMES)("%s interactive states", (theme) => {
   });
 
   it("the signal plate's", () => {
-    const tone = (share) => mix(own("signal-ink"), own("signal"), share);
-    expect(ratio(tone(0.22), own("signal"))).toBeGreaterThanOrEqual(1.5);
-    expect(ratio(tone(0.34), tone(0.22))).toBeGreaterThanOrEqual(1.3);
-    expect(ratio(own("signal-ink"), tone(0.34))).toBeGreaterThanOrEqual(TEXT);
-    // The edge that closes around it.
-    expect(ratio(own("ink"), tone(0.22))).toBeGreaterThanOrEqual(1.5);
+    const rest = own("signal");
+    const light = own(theme === "light" ? "surface-raised" : "ink");
+    const hovered = mix(light, rest, 0.24);
+    const pressed = mix(own("signal-ink"), rest, 0.09);
+    // Lighter, then darker than at rest, and never far from its yellow (story
+    // 19.2); the edge's two widths carry the rest of the difference.
+    expect(ratio(hovered, rest)).toBeGreaterThanOrEqual(1.05);
+    expect(ratio(pressed, rest)).toBeGreaterThanOrEqual(1.15);
+    expect(ratio(pressed, rest)).toBeLessThan(1.25);
+    expect(ratio(pressed, hovered)).toBeGreaterThanOrEqual(1.25);
+    for (const fill of [hovered, pressed]) {
+      expect(ratio(own("signal-ink"), fill)).toBeGreaterThanOrEqual(TEXT);
+    }
   });
 
   it("an inverted plate's and a chosen fill's: still inverted", () => {

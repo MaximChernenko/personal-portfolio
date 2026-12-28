@@ -107,6 +107,7 @@ describe("DICTIONARIES", () => {
         homeLink: "Back to homepage",
       },
       languageSwitch: { token: "EN", name: "EN — English version" },
+      language: "Language",
       themeSwitch: "Dark theme",
     });
   });
@@ -215,6 +216,8 @@ describe("DICTIONARIES", () => {
         skills: "Навички",
         education: "Освіта",
       },
+      // Story 19.2 (Owner, 2026-12-28).
+      accessibility: { heading: "Доступність" },
       notFound: {
         heading: "Сторінку не знайдено",
         line: "Такої сторінки немає або вона недоступна.",
@@ -222,6 +225,7 @@ describe("DICTIONARIES", () => {
         workLink: "Роботи",
       },
       languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+      language: "Мова",
       themeSwitch: "Темна тема",
       // Story 8.1 follow-up: the footer's Admin link (Owner review pending).
       admin: { label: "Адмін" },

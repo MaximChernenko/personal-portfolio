@@ -13,17 +13,37 @@ risk = "medium"
 refine = false
 
 [[entry]]
+id = 3
+type = "story"
+title = "Downloadable CV"
+description = "An optional PDF upload in the CMS Profile editor and, when a CV is there, a localized download control on the public site. One shared document for both languages. The Owner uploads a finished PDF; nothing generates one, which stays out of scope. Covers the whole life of the file: validation at upload (type by content, a size limit), storage beside the media masters, replacing and removing it as a draft change of the Profile, publication with the Profile only, the static export and its release checks, backup and restore, the CMS and Preview states, and the public control in both languages and themes with nothing shown when there is no CV."
+verify = "On production, with an invented PDF: uploaded, previewed, published, downloaded from both languages, replaced, removed; an invalid or oversized file is refused with a reason; without a CV no page mentions one; a backup restores it with a matching hash. Tests assert that the published control is rendered where intended."
+covers = []
+after = ["19.4"]
+hitl = true
+risk = "medium"
+refine = false
+notes = [
+  "Owner, 2026-12-28: wanted before Launch, kept out of 19.2; it comes right after 19.4 and before the sign-off (20.2). One shared document unless the Owner decides otherwise.",
+  "Decide first, in the plan: the PRD requirement it adds, where the control stands (Homepage, Profile page or both), its label (file type and size included) and the size limit.",
+  "A CV is personal data anyone can download and copy: the CMS says so at Publish, the Owner checks the file for a phone number, a home address, client names and the PDF's own metadata, and docs/privacy.md names it. The release's scan for names that must never show (SITE_SCAN_DENYLIST) reads text files, so check whether it can read a PDF, and say so where it cannot.",
+  "Replaced or removed, the old file may still be served by Cloudflare Pages for a while (19.3, accepted): the address of the file and what the CMS says about removal have to allow for that.",
+  "The media pipeline takes images only and re-encodes them. A PDF is stored as it is, so it needs checks of its own, and `nosniff` and a download disposition when it is served.",
+]
+
+[[entry]]
 id = 2
 type = "story"
 title = "Launch sign-off"
 description = "Re-runs the performance, link and manual accessibility gates on the real content and checks LR-1 to LR-5; the Owner signs off."
 verify = "The gate results on real content and the Owner's dated sign-off."
 covers = []
-after = [1, "19.2", "19.4"]
+after = [1, "19.2", "19.4", 3]
 hitl = true
 risk = "medium"
 refine = false
 notes = [
+  "Owner, 2026-12-28 (19.2): the NVDA pass of NFR-A11Y-3 on Windows is still to be done and is a Launch criterion here: UJ-1 to UJ-5, then the accessibility statement is updated. The scripts for page speed and external links are tooling/lighthouse.mjs and tooling/check-links.mjs.",
   "Owner, 2026-12-26: staging is gone by then (19.4), so Launch is signed off on the final setup.",
   "From 18.1 (Owner, 2026-12-24): search engines may list the site only from here on. The Owner sets SITE_INDEXABLE=true for production and rebuilds, and in deploy-site.yml the deploy job's exposure check is switched to expect no noindex on the domain, together with the build job's refusal of SITE_INDEXABLE (19.1): until that change is released, a run with the switch set stops before it builds; then the 'Search engines and link previews, production' row of docs/staging-checklist.md is checked, Search Console and a LinkedIn preview included.",
 ]

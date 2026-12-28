@@ -364,6 +364,26 @@ export function authRoutes({
           );
           if (!response.ok) return relayError(request, reply, response, true);
           relayCookies(reply, response);
+          // The browser's earlier session, if it sent one, ends with the new
+          // sign-in (ASVS 5.0 V7.2.4, story 19.2). The verification itself
+          // never sees that cookie: it would count as a re-verification.
+          if (
+            allowedCookieHeader(request.headers.cookie, sessionOnly) !==
+            undefined
+          ) {
+            const ended = await forward(
+              request,
+              "POST",
+              "/sign-out",
+              sessionOnly,
+            );
+            if (!ended.response.ok) {
+              request.log.error(
+                { authStatus: ended.response.status },
+                "the earlier session could not be ended",
+              );
+            }
+          }
           return reply.send({ signedIn: true });
         },
       );

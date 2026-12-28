@@ -41,13 +41,17 @@ import {
   printedUri,
   sameOrigin,
   ScriptedIo,
+  SESSION_COOKIE,
+  signIn,
   type AdminHandle,
+  verify,
 } from "#api/testing/owner-fixture.js";
 import {
   buildTestApp,
   TEST_AUTH_ORIGIN,
   TEST_CSRF_HEADERS,
 } from "#api/testing/test-app.js";
+import { codeFromUri } from "#api/testing/totp.js";
 import { problemBody } from "./problem.js";
 
 const OWNER_ROUTE = "/api/projects";
@@ -195,6 +199,37 @@ describe("sessions (AD-14 Option A)", () => {
     });
     expect(again.statusCode).not.toBe(500);
     expect((await ownerRoute(session)).statusCode).toBe(401);
+  });
+
+  it("a new sign-in ends the browser's earlier session, and no other one (ASVS V7.2.4)", async () => {
+    // Three codes in one 30 s step: the clock stands still.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const elsewhere = await ownerSession(app, uri, -1);
+    const before = await ownerSession(app, uri, 0);
+    const { challenge } = await signIn(app);
+    const response = await verify(
+      app,
+      "totp",
+      `${challenge}; ${before}`,
+      codeFromUri(uri, 1),
+    );
+    expect(response.statusCode).toBe(200);
+    const after = cookieFrom(response, SESSION_COOKIE)!;
+    expect((await ownerRoute(after)).statusCode).toBe(200);
+    expect((await ownerRoute(before)).statusCode).toBe(401);
+    expect((await ownerRoute(elsewhere)).statusCode).toBe(200);
+    expect(await count(`"session"`)).toBe(2);
+  });
+
+  it("a sign-in removes the sessions that have expired, with their address", async () => {
+    await ownerSession(app, uri);
+    const { expiresAt } = await storedSession();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(expiresAt.getTime() + 1_000);
+    const session = await ownerSession(app, uri);
+    expect((await ownerRoute(session)).statusCode).toBe(200);
+    expect(await count(`"session"`)).toBe(1);
+    expect(await count("session_mfa")).toBe(1);
   });
 });
 

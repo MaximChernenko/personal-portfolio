@@ -35,6 +35,10 @@ export interface SiteHeaderLanguageSwitch {
    * "УКР — Українська версія". The text after the token is visually hidden.
    */
   name: string;
+  /** What the control is for, in the page's language, e.g. "Language". */
+  label: string;
+  /** The page's own language: its Locale, token and name, as the target's. */
+  current: { hreflang: string; token: string; name: string };
 }
 
 /** The compact bar's Menu, on narrow screens (story 17.2). */
@@ -191,21 +195,11 @@ export function SiteHeader({
                 {languageSwitch !== undefined && (
                   <div className={styles.setting}>
                     <SettingText>{menu.switchLanguage}</SettingText>
-                    <a
-                      className={styles.languageSwitch}
-                      href={languageSwitch.href}
-                      hrefLang={languageSwitch.hreflang}
-                      lang={languageSwitch.hreflang}
-                      data-language-switch=""
-                    >
-                      {languageSwitch.token}
-                      <span className="visually-hidden">
-                        {languageSwitch.name.slice(languageSwitch.token.length)}
-                      </span>
+                    <LanguageSwitch {...languageSwitch}>
                       <SettingName lang={menu.lang}>
                         {menu.switchLanguage}
                       </SettingName>
-                    </a>
+                    </LanguageSwitch>
                   </div>
                 )}
                 {themeSwitch !== undefined && (
@@ -222,6 +216,57 @@ export function SiteHeader({
         ) : undefined
       }
     />
+  );
+}
+
+/** Always in this order, so neither side moves when the language changes. */
+const LANGUAGE_ORDER = ["en", "uk"];
+
+/**
+ * EN / УКР (story 19.2): the page's language is a filled segment, plain text
+ * and marked as current; the other is the link to the same page in it.
+ */
+function LanguageSwitch({
+  href,
+  hreflang,
+  token,
+  name,
+  label,
+  current,
+  children,
+}: SiteHeaderLanguageSwitch & { children: ReactNode }) {
+  const rest = (option: { token: string; name: string }) => (
+    <span className="visually-hidden">
+      {option.name.slice(option.token.length)}
+    </span>
+  );
+  const segments = [
+    <span
+      key={current.hreflang}
+      className={clsx(styles.language, styles.currentLanguage)}
+      lang={current.hreflang}
+      aria-current="true"
+    >
+      {current.token}
+      {rest(current)}
+    </span>,
+    <a
+      key={hreflang}
+      className={clsx(styles.language, styles.otherLanguage)}
+      href={href}
+      hrefLang={hreflang}
+      lang={hreflang}
+      data-language-switch=""
+    >
+      {token}
+      {rest({ token, name })}
+      {children}
+    </a>,
+  ];
+  return (
+    <div className={styles.languageSwitch} role="group" aria-label={label}>
+      {LANGUAGE_ORDER.indexOf(hreflang) === 0 ? segments.reverse() : segments}
+    </div>
   );
 }
 

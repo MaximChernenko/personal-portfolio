@@ -375,6 +375,15 @@ test("by keyboard alone: insert, edit and remove, with focus back in the text", 
   await page.keyboard.press("End");
   /** From the text to the toolbar's Image button. */
   const openByKeyboard = async () => {
+    // Tiptap returns the focus to the text in an animation frame. A key sent
+    // before that frame would leave the text and be pulled back, which no
+    // person is fast enough for: let the frames already asked for run first.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
     await page.keyboard.press("Shift+Tab");
     const button = tool(page, "Role EN");
     for (let press = 0; press < 20; press += 1) {

@@ -3,9 +3,9 @@
 
 // Component-intrinsic sizes (DESIGN.md theme-switch.iconSize; the tile is the
 // CMS navigation's).
-$icon-size: 18px;
+$icon-size: 22px;
+$tile-icon-size: 18px;
 $tile-size: 28px;
-$ring-width: 1.5px;
 
 // The state's colours. `light-dark()` reads the `color-scheme` tokens.css sets
 // with each theme's roles, so the look is right before hydration and follows
@@ -90,10 +90,15 @@ $glyph: light-dark(var(--color-ink), var(--color-surface));
   place-items: center;
   width: $tile-size;
   height: $tile-size;
+
+  .glyph {
+    width: $tile-icon-size;
+    height: $tile-icon-size;
+  }
 }
 
-// V2's half-filled ring: the dark half on the right in Dark, on the left in
-// Light.
+// The theme shown: the sun in Light, the moon in Dark. Both are always there and
+// one is painted, so it is right before hydration too.
 .glyph {
   flex: none;
   width: $icon-size;
@@ -101,16 +106,10 @@ $glyph: light-dark(var(--color-ink), var(--color-surface));
   color: $glyph;
 }
 
-.ring {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: $ring-width;
-}
-
-.lightHalf {
+.sun {
   fill: light-dark(currentcolor, transparent);
 }
 
-.darkHalf {
+.moon {
   fill: light-dark(transparent, currentcolor);
 }

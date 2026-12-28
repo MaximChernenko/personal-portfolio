@@ -82,10 +82,17 @@ export const PROFILE_PAGES: readonly SitePage[] = LOCALES.map((locale) => ({
   locale,
 }));
 
+/** The accessibility statement (FR-43, story 19.2), one per Locale. */
+export const STATEMENT_PAGES: readonly SitePage[] = LOCALES.map((locale) => ({
+  path: routePath({ kind: "accessibility", locale }),
+  locale,
+}));
+
 export const PAGES: readonly SitePage[] = [
   ...HOMEPAGES,
   ...WORK_INDEXES,
   ...PROFILE_PAGES,
+  ...STATEMENT_PAGES,
   ...LOCALES.flatMap((locale) =>
     PROJECTS.map((project) => ({
       path: routePath(project.locales[locale].route),
@@ -270,8 +277,11 @@ export const UI = {
     },
     // How the Locale names itself on the other Locale's switch (6.7).
     languageSwitch: { token: "EN", name: "EN — English version" },
+    language: "Language",
     // The Theme switch's fixed name (story 17.1).
     themeSwitch: "Dark theme",
+    // Story 19.2: the footer's link and the statement's H1.
+    accessibility: "Accessibility",
   },
   uk: {
     name: "Максим Черненко",
@@ -343,7 +353,9 @@ export const UI = {
       title: "Сторінку не знайдено — Максим Черненко",
     },
     languageSwitch: { token: "УКР", name: "УКР — Українська версія" },
+    language: "Мова",
     themeSwitch: "Темна тема",
+    accessibility: "Доступність",
   },
 } as const satisfies Record<Locale, unknown>;
 
@@ -375,6 +387,10 @@ export function themeSwitch(page: Page, locale: Locale): Locator {
 
 /** The Language Switch: the header link with the app's `data-` hook. */
 export const LANGUAGE_SWITCH = "header a[data-language-switch]";
+
+/** The whole EN / УКР control: the current language and that link. */
+export const LANGUAGE_GROUP =
+  "header [role=group]:has(> [data-language-switch])";
 
 /**
  * Resolves once the page has hydrated and its locale-choice island records

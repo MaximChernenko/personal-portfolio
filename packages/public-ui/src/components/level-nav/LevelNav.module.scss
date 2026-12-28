@@ -76,21 +76,25 @@ $title-underline-offset: 0.25em;
 // separator before the parent; desktop: every cell starts with a line-strong
 // separator.
 .cell {
+  --cell-inset: var(--space-2_5);
+  --cell-inset-block: 0px;
+
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
-  padding-inline-end: var(--space-2_5);
+  padding-block: var(--cell-inset-block);
+  padding-inline-end: var(--cell-inset);
   white-space: nowrap;
 
   @media (min-width: breakpoints.$bp-medium) {
-    padding-inline: var(--space-2_5);
+    padding-inline-start: var(--cell-inset);
     border-inline-start: var(--border-width-hairline) solid
       var(--color-line-strong);
   }
 
   @media (min-width: breakpoints.$bp-wide) {
-    padding-inline: var(--space-3_5);
+    --cell-inset: var(--space-3_5);
   }
 }
 
@@ -106,15 +110,11 @@ $title-underline-offset: 0.25em;
 // The current level: ink 600. A 3px level-marker bar on the desktop form; the
 // compact form marks the level on its scale instead.
 .current {
-  padding-inline-start: var(--space-2_5);
+  padding-inline-start: var(--cell-inset);
   border-inline-start: var(--border-width-hairline) solid
     var(--color-line-strong);
   color: var(--color-ink);
   font-weight: 600;
-
-  @media (min-width: breakpoints.$bp-wide) {
-    padding-inline-start: var(--space-3_5);
-  }
 
   @media (min-width: breakpoints.$bp-medium) {
     // The last cell: nothing follows it.
@@ -136,8 +136,9 @@ $title-underline-offset: 0.25em;
 // wraps between words; one line keeps the strip at its minimum height.
 .title {
   flex: 0 1 auto;
+  --cell-inset-block: var(--space-1_5);
+
   min-width: 0;
-  padding-block: var(--space-1_5);
   line-height: $title-line-height;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -147,15 +148,25 @@ $title-underline-offset: 0.25em;
   }
 }
 
-// Ancestors are ink links with a line-strong underline, filling the strip's
-// height as their target.
+// Ancestors are ink links with a line-strong underline, filling their cell as
+// their target. The strip leaves no room around a cell, so the ring is drawn
+// inside it, clear of the label (story 19.2). In the compact form the first
+// cell has no inset of its own: there the link reaches into the page's gutter.
 .link {
   display: inline-flex;
   align-items: center;
   align-self: stretch;
+  margin-block: calc(-1 * var(--cell-inset-block));
+  margin-inline: calc(-1 * var(--cell-inset));
+  padding-block: var(--cell-inset-block);
+  padding-inline: var(--cell-inset);
   color: var(--color-ink);
   @include states.underlined-link(var(--color-line-strong), var(--color-ink));
   text-underline-offset: var(--space-1);
+
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
 }
 
 // The compact form's "‹" before the parent.

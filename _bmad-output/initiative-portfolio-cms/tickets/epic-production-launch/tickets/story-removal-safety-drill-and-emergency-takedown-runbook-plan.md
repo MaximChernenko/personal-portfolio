@@ -3,7 +3,7 @@ title: 'Removal safety drill and emergency-takedown runbook'
 type: 'chore'
 ticket: '3'
 created: '2026-12-28'
-status: 'built'
+status: 'done'
 baseline_revision: 'dcd825c65b39ea4cbc4290a874520868f250e6f2'
 route: 'full'
 route_source: 'auto'
@@ -149,3 +149,9 @@ What stays: two reserved addresses, and two images in the private bucket. The up
 
 **Manual checks:**
 - The drill, judged by the matrix; the Owner's verdict
+
+## Closure (2026-12-28)
+
+`done` under definition-of-done item 8: criteria met under D6 and D7, review findings resolved, CI green, and the Owner's approval of the merge and of the production release. Merged as `f8ba8ac` (PR #90, pinned to `7dbfba0`). `main` run 52366048783 passed every job on attempt 1: no migration, API revision `portfolio-api-production-00006-mdz`, both sites deployed, both smoke checks. Afterwards the drill's addresses still asked for the login, and the other pages were public with `noindex`.
+
+**Open as follow-up, holding nothing back:** the end of the drill's restrictions, not before 2027-01-05 (`docs/staging-checklist.md`).

@@ -23,6 +23,7 @@ function sampleRefs(locale: RouteRef["locale"]): {
     project: { kind: "project", locale, slug: "fixture-project" },
     adr: { kind: "adr", locale, number: 7, slug: "fixture-decision" },
     profile: { kind: "profile", locale },
+    accessibility: { kind: "accessibility", locale },
   };
 }
 
@@ -46,6 +47,7 @@ describe("siteRouteHref", () => {
         `/${locale}/work/fixture-project/`,
         `/${locale}/work/fixture-decision/adr/7/`,
         `/${locale}/profile/`,
+        `/${locale}/accessibility/`,
       ]);
     }
   });

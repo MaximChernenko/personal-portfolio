@@ -5,6 +5,7 @@
 // Refinement 2026-12-20: the Contact plate's keys follow the plate's own
 // width, and the English Fallback notice keeps one presentation.
 import { expect, test, type Page } from "@playwright/test";
+import { LANGUAGE_GROUP } from "./pages";
 
 test("the footer's links, Admin included, sit at one even gap", async ({
   page,
@@ -15,7 +16,8 @@ test("the footer's links, Admin included, sit at one even gap", async ({
   const boxes = await Promise.all(
     (await links.all()).map(async (link) => (await link.boundingBox())!),
   );
-  expect(boxes.length).toBe(4);
+  // Three contacts, the accessibility statement (story 19.2) and Admin.
+  expect(boxes.length).toBe(5);
   const gaps = boxes
     .slice(1)
     .map((box, index) => box.x - (boxes[index]!.x + boxes[index]!.width));
@@ -143,8 +145,8 @@ for (const [locale, page_, label] of [
       [320, false],
       [360, false],
       [719, false],
-      [831, false],
-      [832, true],
+      [863, false],
+      [864, true],
       [1280, true],
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
@@ -195,10 +197,7 @@ for (const [locale, page_, label] of [
           `${width}: equal cells`,
         ).toBeLessThan(1);
         // No free space is left before the switches.
-        const language = (await page
-          .getByRole("banner")
-          .locator("[data-language-switch]")
-          .boundingBox())!;
+        const language = (await page.locator(LANGUAGE_GROUP).boundingBox())!;
         expect(language.x - (profile!.left + profile!.width)).toBeCloseTo(8, 0);
       }
       expect(bar.count).toBe(1);

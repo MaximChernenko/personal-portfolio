@@ -51,7 +51,9 @@ import type {
   SiteHeaderNavItem,
   SiteHeaderProps,
 } from "#components/site-header";
+import type { StatementPageProps } from "#components/statement-page";
 import type { WorkIndexProps } from "#components/work-index";
+import { ACCESSIBILITY_STATEMENT, UPDATED } from "./accessibility-statement";
 import { type Dictionary, dictionary } from "./dictionaries";
 import {
   CONTACT_ID,
@@ -89,7 +91,8 @@ function newTabNote(
 /**
  * The header cell a page belongs to (story 13.2): the Work index is Work's
  * own page and a Project or one of its ADRs is within Work; the
- * Profile page is Profile's. The Homepage and a not-found body have none.
+ * Profile page is Profile's. The Homepage, the accessibility statement and
+ * a not-found body have none.
  */
 function currentSection(
   page: RouteRef,
@@ -103,6 +106,7 @@ function currentSection(
     case "profile":
       return { kind: "profile", current: "page" };
     case "home":
+    case "accessibility":
       return undefined;
   }
 }
@@ -143,12 +147,13 @@ export function siteHeaderProps(
     };
   };
   // The target Locale names itself, in its own language (Decision 6).
-  const { token, name } = dictionary(switchTo.locale).languageSwitch;
-  if (!name.startsWith(token)) {
-    throw new Error(
-      `The "${switchTo.locale}" switch name must start with "${token}".`,
-    );
-  }
+  const language = (of: Locale) => {
+    const { token, name } = dictionary(of).languageSwitch;
+    if (!name.startsWith(token)) {
+      throw new Error(`The "${of}" switch name must start with "${token}".`);
+    }
+    return { hreflang: of, token, name };
+  };
   return {
     name: page.name.trim(),
     surname: surnameOf(page.name),
@@ -183,9 +188,9 @@ export function siteHeaderProps(
           },
     languageSwitch: {
       href: routeHref(switchTo),
-      hreflang: switchTo.locale,
-      token,
-      name,
+      ...language(switchTo.locale),
+      label: dict.language,
+      current: language(locale),
     },
     themeSwitch: dict.themeSwitch,
     menu: { ...dict.menu, id: HEADER_MENU_ID, lang: locale },
@@ -194,18 +199,27 @@ export function siteHeaderProps(
 
 /**
  * The footer of a page in `locale`: the contact group, from `profile`'s
- * contacts (story 13.1), and, when the environment has a CMS (`adminHref`,
- * its absolute URL), the Admin link.
+ * contacts (story 13.1), the link to the accessibility statement (FR-43),
+ * and, when the environment has a CMS (`adminHref`, its absolute URL), the
+ * Admin link.
  */
 export function siteFooterProps(
   profile: ProfileRenderModel,
   locale: Locale,
   adminHref: string | undefined,
+  routeHref: RouteHref,
+  opensInNewTab?: RouteOpensInNewTab,
 ): SiteFooterProps {
   const dict = dictionary(locale);
+  const statementRef: RouteRef = { kind: "accessibility", locale };
   const { footerContact } = contactContent(profile.contact, dict);
   return {
     contact: footerContact,
+    accessibility: {
+      href: routeHref(statementRef),
+      label: dict.accessibility.heading,
+      newTab: newTabNote(statementRef, dict, opensInNewTab),
+    },
     admin:
       adminHref === undefined
         ? undefined
@@ -666,6 +680,34 @@ export function readoutProps(
       label: dict.readout.fullProfile,
       newTab: newTabNote(profileRef, dict, opensInNewTab),
     },
+  };
+}
+
+/** The accessibility statement of one Locale (FR-43, story 19.2). */
+export function accessibilityPageProps(
+  profile: ProfileRenderModel,
+  locale: Locale,
+  routeHref: RouteHref,
+): StatementPageProps {
+  const dict = dictionary(locale);
+  const { updated, intro, sections } = ACCESSIBILITY_STATEMENT[locale];
+  const { contactRows } = contactContent(profile.contact, dict);
+  const [year, month, day] = UPDATED;
+  return {
+    title: dict.accessibility.heading,
+    updated: `${updated} ${day} ${dict.adr.dateMonths[month - 1]} ${year}`,
+    intro,
+    sections,
+    contact: { heading: dict.contact, rows: contactRows },
+    newTab: dict.newTab,
+    levelNav: {
+      label: dict.levelNav.label,
+      levelKey: dict.levelNav.levelKey,
+      ancestors: [
+        { ref: { kind: "home", locale }, label: dict.levelNav.home, level: 0 },
+      ],
+    },
+    routeHref,
   };
 }
 

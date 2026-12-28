@@ -23,6 +23,7 @@ import { ChunkReload } from "./chunk-reload";
 import { FocusInView } from "./focus-in-view";
 import { cmsUrl } from "./cms-link";
 import { LocaleChoice } from "./locale-choice";
+import { siteRouteHref } from "./site-addressing";
 import { siteExport } from "./site-export";
 
 export interface SiteDocumentProps {
@@ -61,7 +62,12 @@ export function SiteDocument({ locale, head, children }: SiteDocumentProps) {
         {/* Build time only: the environment's CMS, or no Admin link
             (./cms-link). The same footer closes CMS Preview (story 8.8). */}
         <SiteFooter
-          {...siteFooterProps(siteExport().profile, locale, cmsUrl())}
+          {...siteFooterProps(
+            siteExport().profile,
+            locale,
+            cmsUrl(),
+            siteRouteHref,
+          )}
         />
         <ThemeSync />
         <LocaleChoice />

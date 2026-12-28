@@ -282,6 +282,7 @@ describe("owner create", () => {
   it.each([
     ["mismatched passwords", [OWNER_PASSWORD, "something else entirely"]],
     ["a short password", ["short", "short"]],
+    ["a common password", ["Password1", "Password1"]],
   ])("%s: refused before any write", async (_name, secrets) => {
     const io = new ScriptedIo(secrets, []);
     await expect(

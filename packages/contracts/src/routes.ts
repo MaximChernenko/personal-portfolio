@@ -102,6 +102,7 @@ export const ROUTE_KINDS = [
   "project",
   "adr",
   "profile",
+  "accessibility",
 ] as const;
 
 export type RouteKind = (typeof ROUTE_KINDS)[number];
@@ -125,6 +126,8 @@ export const routeRefSchema = z.discriminatedUnion("kind", [
     number: z.int().positive(),
   }),
   z.strictObject({ kind: z.literal("profile"), locale: localeSchema }),
+  // The accessibility statement (FR-43, story 19.2).
+  z.strictObject({ kind: z.literal("accessibility"), locale: localeSchema }),
 ]);
 
 export type RouteRef = z.infer<typeof routeRefSchema>;
@@ -144,6 +147,8 @@ export function routePath(ref: RouteRef): string {
       return `${prefix}work/${route.slug}/adr/${route.number}/`;
     case "profile":
       return `${prefix}profile/`;
+    case "accessibility":
+      return `${prefix}accessibility/`;
   }
 }
 

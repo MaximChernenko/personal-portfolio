@@ -116,6 +116,14 @@ button.heading {
     border-color: var(--color-ink-muted);
   }
 
+  // The cells stand closer than the ring is wide: it is drawn close, and over
+  // the neighbours that would otherwise be painted on top of it (story 19.2).
+  &:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline-offset: var(--border-width-focus-offset-compact);
+  }
+
   &[aria-pressed="true"] {
     @include cms.chosen-fill;
     font-weight: 600;

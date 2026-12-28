@@ -41,7 +41,13 @@ export {
   type SiteFooterContact,
   type SiteFooterLink,
   type SiteFooterProps,
+  type SiteFooterStatementLink,
 } from "#components/site-footer";
+export {
+  StatementPage,
+  type StatementPageProps,
+  type StatementSection,
+} from "#components/statement-page";
 export {
   HomePage,
   type HomeAction,

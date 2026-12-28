@@ -74,6 +74,8 @@ Ctrl+C stops the server and drops its database and images.
 | `pnpm tokens`                                        | Regenerates the design-token files (`tokens:check` verifies them)     |
 | `pnpm --filter @portfolio/api db:types`              | Regenerates the database types; needs `TEST_DATABASE_ADMIN_URL`       |
 | `pnpm audit:deps`, `check:bundle`, `check:workflows` | Dependency audit, public bundle and workflow hardening                |
+| `node tooling/lighthouse.mjs <origin>`               | Page speed of a running site: medians of five runs per kind of page   |
+| `node tooling/check-links.mjs <origin>`              | Every page and every external link of a running site                  |
 
 [CLAUDE.md](CLAUDE.md) has the full gate as one command, which checks a change needs, and the code conventions.
 
@@ -167,3 +169,5 @@ tooling/check-image.sh portfolio-api:local
 | [CLAUDE.md](CLAUDE.md)                                                                                                                                                                                       | Conventions, verification, CI policy and delivery workflow   |
 | [Operations](docs/operations.md), [staging checklist](docs/staging-checklist.md)                                                                                                                             | Running the environments, and what has been verified on them |
 | [Dependency review](docs/dependency-review.md)                                                                                                                                                               | How audit findings are handled                               |
+| [Privacy inventory](docs/privacy.md)                                                                                                                                                                         | What the site and the CMS store, send and log                |
+| [Security self-assessment](docs/security-asvs-l1.md)                                                                                                                                                         | OWASP ASVS 5.0, Level 1                                      |

@@ -290,7 +290,7 @@ test(
     for (const locale of ["en", "uk"] as const) {
       await page.goto(`/${locale}/`);
       await page.evaluate(() => document.fonts.ready);
-      for (const width of [320, 332, 360, 720, 784, 831, 832, 1280, 1600]) {
+      for (const width of [320, 332, 360, 720, 784, 863, 864, 1280, 1600]) {
         await setLayoutSize(page, { width, height: 800 });
         const lines = await page
           .getByRole("banner")

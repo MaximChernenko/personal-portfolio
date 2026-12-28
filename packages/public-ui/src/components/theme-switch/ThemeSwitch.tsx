@@ -11,6 +11,14 @@ import { clsx } from "clsx";
 import { useTheme } from "#theme";
 import styles from "./ThemeSwitch.module.scss";
 
+// The glyphs (story 19.2), drawn as the plates are: straight edges and 45°
+// cuts only. An octagonal sun with eight square rays; a crescent bitten out of
+// the same octagon, with a square star on its point.
+const SUN =
+  "M8.34 6L11.66 6L14 8.34L14 11.66L11.66 14L8.34 14L6 11.66L6 8.34zM9.1 4L9.1 1L10.9 1L10.9 4zM13.75 4.98L15.3 3.42L16.58 4.7L15.02 6.25zM16 9.1L19 9.1L19 10.9L16 10.9zM15.02 13.75L16.58 15.3L15.3 16.58L13.75 15.02zM10.9 16L10.9 19L9.1 19L9.1 16zM6.25 15.02L4.7 16.58L3.42 15.3L4.98 13.75zM4 10.9L1 10.9L1 9.1L4 9.1zM4.98 6.25L3.42 4.7L4.7 3.42L6.25 4.98z";
+const MOON =
+  "M8.3 2.5H6.9L2.5 6.9v6.2l4.4 4.4h6.2l4.4-4.4v-1.4h-6L8.3 8.5zM14.1 3l2.6 2.6-2.6 2.6-2.6-2.6z";
+
 export interface ThemeSwitchProps {
   /** The fixed name, in the page's language: "Dark theme". */
   label: string;
@@ -42,9 +50,8 @@ export function ThemeSwitch({
       aria-hidden="true"
       focusable="false"
     >
-      <circle className={styles.ring} cx="10" cy="10" r="7" />
-      <path className={styles.lightHalf} d="M10 3a7 7 0 0 0 0 14z" />
-      <path className={styles.darkHalf} d="M10 3a7 7 0 0 1 0 14z" />
+      <path className={styles.sun} d={SUN} />
+      <path className={styles.moon} d={MOON} />
     </svg>
   );
   return (

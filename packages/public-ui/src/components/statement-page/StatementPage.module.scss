@@ -1,0 +1,43 @@
+@use "../../styles/layout";
+@use "../../styles/type";
+
+// The Contact plate's width at the end of the page, as on the Profile page.
+$contact-max: 36rem;
+
+.main {
+  @include layout.page-main;
+}
+
+.column {
+  @include layout.content-column;
+}
+
+.updated {
+  @include type.label-mono;
+
+  margin-block: var(--space-8) var(--space-4);
+  color: var(--color-ink-muted);
+}
+
+// body-long at the reading measure, as on the Project page.
+.text {
+  @include type.reading-body;
+
+  & + & {
+    margin-block-start: var(--space-4);
+  }
+}
+
+.section {
+  margin-block-start: var(--space-12);
+}
+
+.list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.contact {
+  max-width: $contact-max;
+  margin-block-start: var(--space-12);
+}

@@ -14,12 +14,14 @@ import {
 } from "@portfolio/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  accessibilityPageProps,
   adrPageProps,
   currentMonth,
   homePageProps,
   profilePageProps,
   projectPageProps,
   readoutProps,
+  siteFooterProps,
   siteHeaderProps,
   workIndexProps,
 } from "./compose";
@@ -1054,5 +1056,34 @@ describe("case study and ADRs (story 14.2)", () => {
         projectPageProps(model(), "en", path, mediaHref).media,
       ).toMatchObject({ refs: [], illustrative: { text: "Illustrative" } });
     });
+  });
+});
+
+describe("the accessibility statement (FR-43, story 19.2)", () => {
+  it("says the same things in both Locales, dated, each in its own words", () => {
+    const [en, uk] = (["en", "uk"] as const).map((locale) =>
+      accessibilityPageProps(profileModel(), locale, routePath),
+    );
+    const shape = ({ sections }: typeof en) =>
+      sections.map(({ id, paragraphs, items }) => [
+        id,
+        paragraphs?.length,
+        items?.length,
+      ]);
+    expect(shape(uk!)).toEqual(shape(en!));
+    expect(en!.updated).toMatch(/^Last updated: \d{1,2} [A-Z][a-z]+ \d{4}$/);
+    expect(uk!.updated).toMatch(/^Останнє оновлення: \d{1,2} \p{Ll}+ \d{4}$/u);
+  });
+
+  it("is linked from the footer, in a new tab only where Preview leaves for the live site", () => {
+    const link = (leaves?: () => boolean) =>
+      siteFooterProps(profileModel(), "uk", undefined, routePath, leaves)
+        .accessibility;
+    expect(link()).toEqual({
+      href: "/uk/accessibility/",
+      label: "Доступність",
+      newTab: undefined,
+    });
+    expect(link(() => true).newTab).toBe("(відкривається в новій вкладці)");
   });
 });

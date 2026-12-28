@@ -238,9 +238,11 @@ describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () =
       .filter((file) => file.endsWith("og.png"))
       .sort();
     expect(images).toEqual([
+      "en/accessibility/og.png",
       "en/og.png",
       "en/profile/og.png",
       "en/work/og.png",
+      "uk/accessibility/og.png",
       "uk/og.png",
       "uk/profile/og.png",
       "uk/work/og.png",
@@ -454,7 +456,7 @@ function checkIndexable(exportFile: string) {
     ([, url]) => url!.slice(origin.length),
   );
   // Both Locales of the bilingual pages, one of the others, and no `/`.
-  expect(listed).toHaveLength(16);
+  expect(listed).toHaveLength(18);
   expect(listed).toContain("/uk/work/fixture-case-study/adr/1/");
   expect(listed).not.toContain("/uk/work/fixture-case-study/adr/2/");
   expect(listed).not.toContain("/uk/work/fixture-tracer-project/");
@@ -463,7 +465,7 @@ function checkIndexable(exportFile: string) {
   const images = (readdirSync(OUT_DIR, { recursive: true }) as string[])
     .filter((file) => file.endsWith("og.png"))
     .map((file) => ({ file, bytes: readFileSync(path.join(OUT_DIR, file)) }));
-  expect(images).toHaveLength(20);
+  expect(images).toHaveLength(22);
   for (const { file, bytes } of images) {
     expect(bytes.toString("latin1", 1, 4), file).toBe("PNG");
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], file).toEqual([
