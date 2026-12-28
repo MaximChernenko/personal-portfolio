@@ -40,7 +40,7 @@ export const UNPUBLISH_COPY = {
   check:
     "The update takes about four minutes. Keep the editor or the Projects list open in the foreground: the check runs only while it is.",
   cached:
-    "Cached public copies may remain accessible for up to about 7 days, even after the site deployment has succeeded.",
+    "Cached copies can stay public for up to about two weeks, even after the site deployment has succeeded. For content that must go at once, start with the emergency takedown procedure in docs/operations.md.",
   pending: "Your saved Pending Changes are kept as the project's content.",
   dirty:
     "Your unsaved edits on this page stay on this page. They are not saved.",
@@ -67,8 +67,7 @@ export const DELETE_COPY = {
   busy: "Deleting…",
   /** EXPERIENCE.md "Unavailable action". */
   published: "To delete, unpublish first.",
-  unverified:
-    "To delete, its removal from the public site must be verified first.",
+  unverified: "To delete, its removal check must have passed first.",
   refused: "Not deleted. Nothing changed.",
   blockedTitle: (title: string) => `Cannot delete: ${title}`,
   unknown:
@@ -126,9 +125,9 @@ const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
 /** What each status means, for the state explainer (EXPERIENCE.md Draft copy). */
 export const REMOVAL_EXPLANATION: Readonly<Record<RemovalStatus, string>> = {
   requested:
-    "Its pages count as publicly reachable until a check from outside finds them gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
+    "Nothing has confirmed yet that its pages are gone. The status says what is missing. The check runs only while the Projects list or an editor is open in the foreground.",
   verified:
-    "Every checked public address returned not-found. Copies cached elsewhere can last up to about 7 days.",
+    "Every checked public address returned not-found, asked from one place. Elsewhere, cached copies can stay public for up to about two weeks.",
   failed:
     "Its pages may still be publicly reachable. Follow the emergency takedown procedure now.",
 };
@@ -169,7 +168,7 @@ function failedText(item: RemovalItem, at: string): string {
   const now = "Follow the emergency takedown procedure now";
   if (item.reason === "still_reachable") {
     return item.cause === "cached_copy"
-      ? `The check on ${at} still got old copies from Cloudflare's cache. If this is urgent, follow the emergency takedown procedure now. Otherwise such a copy can last up to about 7 days, and Rebuild site does not clear it. ${NOTHING_REPEATS} press Check again later.`
+      ? `The check on ${at} still got old copies from Cloudflare's cache. If this is urgent, follow the emergency takedown procedure now. Otherwise such a copy can last up to about two weeks, and Rebuild site does not clear it. ${NOTHING_REPEATS} press Check again later.`
       : `The check on ${at} found pages that are still public. ${now}, or press Rebuild site. ${NOTHING_REPEATS} press Check again.`;
   }
   return `The last site deployment ${
@@ -228,7 +227,7 @@ export function removalText(item: RemovalItem | null): RemovalText {
     label: item.status === "verified" ? `${label} ${at}` : label,
     explanation:
       item.status === "verified"
-        ? `Every checked address returned not-found on ${at}, asked from one place. Copies cached elsewhere can last up to about 7 days.`
+        ? `Every checked address returned not-found on ${at}, asked from one place. Elsewhere, cached copies can stay public for up to about two weeks.`
         : item.status === "failed"
           ? failedText(item, at)
           : requestedText(item, at),

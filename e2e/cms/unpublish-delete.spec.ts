@@ -141,7 +141,7 @@ test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an ol
     "Until then they are still publicly reachable.",
   );
   await expect(dialog).toContainText(
-    "Cached public copies may remain accessible for up to about 7 days, even after the site deployment has succeeded.",
+    "Cached copies can stay public for up to about two weeks, even after the site deployment has succeeded. For content that must go at once, start with the emergency takedown procedure in docs/operations.md.",
   );
   await expectNoBlockingViolations(page);
   await page.keyboard.press("Escape");
@@ -164,7 +164,7 @@ test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an ol
   await expect(action(page, "Unpublish")).toHaveCount(0);
   await expectUnavailable(
     page,
-    "To delete, its removal from the public site must be verified first.",
+    "To delete, its removal check must have passed first.",
   );
   await expectNoBlockingViolations(page);
 
@@ -200,10 +200,10 @@ test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an ol
   await checkAgain(page).focus();
   await page.keyboard.press("Enter");
   await expect(statusText(page)).toContainText(
-    /Removed — verified \d+ \w+ \d{4}, \d\d:\d\d/,
+    /Removal check passed \d+ \w+ \d{4}, \d\d:\d\d/,
   );
   await expect(statusText(page)).toContainText(
-    "Copies cached elsewhere can last up to about 7 days.",
+    "Elsewhere, cached copies can stay public for up to about two weeks.",
   );
   await expect(statusText(page)).toBeFocused();
   expect((await stub(request, {})).dispatches).toBe(before.dispatches + 1);
@@ -213,9 +213,9 @@ test("Unpublish by keyboard: confirmed, deployed, checked by the open CMS; an ol
   await page.goto("/projects/");
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toContainText("Unpublished");
-  await expect(row).toContainText("Removed — verified");
+  await expect(row).toContainText("Removal check passed");
   await openEditor(page, id);
-  await expect(statusText(page)).toContainText("Removed — verified");
+  await expect(statusText(page)).toContainText("Removal check passed");
   await action(page, "Delete").click();
   const remove = page.getByRole("dialog", { name: `Delete project: ${title}` });
   await expect(remove).toContainText("its published versions are deleted");
@@ -309,7 +309,7 @@ test("a check without a clear answer says why, offers [Check again] only, and an
 
   await stub(request, { pages: "gone" });
   await checkAgain(page).click();
-  await expect(statusText(page)).toContainText("Removed — verified");
+  await expect(statusText(page)).toContainText("Removal check passed");
   await expect(stateBlock(page)).not.toContainText("No result");
 });
 
@@ -341,7 +341,7 @@ test("a failed deployment says act now, with the run; Rebuild deploys, and the l
   await expect(row).toContainText(REQUESTED);
   await stub(request, { run: SUCCEEDED });
   await nextPoll(page);
-  await expect(row).toContainText("Removed — verified");
+  await expect(row).toContainText("Removal check passed");
   await expect(row).toContainText("Unpublished");
   // A status the API cannot give is said, never left out.
   await page.route("**/api/site/publication", (route) => route.abort());
@@ -372,7 +372,7 @@ test("a deployment that takes too long: the page says that it has stopped follow
   await openEditor(page, id);
   await stub(request, { run: SUCCEEDED });
   await page.reload();
-  await expect(statusText(page)).toContainText("Removed — verified");
+  await expect(statusText(page)).toContainText("Removal check passed");
 });
 
 test("unpublished in another tab: a refused Save here brings its removal's status, also with unsaved edits", async ({

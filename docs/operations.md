@@ -2,7 +2,7 @@
 
 How to run the environments: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on the real environments is in [staging-checklist.md](staging-checklist.md).
 
-There are two environments, staging and production. The code for production is in place, but production itself does not exist until its part of [Provisioning](#provisioning) is done and `PRODUCTION_ENABLED` is set. After that, Story 19.4 removes staging, and production is the only one.
+There are two environments, staging and production. Production has been live since 2026-12-27, with `noindex` until Launch. Story 19.4 removes staging, and production is the only one.
 
 Every resource is named after its environment, `<env>` below. The commands read it from the shell, together with that environment's Google Cloud project. Set both first, and again whenever you change sides:
 
@@ -226,7 +226,10 @@ If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENI
 
 ### Restricting the public site
 
-Each site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access, and so does production's whole `pages.dev` address. In an emergency, add the site's public hostname (staging: the `pages.dev` one; production: the domain) to the `portfolio-site-<env>` application in the dashboard. Deployments keep working, and the next `provision.sh cloudflare` run removes the restriction.
+Each site is public but `noindex`; its per-deployment addresses and `/version.json` need Cloudflare Access, and so does production's whole `pages.dev` address. In an emergency, close the site with the [emergency takedown](#emergency-takedown); for staging, use the application `portfolio-site-staging` and its `pages.dev` address instead of the domain. Deployments keep working meanwhile.
+
+- An entry for the whole domain in the application `portfolio-site-<env>` disappears with the next `provision.sh cloudflare` run. While content is still closed, do not run it.
+- The targeted entries live in an application of their own, `portfolio-withdrawn-content`, which the script does not change. While it exists, the run stops at "Read back" and says that the applications do not match the access model: that is the reason.
 
 ### Search engines and link previews
 
@@ -249,34 +252,48 @@ Two variables decide what a site tells search engines.
 Text and images that you remove and publish again without are not gone at once:
 
 - They stay public until the next **successful** deployment. If that deployment fails, or a build that was already running deploys them once more, they stay until one succeeds. Check that the CMS shows Live.
-- After it, edge copies can live for about seven days on staging: `pages.dev` has no purge. Production's domain is purged at the end of every deployment; Story 19.3 proves how well that works.
+- **After it, old copies can stay public for up to about two weeks, on production too.** Cloudflare Pages keeps every file it has served in a cache of its own, for a week and per location, and serves it when the current version no longer has that address. The purge at the end of a deployment does not reach that cache: shown on 2026-12-28 ([staging-checklist.md](staging-checklist.md), "Removal drill"). Our own zone can keep an image for another week from there. This is an accepted limitation. An address that still exists, such as the Homepage or the Projects page, shows its new content at once.
 - Older deployments still hold them, behind Cloudflare Access, until the end of the next successful `deploy-site` run, which deletes them.
 
 Two manual actions can bring them back. Never promote an older deployment in Cloudflare's dashboard after a removal: revert the commit instead, which rebuilds from the current content. After restoring an older database, review the content before you press [Rebuild site] ([After every restore](#after-every-restore)).
 
 That is why staging holds only synthetic content and the Owner's approved public identity. Its images must be synthetic or disposable.
 
-**Unpublish** withdraws a whole Project in the CMS. The site is deployed without it, which takes about four minutes, and then the API asks every public address of the Project from outside. Only that check makes the CMS say "Removed — verified".
+**Unpublish** withdraws a whole Project in the CMS. The site is deployed without it, which takes about four minutes, and then the API asks every public address of the Project from outside. Only that check makes the CMS say "Removal check passed".
 
 - **Keep the Projects list or the editor open in the foreground until then.** The check runs only while one of them is. With the CMS closed, in a background tab or on another page nothing is checked, and no e-mail tells you: open the Projects list and look for "Removal requested" or "Removal failed". A failed deployment still sends GitHub's e-mail.
-- **"Removal failed" with old copies from the cache** is likely when somebody opened the page shortly before. [Rebuild site] does not clear them. Press [Check again] later, or follow the takedown below if it cannot wait.
-- **"No clear answer"** (an error 500, no answer, Cloudflare Access): press [Check again]. While the site is restricted with Access, no removal can be verified.
-- **What "verified" means.** Every address answered 404, twice, asked from one place (staging: Frankfurt), at that time. Cloudflare caches per location, so somebody elsewhere, or you after looking at the page, can still get an old copy for up to about seven days. Browsers, search engines and archives are not covered.
-- A Project can be deleted only once its removal is verified. After a database restore, an earlier verification counts no more: press [Rebuild site], and the check runs again.
+- **"Removal failed" with old copies from the cache** is likely when somebody opened the page shortly before. Neither [Rebuild site] nor a purge clears them. Press [Check again] later, or follow the takedown below if it cannot wait.
+- **"No clear answer"** (an error 500, no answer, Cloudflare Access): press [Check again]. While the site or the withdrawn addresses are closed with Access, no check can pass.
+- **What "Removal check passed" means.** Every address answered 404, twice, asked from one place (Frankfurt), at that time. It is not proof that the content is gone everywhere: in the drill the check passed while Vienna and Amsterdam still served every page. Browsers, search engines and archives are not covered either.
+- A Project can be deleted only once its removal check has passed. After a database restore, an earlier check counts no more: press [Rebuild site], and the check runs again.
 
 ### Emergency takedown
 
-For content that must stop being public now. Story 19.3 completes and rehearses this procedure; until then it is **not verified** that it reaches copies already in Cloudflare's edge cache.
+For content that must stop being public now. Closing it with Cloudflare Access is the only measure here that reaches old copies: neither a deployment nor a purge does. Rehearsed on 2026-12-28: once it began to take effect, every address asked for the login in both test locations within a minute. Step 1 ends public access whatever the CMS, the build or the caches do. The whole site shows a login for the time being, and [the uptime alert](#the-uptime-alert) sends an e-mail: that is expected.
 
-1. [Restrict the whole public site](#restricting-the-public-site) with Cloudflare Access.
-2. Unpublish the Project, or remove the content and publish again. If the CMS cannot be used, leave the restriction on and repair that first.
-3. Press [Rebuild site] if the CMS offers it, and wait until the `deploy-site` run succeeds: it also deletes the older deployments.
-4. In a private window, open each address that held the content, both languages, its ADR pages and its images. Only a 404 or the Access login counts, never an error 500. Repeat from another network.
-5. Remove the restriction only when no copy can be left: about seven days after the deployment, or when every address answers 404 without it. Then press [Check again] in the CMS.
+1. **Close the whole domain.** Cloudflare dashboard, Zero Trust, Access controls, Applications, `portfolio-site-production`: add the domain with an empty path as another public hostname, and save. Leave the rest of the application as it is. In a private window open a page **and** an image that held the content: both must show the Access login. If one does not, check the entry; do not go on.
+2. **Note the addresses, then withdraw the content.** Sign in through Access and open the pages that hold it. Copy the address of every image that has to go (right-click, Copy Image Address): once the page is gone, nothing shows them any more. Then unpublish the Project, or remove the text or image and publish again. If the CMS, the build or the deployment fails, leave the site closed and repair that first: nothing is public meanwhile. The CMS cannot check now and says that it got no clear answer. That is right.
+3. **Close the withdrawn addresses for longer.** In Applications, open `portfolio-withdrawn-content`, or create it: self-hosted, one Allow policy with only your e-mail address. Add the domain once for each of these paths; an entry covers everything below it:
+   - `en/work/<slug>` and `uk/work/<slug>` for a whole Project, its ADR pages included;
+   - `en/work/<slug>/adr/<number>` and `uk/work/<slug>/adr/<number>` for an ADR removed from a Project that stays;
+   - `media/<the long code>` for each image: the part between `/media/` and the last `/` in the image's address. Leave out an image that another published page still shows, or it disappears there;
+   - a page that stays but shows less (Homepage, Profile, Projects page) needs no entry: its new version replaces the old one.
+4. **Open the rest of the site.** When the `deploy-site` run has succeeded, remove the entry of step 1 and save. At once, in a private window and from a second network (a phone without Wi-Fi), open the withdrawn pages and images: each must ask for the login. Then the Homepage, the Projects page and the Profile, in both languages: they must open and no longer show the withdrawn title, text or image. **If a withdrawn address shows anything but the login, repeat step 1 at once** and leave the whole site closed instead.
+
+**Ending the restriction.** Not before eight days after that run, and then only when all of this holds. The date alone ends nothing.
+
+1. In the dashboard, the domain, Caching, Configuration: Purge Everything. It clears what our own zone still holds; before the eight days it achieves nothing.
+2. Sign in through Access and open every closed address, from two networks: each is a 404.
+3. Remove the entries and save. At once, open the addresses in a private window from both networks. Only a 404 counts, never an error 500. **If one shows the content, put the entries back**, wait another week and start again.
+4. In the CMS press [Check again].
+
+Publishing the Project again at the same address needs its entries removed first, or visitors get the login.
+
+Copies in browsers, search engines, messengers and archives are out of reach: ask those services to remove them.
 
 ### NDA-sensitive content
 
-- **Real Commercial content must not be published before Story 19.3's removal drill passes.** This is an Owner operational rule, not an enforced technical restriction: no code checks it, and there is no environment switch. Until then, publish invented Commercial content only. On staging, that is the rule for good.
+- **Real Commercial content must not be published before Story 19.3's drill shows that the emergency takedown works** (result: [staging-checklist.md](staging-checklist.md), "Removal drill"). Publish it only if you accept that a normal Unpublish takes effect everywhere only after up to about two weeks, and that closing it at once means the takedown above. This is an Owner operational rule, not an enforced technical restriction: no code checks it, and there is no environment switch. Until then, publish invented Commercial content only. On staging, that is the rule for good.
 - Confidential source material (code, internal documents, restricted screenshots, names or metrics without permission) is never published. The checklist does not make it publishable.
 
 **"The CMS cannot verify the NDA status of this item."** Publish is refused, and the checklist cannot help. If the unverifiable version is live, the export also fails with `nda_snapshot_sensitive`, `nda_effective_sensitive`, `invalid_source` or `unsupported_schema_version` in the API's log, with the item and revision ids. Nothing deploys and the old site keeps serving. The application never writes such a version, so something else changed the database, or the API is older than its data.

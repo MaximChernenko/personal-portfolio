@@ -28,6 +28,6 @@ export const CONTENT_STATE_TEXT = {
   unpublished: {
     label: "Unpublished",
     explanation:
-      "Withdrawn in the CMS. Public copies may remain accessible until removal is verified. Kept so you can publish again.",
+      "Withdrawn in the CMS. Cached copies can stay public for up to about two weeks. Kept so you can publish again.",
   },
 } as const satisfies Record<ContentState, ContentStateText>;

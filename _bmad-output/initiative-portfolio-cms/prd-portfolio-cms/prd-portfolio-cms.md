@@ -26,6 +26,8 @@ This PRD turns the final Product Brief (`../brief-portfolio-cms/`) into testable
 
 ### 0.1 Change log
 
+- **2026-12-28 — Story 19.3, Owner-approved.** The PRD stays final.
+  - FR-31: removal after an Unpublish is eventual. The host can keep old copies in its caches for up to about two weeks; the CMS reports what its check asked and does not claim removal everywhere. Content that must go at once is closed with the emergency takedown.
 - **2026-12-24 — Story 12.1, Owner-approved.** The PRD stays final.
   - FR-31: removal is checked from outside only while the CMS is open; a check that did not pass is shown in the CMS, without an automatic e-mail or other alert. This replaces "a failed removal raises an alert" (2026-11-07).
   - FR-32: an Unpublished item can be deleted only once its removal is verified.
@@ -205,7 +207,7 @@ Personas and their locations or industries are only examples. The product does n
   - *Published with Pending Changes*: live, with saved but unpublished edits.
   - *Unpublished*: previously published, now not publicly available, and kept in the CMS.
 
-  Publish and Unpublish change the Content State at once. The Public Site follows afterwards, so a Published Revision becomes Live, or an Unpublished item's removal is verified, only after the Public Site has updated (FR-29, FR-31).
+  Publish and Unpublish change the Content State at once. The Public Site follows afterwards, so a Published Revision becomes Live, or an Unpublished item's removal check passes, only after the Public Site has updated (FR-29, FR-31).
 - **Pending Changes** — Saved edits to a Published item that are not yet live. *Discard Pending Changes* deletes them and keeps the live version.
 - **Deep Case Study** — The fully public, Personal Case Study of this system (LR-2).
 - **Save** — Persists the editor's content as a Draft, as Pending Changes, or as the content of an Unpublished item. It never changes the Public Site and never publishes automatically.
@@ -521,8 +523,9 @@ Editing a Published item creates Pending Changes without changing the live versi
 The Owner can Unpublish a Published item. The CMS blocks Unpublishing a parent that has Published Dependants. *Launch · Must (moved from the MVP, before real production publication).* Realizes UJ-4. *[Simplification 2, Owner-approved 2026-12-09.]*
 
 **Consequences (testable):**
-- After Unpublish, the item is kept in the CMS as *Unpublished*. Its removal from the Public Site becomes visible after the public site update is deployed and verified. *[Amended, Owner-approved 2026-11-07.]*
-- The CMS separates *removal requested*, while the item may still be publicly reachable, from *removal verified*. Removal is verified when every public URL of the item, in every Locale and including earlier Slugs, returns a not-found response, and no earlier published copy of the Public Site still serves it at a historical URL. *[Amended, Owner-approved 2026-11-07.]*
+- After Unpublish, the item is kept in the CMS as *Unpublished*. Its removal from the Public Site takes effect after the public site update is deployed; cached copies can outlast it. *[Amended, Owner-approved 2026-11-07.]*
+- The CMS separates *removal requested*, while the item may still be publicly reachable, from *removal check passed*: every public URL of the item, in every Locale and including earlier Slugs, returned a not-found response to the CMS's check, asked from one place at that time. Copies in the host's caches can stay public elsewhere for up to about two weeks; the CMS says so and never claims removal everywhere. *[Amended, Owner-approved 2026-12-28, story 19.3.]*
+- Content that must stop being public at once is closed with the documented emergency takedown, which also keeps anonymous visitors from cached copies while they expire. *[Added, Owner-approved 2026-12-28, story 19.3.]*
 - A failed removal is shown in the CMS as needing action now, with its reason, and points the Owner to the documented emergency takedown procedure. Removal is checked only while the CMS is open: there is no automatic e-mail or other alert for a check that did not pass, and nothing is checked while the CMS is closed. A failed deployment still sends GitHub's notification. *[Amended, Owner-approved 2026-12-24, story 12.1.]*
 - A Project's Case Study and Public ADR sections are removed with it; their public URLs are part of its removal. *[Simplification 2, Owner-approved 2026-12-09.]*
 - Unpublish is also blocked while other live content references the item, for example a Homepage featured reference. The CMS names each referencing item. This prevents dangling references (LR-3).
@@ -533,7 +536,7 @@ The Owner can Unpublish a Published item. The CMS blocks Unpublishing a parent t
 The Owner can permanently Delete Draft or Unpublished items after explicit confirmation. *Launch · Must.* *[Simplification 2, Owner-approved 2026-12-09.]*
 
 **Consequences (testable):**
-- Delete is unavailable for Published items, including Published with Pending Changes, and for the Profile Singleton. An Unpublished item can be deleted only once its removal is verified (FR-31). *[Amended, Owner-approved 2026-12-24, story 12.1.]*
+- Delete is unavailable for Published items, including Published with Pending Changes, and for the Profile Singleton. An Unpublished item can be deleted only once its removal check has passed (FR-31). *[Amended, Owner-approved 2026-12-24, story 12.1.]*
 - Delete requires an explicit confirmation step that names the item.
 - Delete is blocked when other content still links to the item. The CMS names the linking items.
 
@@ -566,11 +569,11 @@ This table consolidates FR-24, FR-25 and FR-29 to FR-32. A Publish of NDA-Sensit
 | *Draft* | Publish (required English fields complete, FR-26) | *Published*. A new Published Revision is recorded; it becomes Live once the Public Site serves it (FR-29). |
 | *Draft* | Delete (confirmed, no inbound links) | removed |
 | *Published* | Save edits | *Published with Pending Changes*; live version unchanged |
-| *Published* | Unpublish (no Published Dependants) | *Unpublished*. Removal from the Public Site is requested, then verified (FR-31). |
+| *Published* | Unpublish (no Published Dependants) | *Unpublished*. Removal from the Public Site is requested, then checked (FR-31). |
 | *Published* / *Published with Pending Changes* | Delete | blocked |
 | *Published with Pending Changes* | Publish | *Published*. The Pending Changes become a new Published Revision and are cleared in the same step; it becomes Live once the Public Site serves it (FR-29). |
 | *Published with Pending Changes* | Discard Pending Changes (confirmed) | *Published* |
-| *Published with Pending Changes* | Unpublish (no Published Dependants) | *Unpublished*. The latest saved Pending Changes become the item's current content. Removal from the Public Site is requested, then verified (FR-31). |
+| *Published with Pending Changes* | Unpublish (no Published Dependants) | *Unpublished*. The latest saved Pending Changes become the item's current content. Removal from the Public Site is requested, then checked (FR-31). |
 | *Unpublished* | Save edits | *Unpublished* (updated directly). Nothing is live, so there are no Pending Changes. |
 | *Unpublished* | Publish | *Published*. A new Published Revision is recorded; it becomes Live once the Public Site serves it (FR-29). The item reuses its established public URLs, unless its Slug was explicitly changed (FR-4). |
 | *Unpublished* | Delete (confirmed, no inbound links) | removed |

@@ -28,7 +28,7 @@ describe("removal statuses", () => {
         action: null,
         dated: false,
       },
-      verified: { label: "Removed — verified", action: null, dated: true },
+      verified: { label: "Removal check passed", action: null, dated: true },
       failed: {
         label: "Removal failed — act now",
         action: "emergency_takedown",
