@@ -78,11 +78,12 @@ context: ['{project-root}/docs/operations.md']
 - [x] Agent: production's settings, permissions, secrets and workflows name nothing of staging, and no secret equals staging's.
 
 **D. Delete**
-- [ ] Refresh the inventory below. **Owner: dated approval.** Then in its order, with a check of production's site, API and Access after steps 2 and 4.
+- [x] Refresh the inventory below. **Owner: dated approval.** Approved 2026-12-29, after confirming two separate Pages deploy tokens and a separate purge token.
+- [x] The deletion, in its order, with a check of production's site, API and Access after steps 2 and 4.
 
 **E. Clean up (PR 2, after D)**
-- [ ] The transitional key: `recipient.staging.txt`, `RECIPIENT`, the choice and comparison, their tests, the mentions.
-- [ ] What remains in every account; FR-42, AD-20 to AD-23, README, CLAUDE.md, runbook, checklist, `deferred-work.md`; closure of story and epic 19.
+- [x] The transitional key: `recipient.staging.txt`, `RECIPIENT`, the choice and comparison, their tests, the mentions.
+- [x] What remains in every account; FR-42, AD-20 to AD-23, README, CLAUDE.md, runbook, checklist, `deferred-work.md`; closure of story and epic 19.
 - [ ] Gate, PR. **Owner: merge and release**, which also proves production's remaining tokens. The `done` lines follow as the first commit of the next story PR.
 
 **Acceptance Criteria:**
@@ -91,7 +92,7 @@ context: ['{project-root}/docs/operations.md']
 - Given the temporary schedule, when its time comes, then Cloud Scheduler starts a backup that completes and pings, and afterwards the job equals the saved one.
 - Given the finished deletion, then every item of the inventory is gone, everything under "Stays" is there, and the last release is green.
 
-## Inventory (draft, read 2026-12-29)
+## Inventory (approved by the Owner and deleted, 2026-12-29)
 
 | # | Delete, in this order | Who | Undo |
 |---|---|---|---|
@@ -119,6 +120,13 @@ context: ['{project-root}/docs/operations.md']
 **Part C, 2026-12-29.** Passed; the evidence is in `docs/staging-checklist.md`, "Production without staging". Both temporary settings equal the saved ones, field by field.
 - What cannot be read back: the secrets on GitHub. That staging and production have a Pages token each is the Owner's to confirm before one is revoked.
 - An inconclusive removal check that evening belongs to "Removal drill B", whose addresses 19.3 keeps closed, not to "Launch check".
+
+**Part D, 2026-12-29.** Everything in the inventory is deleted, nothing else; the evidence is in `docs/staging-checklist.md`, "End of staging". Beyond the plan, each approved by the Owner: a redeploy of the unchanged content, because it uses all of production's Cloudflare tokens at once, and one backup by hand, because it uses production's R2 token.
+- Neon refuses any unknown host with "password authentication failed", so that answer alone does not show that a project is gone. Staging's own stored login did.
+- Google's project list still said `ACTIVE` after the project itself said `DELETE_REQUESTED`.
+- [Rebuild site] shows only when a deployment needs it, so it is no way to start a check on a healthy site: `deploy-site` from the Actions tab is.
+
+**Part E.** The transitional key left the code; production's public key and its running backup job are unchanged. "What exists" in `docs/operations.md` lists what remains. The gate passed on the final tree, 2026-12-29: 3,637 unit, 796 integration and 15 build tests, 91 checks of `test-local.sh`, and every other step; `test:e2e` left out, as planned. The registry section of the runbook is short now: its steps described the transition.
 
 ## Plan Change Log
 
@@ -154,3 +162,18 @@ context: ['{project-root}/docs/operations.md']
 
 **Manual checks:**
 - Parts B to D, each with its dated row in `docs/staging-checklist.md`
+
+## Result (2026-12-29)
+
+Every acceptance criterion is met on the real environment: the release, the Publish and Unpublish, the scheduled backup and the alert with staging switched off, and the deletion with production checked after it. The story is `done` with the merge of its second pull request and the green release after it; that line follows in the next story's pull request.
+
+**Left for later, with its place:** the end of the drill's restrictions, not before 2027-01-05 (19.3's follow-up, `docs/staging-checklist.md`). It holds nothing back.
+
+## Owner Learning Summary (AI-generated)
+
+- **What was done.** Staging left the workflows first, was then switched off without deleting anything, and production had to prove itself in that state. Only then was anything deleted.
+- **Off before gone.** Switching off answers "does anything still need this?" while the answer can still be undone. A waiting period does not: the scheduled backup, a release and a Publish did, in under an hour.
+- **Make rare events happen.** A backup every 12 hours does not have to be waited for: a schedule with one date runs the same path. What counts is who started it, and the execution records that.
+- **Order protects.** The site's project went before the rules that kept its private addresses closed, and the backup went last, when nothing was left that could need it.
+- **An error message is no proof.** Neon answers a deleted, an unknown and a living database alike when the password is wrong. A check needs a control: something that is known to be there, and something that is known not to be.
+- **Prove what stays, not only what went.** After each round of deleted tokens, production did something that uses its own.
