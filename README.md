@@ -128,7 +128,7 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 
 ## Environments
 
-Production is the only environment that is delivered to. It is live on its domain with `noindex` until Launch. Staging no longer gets anything and is being removed.
+Production is the only environment. It is live on its domain with `noindex` until Launch.
 
 | Part          | Where                                                                       |
 | ------------- | --------------------------------------------------------------------------- |
@@ -139,7 +139,7 @@ Production is the only environment that is delivered to. It is live on its domai
 | Public site   | Cloudflare Pages, public but `noindex` until Launch                         |
 | Configuration | GitHub environments and Secret Manager; nothing secret is in the repository |
 
-Staging holds only synthetic content and the owner's approved public identity, because a page removed from `pages.dev` can stay readable for days. Backups run every 12 hours, and a restore has been rehearsed ([checklist](docs/staging-checklist.md)).
+A page removed from the site can stay readable in Cloudflare's caches for up to two weeks ([withdrawn content](docs/operations.md#withdrawn-content)). Backups run every 12 hours, and a restore has been rehearsed ([checklist](docs/staging-checklist.md)).
 
 [docs/operations.md](docs/operations.md) covers provisioning, production releases, the admin CLI, secrets and their rotation, backup and restore, incidents, failed migrations, rollbacks and cost.
 

@@ -52,3 +52,17 @@ Production is provisioned and every Launch gate is ready to run.
 - Gates: V1-style production host check (production part); Launch restore drill; Launch security gate (none has run; see architecture Validation Gates).
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
 - Decision: 2026-11-07, Owner (Simplification C; REPLAN by Sofia). The SP-H1 production part becomes a V1-style production host check; a production candidate that cannot restrict old deployment URLs or remove sensitive content is rejected, not engineered around.
+- Finished 2026-12-29, closed with the merge of 19.4's second pull request. All four stories are complete: 19.1 (`dcd825c`), 19.2 (`45b2740`, `8b6c0b5`), 19.3 (`f8ba8ac`) and 19.4 (`e4c6802` and that merge). The evidence is in `docs/staging-checklist.md`. Each requirement:
+  - *R35:* every state, status and destructive action is explained and confirmed, reviewed against the PRD's table (19.2). SM-5, the Owner's own judgement after real use, comes with the real content.
+  - *R45:* the accessibility statement is public in both Locales, with its known issues (19.2).
+  - *R46:* all six kinds of page meet LCP, CLS and TBT in both Themes and Locales on production (19.2). Measured again with the real content at the sign-off (20.2).
+  - *R47:* parked: there is no field data.
+  - *R49:* 160,835 B of JavaScript per page, a gate of every release (19.2).
+  - *R55:* the restore drill of the database and the images, with a rebuilt site, took about 12 minutes (19.2).
+  - *R56:* the uptime check e-mails the Owner; proved on 2026-12-27 and again on 2026-12-29 without staging.
+  - *R58:* automated checks on three engines, the keyboard and VoiceOver (19.2). **Open:** NVDA, in 20.2.
+  - *R65:* `docs/security-asvs-l1.md`, no gap open (19.2).
+  - *R67:* internal links and the JavaScript budget are gates; external links and page speed are checked by hand (Owner, 2026-12-28).
+  - *R68:* `docs/privacy.md`: no cookie, no other host, no analytics (19.2).
+  - *Staging:* removed on evidence and on the Owner's dated approval; `docs/operations.md`, "What exists", lists what remains.
+  - *Follow-up, holding nothing back:* the end of the removal drill's restrictions, not before 2027-01-05.

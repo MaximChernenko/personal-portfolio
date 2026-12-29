@@ -1,7 +1,7 @@
-# The age public key every production backup is encrypted to (stories 11.7 and
-# 19.1; AD-21). It is not a secret. The private key exists only in the Owner's
+# The age public key every backup is encrypted to (stories 11.7 and 19.1;
+# AD-21). It is not a secret. The private key exists only in the Owner's
 # password manager and one offline copy, never here, in Google Cloud or in
-# Cloudflare. Staging's own key is in recipient.staging.txt until Story 19.4.
+# Cloudflare.
 #
 # One line, `age1...`, made with `age-keygen` (docs/operations.md, "The backup
 # key"). Without it the job refuses to run. After a change the next run

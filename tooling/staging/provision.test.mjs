@@ -9,6 +9,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -163,13 +164,12 @@ beforeEach(() => {
       recursive: true,
     });
   }
-  recipient("recipient.txt", "q");
-  recipient("recipient.staging.txt", "s");
+  recipient("q");
 });
-/** Puts one public key, or none, into a recipient file of the copy. */
-const recipient = (file, letter) =>
+/** Puts one public key, or none, into the copy's recipient.txt. */
+const recipient = (letter) =>
   writeFileSync(
-    path.join(dir, "backup", file),
+    path.join(dir, "backup", "recipient.txt"),
     letter ? `age1${letter.repeat(58)}\n` : "# none yet\n",
   );
 
@@ -294,7 +294,7 @@ describe("provision.sh gcp", () => {
   });
 });
 
-describe("provision.sh backup, the key each environment encrypts to", () => {
+describe("provision.sh backup, the key it encrypts to", () => {
   const backup = async (environment) => {
     const env = { PROVISION_ENVIRONMENT: environment };
     start(
@@ -307,30 +307,24 @@ describe("provision.sh backup, the key each environment encrypts to", () => {
     return provision("backup", env);
   };
 
-  it.each([
-    ["staging", "recipient.staging.txt"],
-    ["production", "recipient.txt"],
-  ])("builds %s's image with %s", async (environment, file) => {
-    const { status, output } = await backup(environment);
-    expect(status, output).toBe(0);
-    const builds = lines("docker").filter((line) => line.startsWith("build "));
-    expect(builds).toHaveLength(1);
-    expect(builds[0]).toContain(`--build-arg RECIPIENT=${file} `);
-  });
+  it.each(["staging", "production"])(
+    "builds %s's image once, with the one key of the repository",
+    async (environment) => {
+      const { status, output } = await backup(environment);
+      expect(status, output).toBe(0);
+      const builds = lines("docker").filter((l) => l.startsWith("build "));
+      expect(builds).toHaveLength(1);
+      expect(builds[0]).not.toContain("--build-arg");
+    },
+  );
 
-  it.each([
-    ["staging", "the same key in both files", ["q", "q"], "the same key"],
-    ["production", "the same key in both files", ["q", "q"], "the same key"],
-    ["staging", "no key of its own", ["q", ""], "recipient.staging.txt must"],
-    ["production", "no key of its own", ["", "s"], "recipient.txt must"],
-  ])(
-    "stops for %s with %s, before any change",
-    async (environment, _what, [production, staging], message) => {
-      recipient("recipient.txt", production);
-      recipient("recipient.staging.txt", staging);
+  it.each(["staging", "production"])(
+    "stops for %s without a key, before any change",
+    async (environment) => {
+      recipient("");
       const { status, stderr } = await backup(environment);
       expect(status).toBe(1);
-      expect(stderr).toContain(message);
+      expect(stderr).toContain("recipient.txt must hold one public key");
       expect(lines("docker")).toEqual([]);
       expect(
         lines("log").filter(
@@ -340,15 +334,19 @@ describe("provision.sh backup, the key each environment encrypts to", () => {
     },
   );
 
-  // Story 19.4 deletes staging's file and this test.
-  it("has a key for staging that is not production's", () => {
-    const keys = (file) =>
-      readFileSync(path.join(TOOLING, "backup", file), "utf8").match(
+  it("is one key, copied into the image, and the only recipient file", () => {
+    const folder = path.join(TOOLING, "backup");
+    expect(
+      readdirSync(folder).filter((file) => file.startsWith("recipient")),
+    ).toEqual(["recipient.txt"]);
+    expect(
+      readFileSync(path.join(folder, "recipient.txt"), "utf8").match(
         /^age1[a-z0-9]{58}$/gm,
-      ) ?? [];
-    const staging = keys("recipient.staging.txt");
-    expect(staging).toHaveLength(1);
-    expect(keys("recipient.txt")).not.toContain(staging[0]);
+      ),
+    ).toHaveLength(1);
+    expect(readFileSync(path.join(folder, "Dockerfile"), "utf8")).toMatch(
+      /^COPY --chmod=0644 recipient\.txt \/opt\/backup\/$/m,
+    );
   });
 });
 

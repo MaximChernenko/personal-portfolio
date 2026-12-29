@@ -4,6 +4,7 @@
 
 - Run development commands yourself whenever terminal access permits: installing dev tools and dependencies, format, lint, typecheck, test, build, local verification, debugging, and inspecting git status and diffs. Do not hand the user commands to run.
 - Involve the user only for: authentication or their personal accounts; significant architecture or security decisions; destructive operations or anything touching external infrastructure (push, PRs, repo settings); missing access or permissions.
+- Production is the only cloud environment (story 19.4). `gcloud` has no default project: name the project ID in every command.
 - Respect permission prompts; never bypass security controls or use elevated privileges unnecessarily.
 - Never read, modify, clear or otherwise access the Owner's system clipboard, directly or indirectly (`pbcopy`, `pbpaste`, or any other tool or script). Text to be copied (a command, script, URL) goes into the chat in a copyable code block; the Owner manages the clipboard (Owner, 2026-12-28, permanent).
 
