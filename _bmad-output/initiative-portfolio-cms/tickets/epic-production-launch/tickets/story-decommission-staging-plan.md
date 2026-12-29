@@ -64,18 +64,18 @@ context: ['{project-root}/docs/operations.md']
 - [x] `deploy-site.yml` -- one option, `production`, required and without a default; nothing accepts staging.
 - [x] Both wiring tests -- the matrix above; no job, option, environment or secret of a workflow names staging.
 - [x] `docs/operations.md` "Deployments", `README.md` "CI and deployment", AD-20 -- the delivery as it is now.
-- [ ] Gate, quick review, PR. **Owner: merge.**
+- [x] Gate, quick review, PR. **Owner: merge.** PR #93, `e4c6802`.
 
 **B. Switch off, reversibly (agent, after the merge, before the release)**
-- [ ] No run active; save the present state of each setting.
-- [ ] Staging: pause its schedule, API ingress `internal`, disable the provider `github-actions`. Production: remove the three staging readers from the registry `portfolio`. Read all back. **Owner: pause staging's monitor check.**
+- [x] No run active; save the present state of each setting.
+- [x] Staging: pause its schedule, API ingress `internal`, disable the provider `github-actions`. Production: remove the three staging readers from the registry `portfolio`. Read all back. **Owner: pause staging's monitor check.**
 
 **C. Evidence (one session)**
-- [ ] **Owner: approve the release.** It passes, smoke included.
-- [ ] **Owner:** change and publish "Launch check", wait for Live, then Unpublish it with the CMS open. It stays withdrawn.
-- [ ] Agent, meanwhile: production's schedule becomes one date and time, at least 5 minutes ahead and 30 minutes from 02:17 and 14:17 UTC. The execution's creator is `backup-start-production`; the log has `backup.complete` and `backup.pinged`. Restore `17 2,14 * * *` and compare the whole job. **Owner: the monitor shows the ping.**
-- [ ] Agent: the uptime check is up; change its expected text, wait for the alert, restore, compare. **Owner: both e-mails came.**
-- [ ] Agent: production's settings, permissions, secrets and workflows name nothing of staging, and no secret equals staging's.
+- [x] **Owner: approve the release.** It passes, smoke included.
+- [x] **Owner:** change and publish "Launch check", wait for Live, then Unpublish it with the CMS open. It stays withdrawn.
+- [x] Agent, meanwhile: production's schedule becomes one date and time, at least 5 minutes ahead and 30 minutes from 02:17 and 14:17 UTC. The execution's creator is `backup-start-production`; the log has `backup.complete` and `backup.pinged`. Restore `17 2,14 * * *` and compare the whole job. **Owner: the monitor shows the ping.**
+- [x] Agent: the uptime check is up; change its expected text, wait for the alert, restore, compare. **Owner: both e-mails came.**
+- [x] Agent: production's settings, permissions, secrets and workflows name nothing of staging, and no secret equals staging's.
 
 **D. Delete**
 - [ ] Refresh the inventory below. **Owner: dated approval.** Then in its order, with a check of production's site, API and Access after steps 2 and 4.
@@ -112,6 +112,13 @@ context: ['{project-root}/docs/operations.md']
 - The steps `if: inputs.environment == 'production'` of `deploy-site` stay: always true now, and right again if a temporary environment returns.
 - **Gate, 2026-12-29, all passed:** contracts, format, lint, motion lint, typecheck, 3,639 unit, 796 integration (PostgreSQL 18) and 15 build tests, builds, tokens, workflow check, dependency audit, bundle. After the review's patches: format, lint, typecheck, unit, tokens and workflow check again; the patches touch only tests, comments and documents. `test:e2e` left out, as planned.
 - The runbook says that such an environment needs its jobs back from the Git history. Its provisioning and registry sections are rewritten in PR 2.
+
+
+**Part B, 2026-12-29, 18:31 UTC.** Settings saved, then all four changes made and read back: schedule `PAUSED`, ingress `internal` (404 from outside), provider disabled, production's registry readable by production's accounts only. Production's service and schedule were unchanged.
+
+**Part C, 2026-12-29.** Passed; the evidence is in `docs/staging-checklist.md`, "Production without staging". Both temporary settings equal the saved ones, field by field.
+- What cannot be read back: the secrets on GitHub. That staging and production have a Pages token each is the Owner's to confirm before one is revoked.
+- An inconclusive removal check that evening belongs to "Removal drill B", whose addresses 19.3 keeps closed, not to "Launch check".
 
 ## Plan Change Log
 
