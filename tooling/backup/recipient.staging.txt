@@ -1,4 +1,0 @@
-# Staging's age public key, for as long as staging exists: Story 19.4 deletes
-# this file. Production's is in recipient.txt, which explains both. Never put
-# the same key in both: `provision.sh backup` refuses that.
-age14ccc0guysj694q4h08ruwnsadvaqghw5r0fytm89cah5pn02zc6qkkh7wx
