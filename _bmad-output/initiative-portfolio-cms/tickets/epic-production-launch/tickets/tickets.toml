@@ -63,6 +63,7 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Done, 2026-12-29 (merges e4c6802 and cfa0a48). The closure is in the story's plan.",
   "Owner, 2026-12-28: no waiting for the 12-hour schedule. With staging switched off, the existing production Cloud Scheduler job gets a temporary schedule so that a real scheduled backup starts soon; its completion and its ping to the monitor are verified, then the original schedule is restored and read back. A manual start does not count.",
   "Owner, 2026-12-26: evidence decides, not a waiting period. About 24 hours should be enough, because the backup schedule runs every 12 hours; do not wait longer than the evidence needs.",
   "Merging the detach PR is itself the application deployment: switch staging off after the merge and before approving the release.",

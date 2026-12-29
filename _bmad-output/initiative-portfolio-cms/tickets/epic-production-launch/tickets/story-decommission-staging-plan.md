@@ -3,7 +3,7 @@ title: 'Decommission staging'
 type: 'chore'
 ticket: '4'
 created: '2026-12-29'
-status: 'in-review'
+status: 'done'
 baseline_revision: 'cd931486b323abc7cdd696e9d408a5fcc733ec10'
 route: 'full'
 route_source: 'auto'
@@ -84,7 +84,7 @@ context: ['{project-root}/docs/operations.md']
 **E. Clean up (PR 2, after D)**
 - [x] The transitional key: `recipient.staging.txt`, `RECIPIENT`, the choice and comparison, their tests, the mentions.
 - [x] What remains in every account; FR-42, AD-20 to AD-23, README, CLAUDE.md, runbook, checklist, `deferred-work.md`; closure of story and epic 19.
-- [ ] Gate, PR. **Owner: merge and release**, which also proves production's remaining tokens. The `done` lines follow as the first commit of the next story PR.
+- [x] Gate, PR. **Owner: merge and release**, which also proves production's remaining tokens. The `done` lines follow as the first commit of the next story PR.
 
 **Acceptance Criteria:**
 - Given staging switched off, when the release is approved, then migration, API, site and smoke pass.
@@ -165,7 +165,10 @@ context: ['{project-root}/docs/operations.md']
 
 ## Result (2026-12-29)
 
-Every acceptance criterion is met on the real environment: the release, the Publish and Unpublish, the scheduled backup and the alert with staging switched off, and the deletion with production checked after it. The story is `done` with the merge of its second pull request and the green release after it; that line follows in the next story's pull request.
+Every acceptance criterion is met on the real environment: the release, the Publish and Unpublish, the scheduled backup and the alert with staging switched off, and the deletion with production checked after it. **Closed 2026-12-29**, `done` under definition-of-done item 8, with the Owner's approval of both merges, both releases and the deletion:
+
+- **PR #93**, merged as `e4c6802` (pinned to `aa5ceaa`), `main` run 52586465462: every job passed.
+- **PR #94**, merged as `cfa0a48` (pinned to `9ba7926`), `main` run 52603870191: every job passed, no migration, API revision `portfolio-api-production-00010-x6l`. It is the first full release since staging was deleted.
 
 **Left for later, with its place:** the end of the drill's restrictions, not before 2027-01-05 (19.3's follow-up, `docs/staging-checklist.md`). It holds nothing back.
 
