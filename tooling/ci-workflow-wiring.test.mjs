@@ -1,6 +1,6 @@
 // Workflow wiring for the change scope (CI performance initiative,
-// 2026-12-02) and for the delivery to staging and production (stories 4.1 and
-// 19.1). Evaluates every job and step condition in ci.yml with a small
+// 2026-12-02) and for the delivery to production (stories 4.1, 19.1 and
+// 19.4). Evaluates every job and step condition in ci.yml with a small
 // model of GitHub's expression rules (workflow-expressions.mjs), and runs the `scope` job's shell with a
 // fake `node`, to show which checks run for each scope and that a failed,
 // missing or unexpected scope runs everything.
@@ -40,20 +40,13 @@ const ci = parse(
 
 // --- Scenarios ---------------------------------------------------------------
 
-// The delivery (stories 4.1 and 19.1), in order: one image, then two chains
-// that must not need each other.
-const STAGING_JOBS = [
-  "staging-migrate",
-  "staging-deploy",
-  "deploy-site",
-  "staging-smoke",
-];
+// The delivery (stories 4.1 and 19.1), in order: one image, then production.
 const PRODUCTION_JOBS = [
   "production-release",
   "deploy-site-production",
   "production-smoke",
 ];
-const DELIVERY_JOBS = ["release-image", ...STAGING_JOBS, ...PRODUCTION_JOBS];
+const DELIVERY_JOBS = ["release-image", ...PRODUCTION_JOBS];
 // Every job that checks the commit; the image job needs them all.
 const CHECK_JOBS = [
   "checks",
@@ -498,7 +491,7 @@ const stepOf = (jobId, name) => {
 
 describe("the delivery (stories 4.1 and 19.1)", () => {
   /**
-   * Walks both chains as GitHub would: each check job ends with `checks`
+   * Walks the chain as GitHub would: each check job ends with `checks`
    * (default success), each delivery job runs when its `if` holds given its
    * needed jobs' results and outputs, and then ends with `results[jobId]`
    * (default success) and `outputs[jobId]`. A job that does not run is
@@ -544,8 +537,6 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
 
   // What each job reports when it ran and found its commit current.
   const CURRENT = {
-    "staging-migrate": { current: "true" },
-    "staging-deploy": { deployed: "true", url: "https://s.run.app" },
     "production-release": { deployed: "true", url: "https://p.run.app" },
   };
   const all = (jobs, result) =>
@@ -554,15 +545,14 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
   const NONE_RUN = all(DELIVERY_JOBS, "skipped");
   const NO_PRODUCTION = { ...ALL_RUN, ...all(PRODUCTION_JOBS, "skipped") };
 
-  it("builds one image after every check job, and gives it to two chains", () => {
+  it("has no delivery job but production's", () => {
+    expect(Object.keys(ci.jobs).sort()).toEqual(
+      ["scope", ...CHECK_JOBS, ...DELIVERY_JOBS].sort(),
+    );
+  });
+
+  it("builds one image after every check job, and gives it to production", () => {
     expect(needsOf("release-image").sort()).toEqual([...CHECK_JOBS].sort());
-    expect(needsOf("staging-migrate")).toEqual(["release-image"]);
-    expect(needsOf("staging-deploy")).toEqual([
-      "release-image",
-      "staging-migrate",
-    ]);
-    expect(needsOf("deploy-site")).toEqual(["staging-deploy"]);
-    expect(needsOf("staging-smoke")).toEqual(["staging-deploy", "deploy-site"]);
     expect(needsOf("production-release")).toEqual(["release-image"]);
     expect(needsOf("deploy-site-production")).toEqual(["production-release"]);
     expect(needsOf("production-smoke")).toEqual([
@@ -571,41 +561,13 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     ]);
   });
 
-  it("runs both chains on a push to main when every check passes", () => {
+  it("runs the whole chain on a push to main when every check passes", () => {
     expect(simulate()).toEqual(ALL_RUN);
   });
 
   it("skips production, and nothing else, unless PRODUCTION_ENABLED is true", () => {
     for (const enabled of [null, "", "false", "0", "yes"]) {
       expect(simulate({ enabled }), String(enabled)).toEqual(NO_PRODUCTION);
-    }
-  });
-
-  it("releases production whatever happens to staging", () => {
-    for (const jobId of STAGING_JOBS) {
-      for (const result of ["failure", "cancelled", "skipped"]) {
-        expect(
-          simulate({ results: { [jobId]: result } }),
-          `${jobId} ${result}`,
-        ).toMatchObject(all(PRODUCTION_JOBS, "success"));
-      }
-    }
-    // Not even indirectly.
-    const reaches = (jobId) =>
-      needsOf(jobId).flatMap((id) => [id, ...reaches(id)]);
-    for (const jobId of PRODUCTION_JOBS) {
-      for (const other of STAGING_JOBS) {
-        expect(reaches(jobId), jobId).not.toContain(other);
-      }
-    }
-  });
-
-  it("deploys staging whatever happens to production", () => {
-    for (const jobId of PRODUCTION_JOBS) {
-      expect(
-        simulate({ results: { [jobId]: "failure" } }),
-        jobId,
-      ).toMatchObject(all(STAGING_JOBS, "success"));
     }
   });
 
@@ -639,38 +601,7 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     });
   });
 
-  it("stops staging when the migration fails, whatever it reported", () => {
-    for (const current of ["true", "false", undefined]) {
-      expect(
-        simulate({
-          enabled: "",
-          results: { "staging-migrate": "failure" },
-          outputs: { "staging-migrate": { current } },
-        }),
-        String(current),
-      ).toEqual({
-        ...NONE_RUN,
-        "release-image": "success",
-        "staging-migrate": "failure",
-      });
-    }
-  });
-
-  it("stops staging when migrate found the run superseded", () => {
-    for (const current of ["false", "", undefined, "TRUE "]) {
-      expect(
-        simulate({ enabled: "", outputs: { "staging-migrate": { current } } }),
-        String(current),
-      ).toEqual({
-        ...NONE_RUN,
-        "release-image": "success",
-        "staging-migrate": "success",
-      });
-    }
-  });
-
   it.each([
-    ["staging-deploy", "deploy-site", "staging-smoke"],
     ["production-release", "deploy-site-production", "production-smoke"],
   ])(
     "skips the site and smoke when %s fails or did not deploy",
@@ -710,14 +641,11 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     }
   });
 
-  it("grants id-token: write only to the image, migrate, deploy and release jobs", () => {
+  it("grants id-token: write only to the image and release jobs", () => {
     const token = { contents: "read", "id-token": "write" };
     const expected = {
       "release-image": { ...token, deployments: "read" },
-      "staging-migrate": token,
-      "staging-deploy": token,
       "production-release": token,
-      "deploy-site": { contents: "read" },
       "deploy-site-production": { contents: "read" },
     };
     for (const [jobId, job] of Object.entries(ci.jobs)) {
@@ -726,10 +654,8 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     expect(ci.permissions).toEqual({ contents: "read" });
   });
 
-  it("puts each API job in its environment, in its own non-cancelling group", () => {
+  it("puts the release job in its environment, in its own non-cancelling group", () => {
     const environments = {
-      "staging-migrate": "staging",
-      "staging-deploy": "staging",
       "production-release": {
         name: "production",
         url: "${{ steps.verify.outputs.url }}",
@@ -744,7 +670,7 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     }
   });
 
-  it.each(["staging-migrate", "staging-deploy", "production-release"])(
+  it.each(["production-release"])(
     "%s checks the head of main first, and does nothing more once main has moved on",
     (jobId) => {
       const [first, ...rest] = ci.jobs[jobId].steps;
@@ -804,44 +730,28 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
     );
     // A new command here needs a permission: provision.sh, limit_deploy_access.
     expect(commands).toEqual([
-      ...["staging-deploy", "production-release"].flatMap((jobId) => [
-        [jobId, "run deploy", '"$CLOUD_RUN_SERVICE"'],
-        [jobId, "run services describe", '"$CLOUD_RUN_SERVICE"'],
-        // The service's own latest ready revision.
-        [jobId, "run revisions describe", '"$revision"'],
-      ]),
+      ["production-release", "run deploy", '"$CLOUD_RUN_SERVICE"'],
+      ["production-release", "run services describe", '"$CLOUD_RUN_SERVICE"'],
+      // The service's own latest ready revision.
+      ["production-release", "run revisions describe", '"$revision"'],
     ]);
   });
 
-  // The settings of each deployment that differ between the environments.
-  const DEPLOYMENTS = [
-    ["staging", "staging-deploy", "staging-migrate", "STAGING_URL"],
-    [
-      "production",
-      "production-release",
-      "production-release",
-      "PRODUCTION_URL",
-    ],
-  ];
-
-  it.each(DEPLOYMENTS)(
+  it.each([["production", "production-release", "PRODUCTION_URL"]])(
     "deploys the image job's digest to %s and verifies the serving revision runs it",
-    (name, deployJob, migrateJob, url) => {
+    (name, deployJob, url) => {
       const deploy = ci.jobs[deployJob];
-      for (const jobId of [deployJob, migrateJob]) {
-        expect(ci.jobs[jobId].env.IMAGE, jobId).toBe(
-          "${{ needs.release-image.outputs.image }}",
-        );
-      }
+      expect(deploy.env.IMAGE).toBe("${{ needs.release-image.outputs.image }}");
       const { run } = stepOf(deployJob, "Deploy by digest");
       for (const flag of [
         '--image "$IMAGE"',
         `--service-account "api-${name}@$GCP_PROJECT_ID.iam.gserviceaccount.com"`,
-        "--cpu 1 --memory 1Gi",
+        "--port 8080 --cpu 1 --memory 1Gi",
         "--min-instances 0 --max-instances 1",
         "--concurrency 80 --timeout 120 --cpu-throttling",
         `--set-secrets "DATABASE_URL=${name}-database-url:latest,BETTER_AUTH_SECRET=${name}-auth-secret:latest,GITHUB_DISPATCH_TOKEN=${name}-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=${name}-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=${name}-site-access-client-secret:latest"`,
-        `,AUTH_ORIGIN=$${url},PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,DEPLOY_ENVIRONMENT=${name},GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET"`,
+        // API_COMMIT_SHA is the commit deploy-site builds.
+        `--set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$${url},PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,DEPLOY_ENVIRONMENT=${name},GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET"`,
       ]) {
         expect(run, flag).toContain(flag);
       }
@@ -866,28 +776,20 @@ describe("the delivery (stories 4.1 and 19.1)", () => {
       const { run: verify } = stepOf(deployJob, "Verify the serving revision");
       expect(verify).toContain('[ "$image" = "$IMAGE" ]');
       expect(verify).toContain(".percent == 100");
-      const { run: migrate, env } = stepOf(migrateJob, `Migrate ${name}`);
+      expect(verify).toContain(
+        ".status.latestCreatedRevisionName == $revision",
+      );
+      expect(verify).toContain(`[ "$url" = "$${url}" ]`);
+      const { run: migrate, env } = stepOf(deployJob, `Migrate ${name}`);
       expect(env).toEqual({
         MIGRATION_DATABASE_URL: `\${{ secrets.${name.toUpperCase()}_MIGRATION_DATABASE_URL }}`,
       });
+      expect(migrate).toContain(
+        "--read-only --cap-drop ALL --security-opt no-new-privileges",
+      );
       expect(migrate).toContain('"$IMAGE" node dist/adapters/db/migrate.js');
     },
   );
-
-  it("migrates and deploys production as staging, the names apart", () => {
-    const script = (jobId, step) =>
-      stepOf(jobId, step)
-        .run.replaceAll("PRODUCTION", "STAGING")
-        .replaceAll("production", "staging");
-    for (const step of ["Deploy by digest", "Verify the serving revision"]) {
-      expect(script("production-release", step), step).toBe(
-        script("staging-deploy", step),
-      );
-    }
-    expect(script("production-release", "Migrate production")).toBe(
-      script("staging-migrate", "Migrate staging"),
-    );
-  });
 });
 
 describe("the image check (story 19.1)", () => {
@@ -1021,7 +923,7 @@ printf '%s' "$body" | jq -r "$4"
     },
   );
 
-  it("never stops the delivery to staging, which has no production to compare with", () => {
+  it("runs only once production is switched on", () => {
     expect(step.if).toBe("vars.PRODUCTION_ENABLED == 'true'");
   });
 });
@@ -1094,12 +996,12 @@ describe("the authorization of a production release (story 19.1)", () => {
     ]);
   });
 
-  it("names nothing of staging in a production job", () => {
-    for (const jobId of PRODUCTION_JOBS) {
-      const text = JSON.stringify(ci.jobs[jobId])
-        // The smoke script serves both (its name is older than production).
+  it("names nothing of staging in any workflow (story 19.4)", () => {
+    for (const [file, workflow] of Object.entries(workflows)) {
+      const text = JSON.stringify(workflow)
+        // The smoke script's name is older than production.
         .replaceAll("tooling/staging-smoke.mjs", "");
-      expect(text, jobId).not.toMatch(/staging/i);
+      expect(text, file).not.toMatch(/staging/i);
     }
   });
 
@@ -1135,7 +1037,7 @@ describe("the authorization of a production release (story 19.1)", () => {
       `${OWN}:latest`,
       `${OWN}@sha256:${DIGEST}0`,
       `${OWN}@sha256:abc`,
-      `europe-west3-docker.pkg.dev/staging/portfolio/api@sha256:${DIGEST}`,
+      `europe-west3-docker.pkg.dev/other/portfolio/api@sha256:${DIGEST}`,
       `europe-west3-docker.pkg.dev/prod/portfolio-backup/backup@sha256:${DIGEST}`,
       `evil.example/${OWN}@sha256:${DIGEST}`,
     ]) {
@@ -1169,18 +1071,12 @@ describe("the image registry (story 19.1)", () => {
     ]) {
       expect(image.env[name]).toBe(`\${{ vars.${name} }}`);
     }
-    // Staging pulls whatever registry the digest names, as its own account.
-    const pull = stepOf("staging-migrate", "Pull the image").run;
-    expect(pull).toContain('registry="${IMAGE%%/*}"');
-    expect(pull).toContain('docker pull "$IMAGE"');
-    for (const jobId of ["staging-migrate", "staging-deploy"]) {
-      for (const step of ci.jobs[jobId].steps) {
-        if (!String(step.uses).includes("google-github-actions/auth")) continue;
-        expect(step.with.service_account).toMatch(
-          /^gha-[a-z-]+@\$\{\{ vars\.GCP_PROJECT_ID \}\}\.iam\.gserviceaccount\.com$/,
-        );
-      }
+    for (const step of ci.jobs["production-release"].steps) {
+      if (!String(step.uses).includes("google-github-actions/auth")) continue;
+      expect(step.with.service_account).toMatch(
+        /^gha-[a-z-]+@\$\{\{ vars\.GCP_PROJECT_ID \}\}\.iam\.gserviceaccount\.com$/,
+      );
     }
-    expect(JSON.stringify(ci)).not.toMatch(/personal-portfolio-staging/);
+    expect(JSON.stringify(ci)).not.toMatch(/personal-portfolio-/);
   });
 });

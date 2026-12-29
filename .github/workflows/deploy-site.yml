@@ -2,10 +2,10 @@ name: deploy-site
 
 # The only way a site reaches Cloudflare Pages (stories 9.15 and 19.1; AD-10,
 # AD-12, AD-20, AD-22; docs/operations.md "Deployments"). `environment` says
-# whose: staging or production.
-# - workflow_dispatch: an API's Publish and Rebuild site (9.12), which name
-#   their own environment, and the Owner (Actions tab). `fail_build` is the
-#   forced-build-failure drill.
+# whose: production is the only one (story 19.4). The input stays, because the
+# API names its environment in every dispatch.
+# - workflow_dispatch: the API's Publish and Rebuild site (9.12), and the
+#   Owner (Actions tab). `fail_build` is the forced-build-failure drill.
 # - workflow_call: the main pipeline, after a successful API deploy.
 #
 # The site is built from the commit its API runs, not from main (story 19.1):
@@ -35,13 +35,12 @@ name: deploy-site
 on:
   workflow_dispatch:
     inputs:
-      # An API from before story 19.1 sends no input and is staging's, so
-      # staging is the default; production is always named.
+      # No default: production is always named.
       environment:
         description: "Whose site to build and deploy"
         type: choice
-        options: [staging, production]
-        default: staging
+        options: [production]
+        required: true
       fail_build:
         description: "Drill: fail the build after its gates, before upload (the deployed site must keep serving)"
         type: boolean
@@ -81,7 +80,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Production stays off until the Owner sets PRODUCTION_ENABLED.
-    if: ${{ inputs.environment == 'staging' || (inputs.environment == 'production' && vars.PRODUCTION_ENABLED == 'true') }}
+    if: ${{ inputs.environment == 'production' && vars.PRODUCTION_ENABLED == 'true' }}
     environment: ${{ inputs.environment }}-site-build
     permissions:
       contents: read
@@ -93,7 +92,7 @@ jobs:
       # The site's own origin, for its absolute addresses (story 18.1).
       SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
       # Production's only, and set by the Owner alone: absent or empty, the
-      # site is `noindex`. Staging's build never sees it.
+      # site is `noindex`.
       SITE_INDEXABLE: ${{ inputs.environment == 'production' && vars.SITE_INDEXABLE || '' }}
     steps:
       - name: Check the configuration
@@ -106,21 +105,14 @@ jobs:
             echo "::error::SITE_INDEXABLE is set, but production must be noindex until Launch sign-off (story 20.2). Remove the variable. Nothing is deployed; the site keeps serving."
             exit 1
           }
-          case "$DEPLOY_ENVIRONMENT" in
-            staging)
-              [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || {
-                echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin (docs/operations.md \"Search engines and link previews\")."
-                exit 1
-              }
-              ;;
-            production)
-              [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || {
-                echo "::error::SITE_ORIGIN must be the custom domain's https:// origin, not a pages.dev address (docs/operations.md \"Search engines and link previews\")."
-                exit 1
-              }
-              ;;
-            *) echo "::error::The environment must be staging or production."; exit 1 ;;
-          esac
+          [ "$DEPLOY_ENVIRONMENT" = "production" ] || {
+            echo "::error::The environment must be production."
+            exit 1
+          }
+          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || {
+            echo "::error::SITE_ORIGIN must be the custom domain's https:// origin, not a pages.dev address (docs/operations.md \"Search engines and link previews\")."
+            exit 1
+          }
           [[ "$SITE_EXPORT_URL" =~ ^https://[a-z0-9.-]+/api/export$ ]] || {
             echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (docs/operations.md \"Provisioning\")."
             exit 1
@@ -234,8 +226,7 @@ jobs:
       # content, so its output stays on the runner (AD-22).
       # The footer's Admin link targets this environment's CMS, which the API
       # serves on the export's origin (SITE_EXPORT_URL is checked above).
-      # SITE_INDEXABLE comes from the job's environment, checked above; the
-      # release refuses an indexable build for staging.
+      # SITE_INDEXABLE comes from the job's environment, checked above.
       - name: Build the site
         run: |
           if ! SITE_EXPORT_FILE="$RUNNER_TEMP/export.json" SITE_MEDIA_DIR="$RUNNER_TEMP/media" SITE_CMS_URL="${SITE_EXPORT_URL%/api/export}/" SITE_ORIGIN="$SITE_ORIGIN" pnpm --filter @portfolio/site build:export >"$RUNNER_TEMP/build.log" 2>&1; then
@@ -279,8 +270,7 @@ jobs:
               --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/site.tar.gpg" 3<<<"$SITE_ARTIFACT_KEY"
           rm -rf "$RUNNER_TEMP/release"
 
-      # Named by environment: a main run calls this workflow for both, and
-      # one run cannot hold two artifacts of one name.
+      # Named by environment; the deploy job downloads it by this name.
       - name: Upload the encrypted release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -309,14 +299,10 @@ jobs:
         run: |
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ACCOUNT_ID must be 32 hex characters."; exit 1; }
           [[ "$PAGES_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]] || { echo "::error::PAGES_PROJECT is not a Pages project name."; exit 1; }
-          if [ "$DEPLOY_ENVIRONMENT" = "production" ]; then
-            [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || { echo "::error::SITE_ORIGIN must be the custom domain's https:// origin."; exit 1; }
-            # Without the zone, withdrawn content would stay in the edge caches.
-            [ -n "$CLOUDFLARE_ZONE_ID" ] || { echo "::error::CLOUDFLARE_ZONE_ID must be set for production."; exit 1; }
-          else
-            [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+\.pages\.dev$ ]] || { echo "::error::SITE_ORIGIN must be the project's https://<subdomain>.pages.dev origin."; exit 1; }
-          fi
-          [ -z "$CLOUDFLARE_ZONE_ID" ] || [[ "$CLOUDFLARE_ZONE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ZONE_ID must be empty or 32 hex characters."; exit 1; }
+          [ "$DEPLOY_ENVIRONMENT" = "production" ] || { echo "::error::The environment must be production."; exit 1; }
+          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$SITE_ORIGIN" != *.pages.dev ]] || { echo "::error::SITE_ORIGIN must be the custom domain's https:// origin."; exit 1; }
+          # Without the zone, withdrawn content would stay in the edge caches.
+          [[ "$CLOUDFLARE_ZONE_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::CLOUDFLARE_ZONE_ID must be set, 32 hex characters."; exit 1; }
 
       # Exactly three files of the commit being released: the wrangler manifest
       # and lockfile and .nvmrc (no cone mode, which would add every root
@@ -654,15 +640,10 @@ jobs:
           echo "Deleted $deleted superseded deployment(s); 1 serving."
 
       # AD-12: purge on the custom domain's zone with the purge-only token.
-      # pages.dev has no purge (V1); staging has no zone.
       - name: Purge the cache
         env:
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
         run: |
-          if [ -z "$CLOUDFLARE_ZONE_ID" ]; then
-            echo "::notice title=No purge::No custom-domain zone is configured; pages.dev has no purge, so removed files can stay in edge caches for up to about 7 days (V1 R3)."
-            exit 0
-          fi
           status="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_PURGE_TOKEN" |
             curl --config - --silent --max-time 30 --output "$RUNNER_TEMP/purge.json" --write-out '%{http_code}' \
               --request POST --header 'Content-Type: application/json' --data '{"purge_everything":true}' \
