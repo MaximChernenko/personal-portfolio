@@ -1,7 +1,7 @@
-// The staging smoke checks (story 4.1) against a fake fetch: a deployment
+// The smoke checks (story 4.1) against a fake fetch: a deployment
 // that answers as the API image does passes, and each deviation fails the
 // check it belongs to, by name. The real run is the main pipeline's
-// staging-smoke job; the local run is `docker run` plus `--allow-http`.
+// production-smoke job; the local run is `docker run` plus `--allow-http`.
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { REQUIRED_HEADERS, runSmoke } from "./staging-smoke.mjs";

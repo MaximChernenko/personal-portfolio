@@ -165,8 +165,8 @@ jobs:
       # the release this commit would deploy gets the link, image, host
       # limit, SEO and public-safety gates a deployment gets. The fixture is
       # built as an indexable site on a made-up domain (apps/site `build`,
-      # story 18.1), so it is released as production is; Build regression
-      # covers staging's form. It stays on the runner. The
+      # story 18.1); Build regression covers the `noindex` form that
+      # production has until Launch. It stays on the runner. The
       # accessibility gate needs a browser and is a local check (README
       # "Browser and accessibility").
       - name: Release dry run
@@ -218,9 +218,9 @@ jobs:
         run: pnpm tokens:drift
 
   # Real-PostgreSQL integration tests (story 1.7, AD-3): the migration runner,
-  # role privileges and the DB type check, on PostgreSQL 18, the staging and
-  # target version. PostgreSQL 17 left CI by the dated Decision of 2026-12-16
-  # (AD-3: staging confirmed 18). The image is pinned by digest (the same
+  # role privileges and the DB type check, on PostgreSQL 18, production's
+  # version. PostgreSQL 17 left CI by the dated Decision of 2026-12-16
+  # (AD-3). The image is pinned by digest (the same
   # digest README gives for local runs). The server is throwaway, bound to
   # loopback, with trust auth, so no credential exists. Skipped for a
   # docs-only or frontend pull request; runs files one at a time
@@ -343,25 +343,20 @@ jobs:
   # --- Delivery (stories 4.1 and 19.1; AD-20, AD-22; docs/operations.md) -----
   # On a push to main only, after every check job above has passed: build the
   # API image once and run it on a throwaway database; only an image that
-  # migrates, starts and answers is pushed. Two chains then use its digest,
-  # and neither needs the other:
-  # - staging: migrate, deploy, deploy-site, smoke, without approval;
-  # - production (when the repository variable PRODUCTION_ENABLED is `true`):
-  #   one job that waits for the Owner's approval and then migrates and
-  #   deploys, then deploy-site and smoke.
-  # A failed or skipped job skips everything after it in its chain; no
-  # condition here uses a status function.
+  # migrates, starts and answers is pushed. Production then uses its digest
+  # (when the repository variable PRODUCTION_ENABLED is `true`): one job that
+  # waits for the Owner's approval and then migrates and deploys, then
+  # deploy-site and smoke. There is no other environment (story 19.4).
+  # A failed or skipped job skips everything after it; no condition here uses
+  # a status function.
   # Credentials come from Workload Identity Federation, per job and short
-  # lived; only the image, migrate, deploy and release jobs get `id-token:
-  # write`. The image job holds the push credential only after the image is
-  # built and checked; the jobs in an environment check out nothing and run no
-  # repository code on the runner (they run the built image, with no
-  # credential mounted). Each skips, with a notice, when a newer commit is
-  # already the head of main.
+  # lived; only the image and release jobs get `id-token: write`. The image
+  # job holds the push credential only after the image is built and checked;
+  # the release job checks out nothing and runs no repository code on the
+  # runner (it runs the built image, with no credential mounted).
   # The image job has no environment: the repository variables name the
-  # registry it pushes to. The jobs in an environment read the same names,
-  # which their environment can override (docs/operations.md, "Switching the
-  # image registry").
+  # registry it pushes to. The release job reads the same names, which its
+  # environment can override.
   release-image:
     name: Release image
     needs: [checks, integration, secret-scan, supply-chain, tokens]
@@ -417,9 +412,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # The proof that staging gives while it exists, without staging (story
-      # 19.1): this image migrates an empty PostgreSQL 18 as the real role,
-      # starts and answers. A failure ends the job before any credential
+      # The proof before the Owner's approval (story 19.1): this image
+      # migrates an empty PostgreSQL 18 as the real role, starts and answers.
+      # A failure ends the job before any credential
       # exists, so nothing is pushed and there is nothing to approve.
       - name: Run the image on a throwaway database
         run: |
@@ -503,248 +498,6 @@ jobs:
           fi
           echo "image=$ref" >> "$GITHUB_OUTPUT"
           echo "Pushed $ref" >> "$GITHUB_STEP_SUMMARY"
-
-  staging-migrate:
-    name: Staging migrate
-    needs: release-image
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment: staging
-    concurrency:
-      group: staging-migrate
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    outputs:
-      current: ${{ steps.head.outputs.current }}
-    env:
-      IMAGE: ${{ needs.release-image.outputs.image }}
-    steps:
-      - name: Check that this commit is still the head of main
-        id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [ "$head" = "$GITHUB_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=Superseded::main is at $head; this run neither migrates nor deploys staging."
-            echo "current=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Authenticate to Google Cloud (image pull)
-        id: auth
-        if: steps.head.outputs.current == 'true'
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: gha-image-pull@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_lifetime: 300s
-          create_credentials_file: false
-          export_environment_variables: false
-
-      - name: Pull the image
-        if: steps.head.outputs.current == 'true'
-        env:
-          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-        run: |
-          if ! [[ "$IMAGE" =~ ^[a-z0-9.-]+-docker\.pkg\.dev/[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::The image job gave no digest reference."
-            exit 1
-          fi
-          registry="${IMAGE%%/*}"
-          printf '%s' "$ACCESS_TOKEN" | docker login --username oauth2accesstoken --password-stdin "https://$registry"
-          docker pull "$IMAGE"
-          docker logout "https://$registry"
-
-      # Expand-only migrations (AD-3) as portfolio_migrator, from the image
-      # just built. Only the migration URL enters the container: no checkout,
-      # no registry or cloud credential, read-only file system. A failure
-      # fails this job, and deploy and smoke are skipped.
-      - name: Migrate staging
-        if: steps.head.outputs.current == 'true'
-        env:
-          MIGRATION_DATABASE_URL: ${{ secrets.STAGING_MIGRATION_DATABASE_URL }}
-        run: |
-          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
-            -e MIGRATION_DATABASE_URL "$IMAGE" node dist/adapters/db/migrate.js
-
-  staging-deploy:
-    name: Staging deploy
-    needs: [release-image, staging-migrate]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-migrate.outputs.current == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: staging
-    concurrency:
-      group: staging-deploy
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      id-token: write
-    outputs:
-      deployed: ${{ steps.verify.outputs.deployed }}
-      url: ${{ steps.verify.outputs.url }}
-    env:
-      IMAGE: ${{ needs.release-image.outputs.image }}
-      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      GCP_REGION: ${{ vars.GCP_REGION }}
-      CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
-      STAGING_URL: ${{ vars.STAGING_URL }}
-      # The staging public site's origin, for Preview's links (story 8.8).
-      SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
-      # The private media bucket (story 15.1).
-      MEDIA_BUCKET: ${{ vars.MEDIA_BUCKET }}
-      TRUST_PROXY_HOPS: ${{ vars.TRUST_PROXY_HOPS }}
-      EXPORT_CREDENTIAL_SHA256: ${{ vars.EXPORT_CREDENTIAL_SHA256 }}
-    steps:
-      - name: Check that this commit is still the head of main
-        id: head
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [ "$head" = "$GITHUB_SHA" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=Superseded::main is at $head; this run does not deploy staging."
-            echo "current=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check the configuration
-        if: steps.head.outputs.current == 'true'
-        run: |
-          missing=""
-          for name in IMAGE GCP_PROJECT_ID GCP_REGION CLOUD_RUN_SERVICE STAGING_URL SITE_ORIGIN MEDIA_BUCKET TRUST_PROXY_HOPS EXPORT_CREDENTIAL_SHA256; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Not set:$missing (docs/operations.md \"Provisioning\")."
-            exit 1
-          fi
-          [[ "$TRUST_PROXY_HOPS" =~ ^[0-9]$ ]] || { echo "::error::TRUST_PROXY_HOPS must be 0-9."; exit 1; }
-          [[ "$EXPORT_CREDENTIAL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::EXPORT_CREDENTIAL_SHA256 must be 64 lowercase hex."; exit 1; }
-          [[ "$STAGING_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::STAGING_URL must be an https:// origin."; exit 1; }
-          [[ "$SITE_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::SITE_ORIGIN must be an https:// origin."; exit 1; }
-          [[ "$MEDIA_BUCKET" =~ ^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$ ]] || { echo "::error::MEDIA_BUCKET must be a bucket name."; exit 1; }
-
-      - name: Authenticate to Google Cloud (deploy)
-        if: steps.head.outputs.current == 'true'
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: gha-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
-
-      - name: Set up gcloud
-        if: steps.head.outputs.current == 'true'
-        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-        with:
-          version: "595.0.0"
-
-      # The settings below are passed on each deploy; --set-env-vars and
-      # --set-secrets replace, never merge. AUTH_ORIGIN is the service's own
-      # origin, PUBLIC_SITE_ORIGIN the staging site's (story 8.8, Preview's
-      # links) and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
-      # `provision.sh auth`); the API refuses to start without any of them.
-      # Story 9.12: GITHUB_REPOSITORY (this repository, Actions' own value)
-      # names the deploy-site workflow the API dispatches, DEPLOY_ENVIRONMENT
-      # the site it deploys (story 19.1); its fine-grained
-      # dispatch token and its Access service token pair (the staging
-      # version.json only) come from Secret Manager (`provision.sh publish`,
-      # tooling/site-release/provision.sh cloudflare). Story 15.1:
-      # MEDIA_BUCKET (`provision.sh media`) is reached as the runtime service
-      # account, so it needs no secret; 1 GiB holds one image of 40 megapixels
-      # while it is processed, and 120 s one 10 MiB upload over a slow line
-      # (docs/operations.md "Cost"). Anything not passed here (ingress,
-      # startup CPU boost, execution environment, ...) keeps the provisioned
-      # value, and the allUsers invoker binding is set once, at provisioning.
-      - name: Deploy by digest
-        if: steps.head.outputs.current == 'true'
-        run: |
-          gcloud run deploy "$CLOUD_RUN_SERVICE" \
-            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
-            --image "$IMAGE" \
-            --service-account "api-staging@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
-            --port 8080 --cpu 1 --memory 1Gi \
-            --min-instances 0 --max-instances 1 \
-            --concurrency 80 --timeout 120 --cpu-throttling \
-            --set-env-vars "API_COMMIT_SHA=$GITHUB_SHA,TRUST_PROXY_HOPS=$TRUST_PROXY_HOPS,EXPORT_CREDENTIAL_SHA256=$EXPORT_CREDENTIAL_SHA256,AUTH_ORIGIN=$STAGING_URL,PUBLIC_SITE_ORIGIN=$SITE_ORIGIN,DEPLOY_ENVIRONMENT=staging,GITHUB_REPOSITORY=$GITHUB_REPOSITORY,MEDIA_BUCKET=$MEDIA_BUCKET" \
-            --set-secrets "DATABASE_URL=staging-database-url:latest,BETTER_AUTH_SECRET=staging-auth-secret:latest,GITHUB_DISPATCH_TOKEN=staging-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=staging-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=staging-site-access-client-secret:latest" \
-            --quiet
-
-      # The ready revision that serves 100 % of traffic runs exactly this
-      # digest, and the service answers at STAGING_URL.
-      - name: Verify the serving revision
-        id: verify
-        if: steps.head.outputs.current == 'true'
-        run: |
-          service="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
-          revision="$(jq -r '.status.latestReadyRevisionName' <<<"$service")"
-          jq -e --arg revision "$revision" '
-            .status.latestCreatedRevisionName == $revision
-            and ([.status.traffic[] | select(.percent == 100 and .revisionName == $revision)] | length == 1)
-          ' <<<"$service" >/dev/null || { echo "::error::Revision $revision is not the latest or does not serve 100 % of traffic."; exit 1; }
-          image="$(gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json | jq -r '.spec.containers[0].image')"
-          [ "$image" = "$IMAGE" ] || { echo "::error::Revision $revision runs $image, not $IMAGE."; exit 1; }
-          url="$(jq -r '.status.url' <<<"$service")"
-          [ "$url" = "$STAGING_URL" ] || { echo "::error::The service URL $url is not STAGING_URL."; exit 1; }
-          echo "deployed=true" >> "$GITHUB_OUTPUT"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed $IMAGE as $revision at $url" >> "$GITHUB_STEP_SUMMARY"
-
-  # The site, built from the export of the API just deployed (story 9.15,
-  # AD-20): the called workflow holds its own environments, credentials and
-  # concurrency group (deploy-site-staging), shared with every dispatched run.
-  deploy-site:
-    name: Deploy site
-    needs: staging-deploy
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-deploy.outputs.deployed == 'true' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/deploy-site.yml
-    with:
-      environment: staging
-    # By name only: a called job reads an environment secret only when the
-    # caller passes it (GitHub "Reuse workflows"). This job has no
-    # environment, so each value comes from the called job's own environment
-    # (staging-site-build or staging-site-deploy), never from this one.
-    secrets:
-      SITE_EXPORT_CREDENTIAL: ${{ secrets.SITE_EXPORT_CREDENTIAL }}
-      SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
-      SITE_ARTIFACT_KEY: ${{ secrets.SITE_ARTIFACT_KEY }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
-
-  # Unauthenticated only (AD-15): no credential of any kind in this job. After
-  # the site (AD-20 order: deploy api, deploy-site, smoke).
-  staging-smoke:
-    name: Staging smoke
-    needs: [staging-deploy, deploy-site]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.staging-deploy.outputs.deployed == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - name: Smoke checks
-        env:
-          STAGING_URL: ${{ needs.staging-deploy.outputs.url }}
-        run: node tooling/staging-smoke.mjs "$STAGING_URL"
 
   # --- Production (story 19.1) ----------------------------------------------
   # One job, so the Owner's one approval covers the migration and the
@@ -845,9 +598,10 @@ jobs:
           docker pull "$IMAGE"
           docker logout "https://$registry"
 
-      # As on staging: expand-only (AD-3), from the approved image, with only
-      # the migration URL in the container. A failure ends the job, and the
-      # running revision keeps serving.
+      # Expand-only migrations (AD-3) as portfolio_migrator, from the approved
+      # image. Only the migration URL enters the container: no checkout, no
+      # registry or cloud credential, read-only file system. A failure ends
+      # the job, and the running revision keeps serving.
       - name: Migrate production
         if: steps.head.outputs.current == 'true'
         env:
@@ -869,10 +623,23 @@ jobs:
         with:
           version: "595.0.0"
 
-      # The settings of the staging deploy, explained there, with production's
-      # own account, secrets and variables. A setting changed in one is
-      # changed in the other (tooling/ci-workflow-wiring.test.mjs compares
-      # them).
+      # The settings below are passed on each deploy; --set-env-vars and
+      # --set-secrets replace, never merge. AUTH_ORIGIN is the service's own
+      # origin, PUBLIC_SITE_ORIGIN the public site's (story 8.8, Preview's
+      # links) and BETTER_AUTH_SECRET comes from Secret Manager (story 7.1,
+      # `provision.sh auth`); the API refuses to start without any of them.
+      # Story 9.12: GITHUB_REPOSITORY (this repository, Actions' own value)
+      # names the deploy-site workflow the API dispatches, DEPLOY_ENVIRONMENT
+      # the site it deploys (story 19.1); its fine-grained dispatch token and
+      # its Access service token pair (version.json only) come from Secret
+      # Manager (`provision.sh publish`, tooling/site-release/provision.sh
+      # cloudflare). Story 15.1: MEDIA_BUCKET (`provision.sh media`) is
+      # reached as the runtime service account, so it needs no secret; 1 GiB
+      # holds one image of 40 megapixels while it is processed, and 120 s one
+      # 10 MiB upload over a slow line (docs/operations.md "Cost"). Anything
+      # not passed here (ingress, startup CPU boost, execution environment,
+      # ...) keeps the provisioned value, and the allUsers invoker binding is
+      # set once, at provisioning.
       - name: Deploy by digest
         if: steps.head.outputs.current == 'true'
         run: |
@@ -887,6 +654,8 @@ jobs:
             --set-secrets "DATABASE_URL=production-database-url:latest,BETTER_AUTH_SECRET=production-auth-secret:latest,GITHUB_DISPATCH_TOKEN=production-github-dispatch-token:latest,SITE_ACCESS_CLIENT_ID=production-site-access-client-id:latest,SITE_ACCESS_CLIENT_SECRET=production-site-access-client-secret:latest" \
             --quiet
 
+      # The ready revision that serves 100 % of traffic runs exactly this
+      # digest, and the service answers at PRODUCTION_URL.
       - name: Verify the serving revision
         id: verify
         if: steps.head.outputs.current == 'true'
@@ -908,6 +677,8 @@ jobs:
   # The site of the release just approved: deploy-site builds the commit the
   # production API runs. Its environments need no approval, because a Publish
   # uses them too, and they hold nothing that reaches the API or the database.
+  # The called workflow has its own credentials and concurrency group, shared
+  # with every dispatched run.
   deploy-site-production:
     name: Deploy site (production)
     needs: production-release
@@ -917,7 +688,9 @@ jobs:
     uses: ./.github/workflows/deploy-site.yml
     with:
       environment: production
-    # By name only, from the called jobs' own environments, as above.
+    # By name only: a called job reads an environment secret only when the
+    # caller passes it (GitHub "Reuse workflows"). This job has no
+    # environment, so each value comes from the called job's own.
     secrets:
       SITE_EXPORT_CREDENTIAL: ${{ secrets.SITE_EXPORT_CREDENTIAL }}
       SITE_SCAN_DENYLIST: ${{ secrets.SITE_SCAN_DENYLIST }}
@@ -927,7 +700,8 @@ jobs:
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
 
-  # The same unauthenticated checks as on staging, on production's API.
+  # Unauthenticated only (AD-15): no credential of any kind in this job. After
+  # the site (AD-20 order: deploy api, deploy-site, smoke).
   production-smoke:
     name: Production smoke
     needs: [production-release, deploy-site-production]

@@ -65,12 +65,15 @@ describe("deploy-site triggers and serialization", () => {
     expect(site.on.workflow_dispatch.inputs).toEqual({
       environment: expect.objectContaining({
         type: "choice",
-        options: ["staging", "production"],
-        // Never production by omission.
-        default: "staging",
+        options: ["production"],
+        // Never by omission.
+        required: true,
       }),
       fail_build: expect.objectContaining({ type: "boolean", default: false }),
     });
+    expect(site.on.workflow_dispatch.inputs.environment).not.toHaveProperty(
+      "default",
+    );
     expect(site.on.workflow_call.inputs).toEqual({
       environment: { type: "string", required: true },
     });
@@ -85,11 +88,9 @@ describe("deploy-site triggers and serialization", () => {
       });
     for (const enabled of [undefined, "", "false", "1", "yes"]) {
       expect(runs("production", enabled), String(enabled)).toBe(false);
-      expect(runs("staging", enabled), String(enabled)).toBe(true);
     }
     expect(runs("production", "true")).toBe(true);
-    expect(runs("staging", "true")).toBe(true);
-    for (const other of ["", "preview", "production-site"]) {
+    for (const other of ["", "staging", "preview", "production-site"]) {
       expect(runs(other, "true"), other).toBe(false);
     }
   });
@@ -197,8 +198,7 @@ describe("the build job", () => {
   it("uploads only the encrypted file, kept for 1 day", () => {
     const upload = build.steps.at(-1);
     expect(upload.with).toEqual({
-      // A main run calls this workflow twice, and artifact names are unique
-      // within a run.
+      // The deploy job downloads it by the same name.
       name: "site-${{ inputs.environment }}",
       path: "${{ runner.temp }}/site.tar.gpg",
       "retention-days": 1,
@@ -261,17 +261,11 @@ describe("the build job", () => {
       }).status;
     for (const job of [build, deploy]) {
       expect(job.env.DEPLOY_ENVIRONMENT).toBe("${{ inputs.environment }}");
-      expect(check(job, "staging", "https://portfolio-site.pages.dev")).toBe(0);
+      for (const other of ["", "staging", "preview"]) {
+        expect(check(job, other, "https://example.test"), other).toBe(1);
+      }
       for (const domain of ["https://example.test", "https://a.example.test"]) {
         expect(check(job, "production", domain), domain).toBe(0);
-      }
-      for (const origin of [
-        "",
-        "http://portfolio-site.pages.dev",
-        "https://portfolio-site.pages.dev/",
-        "https://site.example.test",
-      ]) {
-        expect(check(job, "staging", origin), origin).toBe(1);
       }
       for (const origin of [
         "",
@@ -283,11 +277,9 @@ describe("the build job", () => {
         expect(check(job, "production", origin), origin).toBe(1);
       }
     }
-    expect(check(build, "preview", "https://example.test")).toBe(1);
     // Production cannot be deployed without its cache purge.
     const noZone = { CLOUDFLARE_ZONE_ID: "" };
     expect(check(deploy, "production", "https://example.test", noZone)).toBe(1);
-    expect(check(deploy, "staging", "https://x.pages.dev", noZone)).toBe(0);
   });
 
   it("releases for its own environment, and only the Owner's variable can make production indexable (stories 18.1 G4, 19.1)", () => {
@@ -782,7 +774,7 @@ describe("production's own checks (story 19.1)", () => {
     });
   const login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/x";
 
-  it("run on production only, so staging's deployment is unchanged", () => {
+  it("run on production, and no other step depends on the environment", () => {
     const limited = [...build.steps, ...deploy.steps].filter((s) =>
       String(s.if).includes("inputs.environment"),
     );
@@ -833,7 +825,6 @@ describe("production's own checks (story 19.1)", () => {
 
 describe("the calls from the main pipeline (AD-20)", () => {
   it.each([
-    ["staging", "deploy-site", "staging-deploy", "staging-smoke"],
     [
       "production",
       "deploy-site-production",

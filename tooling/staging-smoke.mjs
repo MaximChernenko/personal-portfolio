@@ -1,6 +1,6 @@
 // Unauthenticated smoke checks of a deployed API image (story 4.1; AD-15:
-// no credential of any kind). Run by the main pipeline after the staging
-// deploy, and locally against `docker run`:
+// no credential of any kind). Run by the main pipeline after the
+// production deploy, and locally against `docker run`:
 //
 //   node tooling/staging-smoke.mjs https://<service>.run.app
 //   node tooling/staging-smoke.mjs --allow-http http://127.0.0.1:8080

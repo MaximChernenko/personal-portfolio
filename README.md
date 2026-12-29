@@ -112,14 +112,11 @@ These run locally only, never in CI: a green pull request says nothing about bro
 
 ## CI and deployment
 
-[ci.yml](.github/workflows/ci.yml) checks every pull request. A push to `main` runs every check again, builds the API image once and runs it on a throwaway database. Then:
-
-- **staging** gets it at once: database migration, API, public site, smoke tests;
-- **production** gets the same image, in the same order, after the owner approves the run. This is switched off until production exists (`PRODUCTION_ENABLED`).
+[ci.yml](.github/workflows/ci.yml) checks every pull request. A push to `main` runs every check again, builds the API image once and runs it on a throwaway database. After the owner approves the run, **production** gets that image: database migration, API, public site, smoke tests. The repository variable `PRODUCTION_ENABLED` switches this off.
 
 A publish builds the site from the commit its API runs, so it never releases merged code that production has not approved.
 
-**Never merge a red pull request.** The rules that enforce this on GitHub are prepared (`provision.sh ruleset`) and not active yet.
+**Never merge a red pull request.** The rules of `main` on GitHub enforce this (`provision.sh ruleset`).
 
 ### Change scope
 
@@ -131,7 +128,7 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 
 ## Environments
 
-Staging and production both run, on the same providers; production depends on nothing of staging. It is live on its domain with `noindex` until Launch. Before Launch, staging is removed.
+Production is the only environment that is delivered to. It is live on its domain with `noindex` until Launch. Staging no longer gets anything and is being removed.
 
 | Part          | Where                                                                       |
 | ------------- | --------------------------------------------------------------------------- |

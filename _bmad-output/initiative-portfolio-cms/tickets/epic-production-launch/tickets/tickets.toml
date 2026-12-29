@@ -45,6 +45,7 @@ hitl = true
 risk = "high"
 refine = false
 notes = [
+  "Done, 2026-12-29 (merges 45b2740 and 8b6c0b5). The closure is in the story's plan.",
   "Owner, 2026-12-26: every check runs on production. The restore drill uses a production backup, which 19.4 needs as evidence. The provider-account list covers the reused accounts, and the backup account.",
   "Repository: it is public already. A gitleaks scan of the whole history on 2026-12-26 (298 commits, merges left out) found nothing; the full audit stays here.",
   "Owner, 2026-12-24: resolve the intermittent TOTP failure of owner-admin.integration.test.ts before the production launch (deferred-work.md, seen twice that day, once holding back a staging deployment). The step-boundary cause is confirmed; the fix belongs in the test helpers. Resolved 2026-12-25 by a standalone, tests-only fix; nothing of it is left for this story.",

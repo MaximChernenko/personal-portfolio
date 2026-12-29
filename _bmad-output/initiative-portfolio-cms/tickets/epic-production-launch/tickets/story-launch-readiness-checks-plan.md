@@ -3,7 +3,7 @@ title: 'Launch readiness checks'
 type: 'chore'
 ticket: '2'
 created: '2026-12-28'
-status: 'in-progress'
+status: 'done'
 baseline_revision: '4c52c5de6bd6648fd0e621514d94ea8bd8ba15b4'
 route: 'full'
 route_source: 'auto'
@@ -79,7 +79,7 @@ context: ['{project-root}/docs/operations.md', '{project-root}/docs/staging-chec
 
 **Part B, on production, after the release:**
 - [x] Agent: headers and 404s, requests, cookies and storage, links; the Git history with every branch, merge and pull request.
-- [ ] Agent: Lighthouse. Five of six kinds of page pass; the ADR page missed LCP, is fixed, and is measured again after the release.
+- [x] Agent: Lighthouse. Five of six kinds of page passed at once; the ADR page missed LCP, was fixed, and passes since.
 - [x] Agent, locally: the browser suite on Chromium, Firefox and WebKit.
 - [x] Owner: publish "Launch check"; keyboard and VoiceOver through UJ-1 to UJ-5; sign-in protection and recovery codes of every provider, and the registrar lock.
 - [x] Owner: the text of the accessibility statement in both languages, and the changes of the Plan Change Log after a local review, approved 2026-12-28.
@@ -171,3 +171,25 @@ How it was checked: a script pressed Tab through every control of seven public p
 
 **Manual checks:**
 - Part B, each with its record
+
+## Closure (2026-12-29)
+
+`done` under definition-of-done item 8: criteria met, review findings resolved, CI green, and the Owner's approval of both merges and both production releases.
+
+- **PR #91**, merged as `45b2740` (pinned to `6c91f2d`), `main` run 52382545110: every job passed, no migration, API revision `portfolio-api-production-00007-s4g`.
+- **PR #92**, merged as `8b6c0b5` (pinned to `ed7538e`), `main` run 52397479357: every job passed, no migration.
+- **Performance:** all six kinds of page are within the limits in both Locales and themes.
+- **Restore:** the rebuilt site equals the live one but for the build's identifiers, about 12 minutes after the backup started.
+- **Records:** a dated row for each check in `docs/staging-checklist.md`. No serious finding is open.
+
+**Left for later, each with its place:** NVDA, and performance, links and the manual pass on the real content (20.2); staging's monitor check (19.4); the end of the drill's restrictions, not before 2027-01-05; the downloadable CV (20.3).
+
+## Owner Learning Summary (AI-generated)
+
+- **What was built.** A limit on JavaScript that every release must keep, scripts for page speed and links that are run by hand, the accessibility statement, and written self-assessments of security and privacy. Then each promise was tested on production once.
+- **Lazy loading has a price.** `loading="lazy"` tells the browser to wait until it knows the layout. For an image in the first screen that means after CSS, and behind fonts and scripts. The rule of thumb: lazy for everything below the first screen, never for what may be the largest thing in it. React turns an eager image into a `preload` link in the page's head, so the browser finds it before it has read the styles.
+- **Measure where the effect lives.** The first local test showed no gain, because a local server has no delay and every file arrives at once. With production's delays the gain was 0.8 s. A measurement that cannot show the effect says nothing about the fix.
+- **A backup is proven by using it.** The drill did not stop at "the dump loads": it ran the real export on the restored data, built the site and compared it with the live one file by file.
+- **Look at production as a visitor does.** Cloudflare changed the pages only for browsers, so the deployment's own comparison, which does not look like one, could not see it. The strict content policy had already made it harmless.
+- **Focus and history.** An in-page link is a navigation: it fires `popstate`. A guard that treats every `popstate` as Back must not meet one, so the CMS moves the focus itself.
+- **Still open:** NVDA on Windows, and everything that depends on the real content.

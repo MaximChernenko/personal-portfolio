@@ -2,7 +2,7 @@
 
 How to run the environments: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on the real environments is in [staging-checklist.md](staging-checklist.md).
 
-There are two environments, staging and production. Production has been live since 2026-12-27, with `noindex` until Launch. Story 19.4 removes staging, and production is the only one.
+Production has been live since 2026-12-27, with `noindex` until Launch. Staging is being removed (Story 19.4): no workflow delivers to it any more. The scripts still know it, for a recovery or a later temporary environment; its jobs in `ci.yml` and its option in `deploy-site.yml` would have to come back from the Git history first.
 
 Every resource is named after its environment, `<env>` below. The commands read it from the shell, together with that environment's Google Cloud project. Set both first, and again whenever you change sides:
 
@@ -33,7 +33,7 @@ They need `gcloud` and `gh` signed in as the Owner, with `PROVISION_ENVIRONMENT`
 3. In the Cloudflare dashboard, create a short-lived provisioning token (Pages Edit, Access: Apps and Policies Edit, Access: Service Tokens Edit) and the CI deploy token (Pages Edit only). For production, see also [The production domain](#the-production-domain).
 4. Run `tooling/site-release/provision.sh` with `github`, then `cloudflare`, then revoke the provisioning token.
 5. Store the deploy token: `gh secret set CLOUDFLARE_API_TOKEN --env "$PROVISION_ENVIRONMENT-site-deploy"`. If the site's text must never contain certain names, store them as `SITE_SCAN_DENYLIST` in `<env>-site-build`.
-6. Staging: `provision.sh image-registry`, unless production's registry is in use. Merge to `main`, watch the staging jobs and record the result in the checklist. Production: go on [below](#turning-production-on).
+6. Production: go on [below](#turning-production-on).
 7. [Set up backups](#setting-up-backups).
 
 If a step stops because a role or an account it has just made "does not exist", or right after making one, wait a minute and run it again: Google needs time to register it. Stored secrets are kept.
@@ -42,7 +42,7 @@ A new database also needs `REVOKE TEMP, CREATE ON DATABASE … FROM PUBLIC` (`ne
 
 ### Turning production on
 
-Everything that needs no domain comes first. Until `PRODUCTION_ENABLED` is `true`, every production job is skipped and staging is delivered as before.
+Everything that needs no domain comes first. Until `PRODUCTION_ENABLED` is `true`, every production job is skipped.
 
 1. Steps 1 to 3 above for production. On GitHub, in Settings, Environments, `production`, turn off "Allow administrators to bypass configured protection rules": the script cannot, and says so as long as it is on. You are the only reviewer and may approve your own run.
 2. [The production domain](#the-production-domain), then steps 4 and 5, and the [backups](#setting-up-backups) with a key of their own.
@@ -83,7 +83,7 @@ It ends with "Not finished" and a list when something is left to do by hand or t
 
 ### Switching the image registry
 
-The image job pushes each image once, to the registry that the repository's `GCP_*` variables name, and both environments deploy that image. Production owns its registry, so before its first release the variables move from staging's to production's. Do it in this order, with `PRODUCTION_ENABLED` not set:
+The image job pushes each image once, to the registry that the repository's `GCP_*` variables name. **Done on 2026-12-27; do not run these steps again.** They describe the switch while `main` still delivered staging, and are removed with it: step 4 would now send the image to a registry that a production release refuses. Production owns its registry, so before its first release the variables move from staging's to production's. Do it in this order, with `PRODUCTION_ENABLED` not set:
 
 1. Give staging its own copy of the variables: `provision.sh gcp-variables`, for staging. A `main` run still deploys staging as before.
 2. For production, after `gcp`: `provision.sh share-registry`. It lets staging's pull and deploy accounts and its Cloud Run service agent read the images, and reads the grants back. Wait 10 minutes.
@@ -102,9 +102,9 @@ A production release refuses an image that is not in production's own registry.
 
 ## Deployments
 
-A push to `main` builds the API image once and runs it on a throwaway database: its migrations with the real roles, its start, the smoke checks. Only an image that passes is pushed. Staging then deploys it and its site by itself. Production waits for [your approval](#approving-a-production-release) and does not depend on staging: a broken staging holds nothing back.
+A push to `main` builds the API image once and runs it on a throwaway database: its migrations with the real roles, its start, the smoke checks. Only an image that passes is pushed. Production then waits for [your approval](#approving-a-production-release).
 
-`deploy-site` also runs after a Publish, from [Rebuild site] in the CMS, and by hand from the Actions tab, where you choose the environment. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
+`deploy-site` also runs after a Publish, from [Rebuild site] in the CMS, and by hand from the Actions tab, for `production`. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
 
 - **The site is built from the commit its API runs**, whatever `main` holds by then. So a Publish on production changes only the content and never brings merged code that you have not approved. The workflow itself still comes from `main` and has to keep working with the commit production runs.
 - **An older release never replaces a newer one:** `deploy-site` refuses a lower content version, or a commit that does not descend from the deployed one.
@@ -188,7 +188,7 @@ A later step can also refuse the release: "Verify gates" names Cloudflare Pages'
 
 ### CI's deploy permission
 
-`gha-deploy`, the account of the "Staging deploy" and "Production release" jobs, one in each project, reaches three things and holds no role on the project:
+`gha-deploy`, the account of the "Production release" job, reaches three things and holds no role on the project:
 
 | Resource                                     | Role                     |
 | -------------------------------------------- | ------------------------ |
@@ -196,16 +196,16 @@ A later step can also refuse the release: "Verify gates" names Cloudflare Pages'
 | Service account `api-<env>`                  | Service Account User     |
 | Registry repository `portfolio` (API images) | Artifact Registry Reader |
 
-Staging's also reads the images in production's registry, while both exist. Until Story 11.7 it was Cloud Run Developer on the whole project. That role can also run any Cloud Run job with changed settings, and so could read the backup job's secrets. `provision.sh deploy-access` grants the role on the service, then removes it from the project. It can be repeated. `provision.sh backup` refuses to run while a CI account or the API holds any role on the project.
+Until Story 11.7 it was Cloud Run Developer on the whole project. That role can also run any Cloud Run job with changed settings, and so could read the backup job's secrets. `provision.sh deploy-access` grants the role on the service, then removes it from the project. It can be repeated. `provision.sh backup` refuses to run while a CI account or the API holds any role on the project.
 
-To prove it, wait 10 minutes (Google needs 2 to 7, sometimes more, and until then the old permission may still answer), then run the last successful staging deployment again. While `main` has not moved, it deploys the same image:
+To prove it, wait 10 minutes (Google needs 2 to 7, sometimes more, and until then the old permission may still answer), then run the last successful release again and approve it. While `main` has not moved, it deploys the same image:
 
 ```sh
 gh run list --workflow=ci.yml --branch=main --limit=1
-gh run rerun --job "$(gh run view <run id> --json jobs --jq '.jobs[] | select(.name == "Staging deploy") | .databaseId')"
+gh run rerun --job "$(gh run view <run id> --json jobs --jq '.jobs[] | select(.name == "Production release") | .databaseId')"
 ```
 
-If "Staging deploy" fails with `Permission 'run.…' denied` or `PERMISSION_DENIED`, the old revision keeps serving, and a migration that already ran is compatible with it:
+If "Production release" fails with `Permission 'run.…' denied` or `PERMISSION_DENIED`, the old revision keeps serving, and a migration that already ran is compatible with it:
 
 1. Wait 10 minutes and run only the failed job again. Then run `provision.sh deploy-access` again and repeat.
 2. If a deployment cannot wait, do it as the Owner. The image is in the summary of the "Release image" job ("Pushed …"). This is enough unless the commit also changed the settings in the deploy step of `ci.yml`; then use that whole command. Afterwards start `deploy-site` from the Actions tab.
@@ -240,7 +240,7 @@ Two variables decide what a site tells search engines.
 | `SITE_ORIGIN`    | The environment of the site's build job                                       | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
 | `SITE_INDEXABLE` | Nowhere yet; from Launch sign-off, in the environment `production-site-build` | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
 
-- **Staging is never indexable.** Its build job has only `SITE_ORIGIN`, which `provision.sh cloudflare` sets, and the release refuses an indexable build for staging.
+- **Staging is never indexable.** Its last build was made without `SITE_INDEXABLE`, and the release script refuses an indexable build for it.
 - **Production starts as `noindex`** and can be filled and checked like that; `deploy-site` fails if its Homepage lacks it. `noindex` keeps nobody out: publish nothing confidential on the strength of it. Only you turn indexing on, at Launch sign-off (20.2). Until that story is released, a run with the switch set stops at its first step, before it builds or deploys anything. After it, turning indexing off is removing the switch and rebuilding.
 - **A wrong value stops the deployment**, and the site keeps serving. The log says which setting is wrong, or only that the build failed: then check both variables.
 - **Link previews** (`og.png` beside each page) are drawn during the build. Emoji are left out of the card and an arrow like → becomes ›; the page itself keeps the title as you wrote it. A title in a script other than Latin and Cyrillic gets a neutral card with the word "Portfolio".
