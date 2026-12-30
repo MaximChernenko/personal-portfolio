@@ -78,12 +78,16 @@ export interface LiveProjectRow extends StoredRevision {
 
 /**
  * The live Profile as stored: the same columns as a live Project, without
- * the first-publish date (the Profile is not in the Work order) and ADRs.
+ * the first-publish date (the Profile is not in the Work order) and ADRs, and
+ * with its CV.
  */
-export type LiveProfileRow = Omit<
+export interface LiveProfileRow extends Omit<
   LiveProjectRow,
   "firstPublishedAt" | "adrNumbers"
->;
+> {
+  /** The CV the live revision names, or `null` (story 20.3). */
+  readonly cv: unknown;
+}
 
 export interface ProjectExportInput {
   /** `site_state.content_version`; `undefined` when the row is missing. */
@@ -204,6 +208,7 @@ function liveProfile(
     governance: row.governance,
     availableLocales: row.availableLocales,
     media: row.media,
+    cv: row.cv,
   });
   if (!result.ok) return fail(result.reason, row);
   const live = decimal(row.liveContentVersion);

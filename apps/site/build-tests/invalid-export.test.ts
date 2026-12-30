@@ -170,15 +170,17 @@ const read = (file: string) => readFileSync(path.join(OUT_DIR, file), "utf8");
 
 describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () => {
   it("builds the Homepage, both Work indexes with the empty line, the Profile pages and the not-found bodies, and no Project output", () => {
-    // Also a Ukrainian English Fallback Profile (story 13.2): one build
-    // covers both states.
+    // Also a Ukrainian English Fallback Profile (story 13.2) and one without a
+    // CV (story 20.3): one build covers the three states.
     const { status, output } = buildWith("empty", (data) => {
       data.projects = [];
       data.featured = [];
       const profile = data.profile as {
+        cv?: unknown;
         availableLocales: string[];
         locales: Record<string, Record<string, unknown>>;
       };
+      delete profile.cv;
       profile.availableLocales = ["en"];
       profile.locales.uk = { ...profile.locales.en, fallback: true };
     });
@@ -231,6 +233,11 @@ describe("build:export with a valid empty live set (story 9.15, F6; 13.2)", () =
     // Ukrainian word for "present", outside any lang="en".
     expect(ukHome).toMatch(/<span[^>]*lang="en"[^>]*>Fixture Lead Role</);
     expect(ukHome).toMatch(/<span class="[^"]*"[^>]*>2024 – дотепер</);
+    // No CV: no file, though the folder holds one, and no page mentions it.
+    expect(existsSync(path.join(OUT_DIR, "cv.pdf"))).toBe(false);
+    for (const needle of ["cv.pdf", "Download CV", "Завантажити CV"]) {
+      expect(filesWith(needle), needle).toBe("");
+    }
     // The reserved parameter leaves no trace in any output file.
     expect(filesWith("_no-projects")).toBe("");
     // Nor its link preview; the English Fallback's is not the page's own.
@@ -305,6 +312,16 @@ describe("build:export with the fixture (story 13.3; rendered, 13.2)", () => {
     expect(readFileSync(path.join(staged.dest, "_headers"), "utf8")).toMatch(
       /^\/\*\n(?: {2}.+\n)* {2}X-Robots-Tag: noindex, nofollow$/m,
     );
+    // The CV (story 20.3), byte for byte, with its headers; nothing read it.
+    expect(
+      readFileSync(path.join(staged.dest, "cv.pdf")).equals(
+        readFileSync(path.join(MEDIA, "cv.pdf")),
+      ),
+    ).toBe(true);
+    expect(readFileSync(path.join(staged.dest, "_headers"), "utf8")).toMatch(
+      /^\/cv\.pdf\n {2}Content-Disposition: attachment; filename="Maksym-Chernenko-CV\.pdf"$/m,
+    );
+    expect(staged.verify?.output).toContain("the CV is not read (a PDF)");
     // The same build is no production release: its address is not the domain.
     expect(releaseAndVerify(file, "production").release.output).toContain(
       "pages.dev address",
@@ -414,6 +431,18 @@ describe("build:export with an image missing (story 15.2)", () => {
     );
     expect(status, output).not.toBe(0);
     expect(output).toMatch(/\.webp is missing/);
+    expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
+  });
+});
+
+describe("build:export with another CV than the export's (story 20.3)", () => {
+  it("fails and leaves no out/", () => {
+    const changed = path.join(dir, "media-other-cv");
+    cpSync(MEDIA, changed, { recursive: true });
+    writeFileSync(path.join(changed, "cv.pdf"), "%PDF-1.4 another %%EOF");
+    const { status, output } = buildWith("other-cv", () => undefined, changed);
+    expect(status, output).not.toBe(0);
+    expect(output).toMatch(/cv\.pdf is not the export's file/);
     expect(existsSync(OUT_DIR), "out/ after a failed build").toBe(false);
   });
 });

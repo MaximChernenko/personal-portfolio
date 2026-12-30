@@ -10,6 +10,7 @@ import {
   MEDIA_UNKNOWN_MESSAGE,
   mediaAssetSchema,
   mediaListSchema,
+  ownerMediaAssetPath,
   ownerMediaPath,
   problemDocumentSchema,
   profilePreviewSchema,
@@ -113,7 +114,7 @@ const upload = (file: Buffer, name = "Photo.png") =>
   });
 
 const owner = (
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   options: { etag?: string; body?: unknown } = {},
 ) =>
@@ -272,7 +273,10 @@ describe("an upload", () => {
     const list = mediaListSchema.parse(
       (await owner("GET", "/api/media")).json(),
     );
-    expect(list.items).toEqual([newer, created]);
+    expect(list.items).toEqual([
+      { ...newer, inUse: false },
+      { ...created, inUse: false },
+    ]);
 
     const served = await owner("GET", ownerMediaPath(created.assetId, 320));
     expect(served.statusCode).toBe(200);
@@ -654,6 +658,163 @@ describe("the Profile's images", () => {
       status: "ready",
       featured: [{ media: [{ assetId }] }],
     });
+  });
+});
+
+describe("deleting an image (story 20.3)", () => {
+  const remove = (assetId: string) =>
+    owner("DELETE", ownerMediaAssetPath(assetId));
+  const inUse = async (assetId: string) =>
+    mediaListSchema
+      .parse((await owner("GET", "/api/media")).json())
+      .items.find((item) => item.assetId === assetId)?.inUse;
+  const keysOf = (assetId: string) =>
+    [...store.objects.keys()].filter((key) => key.includes(assetId));
+  /** In use: the library says so, and nothing about it changes. */
+  const expectKept = async (assetId: string) => {
+    expect(await inUse(assetId)).toBe(true);
+    const keys = keysOf(assetId);
+    const response = await remove(assetId);
+    expect(problem(response).code).toBe("media_in_use");
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(await inUse(assetId)).toBe(true);
+    expect(keysOf(assetId)).toEqual(keys);
+    expect(keys.length).toBeGreaterThan(0);
+  };
+
+  it("removes an unused one with its objects; the same picture is then new", async () => {
+    const file = await png({ width: 30, height: 20, seed: 900 });
+    const first = mediaAssetSchema.parse((await upload(file)).json());
+    expect(await inUse(first.assetId)).toBe(false);
+    const response = await remove(first.assetId);
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe("");
+    expect(await inUse(first.assetId)).toBeUndefined();
+    expect(keysOf(first.assetId)).toEqual([]);
+    expect(
+      problem(await owner("GET", ownerMediaPath(first.assetId, 30))).code,
+    ).toBe("not_found");
+    // Again, unknown and malformed ids.
+    for (const id of [first.assetId, UNKNOWN, "not-an-id"]) {
+      expect(problem(await remove(id)).code).toBe("not_found");
+    }
+
+    const again = await upload(file);
+    expect(again.statusCode).toBe(201);
+    const second = mediaAssetSchema.parse(again.json());
+    expect(second.sha256).toBe(first.sha256);
+    expect(second.assetId).not.toBe(first.assetId);
+    expect(
+      (await owner("GET", ownerMediaPath(second.assetId, 30))).statusCode,
+    ).toBe(200);
+  });
+
+  it("is the Owner's alone", async () => {
+    const { assetId } = await asset();
+    for (const headers of [
+      TEST_CSRF_HEADERS,
+      {
+        ...TEST_CSRF_HEADERS,
+        authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}`,
+      },
+    ]) {
+      const response = await app.inject({
+        method: "DELETE",
+        url: ownerMediaAssetPath(assetId),
+        headers,
+      });
+      expect(problem(response).code).toBe("unauthenticated");
+    }
+    const crossSite = await app.inject({
+      method: "DELETE",
+      url: ownerMediaAssetPath(assetId),
+      headers: { cookie },
+    });
+    expect(problem(crossSite).code).toBe("forbidden");
+    expect(await inUse(assetId)).toBe(false);
+  });
+
+  it("is refused through a draft, a live version and an unpublished Project's last public version, in either language", async () => {
+    const [ukrainian, live] = [await asset(), await asset()];
+    const created = await owner("POST", "/api/projects", {
+      body: project({
+        title: { en: "Deletion", uk: "Видалення" },
+        summary: {
+          en: text("Synthetic"),
+          uk: withImage(ukrainian.assetId),
+        },
+        role: { en: withImage(live.assetId) },
+      }),
+    });
+    const { id } = created.json() as { id: string };
+    const url = `/api/projects/${id}`;
+    await expectKept(ukrainian.assetId);
+    await expectKept(live.assetId);
+
+    const published = await owner("POST", `${url}/publish`, {
+      etag: created.headers.etag as string,
+    });
+    // A draft without them: the live version still places both.
+    const saved = await owner("PUT", url, {
+      etag: published.headers.etag as string,
+      body: project(),
+    });
+    expect(saved.statusCode).toBe(200);
+    await expectKept(ukrainian.assetId);
+    await expectKept(live.assetId);
+
+    const unpublished = await owner("POST", `${url}/unpublish`, {
+      etag: saved.headers.etag as string,
+    });
+    expect(unpublished.statusCode).toBe(200);
+    // No reference is left, but the removal check needs their addresses.
+    expect(await references(id)).toEqual([]);
+    await expectKept(ukrainian.assetId);
+    await expectKept(live.assetId);
+
+    // Published again without them, nothing needs them any more.
+    const again = await owner("POST", `${url}/publish`, {
+      etag: unpublished.headers.etag as string,
+    });
+    expect(again.statusCode).toBe(200);
+    expect((await remove(ukrainian.assetId)).statusCode).toBe(204);
+    expect((await remove(live.assetId)).statusCode).toBe(204);
+  });
+
+  it("leaves another tab's Save a 422 on its field, and the next one works", async () => {
+    const { assetId } = await asset();
+    const created = await owner("POST", "/api/projects", { body: project() });
+    const { id } = created.json() as { id: string };
+    expect((await remove(assetId)).statusCode).toBe(204);
+    const etag = created.headers.etag as string;
+    const refused = await owner("PUT", `/api/projects/${id}`, {
+      etag,
+      body: project({ role: { en: withImage(assetId) } }),
+    });
+    expect(problem(refused)).toMatchObject({
+      errors: [
+        { path: ["body", "role", "en"], message: MEDIA_UNKNOWN_MESSAGE },
+      ],
+    });
+    const saved = await owner("PUT", `/api/projects/${id}`, {
+      etag,
+      body: project(),
+    });
+    expect(saved.statusCode).toBe(200);
+  });
+
+  it("is done for the Owner when the bucket fails; a later upload removes the objects", async () => {
+    const { assetId } = await asset();
+    store.gate = MemoryMediaStore.failing("delete");
+    logs.length = 0;
+    const response = await remove(assetId);
+    store.gate = () => undefined;
+    expect(response.statusCode).toBe(204);
+    expect(logs.join("")).toContain("media clean-up failed");
+    expect(await inUse(assetId)).toBeUndefined();
+    expect(keysOf(assetId)).not.toEqual([]);
+    await asset();
+    expect(keysOf(assetId)).toEqual([]);
   });
 });
 

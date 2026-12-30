@@ -24,6 +24,7 @@ export {
   FEATURED_PORTS,
   homePageProps,
   otherLocale,
+  pdfSize,
   profilePageProps,
   projectAdr,
   projectPageProps,

@@ -1,5 +1,4 @@
 @use "../../../tokens/breakpoints";
-@use "../../styles/effects";
 @use "../../styles/geometry";
 @use "../../styles/layout";
 @use "../../styles/motion";
@@ -79,23 +78,37 @@ $chevron: 6px;
   transform: rotate(-135deg);
 }
 
-// The panel (DESIGN.md Contact disclosure): surface-raised under the header,
-// a line-strong edge; full width, or at the header's end in the one-row
-// header. It overlays the page below, never the header, so no focused control
+// The panel (DESIGN.md Contact disclosure): the header's own surface, chrome,
+// so the two read as one piece (story 20.3), a line-strong edge; full width, or
+// at the header's end in the one-row header. It overlays the page below, never the header, so no focused control
 // is obscured; it grows with zoom and text spacing (no fixed height).
-.panel {
+// `.window` is its place, right under the header's lower edge, which stays whole
+// (`--header-edge`: its line and, in the compact bar on a phone, its scale);
+// the panel slides inside it.
+.window {
+  @include motion.slide-window;
+
   position: absolute;
-  inset-block-start: 100%;
+  inset-block-start: calc(
+    100% + var(--header-edge, var(--border-width-hairline))
+  );
   inset-inline: 0;
   z-index: 1;
+
+  @include layout.header-row {
+    inset-inline: auto layout.content-inset-size(var(--space-gutter-desktop));
+    width: min(#{$panel-width}, 100% - 2 * var(--space-gutter-desktop));
+  }
+}
+
+.panel {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-4) var(--space-gutter-mobile) var(--space-3);
-  background-color: var(--color-surface-raised);
+  background-color: var(--color-surface-chrome);
   border: var(--border-width-hairline) solid var(--color-line-strong);
   border-block-start: 0;
   color: var(--color-ink);
-  @include effects.panel-slab(0);
 
   container: contact-panel / inline-size;
 
@@ -110,30 +123,29 @@ $chevron: 6px;
 
   // Under the compact bar it is as tall as the viewport leaves it.
   :global([data-compact]) & {
-    max-height: calc(100dvh - var(--sticky-header));
+    max-height: calc(
+      100dvh - var(--sticky-header) - var(
+          --header-edge,
+          var(--border-width-hairline)
+        )
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
   @include layout.header-row {
-    @include effects.panel-slab;
-
-    inset-inline: auto layout.content-inset-size(var(--space-gutter-desktop));
-    width: min(#{$panel-width}, 100% - 2 * var(--space-gutter-desktop));
     padding-inline: var(--space-5);
   }
 }
 
-// It drops from the header and goes back up (EXPERIENCE.md Motion).
+// It slides out from behind the header and back (EXPERIENCE.md Motion).
 .moves {
-  $up: translateY(calc(-1 * var(--space-1)));
-
   &:not([hidden]) {
-    @include motion.enters($up);
+    @include motion.slides-out;
   }
 
   &[hidden] {
-    @include motion.leaves($up);
+    @include motion.slides-back;
   }
 }
 

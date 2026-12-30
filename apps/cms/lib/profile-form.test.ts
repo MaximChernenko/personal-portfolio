@@ -1,6 +1,7 @@
 // The Profile editor's form model (story 13.1): lossless conversion, plain
 // paragraphs, contacts, field mapping and the browser-side validation.
 import {
+  CV_UNKNOWN_MESSAGE,
   ANONYMIZED_NAME_MESSAGE,
   FEATURED_NOT_PUBLISHED_MESSAGE,
   FEATURED_UNKNOWN_MESSAGE,
@@ -38,6 +39,8 @@ import {
   toProfileForm,
   toProfilePayload,
   validateProfile,
+  CV,
+  resolveProfileField,
 } from "./profile-form";
 
 const STORED: ProfileSave = {
@@ -139,7 +142,7 @@ describe("validation and field mapping", () => {
 describe("[Copy my changes]", () => {
   it("lists only the changed inputs, labelled", () => {
     const form = { ...loaded.form, "name-uk": "", email: "new@example.org" };
-    expect(profileChangedText(form, loaded.form, String)).toBe(
+    expect(profileChangedText(form, loaded.form, String, String)).toBe(
       "Name, Ukrainian: (empty)\n\nEmail: new@example.org",
     );
   });
@@ -483,7 +486,7 @@ describe("the sections (story 13.3)", () => {
       ...sections.form,
       [entryKey("experience", ID_A, "roleTitle-uk")]: "А",
     };
-    const text = profileChangedText(form, sections.form, String);
+    const text = profileChangedText(form, sections.form, String, String);
     expect(text).toContain("Experience 1 (A)");
     expect(text).toContain("Role title УКР: А");
     expect(text).not.toContain("Skills group");
@@ -668,14 +671,66 @@ describe("the featured Projects", () => {
   it("are copied by name, in order, only when they changed", () => {
     const names: Record<string, string> = { "41": "Alpha", "42": "Beta" };
     const name = (id: string) => names[id] ?? "?";
-    expect(profileChangedText(stored.form, stored.form, name)).toBe("");
+    expect(profileChangedText(stored.form, stored.form, name, String)).toBe("");
     const form = removeFeatured(moveEntry(stored.form, FEATURED, 1, 0), "43");
-    expect(profileChangedText(form, stored.form, name)).toBe(
+    expect(profileChangedText(form, stored.form, name, String)).toBe(
       "Featured projects:\n1. Beta\n2. Alpha",
     );
     const none = removeFeatured(removeFeatured(form, "41"), "42");
-    expect(profileChangedText(none, stored.form, name)).toBe(
+    expect(profileChangedText(none, stored.form, name, String)).toBe(
       "Featured projects: (empty)",
+    );
+  });
+});
+
+describe("the CV (story 20.3)", () => {
+  const [first, second] = ["a".repeat(64), "b".repeat(64)];
+  const withCv: ProfileSave = {
+    ...STORED,
+    body: { ...STORED.body, cv: { sha256: first } },
+  };
+  const stored = { content: withCv, form: toProfileForm(withCv) };
+
+  it("is one value of the form: its hash, or none", () => {
+    expect(loaded.form[CV]).toBe("");
+    expect(stored.form[CV]).toBe(first);
+    expect(toProfilePayload(stored.form, stored)).toEqual(withCv);
+
+    const added = { ...loaded.form, [CV]: second };
+    expect(profileFormsEqual(added, loaded.form)).toBe(false);
+    expect(toProfilePayload(added, loaded).body.cv).toEqual({ sha256: second });
+
+    const removed = toProfilePayload({ ...stored.form, [CV]: "" }, stored);
+    expect(removed.body).not.toHaveProperty("cv");
+  });
+
+  it("keeps a file chosen while a Save was running", () => {
+    const sent = { ...stored.form, [CV]: second };
+    const answer = { ...stored.form, [CV]: second };
+    expect(mergeProfileAfterSave(sent, sent, answer)[CV]).toBe(second);
+    const newer = { ...sent, [CV]: "c".repeat(64) };
+    expect(mergeProfileAfterSave(newer, sent, answer)[CV]).toBe(newer[CV]);
+  });
+
+  it("has its refusal on its field, in words", () => {
+    expect(
+      profileServerIssues([
+        { path: ["body", "cv"], message: CV_UNKNOWN_MESSAGE },
+      ]),
+    ).toEqual([{ field: CV, message: CV_UNKNOWN_MESSAGE }]);
+    expect(profileFieldName(CV, stored.form)).toBe("CV");
+    expect(resolveProfileField(CV, stored.form)).toBe(CV);
+  });
+
+  it("is copied by its file's name", () => {
+    const name = (hash: string) => (hash === second ? "New.pdf" : "?");
+    const changed = { ...stored.form, [CV]: second };
+    expect(profileChangedText(changed, stored.form, String, name)).toBe(
+      "CV: New.pdf",
+    );
+    const none = { ...stored.form, [CV]: "" };
+    expect(profileChangedText(none, stored.form, String, name)).toBe(
+      "CV: (empty)",
     );
   });
 });

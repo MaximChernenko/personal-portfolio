@@ -11,10 +11,13 @@ import {
   type Page,
 } from "@playwright/test";
 import {
+  CSRF_HEADER,
+  CV_PATH,
   LOCALES,
   type Locale,
   type MediaRef,
   mediaPath,
+  ownerCvPath,
   type ProjectRenderModel,
 } from "@portfolio/contracts";
 import { SITE_EXPORT, UI } from "@e2e/site/pages";
@@ -62,6 +65,33 @@ export async function seedInState(
   );
   expect(response.status(), "seeding a Project in a state").toBe(201);
   return ((await response.json()) as { id: string }).id;
+}
+
+/** The fixture's CV, and its bytes as the static site ships them. */
+export const FIXTURE_CV = SITE_EXPORT.profile.cv!;
+export const FIXTURE_CV_FILE = {
+  name: "Synthetic CV.pdf",
+  mimeType: "application/pdf",
+  buffer: readFileSync(
+    path.resolve(__dirname, "../../apps/site/fixtures/media/cv.pdf"),
+  ),
+};
+
+/**
+ * The fixture's CV on the editor server, uploaded with the Owner's session of
+ * `request`, so a stored body can name it. Repeating it changes nothing.
+ */
+export async function seedFixtureCv(request: APIRequestContext): Promise<void> {
+  const response = await request.post(`${CMS_EDITOR_URL}/api/profile/cv`, {
+    headers: {
+      origin: CMS_EDITOR_URL,
+      [CSRF_HEADER.name]: CSRF_HEADER.value,
+      "content-type": "application/octet-stream",
+      "x-file-name": encodeURIComponent(FIXTURE_CV_FILE.name),
+    },
+    data: FIXTURE_CV_FILE.buffer,
+  });
+  expect(await response.json()).toMatchObject({ sha256: FIXTURE_CV.sha256 });
 }
 
 /** The fixture's assets, each once (story 15.2). */
@@ -277,7 +307,8 @@ export interface HrefMap {
  * public site writes them (AD-24: only the addressing context differs): the
  * public origin is dropped, the previewed item's Preview route becomes its
  * public path, and this CMS's origin becomes the fixture build's CMS URL. An
- * image's Owner-only address becomes its public one, in `src` and `srcset`.
+ * image's Owner-only address becomes its public one, in `src` and `srcset`,
+ * and so does the CV's.
  *
  * New-tab markup is compared away in two designed cases only: the Admin
  * link's `target` and hidden note, on both sides (`ExternalLink` opens only
@@ -293,7 +324,7 @@ export async function compositionTree(
   map: HrefMap = {},
 ): Promise<unknown> {
   return root.evaluate(
-    (element, { map, site, notes, hashes }) => {
+    (element, { map, site, notes, hashes, cv }) => {
       // Only a Preview has Owner-only addresses; on the site one is a fault.
       const media = (value: string): string =>
         map.cmsOrigin === undefined
@@ -307,6 +338,8 @@ export async function compositionTree(
             );
       const href = (value: string): string => {
         let out = value.startsWith(site) ? value.slice(site.length) : value;
+        // The CV (story 20.3): Preview's is the Owner-only file.
+        if (map.cmsOrigin !== undefined && out === cv.owner) out = cv.site;
         if (map.id !== undefined && map.slug !== undefined) {
           const own =
             /^\/projects\/preview\/\?id=([^&]+)&locale=(en|uk)(?:&adr=(\d+))?(?:&theme=light)?$/.exec(
@@ -378,6 +411,7 @@ export async function compositionTree(
       hashes: Object.fromEntries(
         FIXTURE_MEDIA.map(({ assetId, sha256 }) => [assetId, sha256]),
       ) as Record<string, string | undefined>,
+      cv: { owner: ownerCvPath(FIXTURE_CV.sha256), site: CV_PATH },
     },
   );
 }

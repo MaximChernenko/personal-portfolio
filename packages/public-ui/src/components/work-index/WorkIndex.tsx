@@ -76,7 +76,8 @@ const ROW_LEVEL = 2;
  * the Evidence Label chip, the period (only when supplied) in code-mono and
  * the case-study and ADR availability (story 14.2), the title link in display-plate with a persistent arrow at its
  * right edge (refinement 2026-12-21), and the Owner's summary in
- * rich text; rows divided by `line`. No ranking numbers, no sorting
+ * rich text; rows divided by `line`. The title link covers its row, under the
+ * summary's own links (story 20.3). No ranking numbers, no sorting
  * controls. With no Project, one plain line and no list.
  */
 export function WorkIndex({
@@ -129,9 +130,7 @@ export function WorkIndex({
                         {...newTabAttributes(row.newTab !== undefined)}
                       >
                         <span className={styles.label}>
-                          <span className={styles.name} lang={row.lang}>
-                            {row.title}
-                          </span>
+                          <span lang={row.lang}>{row.title}</span>
                           {row.linkTag !== undefined && (
                             <LanguageTag text={row.linkTag} inline />
                           )}

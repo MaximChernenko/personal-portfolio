@@ -23,7 +23,8 @@ import {
 import { MemoryMediaStore } from "#api/testing/media-store.js";
 import { TEST_AUTH_ORIGIN, TEST_CSRF_HEADERS } from "#api/testing/test-app.js";
 import { buildApp } from "./app.js";
-import { mediaRoutes, UPLOAD_RETRY_SECONDS } from "./media.js";
+import { mediaRoutes } from "./media.js";
+import { UPLOAD_RETRY_SECONDS } from "./uploads.js";
 
 const refuse: ImageProcessor = () =>
   Promise.reject(new ImageRefusedError("damaged"));

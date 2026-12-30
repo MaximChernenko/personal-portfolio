@@ -138,6 +138,14 @@ describe("DICTIONARIES", () => {
     delete approved.adr;
     delete approved.availability;
     delete approved.englishBoundaryNotice;
+    // The CV's copy, approved with story 20.3.
+    expect(approved.cv).toEqual({
+      download: "Завантажити CV",
+      kilobytes: "КБ",
+      megabytes: "МБ",
+      decimalMark: ",",
+    });
+    delete approved.cv;
     expect(approved).toEqual({
       skipLink: "Перейти до основного вмісту",
       primaryNav: "Основна навігація",

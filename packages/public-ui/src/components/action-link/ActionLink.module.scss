@@ -52,3 +52,18 @@
 
   color: var(--color-ink);
 }
+
+// A download's label with its file's type and size (story 20.3): a word wider
+// than a 320px column at 200% text breaks rather than scroll the page.
+.file {
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  @include type.label-mono;
+
+  margin-inline-start: var(--space-1);
+  color: var(--color-ink-muted);
+}

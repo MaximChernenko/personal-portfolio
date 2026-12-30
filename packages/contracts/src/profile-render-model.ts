@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cvRefSchema } from "./cv-ref.js";
 import { LOCALES, type Locale, localeSchema } from "./locale.js";
 import {
   contactProfileText,
@@ -189,6 +190,8 @@ export const profileRenderModelSchema = z
     } satisfies Record<Locale, z.ZodType>),
     /** The assets the pages' images name (story 15.1); absent without any. */
     media: renderMediaSchema.optional(),
+    /** The downloadable CV (story 20.3), at `CV_PATH`; absent without one. */
+    cv: cvRefSchema.optional(),
   })
   .superRefine((model, ctx) => {
     checkRenderMedia(profileRenderDocs(model.locales), model.media, (message) =>

@@ -30,10 +30,31 @@ export {
   projectListSchema,
   savedAtSchema,
 } from "./content-item.js";
+export {
+  CV_DAMAGED_MESSAGE,
+  CV_PATH,
+  CV_TOO_LARGE_MESSAGE,
+  CV_TYPE_MESSAGE,
+  CV_UNKNOWN_MESSAGE,
+  type CvDocument,
+  cvDocumentSchema,
+  cvFileName,
+  ownerCvPath,
+  ownerCvPreviewPath,
+} from "./cv.js";
+export {
+  CV_LIMITS,
+  cvHashSchema,
+  type CvRef,
+  cvRefSchema,
+  cvSchema,
+} from "./cv-ref.js";
 export { entryIdSchema } from "./entry-id.js";
 export { LOCALES, type Locale, localeSchema } from "./locale.js";
 export { mediaAssetIdSchema } from "./media-asset-id.js";
 export {
+  type LibraryAsset,
+  libraryAssetSchema,
   type MediaAsset,
   MEDIA_DAMAGED_MESSAGE,
   MEDIA_FILE_NAME_HEADER,
@@ -46,6 +67,7 @@ export {
   mediaAssetSchema,
   mediaListSchema,
   mediaVariantWidths,
+  ownerMediaAssetPath,
   ownerMediaPath,
 } from "./media.js";
 export {

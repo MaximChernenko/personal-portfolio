@@ -551,7 +551,8 @@ The Owner can upload Media Assets, attach them to content and provide alternativ
 - Alternative text follows the language and Tier of the content it supports. In Tier-1 Content it is Tier-1, so it is required in both Locales at Launch and FR-15 and FR-18 apply. In Tier-2 Content it is Tier-2. Images marked decorative need no translation.
 - The CMS rejects unsupported file types and files above a defined size limit, with a clear message. Architecture sets the limits.
 - Delivered images are optimized for the viewer's viewport, within the performance budget (§5).
-- A Media Asset still referenced by content cannot be deleted.
+- A Media Asset still referenced by content cannot be deleted. Drafts, live versions and the last public version of an unpublished Project count, in either language. *[Clarified, Owner-approved 2026-12-29, story 20.3.]*
+- The Owner can delete an unused Media Asset, one at a time, after a confirmation. There is no bulk or scheduled deletion. *[Addition, Owner-approved 2026-12-29, story 20.3.]*
 
 #### FR-34: Understandable after long gaps
 The CMS is usable after long gaps without consulting technical documentation. *Launch · Must (Success Criterion).*
@@ -692,6 +693,20 @@ A Visitor can read an accessibility statement in both Locales. It gives the conf
 - The statement is reachable from every public page, for example from the footer.
 - It is dated, and it is updated when known issues change.
 
+### 4.11 Downloadable CV
+
+#### FR-44: Downloadable CV
+A Visitor can download the Owner's CV as a PDF that the Owner uploaded. *Launch · Must (Owner, 2026-12-30): the capability. The real CV is uploaded during content preparation; the product itself works without one.* *[Addition, Owner-approved 2026-12-29, story 20.3.]*
+
+**Consequences (testable):**
+- The Profile holds at most one PDF, up to 5 MB, for both Locales. It is published with the Profile and becomes public only by a Publish.
+- The Homepage and the Profile page offer it, in both Locales, with its type and size; other Locales say that it is in English. Without a published CV nothing public mentions one.
+- The Visitor receives exactly the uploaded bytes. The file never enters search results.
+- The CMS states, beside the field and at Publish, that anyone can download and copy the file and what to check in it, and that old copies can stay in caches after a replacement or removal.
+- A CV that is not published cannot be reached by anyone but the Owner.
+
+**Out of Scope (4.11):** generating a CV from CMS data, several CVs, CV versions, reading the PDF's content.
+
 ## 5. Cross-Cutting NFRs
 
 These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implementation. It is a requirement to be confirmed in Architecture and Implementation Planning, and it is not assumed to be achievable. If it proves disproportionately costly, the trade-off is raised explicitly and never silently weakened. Mechanisms are Architecture decisions.
@@ -831,7 +846,7 @@ The MoSCoW priorities and the split between Technical MVP and Professional Launc
 - an automated disclosure-status publishing gate
 - featured-project and content-ordering management
 - content-freshness flags in the CMS
-- a PDF CV generated from CMS data
+- a PDF CV generated from CMS data (an uploaded one is FR-44)
 - more NDA-safe Commercial Case Studies
 - a "system view" interaction
 - heavier effects (3D or WebGL) within the performance budget
@@ -884,7 +899,7 @@ The MoSCoW priorities and the split between Technical MVP and Professional Launc
   - decorative particles and video backgrounds
 - **Never a generic or multi-user CMS platform.** The CMS serves one Owner and this portfolio only.
 - **No claim of senior full-stack or backend expertise.** Positioning stays "Senior Frontend Engineer, actively expanding into full-stack" until there is credible evidence otherwise.
-- **No CV or LinkedIn generation or integration.** The CV and LinkedIn refresh happens downstream, after Professional Launch. Being the source of truth does not imply automatic CV generation.
+- **No CV or LinkedIn generation or integration.** An uploaded PDF is offered as it is (FR-44). The CV and LinkedIn refresh happens downstream, after Professional Launch. Being the source of truth does not imply automatic CV generation.
 - **No browser-language redirects or language prompts** (FR-12).
 - **No automated NDA verification, and no external approval inside the product** (§4.7).
 - **No custom observability platform, enterprise SLA or custom backup system** (§5.3).

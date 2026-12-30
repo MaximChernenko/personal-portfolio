@@ -8,6 +8,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -56,5 +57,18 @@ export function useHeaderDisclosure(
       trigger.current?.focus({ preventScroll: true });
     }
   }, [layout, panel, trigger]);
+  // Tab may run ahead of a panel that is still sliding out: a browser scrolls to
+  // where the control was at that moment (WCAG 2.4.11).
+  useEffect(() => {
+    const host = panel.current;
+    if (!open || host === null) return undefined;
+    const onArrived = ({ target, propertyName }: TransitionEvent) => {
+      if (target !== host || propertyName !== "transform") return;
+      const focused = document.activeElement;
+      if (host.contains(focused)) focused!.scrollIntoView({ block: "nearest" });
+    };
+    host.addEventListener("transitionend", onArrived);
+    return () => host.removeEventListener("transitionend", onArrived);
+  }, [open, panel]);
   return { open, setOpen, moves };
 }

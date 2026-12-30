@@ -320,6 +320,7 @@ describe("profileRenderModelSchema", () => {
     expect(Object.keys(profileRenderModelSchema.shape).sort()).toEqual([
       "availableLocales",
       "contact",
+      "cv",
       "kind",
       "locales",
       "media",

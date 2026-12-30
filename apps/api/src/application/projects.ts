@@ -384,6 +384,7 @@ const PROJECT_SPEC: ContentTypeSpec<
   numberSections: numberAdrs,
   references: null,
   richTexts: projectRichTexts,
+  cv: null,
   read: findProject,
 };
 

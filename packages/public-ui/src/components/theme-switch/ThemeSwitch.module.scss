@@ -60,7 +60,7 @@ $glyph: light-dark(var(--color-ink), var(--color-surface));
 }
 
 .plate {
-  $on: var(--header-control-face, var(--color-surface-chrome));
+  $on: var(--color-surface-chrome);
   @include geometry.chamfer-frame(
     var(--chamfer-md),
     $edge,

@@ -1,6 +1,6 @@
-// Media assets: storing a processed image, listing and reading assets (story
-// 15.1; AD-16). PostgreSQL decides what exists; an object without a `ready`
-// row means nothing. Queries run as portfolio_api, within 0013's grants.
+// Media assets: storing a processed image, listing, reading and deleting
+// assets (stories 15.1 and 20.3; AD-16). PostgreSQL decides what exists; an
+// object without a `ready` row means nothing. Queries run as portfolio_api, within 0013's grants.
 //
 // An upload is: clean up at most one abandoned upload, claim the picture's
 // hash, write every object, finish. It may stop anywhere, and repeating it
@@ -19,13 +19,25 @@
 //   stalls and loses that lock, its remaining deletes still go to the old
 //   row's keys. So a row old enough to be cleaned up is never claimed under
 //   its old id: the claim gives it a new one, whose keys no clean-up knows.
-import type { MediaAsset, MediaRef } from "@portfolio/contracts";
+//
+// A deletion by the Owner is the same protocol backwards (story 20.3): the one
+// decisive step turns an unused `ready` row into an abandoned upload, which
+// the foreign key refuses while anything references it, and the clean-up above
+// removes it, at once or, if that fails, with a later upload.
+import {
+  placedAssetIds,
+  projectRichTexts,
+  type LibraryAsset,
+  type MediaAsset,
+  type MediaRef,
+  type ProjectBody,
+} from "@portfolio/contracts";
 import { sql, type Kysely } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import type { ProcessedImage } from "#api/adapters/image-processing.js";
 import type { MediaStorage } from "#api/adapters/media-storage.js";
 import { judgeRevision } from "#api/domain/nda.js";
-import { toSavedAt } from "./content-lifecycle.js";
+import { toSavedAt, WRITE_LOCK_TIMEOUT } from "./content-lifecycle.js";
 import type { MediaSlot } from "./media-references.js";
 
 /** How long after its claim an upload may still write and finish. */
@@ -72,11 +84,12 @@ async function deleteObjects(
  * deletes its objects, deletes the row and commits. A row another instance
  * has locked is skipped, and PostgreSQL checks the state and the 24 h again
  * on the row it locked. Any failure rolls back and leaves the row for a later
- * upload. Resolves to whether one was removed.
+ * upload. With `id`, only that one. Resolves to whether one was removed.
  */
 export function removeAbandonedUpload(
   db: Kysely<DB>,
   storage: MediaStorage,
+  id?: string,
 ): Promise<boolean> {
   return db.transaction().execute(async (trx) => {
     const row = await trx
@@ -88,6 +101,7 @@ export function removeAbandonedUpload(
         "<",
         sql<Date>`clock_timestamp() - ${ABANDONED_AFTER}::interval`,
       )
+      .$if(id !== undefined, (query) => query.where("id", "=", id!))
       .orderBy("claimed_at")
       .limit(1)
       .forUpdate()
@@ -331,16 +345,121 @@ export async function storeImage(
   return asset === undefined ? existing() : { kind: "created", asset };
 }
 
-/** Every `ready` asset, newest first. */
-export async function listAssets(db: Kysely<DB>): Promise<MediaAsset[]> {
+/**
+ * The assets that the last public version of an unpublished Project places.
+ * No row of `media_reference` holds them, but the check that its pages are
+ * gone asks for their addresses (./removal-check.ts), so they are in use for
+ * as long as the Project stays unpublished.
+ */
+async function withdrawnAssetIds(db: Kysely<DB>): Promise<ReadonlySet<string>> {
   const rows = await db
-    .selectFrom("media_asset")
-    .select(ASSET_COLUMNS)
-    .where("state", "=", "ready")
-    .orderBy("ready_at", "desc")
-    .orderBy("id")
+    .selectFrom("item_removal")
+    .innerJoin(
+      "published_revision",
+      "published_revision.id",
+      "item_removal.revision_id",
+    )
+    .select("published_revision.body")
     .execute();
-  return rows.map(toAsset);
+  return new Set(
+    rows.flatMap(({ body }) =>
+      placedAssetIds(projectRichTexts(body as unknown as ProjectBody)),
+    ),
+  );
+}
+
+/** Every `ready` asset, newest first, with whether anything places it. */
+export function listAssets(db: Kysely<DB>): Promise<LibraryAsset[]> {
+  return db
+    .transaction()
+    .setIsolationLevel("repeatable read")
+    .setAccessMode("read only")
+    .execute(async (trx) => {
+      const rows = await trx
+        .selectFrom("media_asset")
+        .select(ASSET_COLUMNS)
+        .select((eb) =>
+          eb
+            .exists(
+              eb
+                .selectFrom("media_reference")
+                .select("media_reference.asset_id")
+                .whereRef("media_reference.asset_id", "=", "media_asset.id"),
+            )
+            .as("referenced"),
+        )
+        .where("state", "=", "ready")
+        .orderBy("ready_at", "desc")
+        .orderBy("id")
+        .execute();
+      const withdrawn = await withdrawnAssetIds(trx);
+      return rows.map((row) => ({
+        ...toAsset(row),
+        inUse: row.referenced === true || withdrawn.has(row.id),
+      }));
+    });
+}
+
+export type DeleteAssetOutcome =
+  | { readonly kind: "deleted" }
+  | { readonly kind: "not_found" }
+  /** A draft, a live version or a withdrawn Project's last one places it. */
+  | { readonly kind: "in_use" };
+
+class AssetInUse extends Error {}
+
+/** media_reference's foreign key refused to let a referenced asset go. */
+const isReferenced = (error: unknown) =>
+  error instanceof AssetInUse ||
+  (error as { code?: unknown } | null)?.code === "23503";
+
+/**
+ * Deletes an unused asset (story 20.3; FR-33). One READ COMMITTED transaction
+ * decides it: the row leaves `ready`, which the foreign key refuses while a
+ * Working Copy or a live revision places the asset; then, in a snapshot of its
+ * own, so that an Unpublish which had just let go of the asset is seen, the
+ * withdrawn Projects. A Save or Publish that places it locks the row first
+ * (`unknownAssetIssues`), so exactly one of the two wins.
+ *
+ * The row is dated as an abandoned upload, so nothing can be claimed under its
+ * id again and the clean-up may take it. That runs right after the commit; a
+ * failure goes to `onCleanupFailure` and leaves the rest to a later upload.
+ * `id` must be a valid asset id.
+ */
+export async function deleteAsset(
+  db: Kysely<DB>,
+  storage: MediaStorage,
+  id: string,
+  onCleanupFailure: (error: unknown) => void = () => undefined,
+): Promise<DeleteAssetOutcome> {
+  let found: boolean;
+  try {
+    found = await db.transaction().execute(async (trx) => {
+      await sql`SELECT set_config('lock_timeout', ${WRITE_LOCK_TIMEOUT}, true)`.execute(
+        trx,
+      );
+      const row = await trx
+        .updateTable("media_asset")
+        .set({
+          state: "processing",
+          ready_at: null,
+          claimed_at: sql<Date>`clock_timestamp() - ${ABANDONED_AFTER}::interval`,
+        })
+        .where("id", "=", id)
+        .where("state", "=", "ready")
+        .returning("id")
+        .executeTakeFirst();
+      if (row === undefined) return false;
+      if ((await withdrawnAssetIds(trx)).has(id)) throw new AssetInUse();
+      return true;
+    });
+  } catch (error) {
+    if (isReferenced(error)) return { kind: "in_use" };
+    throw error;
+  }
+  if (!found) return { kind: "not_found" };
+  await removeAbandonedUpload(db, storage, id).catch(onCleanupFailure);
+  return { kind: "deleted" };
 }
 
 /** A `ready` asset that has a variant of this width. */

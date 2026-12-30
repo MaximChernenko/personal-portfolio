@@ -48,8 +48,8 @@ const computedMotion = (page: Page) =>
 /** What may move: the hover ease, and what opens and closes (in, away). */
 const ALLOWED = [
   /: --hover 0\.12s$/,
-  /: opacity, transform 0\.16s(, 0\.16s)?$/,
-  /: opacity, transform, display 0\.12s(, 0\.12s, 0\.12s)?$/,
+  /: transform 0\.3s$/,
+  /: transform, display 0\.2s(, 0\.2s)?$/,
 ];
 
 for (const [path, locale] of [

@@ -7,11 +7,12 @@
 // by type: the schema version, the publish tier, the available Locales, the
 // slug a revision snapshots, the section numbers a Publish assigns (story
 // 14.2), the items its body refers to (story 14.3), the rich text that may
-// place media assets (story 15.1) and how the item is read; the NDA rule
+// place media assets (story 15.1), the CV it names (story 20.3) and how the
+// item is read; the NDA rule
 // (domain/nda.ts) goes by the type itself; nothing else is parameterized.
 // Unpublish and Delete (story 12.1) start the same way; only Projects have
 // them. Queries run as portfolio_api, within the grants of migrations 0003,
-// 0005, 0006, 0012, 0013, 0015 and 0016.
+// 0005, 0006, 0012, 0013, 0015, 0016 and 0017.
 import type {
   ContentState,
   ItemNda,
@@ -30,6 +31,12 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB, Json } from "#api/adapters/db/database.js";
 import { effectiveSensitivity } from "#api/domain/nda.js";
 import type { ReadinessIssue } from "#api/domain/publish-readiness.js";
+import {
+  clearCv,
+  insertCv,
+  removeUnreferencedCvs,
+  unknownCvIssues,
+} from "./cv-references.js";
 import {
   clearAssets,
   insertAssets,
@@ -392,6 +399,11 @@ export interface ContentTypeSpec<Body, Governance, R> {
   readonly references: ReferencesSpec<Body> | null;
   /** Every rich-text value of the body, whose images place media assets. */
   readonly richTexts: (body: Body) => readonly LocatedRichText[];
+  /**
+   * The hash of the CV the body names, if any (story 20.3); `null` for a type
+   * that has none.
+   */
+  readonly cv: ((body: Body) => string | undefined) | null;
   /** The item as Read returns it, inside the write transaction. */
   readonly read: (db: Kysely<DB>, id: string) => Promise<R | undefined>;
 }
@@ -542,7 +554,8 @@ async function latestChange(
  * the item's working slot is rebuilt from the saved body; its live slot is
  * not touched. The media assets its images place are treated the same way
  * (story 15.1): each must be ready, and the working slot of
- * `media_reference` is rebuilt.
+ * `media_reference` is rebuilt; and so is the CV a Profile names (story 20.3),
+ * after which files that nothing names any more are deleted (./cv-references.ts).
  *
  * The comparison and the write happen under the same row lock, so there is
  * no gap between check and write. A lock timeout (55P03) or a deadlock
@@ -575,12 +588,21 @@ export async function saveItem<Body, Governance, R>(
           await insertReferences(trx, id, "working", targets);
         }
         const values = spec.richTexts(save.body);
-        const issues = await unknownAssetIssues(trx, values);
+        const cv = spec.cv?.(save.body);
+        const issues = [
+          ...(await unknownAssetIssues(trx, values)),
+          ...(await unknownCvIssues(trx, cv)),
+        ];
         if (issues.length > 0) {
           throw new RejectedWrite({ kind: "invalid", issues });
         }
         await clearAssets(trx, id, ["working"]);
         await insertAssets(trx, id, "working", values);
+        if (spec.cv !== null) {
+          await clearCv(trx, id, ["working"]);
+          await insertCv(trx, id, "working", cv);
+          await removeUnreferencedCvs(trx);
+        }
         await trx
           .updateTable("content_item")
           .set({
@@ -760,6 +782,10 @@ export async function discardItem<Body, Governance, R>(
           await clearReferences(trx, id, ["working"]);
         }
         await clearAssets(trx, id, ["working"]);
+        if (spec.cv !== null) {
+          await clearCv(trx, id, ["working"]);
+          await removeUnreferencedCvs(trx);
+        }
         await trx
           .updateTable("content_item")
           .set({
@@ -816,7 +842,8 @@ export async function discardItem<Body, Governance, R>(
  *    other type a working-slot reference throws `WorkingReferencesError`
  *    (500; Owner D6). Then the media assets: both slots are emptied and the
  *    live one is rebuilt from the images that same Working Copy places (story
- *    15.2), which is what the export lists and the build may download;
+ *    15.2), which is what the export lists and the build may download. The
+ *    Profile's CV goes the same way (story 20.3);
  * 6. the slug, from the spec (Project: its registry row or a reservation;
  *    Profile: the fixed `profile`), then the numbers of its new sections
  *    (Project: its ADRs, story 14.2);
@@ -918,8 +945,24 @@ export async function publishItem<Body, Governance, R>(
           await insertReferences(trx, id, "live", targets);
         }
 
+        // The Working Copy's own references keep these from being deleted; the
+        // lock keeps it so while those references are replaced.
+        const values = spec.richTexts(workingCopy.body);
+        const cv = spec.cv?.(workingCopy.body);
+        const issues = [
+          ...(await unknownAssetIssues(trx, values)),
+          ...(await unknownCvIssues(trx, cv)),
+        ];
+        if (issues.length > 0) {
+          throw new RejectedWrite({ kind: "invalid", issues });
+        }
         await clearAssets(trx, id, ["working", "live"]);
-        await insertAssets(trx, id, "live", spec.richTexts(workingCopy.body));
+        await insertAssets(trx, id, "live", values);
+        if (spec.cv !== null) {
+          await clearCv(trx, id, ["working", "live"]);
+          await insertCv(trx, id, "live", cv);
+          await removeUnreferencedCvs(trx);
+        }
 
         const slug = await spec.slug(trx, id, workingCopy.body);
         await spec.numberSections?.(trx, id, workingCopy.body);

@@ -547,6 +547,10 @@ test.describe("the Contact disclosure (story 13.2, D6)", () => {
         await trigger.click();
         const panel = await contactPanel(page, "uk");
         await expect(panel).toBeVisible();
+        // Measured where it comes to rest (story 20.3), not on the way.
+        await panel.evaluate((element) =>
+          Promise.all(element.getAnimations().map(({ finished }) => finished)),
+        );
         const box = (await panel.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(320);
@@ -566,6 +570,27 @@ test.describe("the Contact disclosure (story 13.2, D6)", () => {
           await expect(control).toBeFocused();
           await expect(control).toBeInViewport({ ratio: 1 });
         }
+      },
+    );
+
+    test(
+      "Tab faster than the panel slides out still ends on a control in view",
+      CROSS_ENGINE,
+      async ({ page, browserName }) => {
+        await page.goto("/uk/");
+        const trigger = contactButton(page, "uk");
+        await expect(trigger).toBeVisible();
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        await trigger.focus();
+        await page.keyboard.press("Enter");
+        for (let press = 0; press < 3; press += 1) {
+          await page.keyboard.press(tabKey(browserName));
+        }
+        const last = (await contactPanel(page, "uk")).getByRole("link").nth(2);
+        await expect(last).toBeFocused();
+        await expect(last).toBeInViewport({ ratio: 1 });
       },
     );
   });

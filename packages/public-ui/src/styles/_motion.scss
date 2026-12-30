@@ -2,7 +2,8 @@
 // for both apps: exported as `@portfolio/public-ui/motion.scss`.
 //
 // - Opacity and a small transform only. In: 160ms, decelerating. Away: 120ms,
-//   accelerating.
+//   accelerating. The header's panels alone slide by their own height, so they
+//   take a little longer (`slides-out`).
 // - Only the paint lags. What is closed is closed at once: its state, focus and
 //   the page behind it, while its last frames, `inert`, fade. So nothing waits
 //   for a transition, and one reversed midway turns round where it is.
@@ -44,6 +45,44 @@ $ease-away: cubic-bezier(0.4, 0, 1, 1);
       opacity $away $ease-away,
       transform $away $ease-away,
       display $away allow-discrete;
+  }
+}
+
+// A header panel (Contact, the Menu; Owner, 2026-12-30): it slides down from
+// behind the header's lower edge and back up behind it, solid all the way. Only
+// the panel moves. Its host is a window that stands still, right under the
+// header's line, and clips (`slide-window`), so no browser can draw the panel
+// over the header, however it times its frames.
+$slide-enter: 300ms;
+$slide-away: 200ms;
+
+@mixin slide-window {
+  // Not `hidden`: focus in the panel would scroll it.
+  overflow: clip;
+  // As large as the panel at rest, also where that has not arrived yet.
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+@mixin slides-out {
+  @include allowed {
+    transition: transform $slide-enter $ease-enter;
+
+    @starting-style {
+      transform: translateY(-100%);
+    }
+  }
+}
+
+@mixin slides-back {
+  @include allowed {
+    transform: translateY(-100%);
+    transition:
+      transform $slide-away $ease-away,
+      display $slide-away allow-discrete;
   }
 }
 

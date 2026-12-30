@@ -22,11 +22,13 @@ import {
   LOCALES,
   PROFILE_BODY_SCHEMA_VERSION,
   contactProfileText,
+  cvRefSchema,
   mailtoHref,
   profileAvailableLocales,
   profilePublishSchema,
   profileRenderModelSchema,
   profileSaveSchema,
+  type CvRef,
   type ExperienceEntry,
   type Locale,
   type ProfilePublish,
@@ -46,6 +48,11 @@ export interface ProfileWorkingCopySource {
    * with an image is refused (`invalid_model`), as for a Project.
    */
   readonly media?: unknown;
+  /**
+   * The stored CV the body names, as `{ sha256, bytes }` (story 20.3). Without
+   * it, or with another file's, a body with a CV is refused.
+   */
+  readonly cv?: unknown;
 }
 
 /** A published Profile revision as stored, with its persisted Locales. */
@@ -136,6 +143,9 @@ const PATH_SEGMENTS: ReadonlySet<string> = new Set([
   "width",
   "align",
   "media",
+  "cv",
+  "sha256",
+  "bytes",
 ]);
 
 function refuse(
@@ -221,7 +231,7 @@ function employerOf(entry: ExperienceEntry, from: Locale): string | undefined {
 function buildModel(
   { body }: ProfilePublish,
   available: readonly Locale[],
-  media: unknown,
+  { media, cv: storedCv }: Pick<ProfileWorkingCopySource, "media" | "cv">,
 ): ProfileRenderModelResult {
   // The publish tier guarantees every entry a period.
   const experience = [...(body.experience ?? [])].sort((a, b) =>
@@ -272,6 +282,13 @@ function buildModel(
       text: contactProfileText(body.linkedinUrl),
     };
   }
+  let cv: CvRef | undefined;
+  if (body.cv !== undefined) {
+    cv = cvRefSchema.safeParse(storedCv).data;
+    if (cv?.sha256 !== body.cv.sha256) {
+      return refuse("invalid_model", [{ path: ["cv"], code: "custom" }]);
+    }
+  }
   const locales = { en: page("en"), uk: page("uk") };
   const placed = pageMedia(locales, media);
   const result = profileRenderModelSchema.safeParse({
@@ -280,6 +297,7 @@ function buildModel(
     contact,
     locales,
     ...(placed === undefined ? {} : { media: placed }),
+    ...(cv === undefined ? {} : { cv }),
   });
   if (!result.success) {
     return refuse("invalid_model", result.error.issues.map(sanitize));
@@ -303,7 +321,7 @@ export function buildProfileRenderModelFromWorkingCopy(
   return buildModel(
     validated.content,
     profileAvailableLocales(validated.content.body),
-    source.media,
+    source,
   );
 }
 
@@ -339,5 +357,5 @@ export function buildProfileRenderModelFromRevision(
       { path: ["availableLocales"], code: "custom" },
     ]);
   }
-  return buildModel(validated.content, canonical, source.media);
+  return buildModel(validated.content, canonical, source);
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contentItemIdSchema } from "./content-item-id.js";
+import { cvSchema } from "./cv-ref.js";
 import { entryIdSchema } from "./entry-id.js";
 import { LOCALES, type Locale } from "./locale.js";
 import {
@@ -26,7 +27,8 @@ import { hasVisibleText, trimmedText } from "./text.js";
  * introduction and the contacts; story 13.3 adds primary expertise,
  * Experience (with Employer Disclosure, and NDA flags in governance),
  * grouped Skills and Education; story 14.3 adds the featured Projects of the
- * Homepage, by item id. Like the Project contract, the body and
+ * Homepage, by item id; story 20.3 the downloadable CV, by its hash. Like the
+ * Project contract, the body and
  * governance are separate schemas (separate Working Copy columns), the save
  * and publish tiers wrap both, and schemas validate only: they never convert,
  * default or rewrite a value to make it pass.
@@ -324,6 +326,8 @@ export const profileBodySchema = z.strictObject({
     .max(PROFILE_LIMITS.educationMaxEntries)
     .optional(),
   featuredProjects: featuredProjectsSchema.optional(),
+  /** The downloadable CV (story 20.3); optional, one for both languages. */
+  cv: cvSchema.optional(),
 });
 
 export type ProfileBody = z.infer<typeof profileBodySchema>;

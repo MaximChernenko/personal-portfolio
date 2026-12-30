@@ -177,6 +177,8 @@ import {
   type Unknown,
 } from "@/lib/save-flow";
 import { useSession } from "@/lib/session";
+import { refreshAfterRefusal } from "@/lib/media";
+import { placedInForm, usePlacedImages } from "@/lib/placed-images";
 import { useSessionExpired } from "@/lib/session-expired";
 import {
   isPlainClick,
@@ -412,6 +414,8 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
   useLayoutEffect(() => {
     formRef.current = form;
   });
+  // The images of the text as it is now: the image dialog asks.
+  usePlacedImages(useCallback(() => placedInForm(formRef.current), []));
   // One request at a time: Save, Keep, Load and Discard share the guard.
   const [busy, setBusy] = useState<Busy | null>(null);
   const inFlight = useRef(false);
@@ -706,6 +710,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       }
       case "invalid": {
         const grouped = failed("save", outcome.issues);
+        refreshAfterRefusal(outcome.issues);
         setUnknown(outcome.unknown);
         // An unresolved create and an unchecked Discard stay until
         // resolved (the conflict too: it is not an alert).
@@ -1120,6 +1125,7 @@ export function ProjectEditor({ initialId, onCreated }: ProjectEditorProps) {
       case "invalid":
         setDialog(null);
         showPublishErrors(outcome.issues);
+        refreshAfterRefusal(outcome.issues);
         return;
       case "stale":
         setDialog(null);

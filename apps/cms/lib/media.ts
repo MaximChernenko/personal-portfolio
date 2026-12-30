@@ -1,35 +1,41 @@
 "use client";
 
 // The media library in the CMS (story 15.1; EXPERIENCE.md Media field): the
-// uploaded images, read once and shared by every editor on the page, and the
-// upload itself. An editor's text names an asset by its id only; its size and
-// variants come from here.
-//
-// The upload uses XMLHttpRequest, the one browser API that reports how much
-// of a request's body was sent. Its answer goes through `resultOf`, like every
-// other API answer. Nothing is retried on its own; sending the same file again
-// is always safe (the API returns the one asset).
+// uploaded images, read once and shared by every editor on the page, their
+// upload (./upload.ts) and deletion (story 20.3). An editor's text names an
+// asset by its id only; its size and variants come from here.
 import {
-  MEDIA_FILE_NAME_HEADER,
   MEDIA_LIMITS,
   mediaAssetSchema,
   mediaListSchema,
+  ownerMediaAssetPath,
   ownerMediaPath,
+  type LibraryAsset,
   type MediaAsset,
 } from "@portfolio/contracts";
 import { useSyncExternalStore } from "react";
-import { apiRequest, requestHeaders, resultOf, type ApiResult } from "./api";
+import { apiRequest, NO_CONTENT } from "./api";
+import { IMAGE_GONE_MESSAGE } from "./project-form";
+import {
+  SHARED_UPLOAD_REASONS,
+  uploadFile,
+  type CreateRequest,
+  type Upload,
+  type UploadTarget,
+} from "./upload";
 
 export interface MediaLibrary {
   /** `loading` keeps the items an earlier read returned. */
   readonly status: "idle" | "loading" | "ready" | "failed";
   /** Newest first. */
-  readonly items: readonly MediaAsset[];
+  readonly items: readonly LibraryAsset[];
 }
 
 const EMPTY: MediaLibrary = { status: "idle", items: [] };
 let library = EMPTY;
 let reading: Promise<"ok" | "expired" | "failed"> | null = null;
+/** Deleted since the read that runs began: its answer may still list them. */
+let deletedMeanwhile = new Set<string>();
 const listeners = new Set<() => void>();
 
 function publish(next: MediaLibrary): void {
@@ -42,19 +48,18 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
+export const currentMedia = (): MediaLibrary => library;
+
 /** The library as it is now; reading it is `loadMedia`'s job. */
 export const useMediaLibrary = (): MediaLibrary =>
-  useSyncExternalStore(
-    subscribe,
-    () => library,
-    () => EMPTY,
-  );
+  useSyncExternalStore(subscribe, currentMedia, () => EMPTY);
 
 /** `GET /api/media`. Calls made while one runs share it. */
 export function loadMedia(
   fetchImpl: typeof fetch = fetch,
 ): Promise<"ok" | "expired" | "failed"> {
   reading ??= (async () => {
+    deletedMeanwhile = new Set();
     publish({ status: "loading", items: library.items });
     const result = await apiRequest(
       { method: "GET", path: "/api/media", schema: mediaListSchema },
@@ -62,7 +67,11 @@ export function loadMedia(
     );
     reading = null;
     if (result.kind === "ok") {
-      publish({ status: "ready", items: result.data.items });
+      const deleted = deletedMeanwhile;
+      publish({
+        status: "ready",
+        items: result.data.items.filter(({ assetId }) => !deleted.has(assetId)),
+      });
       return "ok";
     }
     publish({ status: "failed", items: library.items });
@@ -76,12 +85,13 @@ export function ensureMedia(): void {
   if (library.status === "idle") void loadMedia();
 }
 
-/** Adds an uploaded asset, which may have been there before. */
+/** Adds an uploaded asset, which may have been there, and in use, before. */
 export function addMedia(asset: MediaAsset): void {
+  const before = library.items.find(({ assetId }) => assetId === asset.assetId);
   publish({
     status: library.status,
     items: [
-      asset,
+      { ...asset, inUse: before?.inUse ?? false },
       ...library.items.filter(({ assetId }) => assetId !== asset.assetId),
     ],
   });
@@ -100,99 +110,73 @@ export function mediaUrl(asset: MediaAsset, width: number): string {
 export const mediaSize = ({ width, height }: MediaAsset) =>
   `${width.toLocaleString("en-GB")} × ${height.toLocaleString("en-GB")} pixels`;
 
-/** Draft copy (EXPERIENCE.md): the reasons in "Upload failed: ‹reason›." */
-export const UPLOAD_REASONS = {
-  tooLarge: "it is larger than 10 MB or 40 megapixels",
-  type: "it is not a still JPEG, PNG or WebP image",
-  damaged: "the image is damaged or takes too long to read",
-  busy: (seconds: number | null) =>
-    `another upload is still running; try again ${seconds === null ? "in a moment" : `in ${seconds} seconds`}`,
-  unavailable: "the server could not be reached or could not store it",
-} as const;
+const TARGET: UploadTarget<MediaAsset> = {
+  path: "/api/media",
+  schema: mediaAssetSchema,
+  maxBytes: MEDIA_LIMITS.maxBytes,
+  reasons: {
+    ...SHARED_UPLOAD_REASONS,
+    tooLarge: "it is larger than 10 MB or 40 megapixels",
+    type: "it is not a still JPEG, PNG or WebP image",
+    damaged: "the image is damaged or takes too long to read",
+  },
+};
 
-export type UploadResult =
-  | { readonly kind: "uploaded"; readonly asset: MediaAsset }
-  | { readonly kind: "expired" }
-  | { readonly kind: "cancelled" }
-  | { readonly kind: "failed"; readonly reason: string };
+export const UPLOAD_REASONS = TARGET.reasons;
 
-/** What an upload's answer means to the Owner. */
-export function uploadResult(result: ApiResult<MediaAsset>): UploadResult {
-  const failed = (reason: string): UploadResult => ({ kind: "failed", reason });
-  switch (result.kind) {
-    case "ok":
-      return { kind: "uploaded", asset: result.data };
-    case "unauthenticated":
-      return { kind: "expired" };
-    case "too_large":
-      return failed(UPLOAD_REASONS.tooLarge);
-    case "invalid":
-      return failed(UPLOAD_REASONS.damaged);
-    case "rate_limited":
-      return failed(UPLOAD_REASONS.busy(result.retryAfter));
-    case "rejected":
-      return failed(
-        result.code === "unsupported_media_type"
-          ? UPLOAD_REASONS.type
-          : UPLOAD_REASONS.unavailable,
-      );
-    default:
-      return failed(UPLOAD_REASONS.unavailable);
+/** `POST /api/media` with the raw file (`uploadFile`). */
+export const uploadMedia = (
+  file: File,
+  onProgress: (percent: number) => void,
+  createRequest?: CreateRequest,
+): Upload<MediaAsset> => uploadFile(TARGET, file, onProgress, createRequest);
+
+export type DeleteResult =
+  /** Gone, now or already. */
+  "deleted" | "in_use" | "expired" | "failed";
+
+/**
+ * `DELETE /api/media/:id` (story 20.3). The API decides whether the image is
+ * unused. Gone, it leaves the library at once; in use after all, the library
+ * is read again, so its tile says so.
+ */
+export async function deleteMedia(
+  assetId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<DeleteResult> {
+  const result = await apiRequest(
+    {
+      method: "DELETE",
+      path: ownerMediaAssetPath(assetId),
+      schema: NO_CONTENT,
+    },
+    fetchImpl,
+  );
+  if (result.kind === "ok" || result.kind === "not_found") {
+    deletedMeanwhile.add(assetId);
+    publish({
+      status: library.status,
+      items: library.items.filter((item) => item.assetId !== assetId),
+    });
+    return "deleted";
   }
-}
-
-export interface Upload {
-  readonly done: Promise<UploadResult>;
-  /** Stops it; `done` resolves to `cancelled`. */
-  cancel(): void;
+  if (result.kind === "unauthenticated") return "expired";
+  if (result.kind === "rejected" && result.code === "media_in_use") {
+    await loadMedia(fetchImpl);
+    return "in_use";
+  }
+  return "failed";
 }
 
 /**
- * `POST /api/media` with the raw file. `onProgress` gets whole percents of the
- * file sent; at 100 the server is still working on it. A file over the size
- * limit is refused here, without a request; everything else the API decides.
+ * After a Save or Publish refused for an image that is gone (deleted from
+ * another tab, story 20.3): the library again, so the image itself says so in
+ * the text, beside the field's message. Nothing the Owner entered changes.
  */
-export function uploadMedia(
-  file: File,
-  onProgress: (percent: number) => void,
-  createRequest: () => XMLHttpRequest = () => new XMLHttpRequest(),
-): Upload {
-  if (file.size > MEDIA_LIMITS.maxBytes) {
-    const refused: UploadResult = {
-      kind: "failed",
-      reason: UPLOAD_REASONS.tooLarge,
-    };
-    return { done: Promise.resolve(refused), cancel: () => undefined };
+export function refreshAfterRefusal(
+  issues: readonly { readonly message: string }[],
+): void {
+  if (issues.some(({ message }) => message === IMAGE_GONE_MESSAGE)) {
+    void loadMedia();
   }
-  const request = createRequest();
-  const done = new Promise<UploadResult>((resolve) => {
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        onProgress(Math.floor((event.loaded / event.total) * 100));
-      }
-    };
-    request.onabort = () => resolve({ kind: "cancelled" });
-    request.onerror = () =>
-      resolve({ kind: "failed", reason: UPLOAD_REASONS.unavailable });
-    request.onload = () => {
-      const retry = request.getResponseHeader("retry-after");
-      const response = new Response(request.responseText, {
-        status: request.status,
-        headers: retry === null ? {} : { "retry-after": retry },
-      });
-      void resultOf(response, mediaAssetSchema).then((result) =>
-        resolve(uploadResult(result)),
-      );
-    };
-  });
-  request.open("POST", "/api/media");
-  for (const [name, value] of Object.entries({
-    ...requestHeaders("POST", false),
-    "content-type": "application/octet-stream",
-    [MEDIA_FILE_NAME_HEADER]: encodeURIComponent(file.name.toWellFormed()),
-  })) {
-    request.setRequestHeader(name, value);
-  }
-  request.send(file);
-  return { done, cancel: () => request.abort() };
 }

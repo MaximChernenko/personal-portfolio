@@ -1,5 +1,4 @@
 @use "../../../tokens/breakpoints";
-@use "../../styles/effects";
 @use "../../styles/layout";
 @use "../../styles/states";
 @use "../../styles/type";
@@ -8,6 +7,11 @@
 // summary (an editorial index rather than cards; no plates, D5).
 $lead-share: 5fr;
 $summary-share: 7fr;
+// The arrow is one em of the title wide and goes a third of one ahead
+// (action-arrow): that much is kept free between it and the row's inset.
+$title-size: var(--type-display-plate-fluid);
+$arrow-travel: calc(#{$title-size} / 3);
+$arrow-place: calc(#{$title-size} + #{$arrow-travel});
 
 .main {
   @include layout.page-main;
@@ -28,20 +32,22 @@ $summary-share: 7fr;
   @include type.reading-body;
 }
 
-// One list under a 2px frame rule; rows divided by line hairlines.
+// Rows divided by line hairlines, the same one above the first (Owner,
+// 2026-12-30). That one is the list's, so no row's state changes it.
 .rows {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block-start: var(--border-width-rule) solid var(--color-frame);
-  @include effects.engraved(inside);
+  border-block-start: var(--border-width-hairline) solid var(--color-line);
 }
 
 .row {
   display: grid;
   gap: var(--space-4);
-  padding-block: var(--space-6);
-  border-block-end: var(--border-width-hairline) solid var(--color-line);
+  padding: var(--space-6) states.$row-inset;
+  border-block-end: var(--border-width-hairline) solid states.$linked-row-line;
+  // The title's link covers the row (story 20.3).
+  @include states.linked-row(".link", var(--color-surface));
 
   @media (min-width: breakpoints.$bp-medium) {
     padding-block: var(--space-8);
@@ -51,6 +57,10 @@ $summary-share: 7fr;
     grid-template-columns: minmax(0, $lead-share) minmax(0, $summary-share);
     column-gap: var(--space-16);
     align-items: start;
+    // The arrow's own place, at the row's outer end.
+    padding-inline-end: calc(
+      #{states.$row-inset} + #{$arrow-place} + var(--space-8)
+    );
   }
 }
 
@@ -76,9 +86,11 @@ $summary-share: 7fr;
 }
 
 // The title in display-plate, uppercase, ink: standalone navigation, so no
-// underline at rest (DESIGN.md Colors). A persistent arrow at the lead's right
+// underline at rest (DESIGN.md Colors). A persistent arrow at the row's right
 // edge marks it as a link without hover, on touch too (refinement
-// 2026-12-21); the focus ring marks it for the keyboard.
+// 2026-12-21, Owner 2026-12-30); the row's own states do the rest (states.scss
+// `linked-row`), so the title is not underlined in any of them (Owner,
+// 2026-12-30).
 .title {
   min-width: 0;
   @include type.role(display-plate, var(--type-display-plate-fluid));
@@ -87,28 +99,20 @@ $summary-share: 7fr;
 }
 
 // One link across the lead: the title (with its tag) wraps in the first
-// column, the arrow keeps the second and sits on the first line's baseline
-// however many lines the title takes. The ::before band extends the target
-// above and below the text without moving the row (44px on one line).
+// column. In the stacked row the arrow keeps the second, on the first line's
+// baseline however many lines the title takes; from bp-wide it leaves the lead
+// for the row's outer end, halfway down the row, and the title has all the lead.
+// The link covers the row, so it is not positioned itself.
 .link {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: var(--space-4);
   color: var(--color-ink);
   text-decoration: none;
-  // Hover, keyboard focus and a press share one cue, the underline, on the
-  // title alone: not its language tag, the space before it, nor the arrow.
-  @include type.title-link(".name");
+  // Hover, keyboard focus and a press send the arrow off.
+  @include states.hoverable;
   @include states.arrow-host;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset-block: calc(-1 * var(--space-2));
-    inset-inline: 0;
-  }
 }
 
 .label {
@@ -119,6 +123,16 @@ $summary-share: 7fr;
 // drawn arrow as the Homepage's "View work" (action-arrow).
 .arrow {
   color: var(--color-signal-text);
+  margin-inline-end: $arrow-travel;
+
+  @media (min-width: breakpoints.$bp-wide) {
+    // Placed against the row: nothing between them is positioned.
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(#{states.$row-inset} + #{$arrow-travel});
+    margin-block: auto;
+    margin-inline-end: 0;
+  }
 }
 
 // Case study and ADR availability (DESIGN.md work-row, story 14.2):
@@ -134,5 +148,11 @@ $summary-share: 7fr;
 .summary {
   :is(p, li, h3, h4) {
     color: var(--color-ink-muted);
+  }
+
+  // Its own links stay links of their own.
+  a {
+    position: relative;
+    z-index: states.$above-linked-row;
   }
 }

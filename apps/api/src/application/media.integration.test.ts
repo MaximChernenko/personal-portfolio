@@ -4,7 +4,12 @@
 // its gate holds, fails or observes single calls, so every interleaving here
 // is forced, not hoped for.
 import { createHash } from "node:crypto";
-import { mediaVariantWidths } from "@portfolio/contracts";
+import {
+  MEDIA_UNKNOWN_MESSAGE,
+  mediaVariantWidths,
+  projectRichTexts,
+  type ProjectSave,
+} from "@portfolio/contracts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createDatabase, type Database } from "#api/adapters/db/client.js";
 import { migrate, MIGRATOR_ROLE } from "#api/adapters/db/migrator.js";
@@ -18,7 +23,9 @@ import {
 } from "#api/adapters/db/test-harness.js";
 import type { ProcessedImage } from "#api/adapters/image-processing.js";
 import { MemoryMediaStore } from "#api/testing/media-store.js";
+import { insertAssets, unknownAssetIssues } from "./media-references.js";
 import {
+  deleteAsset,
   findVariant,
   listAssets,
   masterKey,
@@ -26,6 +33,7 @@ import {
   storeImage,
   variantKey,
 } from "./media.js";
+import { createDraftProject, publishProject, saveProject } from "./projects.js";
 
 let db: TestDatabase;
 let dir: string;
@@ -517,6 +525,166 @@ describe("an upload that stalls past its claim", () => {
     released.resolve();
     expect(await stalled).toEqual({ kind: "expired" });
     expect(await listAssets(one.db)).toEqual([]);
+  });
+});
+
+describe("deleting against writing the same image (story 20.3)", () => {
+  const save = (assetId?: string) =>
+    ({
+      body: {
+        title: { en: "Race" },
+        ...(assetId === undefined
+          ? {}
+          : {
+              summary: {
+                en: {
+                  type: "doc",
+                  content: [
+                    {
+                      type: "image",
+                      attrs: {
+                        assetId,
+                        alt: "",
+                        decorative: true,
+                        illustrative: false,
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+      },
+      governance: { evidenceLabel: "personal", ndaSensitive: false },
+    }) as unknown as ProjectSave;
+
+  async function ready(name: string): Promise<string> {
+    const outcome = await storeImage(one.db, store, picture(name), "a.png");
+    if (outcome.kind === "expired") throw new Error("expired");
+    return outcome.asset.assetId;
+  }
+
+  /** A Draft of the first instance, as the next Save expects it. */
+  async function draft() {
+    const created = await createDraftProject(one.db, save());
+    if (created.kind !== "created") throw new Error(created.kind);
+    const { id, dbEpoch, editVersion } = created.record;
+    return { id, expected: { dbEpoch, editVersion } };
+  }
+
+  /** Resolves once a statement of the API waits for a lock. */
+  async function untilBlocked(): Promise<void> {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const { rows: waiting } = await query(
+        db.admin(),
+        "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      if (waiting.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    throw new Error("nothing waited for a lock");
+  }
+
+  it("the Save first: the deletion waits, and is refused", async () => {
+    const assetId = await ready("save first");
+    const { id } = await draft();
+    const locked = Promise.withResolvers<void>();
+    const go = Promise.withResolvers<void>();
+    // The Save's own steps, held open after its lock and reference.
+    const saving = one.db.transaction().execute(async (trx) => {
+      const values = projectRichTexts(save(assetId).body);
+      expect(await unknownAssetIssues(trx, values)).toEqual([]);
+      await insertAssets(trx, id, "working", values);
+      locked.resolve();
+      await go.promise;
+    });
+    await locked.promise;
+    const deleting = deleteAsset(two.db, store, assetId);
+    await untilBlocked();
+    go.resolve();
+    await saving;
+    expect(await deleting).toEqual({ kind: "in_use" });
+    expect((await rows())[0]).toMatchObject({ id: assetId, state: "ready" });
+  });
+
+  it("the deletion first: the Save waits, and is refused on its field", async () => {
+    const assetId = await ready("delete first");
+    const { id, expected } = await draft();
+    const withdrawn = Promise.withResolvers<void>();
+    const go = Promise.withResolvers<void>();
+    const deleting = two.db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("media_asset")
+        .set({ state: "processing", ready_at: null })
+        .where("id", "=", assetId)
+        .execute();
+      withdrawn.resolve();
+      await go.promise;
+    });
+    await withdrawn.promise;
+    const saving = saveProject(one.db, id, expected, save(assetId));
+    await untilBlocked();
+    go.resolve();
+    await deleting;
+    expect(await saving).toEqual({
+      kind: "invalid",
+      issues: [
+        { path: ["body", "summary", "en"], message: MEDIA_UNKNOWN_MESSAGE },
+      ],
+    });
+  });
+
+  it("at once, many times: exactly one wins, and no error escapes", async () => {
+    for (let round = 0; round < 12; round += 1) {
+      const assetId = await ready(`round ${round}`);
+      const { id, expected } = await draft();
+      const [saved, deleted] = await Promise.all([
+        saveProject(one.db, id, expected, save(assetId)),
+        deleteAsset(two.db, store, assetId),
+      ]);
+      expect([
+        ["saved", "in_use"],
+        ["invalid", "deleted"],
+      ]).toContainEqual([saved.kind, deleted.kind]);
+    }
+  });
+
+  it("a Publish at the same moment keeps its image", async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const assetId = await ready(`publish ${round}`);
+      const text = {
+        en: {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "a" }] },
+          ],
+        },
+      };
+      const { body, governance } = save(assetId);
+      const created = await createDraftProject(one.db, {
+        body: {
+          ...body,
+          summary: {
+            en: {
+              type: "doc",
+              content: [
+                ...text.en.content,
+                ...(body.summary!.en!.content as unknown[]),
+              ],
+            },
+          },
+          role: text,
+          keyOutcomes: text,
+        },
+        governance,
+      } as unknown as ProjectSave);
+      if (created.kind !== "created") throw new Error(created.kind);
+      const { id, dbEpoch, editVersion } = created.record;
+      const [published, deleted] = await Promise.all([
+        publishProject(one.db, id, { dbEpoch, editVersion }),
+        deleteAsset(two.db, store, assetId),
+      ]);
+      expect([published.kind, deleted.kind]).toEqual(["published", "in_use"]);
+    }
   });
 });
 

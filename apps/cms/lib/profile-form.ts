@@ -22,12 +22,14 @@
 // them, and none is an absent key in the payload, never an empty list.
 //
 // Lossless, like the Project form (Owner Decision D13 of story 8.3): a unit
-// the Owner has not changed (one Locale of a localized field, one contact,
+// the Owner has not changed (one Locale of a localized field, one contact, the
+// CV,
 // one unit of an Experience entry, an unchanged Skills or Education list) is
 // sent exactly as it was loaded.
 import {
   ANONYMIZED_NAME_MESSAGE,
   anonymizedNameKey,
+  CV_UNKNOWN_MESSAGE,
   FEATURED_NOT_PUBLISHED_MESSAGE,
   FEATURED_UNKNOWN_MESSAGE,
   LOCALES,
@@ -148,6 +150,9 @@ export const skillKey = (group: string, skill: string, locale: Locale) =>
 
 /** The ordered skill ids of a group: `skills.<group>.skills`. */
 export const skillOrderKey = (group: string) => `skills.${group}.skills`;
+
+/** The CV's hash (story 20.3), `""` without one, and the body key it is. */
+export const CV = "cv";
 
 /** The featured Projects' id list, and the body key it is. */
 export const FEATURED = "featuredProjects";
@@ -307,6 +312,7 @@ export function toProfileForm(content: ProfileSave): ProfileForm {
       paragraphs === undefined ? "" : paragraphsText(paragraphs);
   }
   for (const field of CONTACT_FIELDS) values[field] = body[field] ?? "";
+  values[CV] = body.cv?.sha256 ?? "";
   values[FEATURED] = body.featuredProjects ?? [];
   const flags = governance.experience ?? {};
   const experience = body.experience ?? [];
@@ -345,6 +351,7 @@ const IDENTITY_KEYS: readonly string[] = [
     LOCALES.map((locale) => key(field, locale)),
   ),
   ...CONTACT_FIELDS,
+  CV,
 ];
 
 /** An Experience entry's Employer Disclosure input is Named. */
@@ -602,6 +609,9 @@ export function toProfilePayload(
           ? undefined
           : textOf(form, field).trim();
   }
+  const cv = textOf(form, CV);
+  next.cv =
+    cv === loaded.form[CV] ? body.cv : cv === "" ? undefined : { sha256: cv };
   // Not `listValue`: an empty selection is an absent key, also after one was
   // stored.
   const featured = idsOf(form, FEATURED);
@@ -676,6 +686,7 @@ export function profileFieldOfPath(path: IssuePath): ProfileFieldId | null {
   if ((CONTACT_FIELDS as readonly unknown[]).includes(name)) {
     return name as ContactField;
   }
+  if (name === CV) return CV;
   if (name === FEATURED) {
     return isIndex(rest[0]) ? `${FEATURED}.${rest[0]}` : FEATURED;
   }
@@ -764,6 +775,7 @@ const IDENTITY_NAMES: Readonly<Record<string, string>> = {
   email: "Email",
   githubUrl: "GitHub",
   linkedinUrl: "LinkedIn",
+  cv: "CV",
 };
 
 /** Kept for the identity fields' order and names (story 13.1). */
@@ -1064,6 +1076,8 @@ function profileMessage(
   if (field !== null && /\.period(Start|End)$/u.test(field)) {
     return "Choose a month and year from the list.";
   }
+  // The contracts' own words say what to do.
+  if (issue.message === CV_UNKNOWN_MESSAGE) return CV_UNKNOWN_MESSAGE;
   if (issue.message === FEATURED_UNKNOWN_MESSAGE) {
     return FEATURED_UNKNOWN_FIELD_MESSAGE;
   }
@@ -1331,17 +1345,23 @@ function collectionText(form: ProfileForm, collection: Collection): string {
  * [Copy my changes] (UX-H9): every identity input of `form` that differs
  * from `base`, and every changed section in full, as plain text labelled by
  * its name, in form order, separated by blank lines. A featured Project is
- * named by `projectName`, since the form holds only its id. Empty when
- * nothing differs.
+ * named by `projectName` and the CV by `cvName`, since the form holds only an
+ * id and a hash. Empty when nothing differs.
  */
 export function profileChangedText(
   form: ProfileForm,
   base: ProfileForm,
   projectName: (id: string) => string,
+  cvName: (hash: string) => string,
 ): string {
   const entries = IDENTITY_KEYS.filter((id) => form[id] !== base[id]).map(
     (id) => {
-      const value = isBlank(textOf(form, id)) ? COPY_EMPTY : textOf(form, id);
+      const text = textOf(form, id);
+      const value = isBlank(text)
+        ? COPY_EMPTY
+        : id === CV
+          ? cvName(text)
+          : text;
       return line(IDENTITY_NAMES[id]!, value);
     },
   );

@@ -32,15 +32,25 @@
   border-block-end: var(--border-width-hairline) solid var(--color-line);
 }
 
+// As wide as its content, so the space beside it is no link (story 20.3): the
+// id above the title, from bp-medium beside it.
 .link {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-4);
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  width: fit-content;
   min-height: var(--space-target);
   padding-block: var(--space-2_5);
   text-decoration: none;
   @include states.data-link(".name");
+
+  @media (min-width: breakpoints.$bp-medium) {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: var(--space-4);
+  }
 }
 
 .id {
@@ -58,7 +68,6 @@
   overflow-wrap: anywhere;
 
   @media (min-width: breakpoints.$bp-medium) {
-    flex: 1 1 0;
     font-size: var(--type-heading-item-font-size-desktop);
   }
 }

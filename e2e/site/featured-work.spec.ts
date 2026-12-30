@@ -2,7 +2,7 @@
 // fixture export: three platforms (a case study with ADRs, a bilingual
 // Project, an English-only one) in the Owner's order, which is not the Work
 // order. What only a browser can show: the links lead to pages of the same
-// build, the one signal plate, and that no width, enlarged text or text
+// build, the signal plates, and that no width, enlarged text or text
 // spacing loses anything. The zero to three states and the port limit are
 // unit tests (HomePage.test.tsx); smoke, CSP and axe run through PAGES.
 import { expect, test, type Page } from "@playwright/test";
@@ -65,7 +65,7 @@ for (const locale of LOCALES) {
       }
     });
 
-    test("one signal-plate action, 44px targets, equal gaps, at 320 and 1280", async ({
+    test("signal plates on the first platform's action and View work, 44px targets, equal gaps, at 320 and 1280", async ({
       page,
     }) => {
       await page.goto(PATH);
@@ -92,7 +92,7 @@ for (const locale of LOCALES) {
                 getComputedStyle(link, "::after").backgroundColor === fill,
             );
           });
-        expect(fills, `${width}`).toEqual([true, false, false, false]);
+        expect(fills, `${width}`).toEqual([true, false, false, true]);
 
         for (const link of await section(page, ui.featured)
           .getByRole("link")

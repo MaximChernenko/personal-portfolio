@@ -47,7 +47,9 @@
   padding-block: var(--space-1_5);
 }
 
+// As wide as its content: the space beside it is no link (story 20.3).
 .link {
+  width: fit-content;
   text-decoration: none;
   @include states.data-link(".name");
 }

@@ -47,6 +47,7 @@ import {
   type CmsFile,
 } from "#api/adapters/http/cms-static.js";
 import { parseDigest } from "#api/adapters/http/export-credential.js";
+import { cvRoutes } from "#api/adapters/http/cv.js";
 import { exportRoutes } from "#api/adapters/http/export.js";
 import { healthRoutes } from "#api/adapters/http/health.js";
 import { mediaRoutes } from "#api/adapters/http/media.js";
@@ -473,6 +474,7 @@ export function productionRoutes({
     await app.register(profileRoutes({ database, publicSiteOrigin, github }), {
       prefix: "/api",
     });
+    await app.register(cvRoutes({ database }), { prefix: "/api" });
     await app.register(
       siteRoutes({
         database,

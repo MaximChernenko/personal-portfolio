@@ -109,6 +109,7 @@ function profileRow(overrides: Partial<LiveProfileRow> = {}): LiveProfileRow {
     availableLocales: ["en"],
     ndaEffectiveSensitive: false,
     media: [],
+    cv: null,
     ...overrides,
   };
 }
@@ -581,7 +582,7 @@ describe("the live Profile (story 13.1, export v2; 13.3, v3)", () => {
     const result = fold([row("a")]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.export.exportSchemaVersion).toBe(6);
+    expect(result.export.exportSchemaVersion).toBe(7);
     expect(result.export.profile).toEqual({
       kind: "profile",
       availableLocales: ["en"],

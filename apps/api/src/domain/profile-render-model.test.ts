@@ -34,6 +34,37 @@ const working = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+describe("the CV (story 20.3)", () => {
+  const sha256 = "c".repeat(64);
+  const body = { ...BODY, cv: { sha256 } };
+  const build = (source: Record<string, unknown>) =>
+    buildProfileRenderModelFromWorkingCopy(working(source));
+
+  it("is the stored file's hash and size; without one there is no key", () => {
+    const result = build({ body, cv: { sha256, bytes: 245_760 } });
+    expect(result.ok && result.model.cv).toEqual({ sha256, bytes: 245_760 });
+    const none = build({ cv: null });
+    expect(none.ok && Object.keys(none.model)).not.toContain("cv");
+    // A stored file the body does not name stays out.
+    const unnamed = build({ cv: { sha256, bytes: 1 } });
+    expect(unnamed.ok && Object.keys(unnamed.model)).not.toContain("cv");
+  });
+
+  it.each([
+    ["no stored file", null],
+    ["nothing read", undefined],
+    ["another file", { sha256: "d".repeat(64), bytes: 1 }],
+    ["an Owner-only key", { sha256, bytes: 1, fileName: MARKER }],
+  ])("is refused with %s", (_name, cv) => {
+    const result = build({ body, cv });
+    expect(result).toEqual({
+      ok: false,
+      reason: "invalid_model",
+      issues: [{ path: ["cv"], code: "custom" }],
+    });
+  });
+});
+
 describe("buildProfileRenderModelFromWorkingCopy", () => {
   it("maps every field, bilingual, with the contacts as the site shows them", () => {
     const result = buildProfileRenderModelFromWorkingCopy(working());

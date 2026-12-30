@@ -339,7 +339,8 @@ test("a language tag continues its title's line, or starts the next one without 
       await page.setViewportSize({ width, height: 900 });
       for (const each of await tags.all()) await continues(each);
     }
-    // Pointed at too, the underline ends with the title.
+    // Pointed at too, the underline ends with the title; a Work row's title has
+    // none, its row says it (story 20.3).
     await tags.first().hover();
     const lines = await tags.first().evaluate((el) => {
       const line = (node: Element) => getComputedStyle(node).textDecorationLine;
@@ -348,7 +349,7 @@ test("a language tag continues its title's line, or starts the next one without 
         line(el.parentElement!.firstElementChild!),
       ];
     });
-    expect(lines).toEqual(["none", "underline"]);
+    expect(lines).toEqual(["none", count === null ? "none" : "underline"]);
   }
 });
 

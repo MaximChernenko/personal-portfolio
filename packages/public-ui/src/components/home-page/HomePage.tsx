@@ -1,4 +1,8 @@
-import { ActionLink } from "#components/action-link";
+import {
+  ActionLink,
+  DownloadLink,
+  type DownloadLinkProps,
+} from "#components/action-link";
 import { ContactPlate, type ContactPlateRow } from "#components/contact-plate";
 import {
   FeaturedWork,
@@ -57,11 +61,10 @@ export interface HomePageProps {
   contact?: HomeContact;
   /** The featured Projects (story 14.3); absent when nothing is featured. */
   featured?: FeaturedWorkProps;
-  /**
-   * "View work" (story 13.2, D1): the Homepage's single primary action, or a
-   * secondary one when the first featured platform has it (story 14.3, D2).
-   */
+  /** "View work" (story 13.2, D1): always a primary action (story 20.3). */
   viewWork?: HomeAction;
+  /** The CV (story 20.3), after "View work"; absent when none is published. */
+  cv?: DownloadLinkProps;
 }
 
 /**
@@ -69,10 +72,10 @@ export interface HomePageProps {
  * frames 02 and 05a, no Launch effects): tick rule › H1 name › full-bleed
  * title band with the professional title › the readout bay docked under it
  * › the English Fallback notice › the introduction beside the Contact plate
- * › the featured platforms (story 14.3) › "View work". Signal plates: the
- * monogram, the bay tab and the one primary action, the first platform's link
- * or, with nothing featured, "View work" (DESIGN.md Signal plate, the
- * Homepage exception). The app renders the persistent
+ * › the featured platforms (story 14.3) › "View work" and the CV, always a
+ * secondary button (story 20.3). Signal plates: the monogram, the bay tab, the
+ * first platform's link and "View work" (DESIGN.md Signal plate, the Homepage
+ * exception). The app renders the persistent
  * header before it and the footer after it.
  */
 export function HomePage({
@@ -85,6 +88,7 @@ export function HomePage({
   contact,
   featured,
   viewWork,
+  cv,
 }: HomePageProps) {
   const paragraphs = introduction.filter((text) => text.trim() !== "");
   const words = name.trim().split(/\s+/);
@@ -148,12 +152,12 @@ export function HomePage({
             <FeaturedWork {...featured} />
           </div>
         )}
-        {viewWork !== undefined && (
+        {(viewWork !== undefined || cv !== undefined) && (
           <p className={styles.actions}>
-            <ActionLink
-              {...viewWork}
-              variant={hasFeatured ? "secondary" : "primary"}
-            />
+            {viewWork !== undefined && (
+              <ActionLink {...viewWork} variant="primary" />
+            )}
+            {cv !== undefined && <DownloadLink {...cv} />}
           </p>
         )}
       </main>

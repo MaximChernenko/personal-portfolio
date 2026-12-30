@@ -82,9 +82,13 @@ function project(
   };
 }
 
-const render = (featured: ProjectRenderModel[], locale: Locale = "en") =>
+const render = (
+  featured: ProjectRenderModel[],
+  locale: Locale = "en",
+  profile = PROFILE,
+) =>
   renderToStaticMarkup(
-    <HomePage {...homePageProps(PROFILE, featured, locale, routePath, NOW)} />,
+    <HomePage {...homePageProps(profile, featured, locale, routePath, NOW)} />,
   );
 
 /** The text of every match's first group. */
@@ -113,7 +117,7 @@ describe("HomePage: featured Projects", () => {
   });
 
   it.each([1, 2, 3])(
-    "shows %i equal platforms in the order given, only the first action primary",
+    "shows %i equal platforms in the order given, only the first platform's action primary, and View work",
     (count) => {
       const featured = ["zeta", "alpha", "mid"]
         .slice(0, count)
@@ -128,7 +132,7 @@ describe("HomePage: featured Projects", () => {
           href: `/en/work/${slug}/`,
           text: `View project — ${slug} en`,
         })),
-        { variant: "secondary", href: "/en/work/", text: "View work" },
+        { variant: "primary", href: "/en/work/", text: "View work" },
       ]);
     },
   );
@@ -185,5 +189,39 @@ describe("HomePage: featured Projects", () => {
       "Переглянути проєкт — b en англійською",
       "Переглянути роботи",
     ]);
+  });
+});
+
+describe("HomePage: the CV (story 20.3)", () => {
+  const cv = { sha256: "c".repeat(64), bytes: 245_760 };
+
+  it("follows View work, always primary, as a secondary action", () => {
+    const html = render([], "en", { ...PROFILE, cv });
+    expect(actions(html)).toEqual([
+      { variant: "primary", href: "/en/work/", text: "View work" },
+      {
+        variant: "secondary",
+        href: "/cv.pdf",
+        text: "Download CV PDF, 240\u00a0KB",
+      },
+    ]);
+    expect(html).toContain('download="Synthetic-Owner-CV.pdf"');
+    const featured = render([project("a")], "en", { ...PROFILE, cv });
+    expect(actions(featured).map(({ variant }) => variant)).toEqual([
+      "primary",
+      "primary",
+      "secondary",
+    ]);
+  });
+
+  it("has the language tag in Ukrainian", () => {
+    const html = render([], "uk", { ...PROFILE, cv });
+    expect(actions(html).at(-1)?.text).toBe(
+      "Завантажити CV PDF, 240\u00a0КБ англійською",
+    );
+  });
+
+  it("leaves no trace without one", () => {
+    expect(render([])).not.toMatch(/cv\.pdf|Download|download/);
   });
 });

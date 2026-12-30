@@ -13,6 +13,7 @@ import {
   PROFILE_SLUG,
   profileAvailableLocales,
   profileRichTexts,
+  type CvRef,
   type MediaRef,
   type NdaConfirmation,
   type ProfileBody,
@@ -43,6 +44,7 @@ import {
   type PublishOutcome,
   type SaveOutcome,
 } from "./content-lifecycle.js";
+import { cvOf } from "./cv.js";
 import { readLiveProjects } from "./live-projects.js";
 import { mediaOf } from "./media.js";
 import { PUBLISHED_REVISIONS } from "./nda-standing.js";
@@ -106,8 +108,8 @@ async function readProfile(
 }
 
 /**
- * The Profile's lifecycle spec: no subtype, a fixed slug, and the featured
- * Projects it refers to (story 14.3).
+ * The Profile's lifecycle spec: no subtype, a fixed slug, the featured
+ * Projects it refers to (story 14.3) and its CV (story 20.3).
  */
 const PROFILE_SPEC: ContentTypeSpec<
   ProfileBody,
@@ -130,6 +132,7 @@ const PROFILE_SPEC: ContentTypeSpec<
     notLive: FEATURED_NOT_PUBLISHED_MESSAGE,
   },
   richTexts: profileRichTexts,
+  cv: (body) => body.cv?.sha256,
   read: readProfile,
 };
 
@@ -194,6 +197,8 @@ export interface ProfilePreviewRead {
     readonly savedAt: string;
     /** The assets its images place (story 15.1). */
     readonly media: readonly MediaRef[];
+    /** The CV it names (story 20.3). */
+    readonly cv: CvRef | null;
   } | null;
   /**
    * The Projects that Working Copy features which are live, from their live
@@ -227,6 +232,7 @@ async function readPreview(
       "working_schema_version",
       "working_saved_at",
       mediaOf("working").as("media"),
+      cvOf("working").as("cv"),
     ])
     .where("type", "=", "profile")
     .executeTakeFirst();
@@ -243,6 +249,7 @@ async function readPreview(
       governance: row.working_governance,
       savedAt: toSavedAt(row.working_saved_at),
       media: row.media,
+      cv: row.cv,
     },
     featured: await readLiveProjects(
       db,
@@ -285,6 +292,7 @@ export async function readLiveProfile(
       // Its NDA approval, in the same snapshot (story 16.1).
       "nda_confirmation.checklist_version",
       mediaOf("live").as("media"),
+      cvOf("live").as("cv"),
     ])
     .where("content_item.type", "=", "profile")
     .where("content_item.live_revision_id", "is not", null)
@@ -302,5 +310,6 @@ export async function readLiveProfile(
     ndaEffectiveSensitive: row.nda_effective_sensitive,
     approvedChecklistVersion: row.checklist_version,
     media: row.media,
+    cv: row.cv,
   };
 }

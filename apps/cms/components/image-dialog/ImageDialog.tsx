@@ -12,12 +12,19 @@
 // was. An upload that ends after that has still added the file to the
 // uploaded images. Its start and end are announced in the dialog's own status
 // region (the page's is inert behind a modal); a failure takes focus.
+//
+// Story 20.3: an uploaded image that nothing uses can be deleted, one at a
+// time, after a confirmation, which is a step of this dialog. "In use" is what
+// the API says of every saved and published text, and what this editor's own
+// text places now, saved or not, in either language. The API decides again.
 import {
   IMAGE_WIDTH,
+  type LibraryAsset,
   type Locale,
   type MediaAsset,
   RICH_TEXT_LIMITS,
 } from "@portfolio/contracts";
+import { Tooltip, TooltipAnchor, TooltipProvider } from "@ariakit/react";
 import { clsx } from "clsx";
 import {
   useCallback,
@@ -28,19 +35,27 @@ import {
   type RefObject,
 } from "react";
 import { Checkbox } from "@/components/checkbox/Checkbox";
-import { IMAGE_ALIGNS } from "@/components/icons/Icons";
+import { IconAction } from "@/components/icon-action/IconAction";
+import { IMAGE_ALIGNS, LockIcon, TrashIcon } from "@/components/icons/Icons";
+import {
+  UploadArea,
+  UploadFailure,
+  UploadProgress,
+} from "@/components/upload/Upload";
 import { focusFor } from "@/lib/focus";
 import { Held } from "@/components/held/Held";
 import { useModalDialog } from "@/lib/modal-dialog";
 import {
   addMedia,
+  deleteMedia,
   loadMedia,
   mediaSize,
   mediaUrl,
   uploadMedia,
   useMediaLibrary,
-  type Upload,
 } from "@/lib/media";
+import { placedImages } from "@/lib/placed-images";
+import type { Upload } from "@/lib/upload";
 import { GENERIC_FIELD_MESSAGE, messageFromText } from "@/lib/project-form";
 import {
   checkImageAttrs,
@@ -54,6 +69,7 @@ const LOCALE_NAMES: Readonly<Record<Locale, string>> = { en: "EN", uk: "УКР" 
 /** Draft copy; the upload's progress and failure are EXPERIENCE.md's. */
 export const IMAGE_COPY = {
   addTitle: "Add an image",
+  deleteTitle: "Delete image",
   editTitle: "Edit image",
   cancel: "Cancel",
   upload: "Upload a file",
@@ -61,9 +77,6 @@ export const IMAGE_COPY = {
   uploadHint: "JPEG, PNG or WebP, up to 10 MB and 40 megapixels.",
   privacy:
     "Location and camera metadata are removed. The image becomes publicly accessible when you publish content that displays it. Removing published content does not guarantee immediate removal of publicly distributed copies.",
-  uploading: (name: string, percent: number) =>
-    `Uploading ${name} – ${percent}%`,
-  processing: (name: string) => `Processing ${name}…`,
   started: (name: string) => `Uploading ${name}.`,
   uploaded: (name: string) => `${name} is uploaded.`,
   cancelUpload: "Cancel upload",
@@ -76,6 +89,19 @@ export const IMAGE_COPY = {
   libraryLoading: "Loading uploaded images…",
   libraryEmpty: "No uploaded images yet.",
   libraryFailed: "Could not load the uploaded images.",
+  /** For touch and the keyboard, which see no tooltip on the lock. */
+  libraryHint: "A lock marks an image that is in use. It cannot be deleted.",
+  inUse: "In use",
+  inUseTip: "In use: it cannot be deleted",
+  delete: "Delete",
+  deleteText:
+    "This image will be removed from your media library. No saved or published text uses it. If another tab has it in unsaved text, that text cannot be saved until the image is removed or replaced there. Backups may keep a copy.",
+  deleting: "Deleting…",
+  deleted: (name: string) => `${name} is deleted.`,
+  deleteInUse:
+    "This image was not deleted: a saved or published text uses it now.",
+  deleteFailed:
+    "Could not delete the image, or could not confirm it. Try again.",
   another: "Choose another image",
   missing: "This image is no longer available. Choose another.",
   purpose: "What is this image for?",
@@ -123,6 +149,9 @@ export function ImageDialog(props: ImageDialogProps) {
   // Content first (EXPERIENCE.md Dialogs): the title, not the sheet's Cancel
   // above it, which the browser would choose.
   const ref = useModalDialog(open, titleRef);
+  // A deletion's request runs: it cannot be called back, so nothing but its
+  // answer closes the dialog (EXPERIENCE.md Dialogs).
+  const deletingRef = useRef(false);
 
   // Each opening has a form of its own, also one right after a closing.
   const [opening, setOpening] = useState({ open, count: 0 });
@@ -147,7 +176,7 @@ export function ImageDialog(props: ImageDialogProps) {
         if (event.target !== ref.current) return;
         // Escape, or a press outside. The dialog closes through `open`.
         event.preventDefault();
-        onCancel();
+        if (!deletingRef.current) onCancel();
       }}
     >
       <Held held={!open && !gone}>
@@ -157,6 +186,7 @@ export function ImageDialog(props: ImageDialogProps) {
             {...props}
             titleId={titleId}
             titleRef={titleRef}
+            deletingRef={deletingRef}
           />
         )}
       </Held>
@@ -166,6 +196,13 @@ export function ImageDialog(props: ImageDialogProps) {
 
 /** A little more than a dialog takes to fade away (motion.scss `$away`). */
 const LEAVING_MS = 200;
+
+/** The step that confirms a deletion. */
+interface Deletion {
+  readonly asset: LibraryAsset;
+  readonly busy: boolean;
+  readonly failure: string | null;
+}
 
 type UploadState =
   | { readonly kind: "idle" }
@@ -177,6 +214,7 @@ function ImageForm({
   locale,
   titleId,
   titleRef,
+  deletingRef,
   onApply,
   onRemove,
   onCancel,
@@ -184,6 +222,8 @@ function ImageForm({
 }: ImageDialogProps & {
   readonly titleId: string;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
+  /** Set while a deletion's request runs. */
+  readonly deletingRef: RefObject<boolean>;
 }) {
   const id = useId();
   const library = useMediaLibrary();
@@ -207,7 +247,16 @@ function ImageForm({
   const fileRef = useRef<HTMLInputElement>(null);
   const altRef = useRef<HTMLTextAreaElement>(null);
   const cancelUploadRef = useRef<HTMLButtonElement>(null);
-  const running = useRef<Upload | null>(null);
+  const running = useRef<Upload<MediaAsset> | null>(null);
+
+  // The page behind a modal cannot change its text: read once per opening.
+  const [placed] = useState(placedImages);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
+  const [lastDeletion, setLastDeletion] = useState<string | null>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const deleteFailureRef = useRef<HTMLParagraphElement>(null);
+  // The tile's [Delete], which has the focus again after [Cancel].
+  const deleteRef = useRef<HTMLButtonElement>(null);
 
   const asset = library.items.find((item) => item.assetId === assetId);
 
@@ -277,6 +326,35 @@ function ImageForm({
     }
   };
 
+  const confirmDeletion = async () => {
+    if (deletion === null || deletion.busy) return;
+    const { asset: target } = deletion;
+    setDeletion({ asset: target, busy: true, failure: null });
+    setStatus(IMAGE_COPY.deleting);
+    deletingRef.current = true;
+    const result = await deleteMedia(target.assetId);
+    deletingRef.current = false;
+    if (result === "expired") {
+      expiredRef.current();
+      return;
+    }
+    if (result === "deleted") {
+      setDeletion(null);
+      setStatus(IMAGE_COPY.deleted(target.fileName));
+      // Its tile is gone.
+      nextFocus.current = titleRef;
+      return;
+    }
+    setStatus("");
+    setDeletion({
+      asset: target,
+      busy: false,
+      failure:
+        result === "in_use" ? IMAGE_COPY.deleteInUse : IMAGE_COPY.deleteFailed,
+    });
+    nextFocus.current = deleteFailureRef;
+  };
+
   const settings: ImageAttrs | null =
     assetId === null
       ? null
@@ -315,13 +393,90 @@ function ImageForm({
     </button>
   );
 
+  // The keys keep the title and the status region the same elements in every
+  // step, so what a step announces is heard after it.
+  if (deletion !== null) {
+    const { asset: target, busy, failure } = deletion;
+    return (
+      <>
+        <h2
+          key="title"
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className={styles.title}
+        >
+          {IMAGE_COPY.deleteTitle}
+        </h2>
+        <p key="status" role="status" className={styles.visuallyHidden}>
+          {status}
+        </p>
+        <div className={styles.chosen}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private, already sized variant */}
+          <img
+            className={styles.preview}
+            src={mediaUrl(target, 640)}
+            width={target.width}
+            height={target.height}
+            alt=""
+          />
+          <p className={styles.fileName}>
+            {target.fileName}, {mediaSize(target)}
+          </p>
+        </div>
+        <p id={`${id}-delete`}>{IMAGE_COPY.deleteText}</p>
+        {failure !== null && (
+          <p ref={deleteFailureRef} tabIndex={-1} className={styles.failure}>
+            {failure}
+          </p>
+        )}
+        <div className={styles.actions}>
+          <button
+            ref={keepRef}
+            type="button"
+            aria-describedby={`${id}-delete`}
+            aria-disabled={busy ? true : undefined}
+            className={styles.secondary}
+            onClick={() => {
+              if (busy) return;
+              setDeletion(null);
+              setStatus("");
+              // Refused as in use, the image has no [Delete] any more.
+              const deletable = library.items.some(
+                ({ assetId: each, inUse }) =>
+                  each === target.assetId && !inUse && !placed.has(each),
+              );
+              nextFocus.current = deletable ? deleteRef : titleRef;
+            }}
+          >
+            {IMAGE_COPY.cancel}
+          </button>
+          <button
+            type="button"
+            aria-disabled={busy ? true : undefined}
+            className={styles.destructive}
+            onClick={() => void confirmDeletion()}
+          >
+            {busy ? IMAGE_COPY.deleting : IMAGE_COPY.deleteTitle}
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       {cancel(true)}
-      <h2 ref={titleRef} id={titleId} tabIndex={-1} className={styles.title}>
+      <h2
+        key="title"
+        ref={titleRef}
+        id={titleId}
+        tabIndex={-1}
+        className={styles.title}
+      >
         {attrs === null ? IMAGE_COPY.addTitle : IMAGE_COPY.editTitle}
       </h2>
-      <p role="status" className={styles.visuallyHidden}>
+      <p key="status" role="status" className={styles.visuallyHidden}>
         {status}
       </p>
 
@@ -334,18 +489,6 @@ function ImageForm({
             <p id={`${id}-limits`} className={styles.hint}>
               {IMAGE_COPY.uploadHint} {IMAGE_COPY.privacy}
             </p>
-            {upload.kind === "idle" && (
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  aria-describedby={`${id}-limits`}
-                  className={styles.secondary}
-                  onClick={() => fileRef.current?.click()}
-                >
-                  {IMAGE_COPY.choose}
-                </button>
-              </div>
-            )}
             {/* Opened by the buttons, which name and describe it. */}
             <input
               ref={fileRef}
@@ -359,58 +502,72 @@ function ImageForm({
                 if (file !== undefined) void send(file);
               }}
             />
-            {upload.kind === "sending" && (
-              <div className={styles.progress}>
-                <label htmlFor={`${id}-progress`} className={styles.fileName}>
-                  {upload.percent < 100
-                    ? IMAGE_COPY.uploading(upload.file.name, upload.percent)
-                    : IMAGE_COPY.processing(upload.file.name)}
-                </label>
-                <progress
-                  id={`${id}-progress`}
-                  className={styles.bar}
-                  max={100}
-                  // Without a value it reads as working, not as done.
-                  value={upload.percent < 100 ? upload.percent : undefined}
+            {/* One frame, as tall in every state: the library stays put. */}
+            <div className={styles.uploadFrame}>
+              {upload.kind === "idle" ? (
+                <UploadArea
+                  label={IMAGE_COPY.choose}
+                  describedBy={`${id}-limits`}
+                  onPress={() => fileRef.current?.click()}
                 />
-                <button
-                  ref={cancelUploadRef}
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => running.current?.cancel()}
-                >
-                  {IMAGE_COPY.cancelUpload}
-                </button>
-              </div>
-            )}
-            {upload.kind === "failed" && (
-              <>
-                <p ref={failureRef} tabIndex={-1} className={styles.failure}>
-                  {IMAGE_COPY.failed(upload.reason)}
-                </p>
-                <div className={styles.actions}>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    onClick={() => void send(upload.file)}
-                  >
-                    {IMAGE_COPY.tryAgain}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    onClick={() => fileRef.current?.click()}
-                  >
-                    {IMAGE_COPY.chooseFile}
-                  </button>
+              ) : (
+                <div className={styles.uploadPanel}>
+                  {upload.kind === "sending" ? (
+                    <>
+                      <UploadProgress
+                        name={upload.file.name}
+                        percent={upload.percent}
+                      />
+                      <div className={styles.actions}>
+                        <button
+                          ref={cancelUploadRef}
+                          type="button"
+                          className={styles.secondary}
+                          onClick={() => running.current?.cancel()}
+                        >
+                          {IMAGE_COPY.cancelUpload}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <UploadFailure failureRef={failureRef}>
+                        {IMAGE_COPY.failed(upload.reason)}
+                      </UploadFailure>
+                      <div className={styles.actions}>
+                        <button
+                          type="button"
+                          className={styles.secondary}
+                          onClick={() => void send(upload.file)}
+                        >
+                          {IMAGE_COPY.tryAgain}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.secondary}
+                          onClick={() => fileRef.current?.click()}
+                        >
+                          {IMAGE_COPY.chooseFile}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
-              </>
-            )}
+              )}
+            </div>
           </section>
           <Library
             headingId={`${id}-library`}
             unavailable={upload.kind === "sending"}
+            placed={placed}
             onChoose={choose}
+            onDelete={(target) => {
+              setDeletion({ asset: target, busy: false, failure: null });
+              setLastDeletion(target.assetId);
+              setStatus("");
+              nextFocus.current = keepRef;
+            }}
+            returnTo={{ assetId: lastDeletion, ref: deleteRef }}
             onRetry={() => void load()}
           />
           <div className={styles.actions}>{cancel(false)}</div>
@@ -591,17 +748,33 @@ function ImageForm({
   );
 }
 
-/** The uploaded images, newest first: one press chooses one. */
+/**
+ * The uploaded images, newest first: one press chooses one. In each card's top
+ * right corner a trash button, beside the choosing button and not in it, for an
+ * image nothing uses; otherwise a lock, which is no control: it is part of the
+ * choosing button and of its name.
+ */
 function Library({
   headingId,
   unavailable,
+  placed,
   onChoose,
+  onDelete,
+  returnTo,
   onRetry,
 }: {
   readonly headingId: string;
   /** An upload is running. */
   readonly unavailable: boolean;
+  /** The images of this editor's text now, saved or not. */
+  readonly placed: ReadonlySet<string>;
   onChoose(asset: MediaAsset): void;
+  onDelete(asset: LibraryAsset): void;
+  /** The [Delete] that takes the focus back when its step is cancelled. */
+  readonly returnTo: {
+    readonly assetId: string | null;
+    readonly ref: RefObject<HTMLButtonElement | null>;
+  };
   onRetry(): void;
 }) {
   const { status, items } = useMediaLibrary();
@@ -618,10 +791,14 @@ function Library({
           </button>
         </div>
       )}
+      {items.length > 0 && (
+        <p className={styles.hint}>{IMAGE_COPY.libraryHint}</p>
+      )}
       {items.length > 0 ? (
         <ul className={styles.grid}>
-          {items.map((asset) => (
-            <li key={asset.assetId}>
+          {items.map((asset) => {
+            const inUse = asset.inUse || placed.has(asset.assetId);
+            const tile = (
               <button
                 type="button"
                 className={styles.tile}
@@ -639,9 +816,64 @@ function Library({
                 />
                 <span className={styles.fileName}>{asset.fileName}</span>
                 <span className={styles.hint}>{mediaSize(asset)}</span>
+                {inUse && (
+                  <TooltipAnchor
+                    focusable={false}
+                    render={
+                      <span className={clsx(styles.corner, styles.lock)} />
+                    }
+                  >
+                    <span className={styles.lockPlate}>
+                      <LockIcon />
+                    </span>
+                    <span className={styles.visuallyHidden}>
+                      {IMAGE_COPY.inUse}
+                    </span>
+                  </TooltipAnchor>
+                )}
               </button>
-            </li>
-          ))}
+            );
+            return (
+              <li key={asset.assetId} className={styles.item}>
+                {inUse ? (
+                  <TooltipProvider placement="bottom-end" timeout={300}>
+                    {tile}
+                    <Tooltip
+                      portal={false}
+                      unmountOnHide
+                      gutter={4}
+                      className={styles.tooltip}
+                    >
+                      {IMAGE_COPY.inUseTip}
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  <>
+                    {tile}
+                    <IconAction
+                      tip={IMAGE_COPY.delete}
+                      icon={<TrashIcon />}
+                      destructive
+                      className={styles.corner}
+                      render={
+                        <button
+                          ref={
+                            asset.assetId === returnTo.assetId
+                              ? returnTo.ref
+                              : undefined
+                          }
+                          type="button"
+                          aria-label={`${IMAGE_COPY.delete} ${asset.fileName}`}
+                          disabled={unavailable}
+                          onClick={() => onDelete(asset)}
+                        />
+                      }
+                    />
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         status !== "failed" && (

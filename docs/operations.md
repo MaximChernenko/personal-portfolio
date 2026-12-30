@@ -193,7 +193,9 @@ The build downloads every image the published content shows, through the API. If
 | `answered 401`                               | The export credential of the build and the API differ: see [the inventory](#secret-inventory-and-rotation)                                                                                     |
 | `could not be downloaded`, `arrived damaged` | A passing network fault: run it again                                                                                                                                                          |
 
-A later step can also refuse the release: "Verify gates" names Cloudflare Pages' limits of 20,000 files and 25 MiB per file. An image takes at most five files.
+The Profile's CV comes the same way, in the same step, and the messages name "the CV". `404` then means that a newer Publish replaced or removed it, and that Publish has its own run. `arrived damaged` means that the file is not the one the export names: run it again.
+
+A later step can also refuse the release: "Verify gates" names Cloudflare Pages' limits of 20,000 files and 25 MiB per file. An image takes at most five files. Its text scan (`SITE_SCAN_DENYLIST`) cannot read a PDF: it says so, and the CV is yours to check before you publish it.
 
 ### CI's deploy permission
 
@@ -263,7 +265,16 @@ Text and images that you remove and publish again without are not gone at once:
 - **After it, old copies can stay public for up to about two weeks.** Cloudflare Pages keeps every file it has served in a cache of its own, for a week and per location, and serves it when the current version no longer has that address. The purge at the end of a deployment does not reach that cache: shown on 2026-12-28 ([staging-checklist.md](staging-checklist.md), "Removal drill"). Our own zone can keep an image for another week from there. This is an accepted limitation. An address that still exists, such as the Homepage or the Projects page, shows its new content at once.
 - Older deployments still hold them, behind Cloudflare Access, until the end of the next successful `deploy-site` run, which deletes them.
 
-Two manual actions can bring them back. Never promote an older deployment in Cloudflare's dashboard after a removal: revert the commit instead, which rebuilds from the current content. After restoring an older database, review the content before you press [Rebuild site] ([After every restore](#after-every-restore)).
+**The CV** (`/cv.pdf`) follows the same rules, with one difference: it always has the same address.
+
+- **Replaced:** the new release serves the new file at that address. Pages show their new content at once after a deployment; whether a PDF does has not been seen yet ([staging-checklist.md](staging-checklist.md), "Downloadable CV"). Browsers and other caches can keep the old file for a while.
+- **Removed:** publish the Profile without it. The link disappears with the next deployment, and old copies of the file can stay for up to about two weeks, like an image's.
+- **Uploaded or saved, but not published:** only you can open it. The database deletes a file that nothing names any more with the next Save, Discard or Publish of the Profile, once it is a day old. Backups keep it for up to 90 days.
+- **It must go at once:** the takedown below, with the path `cv.pdf`.
+
+Whoever downloaded it keeps it.
+
+Two manual actions can bring withdrawn content back. Never promote an older deployment in Cloudflare's dashboard after a removal: revert the commit instead, which rebuilds from the current content. After restoring an older database, review the content before you press [Rebuild site] ([After every restore](#after-every-restore)).
 
 **Unpublish** withdraws a whole Project in the CMS. The site is deployed without it, which takes about four minutes, and then the API asks every public address of the Project from outside. Only that check makes the CMS say "Removal check passed".
 
@@ -283,6 +294,7 @@ For content that must stop being public now. Closing it with Cloudflare Access i
    - `en/work/<slug>` and `uk/work/<slug>` for a whole Project, its ADR pages included;
    - `en/work/<slug>/adr/<number>` and `uk/work/<slug>/adr/<number>` for an ADR removed from a Project that stays;
    - `media/<the long code>` for each image: the part between `/media/` and the last `/` in the image's address. Leave out an image that another published page still shows, or it disappears there;
+   - `cv.pdf` for the CV. While the entry stands, a new CV at that address asks for the login too;
    - a page that stays but shows less (Homepage, Profile, Projects page) needs no entry: its new version replaces the old one.
 4. **Open the rest of the site.** When the `deploy-site` run has succeeded, remove the entry of step 1 and save. At once, in a private window and from a second network (a phone without Wi-Fi), open the withdrawn pages and images: each must ask for the login. Then the Homepage, the Projects page and the Profile, in both languages: they must open and no longer show the withdrawn title, text or image. **If a withdrawn address shows anything but the login, repeat step 1 at once** and leave the whole site closed instead.
 
@@ -425,7 +437,80 @@ Prefer a fix, or reverting only the visible part. A full revert needs the conten
 
 Code older than Story 15.2 refuses an export with images: the site stops updating. Remove the images from every published item, publish, and wait for Live, then revert.
 
-An API older than Story 15.1 cannot open a draft that holds an image. Remove the images from every draft and save, or discard the changes, then revert. The bucket and `MEDIA_BUCKET` can stay. Media is never deleted by the application; if you empty the bucket by hand, delete the `media_asset` rows with it, or a repeated upload returns an image without its files.
+An API older than Story 15.1 cannot open a draft that holds an image. Remove the images from every draft and save, or discard the changes, then revert. The bucket and `MEDIA_BUCKET` can stay. The application deletes only single unused images, on your order in the CMS (Story 20.3); if you empty the bucket by hand, delete the `media_asset` rows with it, or a repeated upload returns an image without its files.
+
+### Rolling back the CV
+
+**A rollback never has to wait for the CV.** Go back first ([Going back at once](#when-a-production-release-fails)), whatever the CMS can still do. While a CV is published or saved, code older than Story 20.3 behaves like this:
+
+- **The public site does not change.** It is static: it stays up, with the CV and its link, and needs neither the API nor the CMS.
+- **Sign-in and the Projects work** in the CMS. The Profile and its Preview do not open.
+- **No deployment succeeds.** The export refuses a published Profile that names a CV, and after going back `deploy-site` also refuses the older commit. What you publish is kept, and reaches the site after one of these steps.
+
+Then choose one:
+
+1. **Move forward (the normal way).** Fix the fault on top of the current code, or revert only the faulty part. The CV stays, and there is nothing to remove.
+2. **Stay on the older code.** Only this needs the CV out of the Profile. If the 20.3 CMS still works, use [Remove] in the Profile, Save and Publish before the revert (Discard is not enough: the live version still names it). Otherwise use the script below, before or after going back: it needs a CMS you can sign in to and either API, not the Profile page.
+3. **Neither API starts.** Then the CV is not the reason: read the log of the revision, and see [Backup and restore](#backup-and-restore). The site stays up meanwhile.
+
+**The CV itself must stop being public at once?** That needs no API either: the [emergency takedown](#emergency-takedown), with the path `cv.pdf`.
+
+**Removing the CV without the Profile page.** Sign in to the CMS, open the browser's developer tools on the Projects page, and run this in the console. It publishes the Profile as it is stored now, without the CV, through the API's normal checks. It stops at the first refusal and can be run again.
+
+```js
+await (async () => {
+  const call = async (method, path, etag, body) => {
+    const response = await fetch(`/api/profile${path}`, {
+      method,
+      headers: {
+        "x-portfolio-csrf": "1",
+        ...(etag && { "if-match": etag }),
+        ...(body && { "content-type": "application/json" }),
+      },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(`${method} ${path}: ${response.status} ${data.code}`);
+    }
+    return { data, etag: response.headers.get("etag") };
+  };
+  const ask = (text) => {
+    if (!confirm(text)) throw new Error("Stopped. Nothing was published.");
+  };
+
+  const read = await call("GET", "");
+  if (read.data.contentState !== "published") {
+    ask("The Profile has unpublished changes. Publish them too?");
+  }
+  const { cv, ...body } = read.data.body;
+  const { governance } = read.data;
+  const saved = await call("PUT", "", read.etag, { body, governance });
+  let confirmation;
+  if (saved.data.nda.review !== "none") {
+    ask("Do all eight points of the NDA checklist (PRD, FR-36) hold?");
+    confirmation = {
+      ndaConfirmation: {
+        checklistVersion: 1,
+        confirmedItems: [
+          "no_confidential_material",
+          "names_permitted",
+          "images_safe",
+          "metrics_approved",
+          "examples_labelled",
+          "nothing_fabricated",
+          "links_public",
+          "external_approval",
+        ],
+      },
+    };
+  }
+  await call("POST", "/publish", saved.etag, confirmation);
+  return cv ? "Published without the CV." : "Published. There was no CV.";
+})();
+```
+
+The public file and its link disappear with the next successful deployment. The script's Publish starts one; if you have gone back already, that one is refused, and the release of the revert brings it. The uploaded file stays in the database until 20.3 or newer code runs again and the Profile is saved. The migration's two tables can stay: older code does not touch them. (Tried on 2026-12-30 with the code before this story on a local database, also with unpublished changes and an NDA-sensitive Profile.)
 
 ### Rolling back NDA approvals
 
@@ -476,15 +561,15 @@ It means 15 hours without a success. About 9 hours are left before the 24-hour t
    gcloud run jobs execute "portfolio-backup-$PROVISION_ENVIRONMENT" --project="$GCP_PROJECT_ID" --region=europe-west3 --wait
    ```
 
-| Step                      | Usual cause                                                                                                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                                                                            |
-| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`                                                      |
-| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                                                                   |
-| `scratch_restore`         | The dump is damaged, a migration renamed one of the tables that are left out, or Neon added something of its own to the database that does not restore elsewhere             |
-| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed, or the endpoint is not the one of the bucket's jurisdiction. 409: the object exists and is locked; start the job again |
-| `upload_images`           | `image_missing_or_damaged`: the media bucket lost an image. [Put it back](#recovering-images), or undelete it within 7 days                                                  |
-| `verify`                  | The bucket does not hold everything: read the lines before it                                                                                                                |
+| Step                      | Usual cause                                                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `configuration`           | A missing setting, or no public key in the image: run `provision.sh backup` again                                                                                                                    |
+| `connect`                 | Neon is down or out of its free allowance, or the password changed: `ROTATE_BACKUP_PASSWORD=1 provision.sh backup-role`                                                                              |
+| `dump`                    | A migration held a lock, or a table the backup role cannot read. Start the job again first                                                                                                           |
+| `scratch_restore`         | The dump is damaged, a migration renamed one of the tables that are left out, or Neon added something of its own to the database that does not restore elsewhere                                     |
+| `upload_dump`, `complete` | HTTP 401 or 403: the R2 token was revoked or changed, or the endpoint is not the one of the bucket's jurisdiction. 409: the object exists and is locked; start the job again                         |
+| `upload_images`           | `image_missing_or_damaged`: an image was deleted in the CMS while the job ran, and its retry succeeds; or the media bucket lost one: [put it back](#recovering-images), or undelete it within 7 days |
+| `verify`                  | The bucket does not hold everything: read the lines before it                                                                                                                                        |
 
 After 24 hours the target is missed, and only Neon's 6 hours cover newer changes: avoid larger edits until a run completes. After 30 days no dump is protected from deletion any more. After 90 days none is left; the images stay.
 
@@ -503,7 +588,7 @@ Before any restore into an environment's database, and until `post-restore` has 
 2. Find the deployed content version N: the line "Export: … content version N" in the last successful `deploy-site` run.
 3. Run `post-restore --deployed-version N` with the [admin CLI](#admin-cli). It ends every session, makes every open editor tab stale, and raises the content version above both the restored one and N. It can be repeated.
 4. Open the API again, with `--ingress=all` in the command above.
-5. Sign in and review the content: whatever was published or withdrawn after the restore point is not in it. **Check NDA-sensitive items first:** a restore can bring back an approved version you have since withdrawn, and its approval is still valid, so nothing would stop it. Nothing rebuilds by itself. When it is right, press [Rebuild site].
+5. Sign in and review the content: whatever was published or withdrawn after the restore point is not in it, a CV you have replaced or removed since included. Images deleted since [must be recovered too](#recovering-images). **Check NDA-sensitive items first:** a restore can bring back an approved version you have since withdrawn, and its approval is still valid, so nothing would stop it. Nothing rebuilds by itself. When it is right, press [Rebuild site].
 
 An NDA approval returns with the version it belongs to and needs no new review. A backup from before migration `0015` holds no NDA-sensitive version, so its empty approval table is right. If an approval is missing after all, the export refuses and the old site keeps serving.
 
@@ -588,7 +673,9 @@ restore restore <backup> --job-sha256 <sha256> --media-only --recover-media "gcs
 unset RCLONE_CONFIG_GCS_ACCESS_TOKEN
 ```
 
-For a lost bucket, run `provision.sh media` first. An image deleted by hand in the last 7 days can also be undeleted in the Google Cloud console.
+For a lost bucket, run `provision.sh media` first. An image deleted in the last 7 days, in the CMS or by hand, can also be undeleted in the Google Cloud console.
+
+**After a restore of the database alone** (Neon's history, or a backup without its images), the restored content can name images that were deleted in the CMS since. The build then stops with `answered 502`, and `media object missing` in the API's log names each asset. Bring them back before you press [Rebuild site]: undelete them within 7 days, or recover them from the backup as above. The backup bucket keeps every image it ever stored.
 
 ### Rehearsal
 

@@ -61,6 +61,10 @@
   @include cms.button-secondary(var(--color-surface-raised));
 }
 
+.destructive {
+  @include cms.button-destructive;
+}
+
 .sheetCancel {
   align-self: flex-start;
 
@@ -76,16 +80,27 @@
 
 // ------------------------------------------------------------------ upload
 
-.progress {
+// As tall as its tallest state, a failure on a phone, so the images below never
+// move.
+.uploadFrame {
+  --button-surface: var(--color-surface-raised);
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  min-height: 7.5rem;
 }
 
-.bar {
-  width: 100%;
-  accent-color: var(--color-data);
+.uploadPanel {
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised)
+  );
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
 }
 
 .failure {
@@ -115,13 +130,19 @@
   list-style: none;
 }
 
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 // One image: the whole tile is the button.
 .tile {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  flex: 1;
   width: 100%;
-  height: 100%;
   padding: var(--space-2);
   @include cms.framed-states;
   color: var(--color-ink);
@@ -134,6 +155,32 @@
     color: var(--color-line-strong);
     cursor: not-allowed;
   }
+}
+
+// A card's top right corner, over its picture (icon-action).
+.corner {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+// The lock is no control: flat and inverted, as large as one.
+.lock {
+  display: grid;
+  place-items: center;
+  width: var(--space-target);
+  height: var(--space-target);
+}
+
+.lockPlate {
+  @include cms.corner-plate;
+  border-color: transparent;
+  background-color: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.tooltip {
+  @include cms.tooltip;
 }
 
 // Whole, on the sunken face, whatever its shape.

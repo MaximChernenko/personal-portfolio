@@ -24,6 +24,15 @@ Links to GitHub, LinkedIn and evidence pages send nothing until they are pressed
 
 Content is never written to the browser's storage.
 
+## The CV
+
+The Owner's CV is personal data that is made public on purpose (story 20.3). While a Profile with a CV is published, anyone can download `/cv.pdf` from the public site and keep it.
+
+- **What is in it is the Owner's to check** before publishing: a phone number, a home address, client names, and the PDF's own properties (author, title, the program that made it). The CMS says so beside the field and in Publish Review. Nothing here reads or changes a PDF: the file is published byte for byte, and the release's scan for names that must not appear cannot read it either.
+- **The original file name stays with the Owner.** The public file has a name made from the Owner's name.
+- **It is not listed by search engines:** its own response says `noindex`, also after Launch.
+- **Removing it** takes it off the site with the next deployment. Copies can stay in caches for up to about two weeks, in the encrypted backups for 90 days, and with everyone who downloaded it.
+
 ## On servers
 
 | Who                      | What about a visitor                                                                             | How long                                                                                                 |
@@ -31,6 +40,6 @@ Content is never written to the browser's storage.
 | Cloudflare (public site) | As the host, it handles the visitor's address and request. We collect and export no logs from it | As its own terms say                                                                                     |
 | Google Cloud (CMS, API)  | Request logs of Cloud Run with address and browser. The API's own log lines hold neither         | 30 days                                                                                                  |
 | PostgreSQL at Neon       | The address of whoever opens the CMS, for the request limit; address and browser of a session    | The limit until its next clean-up; an expired or signed-out session until the next sign-in at the latest |
-| Backups                  | The database, sessions and rate limits left out, encrypted                                       | 90 days                                                                                                  |
+| Backups                  | The database with every stored CV, sessions and rate limits left out, encrypted                  | 90 days                                                                                                  |
 
 Visitors of the public site never reach the API or the database, unless they follow the footer's Admin link. An e-mail somebody sends arrives in the Owner's mailbox, outside this system.

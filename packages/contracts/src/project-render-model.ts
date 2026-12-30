@@ -357,9 +357,10 @@ export type ProjectRenderModel = z.infer<typeof projectRenderModelSchema>;
  * 14.2) adds each Project's case study and its Public ADRs. v5 (story 14.3)
  * adds the Homepage's featured Projects. v6 (story 15.2) admits images: each
  * model lists in `media` the assets its pages place, and the site build ships
- * exactly those files (`exportMediaFiles`).
+ * exactly those files (`exportMediaFiles`). v7 (story 20.3) adds the Profile's
+ * downloadable CV, which the build ships at `CV_PATH`.
  */
-export const EXPORT_SCHEMA_VERSION = 6;
+export const EXPORT_SCHEMA_VERSION = 7;
 
 /** A full lowercase Git commit SHA-1. */
 const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);

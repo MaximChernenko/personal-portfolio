@@ -25,6 +25,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".xml": "application/xml",
+  ".pdf": "application/pdf",
 };
 
 function isFile(file) {

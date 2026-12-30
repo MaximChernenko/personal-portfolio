@@ -1,13 +1,16 @@
-import type { MediaAsset } from "@portfolio/contracts";
+import type { LibraryAsset, MediaAsset } from "@portfolio/contracts";
 import { MEDIA_LIMITS } from "@portfolio/contracts";
 import { describe, expect, it, vi } from "vitest";
 import {
+  addMedia,
+  currentMedia,
+  deleteMedia,
+  loadMedia,
   mediaUrl,
   UPLOAD_REASONS,
   uploadMedia,
-  uploadResult,
-  type UploadResult,
 } from "./media";
+import { resultOfUpload, type UploadResult } from "./upload";
 
 const ASSET: MediaAsset = {
   assetId: "0b9f3a52-6c1d-4f7e-9a34-5d2c8e7f1a00",
@@ -90,7 +93,7 @@ describe("an upload", () => {
     expect(await upload.done).toEqual({ kind: "uploaded", asset: ASSET });
   });
 
-  it.each<[number, unknown, Record<string, string>, UploadResult]>([
+  it.each<[number, unknown, Record<string, string>, UploadResult<MediaAsset>]>([
     [401, problem(401, "unauthenticated"), {}, { kind: "expired" }],
     [
       413,
@@ -161,7 +164,9 @@ describe("an upload", () => {
 });
 
 it("a 429 without a retry time says so", () => {
-  expect(uploadResult({ kind: "rate_limited", retryAfter: null })).toEqual({
+  expect(
+    resultOfUpload({ kind: "rate_limited", retryAfter: null }, UPLOAD_REASONS),
+  ).toEqual({
     kind: "failed",
     reason: UPLOAD_REASONS.busy(null),
   });
@@ -176,4 +181,79 @@ it("asks for the smallest variant that is large enough", () => {
     "640",
     "700",
   ]);
+});
+
+describe("the library (story 20.3)", () => {
+  const list = (...items: LibraryAsset[]) => answering(200, { items });
+  const answering = (status: number, body: unknown) =>
+    vi.fn(async (path: string, init?: RequestInit) => {
+      void [path, init];
+      return status === 204
+        ? new Response(null, { status })
+        : Response.json(body, { status });
+    });
+  const as = (impl: unknown) => impl as typeof fetch;
+  const unused: LibraryAsset = { ...ASSET, inUse: false };
+
+  it("drops a deleted image at once, and one that was gone already", async () => {
+    for (const answer of [
+      answering(204, null),
+      answering(404, problem(404, "not_found")),
+    ]) {
+      await loadMedia(as(list(unused)));
+      expect(currentMedia().items).toEqual([unused]);
+      expect(await deleteMedia(ASSET.assetId, as(answer))).toBe("deleted");
+      expect(answer.mock.calls[0]?.[0]).toBe(`/api/media/${ASSET.assetId}`);
+      expect(answer.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE" });
+      expect(currentMedia().items).toEqual([]);
+    }
+  });
+
+  it("keeps a deleted image out when an older read answers after the deletion", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const late = loadMedia(
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    expect(
+      await deleteMedia(
+        unused.assetId,
+        vi.fn(async () => new Response(null, { status: 204 })),
+      ),
+    ).toBe("deleted");
+    answer(Response.json({ items: [unused] }));
+    await late;
+    expect(currentMedia()).toMatchObject({ status: "ready", items: [] });
+  });
+
+  it("reads the library again when the image is in use after all", async () => {
+    await loadMedia(as(list(unused)));
+    const answer = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(problem(409, "media_in_use"), { status: 409 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ ...unused, inUse: true }] }),
+      );
+    expect(await deleteMedia(ASSET.assetId, as(answer))).toBe("in_use");
+    expect(currentMedia().items).toEqual([{ ...ASSET, inUse: true }]);
+  });
+
+  it("keeps the image when the answer is no answer", async () => {
+    await loadMedia(as(list(unused)));
+    for (const [answer, expected] of [
+      [answering(401, problem(401, "unauthenticated")), "expired"],
+      [answering(503, problem(503, "lock_timeout")), "failed"],
+      [vi.fn().mockRejectedValue(new TypeError()), "failed"],
+    ] as const) {
+      expect(await deleteMedia(ASSET.assetId, as(answer))).toBe(expected);
+      expect(currentMedia().items).toEqual([unused]);
+    }
+  });
+
+  it("knows after a repeated upload that the image is in use", async () => {
+    await loadMedia(as(list({ ...unused, inUse: true })));
+    addMedia(ASSET);
+    expect(currentMedia().items).toEqual([{ ...ASSET, inUse: true }]);
+  });
 });

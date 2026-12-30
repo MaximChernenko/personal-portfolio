@@ -210,6 +210,8 @@ $row-inset: calc((var(--space-target) - #{$square-row}) / 2);
     position: relative;
     flex-direction: row;
     gap: var(--space-1_5);
+    // As wide as its content: the space beside it is no link (story 20.3).
+    width: fit-content;
     min-height: 46px;
     margin-inline-start: calc(
       -1 * (#{$square-rail} / 2 - var(--border-width-rule) / 2)

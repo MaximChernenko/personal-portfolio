@@ -68,11 +68,6 @@
   }
 }
 
-// A panel's slab: a square box, so a plain offset shadow.
-@mixin panel-slab($x: var(--space-slab-sm)) {
-  box-shadow: $x var(--space-slab-sm) 0 var(--color-slab);
-}
-
 // The engraved highlight (Light): 1px under a line. `below`: the element's
 // lower edge; `inside`: its top rule.
 @mixin engraved($place: below) {

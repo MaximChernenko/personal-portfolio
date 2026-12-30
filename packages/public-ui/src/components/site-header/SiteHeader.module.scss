@@ -59,6 +59,11 @@ $switch-tracking: 0.08em;
   }
 }
 
+// The Menu's window in the compact narrow bar; no box anywhere else.
+.window {
+  display: contents;
+}
+
 .links {
   grid-column: 1 / -1;
   display: grid;
@@ -156,9 +161,7 @@ $switch-tracking: 0.08em;
   color: var(--color-ink);
   @include type.role(nav);
   // A quiet fill, as a row of the CMS navigation; the current bar stays.
-  @include states.plain-fill(
-    var(--header-cell-ground, var(--color-surface-chrome))
-  );
+  @include states.plain-fill(var(--color-surface-chrome));
   text-decoration: none;
   text-transform: uppercase;
 }
@@ -261,7 +264,7 @@ li + li > .cell {
   @include geometry.chamfer-frame(
     var(--chamfer-md),
     var(--color-line-strong),
-    var(--header-control-face, var(--color-surface-chrome)),
+    var(--color-surface-chrome),
     $width: var(--border-width-hairline)
   );
 
@@ -331,7 +334,7 @@ li + li > .cell {
 }
 
 .otherLanguage {
-  $on: var(--header-control-face, var(--color-surface-chrome));
+  $on: var(--color-surface-chrome);
   @include states.hoverable;
 
   position: relative;
@@ -564,6 +567,20 @@ li + li > .cell {
       display: grid;
     }
 
+    // The bar's lower edge is its line and its scale: what opens starts below
+    // both. On the row, because the bar is the queried container itself.
+    .row {
+      --header-edge: calc(
+        var(--border-width-hairline) + var(--space-tick-h-compact)
+      );
+    }
+
+    // While something is open the scale stands on the bar's own surface, so
+    // the page never shows between the bar and the panel.
+    .bar:has([aria-expanded="true"])::after {
+      background-color: var(--color-surface-chrome);
+    }
+
     // The bar's lower edge as a scale: 6px minor ticks (V2 06b).
     .bar::after {
       content: "";
@@ -571,7 +588,7 @@ li + li > .cell {
       inset-block-start: calc(100% + var(--border-width-hairline));
       inset-inline: 0;
       height: var(--space-tick-h-compact);
-      background: repeating-linear-gradient(
+      background-image: repeating-linear-gradient(
         90deg,
         var(--color-line) 0 1px,
         transparent 1px var(--space-tick-minor)
@@ -579,40 +596,43 @@ li + li > .cell {
       pointer-events: none;
     }
 
-    // The sheet, under the bar, as tall as the viewport leaves it (V2 06c).
-    .links {
-      @include effects.panel-slab(0);
+    // The sheet's place, right under the bar's lower edge; the sheet slides
+    // inside it.
+    .window {
+      @include motion.slide-window;
 
       position: absolute;
-      inset-block-start: calc(100% + var(--border-width-hairline));
+      inset-block-start: calc(100% + var(--header-edge));
       inset-inline: 0;
       z-index: 1;
+      display: block;
+    }
+
+    // The sheet, as tall as the viewport leaves it (V2 06c).
+    .links {
       display: none;
-      max-height: calc(100dvh - var(--sticky-header));
+      max-height: calc(100dvh - var(--sticky-header) - var(--header-edge));
       overflow-y: auto;
       overscroll-behavior: contain;
       border-block-start: 0;
       border-block-end: var(--border-width-hairline) solid
         var(--color-line-strong);
-      background-color: var(--color-surface-raised);
-      --header-control-face: var(--color-surface-raised);
-      --header-cell-ground: var(--color-surface-raised);
+      // The bar's own surface, so the two read as one piece (story 20.3).
+      background-color: var(--color-surface-chrome);
     }
 
     .open {
       display: block;
     }
 
-    // It drops from the bar and goes back up (EXPERIENCE.md Motion).
+    // It slides out from behind the bar and back (EXPERIENCE.md Motion).
     .moves {
-      $up: translateY(calc(-1 * var(--space-1)));
-
       &.open {
-        @include motion.enters($up);
+        @include motion.slides-out;
       }
 
       &:not(.open) {
-        @include motion.leaves($up);
+        @include motion.slides-back;
       }
     }
 
