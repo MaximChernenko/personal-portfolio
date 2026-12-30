@@ -28,8 +28,8 @@ for (const { path, name, text } of LOCALES) {
     await expect(admin).toHaveAttribute("target", "_blank");
     await expect(admin).toHaveAttribute("rel", "noopener noreferrer");
     await expect(admin).toHaveText(new RegExp(`^${text}`));
-    // A 44px target, after the contact links in reading order.
-    expect((await admin.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    // A target one 32px row high, after the contact links in reading order.
+    expect((await admin.boundingBox())?.height).toBe(32);
     const links = await footer
       .getByRole("link")
       .evaluateAll((all) => all.map((a) => a.getAttribute("href")));
