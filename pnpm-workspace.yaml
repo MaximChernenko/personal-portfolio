@@ -12,3 +12,8 @@ allowBuilds:
   "@parcel/watcher": false
   sharp: false
   unrs-resolver: false
+
+ignoredOptionalDependencies:
+  # pdfjs-dist's native canvas for Node.js. The CMS draws a PDF in the browser
+  # only (story 20.3).
+  - "@napi-rs/canvas"

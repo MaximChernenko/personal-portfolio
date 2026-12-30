@@ -107,6 +107,7 @@ describe("checkGraph", () => {
     ["better-auth", client(pkg("better-auth"))],
     ["@better-auth/core", client(pkg("@better-auth/core"))],
     ["@tiptap/core", client(pkg("@tiptap/core"))],
+    ["pdfjs-dist", client(pkg("pdfjs-dist", "legacy/build/pdf.mjs"))],
     ["prosemirror-model", client(pkg("prosemirror-model"))],
     ["node:fs", "[externals]/node:fs [external] (node:fs, cjs)"],
   ])("forbids %s, through an intermediate file", (origin, denied) => {

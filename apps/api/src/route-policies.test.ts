@@ -91,8 +91,6 @@ const PRODUCTION_READS = [
   "HEAD /api/profile/cv/:sha256",
   "GET /api/profile/cv/:sha256/file",
   "HEAD /api/profile/cv/:sha256/file",
-  "GET /api/profile/cv/:sha256/preview",
-  "HEAD /api/profile/cv/:sha256/preview",
   "GET /api/site/publication",
   "HEAD /api/site/publication",
   // Story 15.1: one SELECT, and one read of the private bucket.
@@ -365,11 +363,11 @@ describe("route enumeration (AC6)", () => {
     // three site publication routes (story 9.12), the seven production
     // Profile routes (story 13.1: read and Preview with their HEAD twins,
     // Save, Discard, Publish), the six media routes (story 15.1; Delete, story
-    // 20.3) and the nine of the CV (story 20.3: upload, details, file, preview and
-    // the build's, the last four with their HEAD twins).
+    // 20.3) and the seven of the CV (story 20.3: upload, details, file and the
+    // build's, the last three with their HEAD twins).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(47);
+    ).toHaveLength(45);
     await app.close();
   });
 });

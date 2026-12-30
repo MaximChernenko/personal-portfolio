@@ -38,8 +38,7 @@ export const CV_COPY = {
   download: "Download",
   replace: "Replace",
   remove: "Remove",
-  previewTitle: "First page of the CV",
-  noPreview: "No preview in this browser. Download it to read it.",
+  noPreview: "No preview of this file. Download it to read it.",
   /** The end of each icon button's name. */
   of: "CV",
   started: (name: string) => `Uploading ${name}.`,

@@ -29,6 +29,8 @@ export const CONTENT_TYPES: Readonly<Record<string, string>> = {
   // Next.js RSC payloads of a static export.
   ".txt": "text/plain; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  // pdf.js's worker, a file of its own (story 20.3).
+  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".woff2": "font/woff2",

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  cvDocumentSchema,
-  cvFileName,
-  ownerCvPath,
-  ownerCvPreviewPath,
-} from "./cv.js";
+import { cvDocumentSchema, cvFileName, ownerCvPath } from "./cv.js";
 import { CV_LIMITS, cvRefSchema, cvSchema } from "./cv-ref.js";
 import { profileBodySchema } from "./profile.js";
 
@@ -46,7 +41,6 @@ describe("the CV contract (story 20.3)", () => {
 
   it("has one Owner-only address per file", () => {
     expect(ownerCvPath(HASH)).toBe(`/api/profile/cv/${HASH}/file`);
-    expect(ownerCvPreviewPath(HASH)).toBe(`/api/profile/cv/${HASH}/preview`);
   });
 
   it.each([

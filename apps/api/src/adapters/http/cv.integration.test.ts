@@ -15,7 +15,6 @@ import {
   NDA_CHECKLIST,
   NDA_CHECKLIST_VERSION,
   ownerCvPath,
-  ownerCvPreviewPath,
   problemDocumentSchema,
   profilePreviewSchema,
   type CvDocument,
@@ -33,10 +32,7 @@ import {
   removeDir,
   type TestDatabase,
 } from "#api/adapters/db/test-harness.js";
-import {
-  FRAMED_PDF_HEADERS,
-  SECURITY_HEADERS,
-} from "#api/adapters/http/security-headers.js";
+import { SECURITY_HEADERS } from "#api/adapters/http/security-headers.js";
 import { createOwner } from "#api/cli/owner-admin.js";
 import {
   adminHandle,
@@ -146,10 +142,6 @@ const asBuild = (url: string) =>
     url,
     headers: { authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}` },
   });
-const pickFrameHeaders = (headers: Readonly<Record<string, string>>) => ({
-  "x-frame-options": headers["x-frame-options"],
-  "content-security-policy": headers["content-security-policy"],
-});
 const buildCv = (sha256: string) => asBuild(`/api/export/cv/${sha256}`);
 
 const problem = (response: LightMyRequestResponse) =>
@@ -236,22 +228,8 @@ describe("an upload", () => {
       "x-content-type-options": "nosniff",
     });
     expect(served.headers["content-disposition"]).toMatch(/^attachment; /);
-    expect(served.headers).toMatchObject(pickFrameHeaders(SECURITY_HEADERS));
-
-    // The CMS's own frame gets the same bytes, and only they may be framed.
-    const framed = await owner("GET", ownerCvPreviewPath(document.sha256));
-    expect(framed.statusCode).toBe(200);
-    expect(framed.rawPayload.equals(file)).toBe(true);
-    expect(framed.headers).toMatchObject({
-      ...SECURITY_HEADERS,
-      ...FRAMED_PDF_HEADERS,
-      "content-type": "application/pdf",
-      "content-disposition": "inline",
-      "cache-control": "private, no-store",
-    });
-    const absent = await owner("GET", ownerCvPreviewPath("0".repeat(64)));
-    expect(problem(absent).code).toBe("not_found");
-    expect(absent.headers).toMatchObject(pickFrameHeaders(SECURITY_HEADERS));
+    // Nothing of the API may be framed, a PDF included.
+    expect(served.headers).toMatchObject(SECURITY_HEADERS);
 
     // The same bytes again are the same file, under the new name.
     const again = cvDocumentSchema.parse(
@@ -307,17 +285,10 @@ describe("the CV of the Profile", () => {
         {},
         { authorization: `Bearer ${TEST_EXPORT_CREDENTIAL}` },
       ] as Record<string, string>[]) {
-        for (const url of [
-          `/api/profile/cv/${sha256}`,
-          ownerCvPath(sha256),
-          ownerCvPreviewPath(sha256),
-        ]) {
+        for (const url of [`/api/profile/cv/${sha256}`, ownerCvPath(sha256)]) {
           const response = await app.inject({ method: "GET", url, headers });
           expect(response.statusCode, url).toBe(401);
           expect(response.headers["cache-control"]).toBe("private, no-store");
-          expect(response.headers).toMatchObject(
-            pickFrameHeaders(SECURITY_HEADERS),
-          );
         }
       }
       const build = await buildCv(sha256);

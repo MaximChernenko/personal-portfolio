@@ -32,11 +32,12 @@ import {
   UploadProgress,
 } from "@/components/upload/Upload";
 import { CV_COPY, uploadCv, useCv } from "@/lib/cv";
+import { useCvPicture, type CvPicture } from "@/lib/cv-page";
 import { focusFor } from "@/lib/focus";
 import { CV, textOf, type ProfileForm } from "@/lib/profile-form";
 import { reportSessionExpired } from "@/lib/session-expired";
 import type { Upload } from "@/lib/upload";
-import { CvPage, useHasPdfViewer } from "./CvPage";
+import { CvPage } from "./CvPage";
 import styles from "./CvField.module.scss";
 
 const ID_PREFIX = "profile";
@@ -72,14 +73,24 @@ export function CvField({ form, error, onChange }: CvFieldProps) {
 
   // The file on show follows the form's once its page is drawn, or at once
   // when there is no page to wait for.
-  const hasViewer = useHasPdfViewer();
-  const [shown, setShown] = useState(hash);
-  const [drawn, setDrawn] = useState<string | null>(null);
-  const toDraw =
-    hash !== "" &&
-    hasViewer &&
-    (load?.kind === "ready" || load?.kind === "loading");
-  if (shown !== hash && (!toDraw || drawn === hash)) setShown(hash);
+  const hasPage =
+    hash !== "" && (load?.kind === "ready" || load?.kind === "loading");
+  const drawn = useCvPicture(hasPage ? hash : null);
+  const settled: CvPicture | null = !hasPage
+    ? { hash, picture: null }
+    : drawn?.hash === hash
+      ? drawn
+      : null;
+  const [{ hash: shown, picture }, setShown] = useState<CvPicture>({
+    hash,
+    picture: null,
+  });
+  if (
+    settled !== null &&
+    (settled.hash !== shown || settled.picture !== picture)
+  ) {
+    setShown(settled);
+  }
   if (upload.kind === "sending" && upload.stored && shown === hash) {
     setUpload({ kind: "idle" });
   }
@@ -251,15 +262,9 @@ export function CvField({ form, error, onChange }: CvFieldProps) {
                   <div className={styles.card} inert={asks}>
                     <div className={styles.stage}>
                       <CvPage
-                        // Its page needs no name, so it is not waited for.
-                        shown={
-                          view?.kind === "ready" || view?.kind === "loading"
-                            ? shown
-                            : null
-                        }
-                        next={toDraw && hash !== shown ? hash : null}
-                        drawn={drawn}
-                        onDrawn={setDrawn}
+                        picture={picture}
+                        drawing={shown === hash && settled === null}
+                        stored={view?.kind === "ready"}
                       />
                       {!sending && shown !== "" && (
                         <div className={styles.corner}>

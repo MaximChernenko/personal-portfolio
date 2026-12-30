@@ -267,8 +267,8 @@ Text and images that you remove and publish again without are not gone at once:
 
 **The CV** (`/cv.pdf`) follows the same rules, with one difference: it always has the same address.
 
-- **Replaced:** the new release serves the new file at that address. Pages show their new content at once after a deployment; whether a PDF does has not been seen yet ([staging-checklist.md](staging-checklist.md), "Downloadable CV"). Browsers and other caches can keep the old file for a while.
-- **Removed:** publish the Profile without it. The link disappears with the next deployment, and old copies of the file can stay for up to about two weeks, like an image's.
+- **Replaced:** the new release serves the new file at that address. Seen on 2026-12-30: at once after the deployment, from two networks ([staging-checklist.md](staging-checklist.md), "Downloadable CV"). Browsers and other caches can keep the old file for a while.
+- **Removed:** publish the Profile without it. The link disappears with the next deployment, and old copies of the file can stay for up to about two weeks, like an image's. Seen on 2026-12-30: two minutes after the deployment, whoever knew the address still got the file, from two networks. That copy still says `noindex`, but opens in the browser instead of being downloaded.
 - **Uploaded or saved, but not published:** only you can open it. The database deletes a file that nothing names any more with the next Save, Discard or Publish of the Profile, once it is a day old. Backups keep it for up to 90 days.
 - **It must go at once:** the takedown below, with the path `cv.pdf`.
 
@@ -307,7 +307,7 @@ For content that must stop being public now. Closing it with Cloudflare Access i
 
 Publishing the Project again at the same address needs its entries removed first, or visitors get the login.
 
-Copies in browsers, search engines, messengers and archives are out of reach: ask those services to remove them.
+Copies in browsers, search engines, messengers and archives are out of reach: ask those services to remove them. Seen on 2026-12-30, after a CV had been replaced: the address itself opened the new version in Telegram, while the file card that Telegram had made of it earlier still opened the old one.
 
 ### NDA-sensitive content
 

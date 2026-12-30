@@ -3,7 +3,6 @@
 // A sheet of A4 whatever the file's own format, so its frame never changes.
 .page {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
   aspect-ratio: 210 / 297;
   border: var(--border-width-hairline) solid var(--color-line-strong);
@@ -13,8 +12,6 @@
 .sheet {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  background: var(--color-surface-sunken);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -32,19 +29,9 @@
   }
 }
 
-// Past the frame by the margin Chrome's viewer draws around a page this small.
-$viewer-margin: 2px;
-
-.viewer {
-  position: absolute;
-  inset: -1px (-$viewer-margin) auto;
-  width: calc(100% + 2 * #{$viewer-margin});
-  height: calc(100% + 2 * #{$viewer-margin});
-  border: 0;
-}
-
-// From the back: a page that is being drawn or is leaving, the sheet, the page
-// on show.
-.drawn {
-  z-index: 2;
+// As wide as the sheet, from its top; a shorter page leaves the rest empty.
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
 }
