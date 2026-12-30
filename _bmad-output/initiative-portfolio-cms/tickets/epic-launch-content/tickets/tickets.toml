@@ -24,6 +24,7 @@ hitl = true
 risk = "medium"
 refine = false
 notes = [
+  "Owner, 2026-12-29 (plan approved, story-downloadable-cv-plan.md): the CV is stored in PostgreSQL, not beside the media masters; the download is on the Homepage and the Profile page; the CV is in English. The same delivery holds four refinements: link hit areas, clickable project rows, manual deletion of unused images, and the background of the Contact panel and the Menu.",
   "Owner, 2026-12-28: wanted before Launch, kept out of 19.2; it comes right after 19.4 and before the sign-off (20.2). One shared document unless the Owner decides otherwise.",
   "Decide first, in the plan: the PRD requirement it adds, where the control stands (Homepage, Profile page or both), its label (file type and size included) and the size limit.",
   "A CV is personal data anyone can download and copy: the CMS says so at Publish, the Owner checks the file for a phone number, a home address, client names and the PDF's own metadata, and docs/privacy.md names it. The release's scan for names that must never show (SITE_SCAN_DENYLIST) reads text files, so check whether it can read a PDF, and say so where it cannot.",
