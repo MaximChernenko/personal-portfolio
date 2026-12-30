@@ -45,6 +45,7 @@ export {
 } from "#components/site-footer";
 export {
   StatementPage,
+  type StatementEntry,
   type StatementPageProps,
   type StatementSection,
 } from "#components/statement-page";

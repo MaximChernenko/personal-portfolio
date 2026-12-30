@@ -8,8 +8,20 @@ import { reflowProblems } from "@e2e/support/reflow";
 import { NOT_FOUND, PAGES, PROFILE, UI } from "./pages";
 
 const HEADINGS = {
-  en: ["Target", "What was checked", "Known issues", "Report a problem"],
-  uk: ["Мета", "Що перевірено", "Відомі проблеми", "Повідомити про проблему"],
+  en: [
+    "Target",
+    "Accessibility features",
+    "What was checked",
+    "Known limitations",
+    "Report a problem",
+  ],
+  uk: [
+    "Мета",
+    "Можливості доступності",
+    "Що перевірено",
+    "Відомі обмеження",
+    "Повідомити про проблему",
+  ],
 } as const;
 const DATE = {
   en: /^Last updated: \d{1,2} [A-Z][a-z]+ \d{4}$/,

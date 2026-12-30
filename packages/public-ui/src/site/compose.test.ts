@@ -1127,10 +1127,10 @@ describe("the accessibility statement (FR-43, story 19.2)", () => {
       accessibilityPageProps(profileModel(), locale, routePath),
     );
     const shape = ({ sections }: typeof en) =>
-      sections.map(({ id, paragraphs, items }) => [
+      sections.map(({ id, intro, entries }) => [
         id,
-        paragraphs?.length,
-        items?.length,
+        intro !== undefined,
+        entries.length,
       ]);
     expect(shape(uk!)).toEqual(shape(en!));
     expect(en!.updated).toMatch(/^Last updated: \d{1,2} [A-Z][a-z]+ \d{4}$/);
