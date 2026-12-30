@@ -25,7 +25,7 @@ import {
   urlOf,
 } from "./cms-static.js";
 import { PROBLEM_CONTENT_TYPE, problemBody } from "./problem.js";
-import { contentSecurityPolicy } from "./security-headers.js";
+import { contentSecurityPolicy, SECURITY_HEADERS } from "./security-headers.js";
 
 const fixtures: CmsFixture[] = [];
 const apps: FastifyInstance[] = [];
@@ -109,6 +109,19 @@ describe("serving", () => {
     expect(response.statusCode).toBe(404);
     expect(response.headers["content-type"]).toBe(PROBLEM_CONTENT_TYPE);
     expect(response.body).toBe(problemBody("not_found"));
+  });
+
+  it("serves a module worker as JavaScript, with the policy of every answer (story 20.3)", async () => {
+    const url = "/_next/static/media/pdf.worker.min.0a1b.mjs";
+    const app = await serve(
+      fixture({ ...CMS_FIXTURE_FILES, [url.slice(1)]: "export {};" }),
+    );
+    const response = await app.inject(url);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toBe(
+      "text/javascript; charset=utf-8",
+    );
+    expect(response.headers).toMatchObject(SECURITY_HEADERS);
   });
 
   it("reads the export once: later changes on disk are not served", async () => {

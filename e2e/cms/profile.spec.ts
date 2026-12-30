@@ -36,7 +36,6 @@
 // Story 20.3: the CV uploaded, saved, previewed, published with what Publish
 // Review says of it, replaced, removed and refused; the parity tests above
 // render it on both sides.
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   expect,
@@ -618,14 +617,19 @@ const LARGE_CV_FILE = {
     Buffer.from("\n%%EOF\n"),
   ]),
 };
-const sha256 = ({ buffer }: { buffer: Buffer }) =>
-  createHash("sha256").update(buffer).digest("hex");
 
-/** Stands in for the PDF viewer, which the test engine does not have. */
-const framePages = (page: Page) =>
-  page.route("**/api/profile/cv/*/preview", (route) =>
-    route.fulfill({ contentType: "text/html", body: "A page" }),
-  );
+/** What the card's picture shows: how much of it is ink, 0 without one. */
+const inkOf = (cv: Locator) =>
+  cv.evaluate((region) => {
+    const canvas = region.querySelector("canvas");
+    if (canvas === null || canvas.width === 0) return 0;
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    let ink = 0;
+    for (let at = 0; at < data.length; at += 4) if (data[at]! < 128) ink += 1;
+    return ink;
+  });
 
 for (const width of [1440, 360]) {
   test(`the CV at ${width}px: one compact card as large in every state; progress, then processing; the file stays until its replacement is stored`, async ({
@@ -633,13 +637,6 @@ for (const width of [1440, 360]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await holdUploads(page);
-    // The test engine has no PDF viewer: the frame is there for one that has.
-    await page.addInitScript(() =>
-      Object.defineProperty(Navigator.prototype, "pdfViewerEnabled", {
-        get: () => true,
-      }),
-    );
-    await framePages(page);
     await openEditor(page);
     const cv = cvField(page);
     const area = cv.getByRole("button", { name: "Choose a PDF" });
@@ -684,7 +681,7 @@ for (const width of [1440, 360]) {
     expect(card.height / card.width).toBeGreaterThan(1.4);
     // The actions stand in the page's top right corner, each a finger's target.
     const sheet = (await cv
-      .locator("iframe")
+      .locator("canvas")
       .locator("xpath=..")
       .boundingBox())!;
     const [download, replace, remove] = await Promise.all(
@@ -705,13 +702,20 @@ for (const width of [1440, 360]) {
     await expect(cv.getByRole("tooltip")).toHaveText("Remove");
     await page.mouse.move(1, 1);
 
-    // The frame shows the stored file, and is no stop of the Tab key.
-    const frame = cv.locator("iframe");
-    const shown = new RegExp(
-      `^/api/profile/cv/${sha256(LARGE_CV_FILE)}/preview#`,
-    );
-    await expect(frame).toHaveAttribute("src", shown);
-    await expect(frame.locator("xpath=..")).toHaveAttribute("inert", "");
+    // Its first page as a still picture of a bounded size, no stop of the Tab
+    // key and nothing to press.
+    const picture = cv.locator("canvas");
+    await expect(picture).toHaveCount(1);
+    const ink = await inkOf(cv);
+    expect(ink).toBeGreaterThan(500);
+    expect(
+      await picture.evaluate(({ width, height }: HTMLCanvasElement) => [
+        width,
+        height,
+      ]),
+    ).toEqual([740, 1047]);
+    await expect(picture.locator("xpath=..")).toHaveAttribute("inert", "");
+    await expect(cv.locator("iframe, embed, object")).toHaveCount(0);
 
     // A replacement, cancelled, then refused: what was chosen stays.
     // Other bytes: the same ones again would rename the stored file.
@@ -725,7 +729,7 @@ for (const width of [1440, 360]) {
       cv.getByText("Uploading Next.pdf", { exact: true }),
     ).toBeVisible();
     await expect(large).toBeVisible();
-    await expect(frame).toHaveAttribute("src", shown);
+    expect(await inkOf(cv)).toBe(ink);
     expect(await total()).toBe(field);
     await cv.getByRole("button", { name: "Cancel upload" }).click();
     release();
@@ -738,7 +742,7 @@ for (const width of [1440, 360]) {
     });
     await expect(cv.getByText(/^Upload failed: it is not a PDF/)).toBeFocused();
     await expect(large).toBeVisible();
-    await expect(frame).toHaveAttribute("src", shown);
+    expect(await inkOf(cv)).toBe(ink);
     expect(await total()).toBe(field);
     // A long name ends in the card, on its two lines.
     const long = `${"A_very_long_file_name_".repeat(8)}.pdf`;
@@ -757,12 +761,6 @@ for (const width of [1440, 360]) {
 test("the CV: nothing blinks between two files; a small upload shows no progress unless it is slow", async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(Navigator.prototype, "pdfViewerEnabled", {
-      get: () => true,
-    }),
-  );
-  await framePages(page);
   await openEditor(page);
   const cv = cvField(page);
   // Every screen the card has been, from now on.
@@ -772,14 +770,11 @@ test("the CV: nothing blinks between two files; a small upload shows no progress
       const area = [...region.querySelectorAll("button")].some((button) =>
         button.textContent!.startsWith("Choose a PDF"),
       );
-      const shown = [...region.querySelectorAll("iframe")].filter(
-        (frame) => getComputedStyle(frame).zIndex === "2",
-      );
       const screen = region.querySelector("progress")
         ? "progress"
         : area
           ? "area"
-          : shown.length === 1
+          : region.querySelector("canvas") !== null
             ? "page"
             : "between";
       if ((seen as string[]).at(-1) !== screen) (seen as string[]).push(screen);
@@ -802,7 +797,6 @@ test("the CV: nothing blinks between two files; a small upload shows no progress
   await chooseCv(page, "Replace CV", other);
   await expect(cv.getByText("Other.pdf", { exact: true })).toBeVisible();
   await expect(cvNamed(cv)).toHaveCount(0);
-  await expect(cv.locator("iframe")).toHaveCount(1);
   expect(await seen()).toEqual(["area", "page"]);
 
   // A slow connection: after a while it says what it does, and can be stopped.
@@ -822,6 +816,67 @@ test("the CV: nothing blinks between two files; a small upload shows no progress
   await expect(cv.getByText("Other.pdf", { exact: true })).toBeVisible();
   await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
   await expect.poll(seen).toEqual(["area", "page", "progress", "page"]);
+});
+
+test("the CV: pdf.js loads only for a file, from the CMS itself; one that cannot be drawn keeps its actions", async ({
+  page,
+}) => {
+  const watch = await watchPage(page);
+  const scripts: string[] = [];
+  page.on("request", (each) => {
+    if (/\.m?js(\?|$)/.test(each.url())) scripts.push(each.url());
+  });
+  await openEditor(page);
+  const cv = cvField(page);
+  await expect(cv.getByRole("button", { name: "Choose a PDF" })).toBeVisible();
+  const worker = () => scripts.filter((url) => url.includes("pdf.worker"));
+  expect(worker()).toEqual([]);
+
+  await chooseCv(page, "Choose a PDF", FIXTURE_CV_FILE);
+  await expect.poll(() => inkOf(cv)).toBeGreaterThan(500);
+  expect(worker()).toHaveLength(1);
+  const origin = new URL(page.url()).origin;
+  expect(scripts.every((url) => new URL(url).origin === origin)).toBe(true);
+  // No scripting of the PDF's.
+  expect(scripts.filter((url) => /sandbox|quickjs/.test(url))).toEqual([]);
+  await watch.expectClean();
+
+  // The API takes it, because it starts and ends as a PDF does.
+  await chooseCv(page, "Replace CV", {
+    ...FIXTURE_CV_FILE,
+    name: "Unreadable.pdf",
+    buffer: Buffer.from("%PDF-1.4\nnothing in it\n%%EOF\n"),
+  });
+  await expect(cv.getByText("Unreadable.pdf", { exact: true })).toBeVisible();
+  await expect(cv.getByText(/^No preview of this file\./)).toBeVisible();
+  await expect(cv.locator("canvas")).toHaveCount(0);
+  await expect(cv.getByRole("link", { name: "Download CV" })).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Remove CV" })).toBeVisible();
+  await expectNoBlockingViolations(page);
+});
+
+test("the CV: a file that is no longer stored shows the icon and offers no download", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const cv = cvField(page);
+  await chooseCv(page, "Choose a PDF", FIXTURE_CV_FILE);
+  await expect(cvNamed(cv)).toBeVisible();
+  await save(page);
+  await page.route(`**/api/profile/cv/${FIXTURE_CV.sha256}`, (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/problem+json",
+      json: { title: "Not Found", status: 404, code: "not_found" },
+    }),
+  );
+  await page.reload();
+  await expect(cv.getByText(/^This file is no longer stored\./)).toBeVisible();
+  await expect(cv.getByText(/^No preview/)).toHaveCount(0);
+  await expect(cv.locator("canvas")).toHaveCount(0);
+  await expect(cv.getByRole("link", { name: "Download CV" })).toHaveCount(0);
+  await cv.getByRole("button", { name: "Remove CV" }).click();
+  await save(page);
 });
 
 test("the CV: its download stays when the file's name cannot be read", async ({

@@ -35,10 +35,6 @@ export const CV_PATH = "/cv.pdf";
 /** The Owner-only file, for the CMS and Preview. */
 export const ownerCvPath = (sha256: string) => `/api/profile/cv/${sha256}/file`;
 
-/** The same file for the CMS's own frame, which shows its first page. */
-export const ownerCvPreviewPath = (sha256: string) =>
-  `/api/profile/cv/${sha256}/preview`;
-
 /**
  * The name the public file is saved under, from the Owner's name:
  * `Maksym-Chernenko-CV.pdf`. ASCII letters, digits and hyphens only, so it is

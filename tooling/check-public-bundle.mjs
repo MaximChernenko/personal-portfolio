@@ -73,6 +73,7 @@ export const DENIED = [
   },
   { test: (o) => /^@tiptap\//.test(o.package), why: "CMS-only editor" },
   { test: (o) => /^prosemirror-/.test(o.package), why: "CMS-only editor" },
+  { test: (o) => o.package === "pdfjs-dist", why: "CMS-only PDF renderer" },
   { test: (o) => o.builtin !== undefined, why: "Node.js built-in" },
 ];
 

@@ -40,7 +40,6 @@ export {
   cvDocumentSchema,
   cvFileName,
   ownerCvPath,
-  ownerCvPreviewPath,
 } from "./cv.js";
 export {
   CV_LIMITS,

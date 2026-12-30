@@ -1,8 +1,7 @@
 // The CV's routes for the Owner (story 20.3; AD-16, FR-44): `POST /profile/cv`
-// (upload), `GET /profile/cv/:sha256` (name, size and time),
-// `GET /profile/cv/:sha256/file` (the PDF, to download) and `…/preview` (the
-// same, for the frame in the CMS that shows its first page), all `owner`. An
-// upload only stores the file: a Save of the Profile names it, and its Publish makes it public.
+// (upload), `GET /profile/cv/:sha256` (name, size and time) and
+// `GET /profile/cv/:sha256/file` (the PDF), all `owner`. An upload only stores
+// the file: a Save of the Profile names it, and its Publish makes it public.
 // The site build has a route of its own (./export.ts). Nothing here reads the
 // PDF beyond its first and last bytes, and nothing logs its name.
 //
@@ -16,11 +15,7 @@ import {
   cvHashSchema,
   type ProblemCode,
 } from "@portfolio/contracts";
-import type {
-  FastifyPluginAsync,
-  FastifyRequest,
-  RouteHandlerMethod,
-} from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Database } from "#api/adapters/db/client.js";
 import { findCv, readCv, storeCv } from "#api/application/cv.js";
 import { sendProblem } from "./problem.js";
@@ -122,8 +117,9 @@ export function cvRoutes({ database }: CvDeps): FastifyPluginAsync {
       },
     );
 
-    const sendFile =
-      (disposition: (fileName: string) => string): RouteHandlerMethod =>
+    app.get(
+      "/profile/cv/:sha256/file",
+      { config: { policy: "owner" } },
       async (request, reply) => {
         const hash = cvAddress(request);
         const file =
@@ -131,18 +127,9 @@ export function cvRoutes({ database }: CvDeps): FastifyPluginAsync {
         if (file === undefined) return sendProblem(reply, "not_found");
         return reply
           .type(PDF_TYPE)
-          .header("content-disposition", disposition(file.fileName))
+          .header("content-disposition", attachment(file.fileName))
           .send(file.content);
-      };
-    app.get(
-      "/profile/cv/:sha256/file",
-      { config: { policy: "owner" } },
-      sendFile(attachment),
-    );
-    app.get(
-      "/profile/cv/:sha256/preview",
-      { config: { policy: "owner", framedPdf: true } },
-      sendFile(() => "inline"),
+      },
     );
   };
 }

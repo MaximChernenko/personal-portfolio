@@ -28,7 +28,7 @@ Content is never written to the browser's storage.
 
 The Owner's CV is personal data that is made public on purpose (story 20.3). While a Profile with a CV is published, anyone can download `/cv.pdf` from the public site and keep it.
 
-- **What is in it is the Owner's to check** before publishing: a phone number, a home address, client names, and the PDF's own properties (author, title, the program that made it). The CMS says so beside the field and in Publish Review. Nothing here reads or changes a PDF: the file is published byte for byte, and the release's scan for names that must not appear cannot read it either.
+- **What is in it is the Owner's to check** before publishing: a phone number, a home address, client names, and the PDF's own properties (author, title, the program that made it). The CMS says so beside the field and in Publish Review. Nothing here checks or changes a PDF: the CMS draws its first page in the Owner's browser and keeps nothing of it, the file is published byte for byte, and the release's scan for names that must not appear cannot read it either.
 - **The original file name stays with the Owner.** The public file has a name made from the Owner's name.
 - **It is not listed by search engines:** its own response says `noindex`, also after Launch.
 - **Removing it** takes it off the site with the next deployment. Copies can stay in caches for up to about two weeks, in the encrypted backups for 90 days, and with everyone who downloaded it.
