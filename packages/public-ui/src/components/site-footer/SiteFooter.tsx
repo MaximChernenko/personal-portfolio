@@ -51,7 +51,7 @@ export interface SiteFooterProps {
  * edge and a minor-tick row, holding the contact group that the header's
  * Contact link jumps to, then two understated links in ink-muted: the
  * accessibility statement and (when configured) Admin, to the CMS. Every link
- * is a 44px target; links to other websites open in a new tab (ExternalLink),
+ * is a 32px target, the footer's exception to 44px; links to other websites open in a new tab (ExternalLink),
  * `mailto:` links do not.
  */
 export function SiteFooter({ contact, accessibility, admin }: SiteFooterProps) {

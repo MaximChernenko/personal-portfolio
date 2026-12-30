@@ -20,6 +20,8 @@ export interface ProjectViewProps {
   routeHref: RouteHref;
   /** The app's addressing function for media (story 15.1). */
   mediaHref: MediaHref;
+  /** The public site's own origin: evidence on it is no external link. */
+  siteOrigin: string;
   /**
    * CMS Preview only (story 8.8): the refs whose links leave the previewed
    * item for the live site, which then open in a new tab.
@@ -41,6 +43,7 @@ export function ProjectView({
   locale,
   routeHref,
   mediaHref,
+  siteOrigin,
   opensInNewTab,
 }: ProjectViewProps) {
   const switchTo = model.locales[otherLocale(locale)].route;
@@ -62,6 +65,7 @@ export function ProjectView({
           routeHref,
           mediaHref,
           opensInNewTab,
+          siteOrigin,
         )}
       />
     </>

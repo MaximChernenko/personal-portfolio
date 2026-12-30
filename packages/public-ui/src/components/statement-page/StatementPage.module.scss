@@ -1,8 +1,21 @@
+@use "../../../tokens/breakpoints";
+@use "../../styles/effects";
 @use "../../styles/layout";
 @use "../../styles/type";
 
+// The ledger's key column from bp-medium, as on the Profile page.
+$key-column: minmax(10rem, 15rem);
 // The Contact plate's width at the end of the page, as on the Profile page.
 $contact-max: 36rem;
+
+// Keys beside text at the reading measure; stacked below bp-medium.
+@mixin keyed-row {
+  @media (min-width: breakpoints.$bp-medium) {
+    display: grid;
+    grid-template-columns: $key-column minmax(0, 1fr);
+    column-gap: var(--space-12);
+  }
+}
 
 .main {
   @include layout.page-main;
@@ -19,25 +32,70 @@ $contact-max: 36rem;
   color: var(--color-ink-muted);
 }
 
-// body-long at the reading measure, as on the Project page.
-.text {
-  @include type.reading-body;
+// The introduction as the standfirst, as a Project's summary.
+.lead {
+  @include type.reading-body(var(--space-module-max));
 
-  & + & {
-    margin-block-start: var(--space-4);
-  }
+  font-size: var(--type-body-lede-fluid);
+  line-height: var(--type-body-lede-line-height);
 }
 
 .section {
   margin-block-start: var(--space-12);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    margin-block-start: var(--space-14);
+  }
 }
 
-.list {
+.before {
+  @include type.reading-body(var(--space-module-max));
+
+  margin-block-end: var(--space-5);
+}
+
+// Rows under a 2px frame rule, divided by line hairlines, as the Profile's.
+.ledger {
   margin: 0;
-  padding-inline-start: var(--space-5);
+  border-block-start: var(--border-width-rule) solid var(--color-frame);
+  @include effects.engraved(inside);
+}
+
+.entry {
+  @include keyed-row;
+
+  padding-block: var(--space-4);
+  border-block-end: var(--border-width-hairline) solid var(--color-line);
+}
+
+.term {
+  @include type.label-mono;
+
+  min-width: 0;
+  padding-block: var(--space-1_5);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  @include type.reading-body;
+
+  min-width: 0;
+  margin: 0;
+}
+
+// In line with the text above it.
+.contactRow {
+  @include keyed-row;
+
+  margin-block-start: var(--space-8);
 }
 
 .contact {
   max-width: $contact-max;
-  margin-block-start: var(--space-12);
+
+  @media (min-width: breakpoints.$bp-medium) {
+    grid-column: 2;
+  }
 }

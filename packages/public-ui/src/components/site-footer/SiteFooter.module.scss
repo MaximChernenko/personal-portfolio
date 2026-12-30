@@ -4,6 +4,11 @@
 @use "../../styles/states";
 @use "../../styles/type";
 
+// The footer's exception to the 44px target (Owner, 2026-12-31): a link is one
+// 32px row high, so wrapped rows stand close and no two targets overlap. WCAG
+// 2.2 AA (2.5.8) asks for 24px.
+$row: var(--space-8);
+
 .footer {
   @include layout.content-inset(var(--space-gutter-mobile));
 
@@ -15,8 +20,8 @@
   // link in the row (muted), not a separate group.
   column-gap: var(--space-5);
   min-height: var(--space-footer);
-  padding-block: calc(var(--space-tick-h-compact) + var(--space-1))
-    var(--space-1);
+  padding-block: calc(var(--space-tick-h-compact) + var(--space-2_5))
+    var(--space-2_5);
   background-color: var(--color-surface-chrome);
   border-block-start: var(--border-width-hairline) solid
     var(--color-line-strong);
@@ -65,23 +70,29 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  > li {
+    display: flex;
+  }
 }
 
 // body-sm 600 data links; standalone, but they keep the underline.
 .link {
   @include type.data-link(body-sm);
+
+  min-height: $row;
 }
 
 // The accessibility statement and the Admin link to the CMS: understated
 // (body-sm in ink-muted, a line-strong underline), after the contact group in
-// reading order; they wrap under it on narrow screens. 44px targets like every
+// reading order; they wrap under it on narrow screens. The same rows as every
 // footer link.
 .quiet {
   @include type.role(body-sm);
 
   display: inline-flex;
   align-items: center;
-  min-height: var(--space-target);
+  min-height: $row;
   @include states.underlined-link(var(--color-line-strong), var(--color-ink));
   color: states.eased(var(--color-ink-muted), var(--color-ink));
   text-underline-offset: var(--space-1);

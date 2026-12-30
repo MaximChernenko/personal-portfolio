@@ -93,10 +93,12 @@ $tick-minor: color-mix(in srgb, var(--color-band-ink) 20%, transparent);
 }
 
 // The page H1 in display-title, uppercase (DESIGN.md Title band, slim).
-// `anywhere` is the last resort against horizontal scroll for a long word.
+// `anywhere` is the last resort against horizontal scroll for a long word;
+// `balance` keeps a long title from leaving one word on its last line.
 .title {
   min-width: 0;
   @include type.role(display-title, var(--type-display-title-fluid));
   text-transform: uppercase;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }

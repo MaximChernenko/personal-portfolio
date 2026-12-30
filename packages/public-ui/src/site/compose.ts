@@ -322,13 +322,15 @@ function adrLink(
  * Commercial one has a statement, customized (in the page's language) or the
  * Locale's default. The detail shows its boundary notice when it is in
  * English on a page that is not; under the whole-item notice, which covers
- * the page, it shows none.
+ * the page, it shows none. Evidence on `siteOrigin` is a page of this site:
+ * no external link, and in a new tab only from Preview, which it leaves.
  */
 function caseStudyProps(
   model: ProjectRenderModel,
   locale: Locale,
   routeHref: RouteHref,
   opensInNewTab: RouteOpensInNewTab | undefined,
+  siteOrigin: string | undefined,
 ): ProjectPageCaseStudy | undefined {
   const page = model.locales[locale];
   if (page.caseStudy === undefined) return undefined;
@@ -370,6 +372,10 @@ function caseStudyProps(
         label,
         href: url,
         destination: new URL(url).host,
+        ownPage:
+          new URL(url).origin === siteOrigin
+            ? { newTab: opensInNewTab !== undefined }
+            : undefined,
       })),
     },
   };
@@ -401,7 +407,8 @@ function periodProps(period: ProjectPeriod, locale: Locale): PeriodValue {
  * under the notice, story 6.7), with the Locale's labels and the level nav,
  * and the public metadata (story 8.8): the Evidence Label chip, the period
  * when supplied and the technologies in the Owner's order. The model carries
- * no NDA field (8.7 D4), so none can appear here.
+ * no NDA field (8.7 D4), so none can appear here. `siteOrigin` is the public
+ * site's own origin, which tells evidence on it from an external link.
  */
 export function projectPageProps(
   model: ProjectRenderModel,
@@ -409,6 +416,7 @@ export function projectPageProps(
   routeHref: RouteHref,
   mediaHref: MediaHref,
   opensInNewTab?: RouteOpensInNewTab,
+  siteOrigin?: string,
 ): ProjectPageProps {
   const page = model.locales[locale];
   const labels = dictionary(locale);
@@ -446,7 +454,13 @@ export function projectPageProps(
     opensInNewTab,
     media: mediaProps(model, locale, mediaHref),
     languageNotice: languageNotice(locale, model.slug, page),
-    caseStudy: caseStudyProps(model, locale, routeHref, opensInNewTab),
+    caseStudy: caseStudyProps(
+      model,
+      locale,
+      routeHref,
+      opensInNewTab,
+      siteOrigin,
+    ),
     records:
       page.adrs.length === 0
         ? undefined

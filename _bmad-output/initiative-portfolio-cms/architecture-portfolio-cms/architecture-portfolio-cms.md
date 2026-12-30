@@ -7,7 +7,7 @@ paradigm: 'Ports-and-adapters API core with a static publication pipeline (trans
 scope: 'Portfolio CMS initiative: public static site, single-owner CMS, API, data, publishing, auth, media, hosting/ops'
 status: final
 created: '2026-11-06'
-updated: '2026-12-09'
+updated: '2026-12-30'
 binds: [FR-1..FR-44, NFR-PERF-1..NFR-PERF-4, NFR-PE-1..NFR-PE-2, NFR-PUB-1, NFR-REL-1..NFR-REL-4, NFR-OPS-1, NFR-COMPAT-1..NFR-COMPAT-2, NFR-A11Y-1..NFR-A11Y-3, NFR-SEC-1..NFR-SEC-5, NFR-CI-1..NFR-CI-2, NFR-PRIV-1..NFR-PRIV-4, LR-1..LR-5]
 sources:
   - prd-portfolio-cms/prd-portfolio-cms.md
@@ -43,12 +43,12 @@ sources:
 ## Finalization Status
 
 - **Simplification 2 (Owner-approved 2026-12-09):** decision record `../simplification-proposal-2026-12-09.md`, including its Owner approval section. Rewritten: AD-10, AD-11, AD-14. Amended: AD-1, AD-4, AD-7, AD-8, AD-9, AD-12, AD-13, AD-15, AD-16, AD-17, AD-18, AD-20..AD-24, Conventions, Stack, Structural Seed, Validation Gates, Deferred, the capacity rule and Open Handoffs. Where older text in this document still conflicts, the rewritten ADs and this bullet win.
-This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. Nothing in this document is evidence that a gate has passed.
+This spine is **final as a conditional architecture**. Every AD is Owner-approved (Finalize decisions D1–D9; E1–E3 and the Simplification, 2026-11-07); an AD marked `Approved-conditional` depends on the named validation gates. This document names a gate's result; the evidence is in the record it points to.
 
-- **Validation gates:** SP-F4a ran and was accepted by the Owner on 2026-11-12 (AD-18). V1–V3, SP-A3 (AU-1 go/no-go), SP-F2, SP-F3, SP-F4, SP-5..SP-7, SP-M1, SP-M2, the Launch restore drill and the Launch security gate are all pending. SP-F3 (AD-19 part, accepted 2026-11-27) and SP-7 (2026-11-28) have LOCAL results recorded under AD-19. They are not host-verified, so both stay pending. SP-F2 (accepted 2026-11-28 as LOCAL lab evidence) has its result and the approved Launch JS budget recorded under AD-17. It is not host- or field-verified, so it stays pending. MV-5 passed on 2026-12-23 (story 11.7).
+- **Validation gates (statuses checked against the records on 2026-12-30; evidence in `docs/staging-checklist.md` unless a row names another):** passed: SP-F4a, SP-A3, MV-5, the Launch restore drill, the NFR-REL-1 check (staging and production) and the emergency takedown drill. Both criteria of the Launch security gate are met. V1 selected the host with an accepted deviation: removal by a new deployment failed. V2 closed without passing. V3, SP-F4, SP-5 and SP-M1..M3 were removed as spikes and their questions settled in the owning stories. SP-F2, SP-F3 and SP-7 have local results, and host evidence as far as their rows in Validation Gates say. **Still open for Launch (20.2):** performance, links and the manual accessibility pass on the real content, NVDA included. The production checks so far used test content.
 - **OQ-2 is closed (2026-12-09):** V2 measured the old three-job design at p50 136.4 s, p95 158.4 s; the PRD revised NFR-PUB-1 to a non-gating ~5-minute expectation (PRD-H6 landed).
 - **FR-35 conflict closed (2026-12-23, story 16.1):** the Owner approved FR-35's wording, which states AD-9's conservative gate (PRD-H7).
-- **Hosting:** static host Cloudflare Pages + Zero Trust Free selected (V1, 2026-11-26, with recorded deviations, AD-11/AD-12). The API host and PostgreSQL provider are chosen in story 4.1 (AD-23).
+- **Hosting:** static host Cloudflare Pages + Zero Trust Free selected (V1, 2026-11-26, with recorded deviations, AD-11/AD-12). Story 4.1 chose the API host, Cloud Run, and the PostgreSQL provider, Neon (2026-12-10, AD-23).
 - **Simplification (Owner-approved 2026-11-07):** durable publication replaced the lane, leases, fencing, reconciler and rollback window; code rollback is conventional (AD-24); the ETag is (`db_epoch`, `edit_version`) (AD-5). Its `site-sync` catch-up design is itself replaced by Simplification 2.
 - **Architecture is closed for Implementation Planning (2026-11-07).** Remaining items are tracked gates, handoffs and the PRD conflicts above, not open architecture decisions.
 - A failed mandatory gate reopens the AD it names in Validation Gates explicitly; no unreviewed workaround replaces it.
@@ -285,7 +285,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
   - Preview renders client-side with the `public-ui` built into the deployed CMS. FR-28 parity is defined and tested at one commit; no cross-commit parity claim and no commit-mismatch notice (Simplification 2).
   - Draft and unpublished media resolve only through `owner`-policy, no-store API routes. Draft content has no path into `apps/site`.
   - Launch: theme and locale toggles as Preview query parameters (story 17.1: `theme=light`, Dark otherwise; an editor opens Preview with the CMS's current theme, story 14.2, after which the two are independent).
-  - FR-28 proof is a CI test (story 8.8): normalized DOM equality with the static page (excluding the Preview bar) plus one visual snapshot per page type; theme and locale variants are added by the stories that add them. Static-export routing and client-rendering compatibility of `public-ui` are resolved in 8.1 and 8.8 without lowering the public site's rendering or visual quality.
+  - FR-28 proof is a browser test (story 8.8), run locally and not in CI since 2026-12-22 (AD-20): normalized DOM equality with the static page (excluding the Preview bar) plus one visual snapshot per page type; theme and locale variants are added by the stories that add them. Static-export routing and client-rendering compatibility of `public-ui` are resolved in 8.1 and 8.8 without lowering the public site's rendering or visual quality.
 
 ### AD-14 — Authentication and sessions
 
@@ -325,7 +325,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-16 — Media
 
-- **Status:** Approved (amended Simplification 2, 2026-12-09: no ordinary deletion in v1; limits checked in stories 15.1 and 15.2, no SP-M spikes; amended 2026-12-22, story 15.1, Owner D1, D2: Google Cloud Storage through its native API, master at most 2560 px; amended 2026-12-23, story 15.2, Owner D1, D5: the site build downloads its images through the API; amended 2026-12-29, story 20.3: deletion of unused images, the CV in PostgreSQL; gate: Launch restore drill)
+- **Status:** Approved (amended Simplification 2, 2026-12-09: no ordinary deletion in v1; limits checked in stories 15.1 and 15.2, no SP-M spikes; amended 2026-12-22, story 15.1, Owner D1, D2: Google Cloud Storage through its native API, master at most 2560 px; amended 2026-12-23, story 15.2, Owner D1, D5: the site build downloads its images through the API; amended 2026-12-29, story 20.3: deletion of unused images, the CV in PostgreSQL; gate: Launch restore drill, passed 2026-12-28)
 - **Binds:** `apps/api` media module, object storage, site builds; FR-33, FR-44, NFR-SEC-2
 - **Prevents:** malicious or metadata-leaking uploads; draft media becoming public; deleting objects another asset needs; a restored DB referencing unrecoverable masters.
 - **Rule:**
@@ -350,7 +350,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-17 — Frontend conventions
 
-- **Status:** Approved-conditional (gate: V1 (CSP, absorbs SP-F1), SP-F2, SP-F3, font verdict)
+- **Status:** Approved-conditional (gates: V1 (CSP, absorbs SP-F1), SP-F2, SP-F3, font verdict; the font verdict was accepted 2026-11-10, option B's CSP is on the real host since story 9.15; the others as in Validation Gates)
 - **Binds:** `apps/site`, `apps/cms`, `packages/public-ui`; FR-38, FR-39, FR-41, NFR-PERF-1..4, NFR-PE-1..2, NFR-PRIV-1..2, NFR-SEC-1, NFR-SEC-2, NFR-A11Y-1, NFR-COMPAT-1
 - **Prevents:** duplicated or drifting design tokens; wrong-theme or wrong-language first paint; third-party font requests; an unsafe CSP fallback; arbitrary JS budgets; script injection through metadata or JSON-LD; untested browser engines.
 - **Rule:**
@@ -383,10 +383,10 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
     - **Lab profile:** the Lighthouse mobile profile used is recorded as the *proposed* NFR-PERF-1 lab profile (PRD OQ-3). OQ-3 was closed with it on 2026-12-28 (story 19.2); no real-device equivalence is claimed.
     - **Images and LCP (story 19.2):** every image is lazy but one: the first image of a Project's Summary or an ADR's Context can be the largest thing in the first screen, so it loads at once and at high priority. Lazy, it missed the 2.5 s on production by 60 ms.
   - **Limits on these results:**
-    - LOCAL lab only. Host-delivered compression, HTTP version and CSP were not run (4.4, 9.17, 9.13), and there is no Field data (NFR-PERF-2). Option B stays a candidate (approval in 2.11), and the V1 gate stays pending.
+    - The spike was LOCAL lab only: host-delivered compression, HTTP version and CSP were not run in it. Later evidence: the site serves option B's CSP (story 9.15), and NFR-PERF-1 was measured on production with test content, in both Themes and Locales (story 19.2, 2026-12-28 and 29). There is no Field data (NFR-PERF-2).
     - Simulated 4× CPU throttling on fast hardware (`benchmarkIndex` ≈ 4,000) understates a mid-range phone. FCP, LCP, Speed Index, TTI and TBT are simulated.
     - **Attribution:** the analyzer build's chunk names differ from the export's. `LocaleChoice` is matched by content and the rest by size; no chunk is mixed. The residual is ≤ 1,568 B raw.
-    - **Not covered:** Work index, Case Study, Public ADR and Light theme do not exist yet and are not measured; NFR-PERF-1 at Launch still covers them.
+    - **Not covered by the spike:** Work index, Case Study, Public ADR and Light theme, which did not exist yet. Story 19.2 measured them on production with test content; the measurement on the real content is 20.2's.
     - **Findings, not fixed:**
       - the `/favicon.ico` 404 console error, assigned to Story 6.9;
       - intermittent font-swap CLS below 0.1, with no change.
@@ -416,7 +416,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-19 — Internationalization
 
-- **Status:** Approved-conditional (gate: SP-7, SP-5, SP-F3)
+- **Status:** Approved-conditional (gates: SP-7, SP-F3, as in Validation Gates; SP-5 closed by story 18.1)
 - **Binds:** `apps/site` routes and head scripts, render-model builder, dictionaries; FR-12..FR-18, FR-16
 - **Prevents:** language flash; browser-inferred language; dictionaries shipped to the client; fallback logic duplicated in components.
 - **Rule:**
@@ -450,11 +450,10 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
       - zero CSP violations and no serious or critical axe violation.
     - L2 is not triggered.
   - **Limits on these results:**
-    - LOCAL only, not host-verified (4.4, 9.17, 9.13). The test CSP is option B, which stays a candidate (approval in 2.11). The V1 gate stays pending.
+    - Both spike results are LOCAL. The test CSP is option B, which the real host serves since story 9.15. Themes were checked on the real host, on staging, on 2026-12-22 (story 17.1). The early redirect of a stored Ukrainian preference has no record of its own on the real host.
     - Paint Timing shows only *reported* entries; a paint queued but not yet reported when `/` unloads would be missed. "No visible language flash" is therefore supported, not established visually.
     - On Firefox, the no-JS row runs without a stored `uk`, because of a Playwright limitation accepted by the Owner.
-    - Whether the host answers 200 for an extensionless `/en/404` is unverified (`deferred-work.md`).
-    - SP-F3 and SP-7 stay pending in the gate list.
+    - The host answers 200 for an extensionless `/en/404` (seen 2026-12-10). Accepted: the page carries `noindex`, and unknown paths answer 404 (story 18.1, D5).
 
 ### AD-20 — Environments, packaging and delivery
 
@@ -478,7 +477,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-21 — Backups and recovery
 
-- **Status:** Approved-conditional (MV-5 passed 2026-12-23, story 11.7; gate: Launch restore drill; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump; amended 2026-12-23, story 11.7, Owner D1 to D3: Cloud Run job every 12 h, R2 in a separate account, 90 days, completion marker)
+- **Status:** Approved-conditional (MV-5 passed 2026-12-23, story 11.7; gate: Launch restore drill, passed 2026-12-28 with test content, story 19.2; amended 2026-11-07, Simplification F; amended Simplification 2, 2026-12-09: CLI post-restore, media in the dump; amended 2026-12-23, story 11.7, Owner D1 to D3: Cloud Run job every 12 h, R2 in a separate account, 90 days, completion marker)
 - **Binds:** managed PostgreSQL backups, dump job, backup storage, media bucket soft delete; NFR-REL-3, NFR-REL-4, LR-5
 - **Prevents:** silent backup failure; one provider holding the only backups; a restore republishing withdrawn content or reviving sessions or pre-restore editor tokens; unrecoverable encryption keys; a restored DB referencing unrecoverable masters.
 - **Rule:**
@@ -494,7 +493,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-22 — Secrets, observability and operations
 
-- **Status:** Approved-conditional (gate: Launch security gate; CI checklist enforced in the `deploy-site` workflow (9.15); amended 2026-11-07, Simplification A, C, F; amended 2026-12-09, Simplification 2)
+- **Status:** Approved-conditional (gate: Launch security gate, criteria met 2026-12-28, story 19.2; CI checklist enforced in the `deploy-site` workflow (9.15); amended 2026-11-07, Simplification A, C, F; amended 2026-12-09, Simplification 2)
 - **Binds:** all environments, CI, logging, provider accounts; NFR-SEC-3, NFR-SEC-4, NFR-SEC-5, NFR-OPS-1, LR-2, LR-5
 - **Prevents:** secrets or private content in the repository, logs, CI artefacts or caches; health checks that wake and bill free-tier services; unrecoverable credential compromise; dependency code reaching the deploy credential; provider accounts undermining CMS security.
 - **Rule:**
@@ -521,7 +520,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 - **Rule:**
   - P0: local dev and MVP staging at about $0/month recurring (excluding domain); staging-only limits accepted if they do not invalidate requirements under verification. P1: cheapest reliable production meeting the PRD; about $20–30/month is an upper planning reference, $0–10 preferred. Production is decided at the Launch gate from measured staging behaviour; no paid production infrastructure provisioned early.
   - Since 2026-12-29 production is the only environment that costs anything (story 19.4); P0 is history.
-  - Static host selected by V1 (Cloudflare Pages + Zero Trust Free, 2026-11-26). The API host and PostgreSQL provider are chosen in story 4.1 by deploying to the shortlist (Cloud Run or Render; Neon), recording expected and worst-case cost and inactivity policies in its plan, with Owner approval in that story's PR. Production uses the same providers and the same accounts, the separate backup account included, on a custom domain from Cloudflare Registrar, with the CMS on its `run.app` address (Owner, 2026-12-26); no separate production host evaluation.
+  - Static host selected by V1 (Cloudflare Pages + Zero Trust Free, 2026-11-26). Story 4.1 chose Cloud Run and Neon from the shortlist (2026-12-10); its plan has the expected and worst-case cost and the inactivity policies. Production uses the same providers and the same accounts, the separate backup account included, on a custom domain from Cloudflare Registrar, with the CMS on its `run.app` address (Owner, 2026-12-26); no separate production host evaluation.
   - Bursty use: V1 also covers provider inactivity policies (suspension, expiry, deletion) across the Owner's long gaps between uses, credential and token expiry, and dependency drift between bursts handled by automated update PRs.
   - A host that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around; for Cloudflare Pages the Owner accepted the recorded removal deviation with the AD-11 mitigations and the 19.3 drill (Owner Decision 8, 2026-11-26).
   - Cost control: prefer free plans that reject work rather than bill; billing alerts are not caps; configure available limits on usage-based providers; record expected and plausible worst-case monthly cost; maintain a P0/P1 monthly estimate (requests, compute, memory, storage, network, CI minutes, backups, supporting services).
@@ -530,7 +529,7 @@ Solid arrows are the only permitted import edges. Dotted arrows are runtime HTTP
 
 ### AD-24 — Render-model contract, export and builder
 
-- **Status:** Approved-conditional (gate: SP-6); amended 2026-11-07 (Simplification B: rollback and contract-support windows removed; conventional code rollback)
+- **Status:** Approved-conditional (gate: SP-6, implemented in story 8.8; published parity checked on staging 2026-12-19); amended 2026-11-07 (Simplification B: rollback and contract-support windows removed; conventional code rollback)
 - **Binds:** `apps/api` domain, `packages/contracts`, `packages/public-ui`, `apps/site`, `apps/cms` Preview; FR-5, FR-19, FR-28, FR-29, FR-41
 - **Prevents:** Preview and public output diverging; site code consuming an export it does not understand; content semantics living in components; URLs built twice; Owner-only data or Anonymized employer names reaching public output.
 - **Rule:**
@@ -740,30 +739,30 @@ tooling/backup/         # the backup job's image, restore tool and local rehears
 
 **Simplification 2 (2026-12-09):** V2 closed early and did not pass (latency missed; ordering, failure and removal scenarios not run); no further V2 work. V3, SP-F4, SP-5 and SP-M1..M3 are removed; what they checked is verified inside the owning stories. SP-A3's go/no-go passed (2026-12-07); its remaining checks are the auth integration tests (AD-14). Milestone checks that need real infrastructure (NFR-REL-1, staging auth, headers) are listed in `docs/staging-checklist.md`. The removal drill (story 19.3) is added as a Launch gate for NDA-sensitive content. Rows below keep their original wording where unchanged.
 
-SP-F4a has run and was accepted by the Owner on 2026-11-12. SP-F3 (AD-19 part) and SP-7 have LOCAL results recorded under AD-19 but stay pending until host-verified. SP-F2 has an accepted LOCAL lab result and the approved Launch JS budget recorded under AD-17, and stays pending until host- or field-verified. No other gate below has run yet. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
+Results are in the rows, checked against the records on 2026-12-30. "Passed" on production means with test content; what must be repeated on the real content is story 20.2's. Gates are workstream-specific: work blocked by a gate waits for its exit criteria; independent work proceeds. Mandatory security and reliability checks are never waived. Spike code is disposable unless reviewed and tested like product code. A timebox is a cap: an inconclusive result is recorded as inconclusive or failed with options, never passed. A failed gate reopens the named decision explicitly; no unreviewed workarounds. Capacity pressure never waives a gate guarding a floor of the MVP capacity rule (Deferred).
 
 | Gate | Proves | Gates | Milestone: blocks / can proceed | On failure |
 | --- | --- | --- | --- | --- |
-| V1 host capabilities (2 candidate stacks, progressive elimination; ~12 h cap) | Atomic or non-partial production deploy; authenticated staging incl. per-deployment URLs; protected or removable historical/per-deployment URLs; the active version identifiable from deployment metadata; standard rollback; practical manual emergency access restriction or takedown; HSTS/CSP/noindex headers and the CSP delivery options (absorbs SP-F1); per-locale 404; managed PostgreSQL backup window; inactivity policies; acceptable cost. Output: the host decision record for Owner approval | AD-1, AD-10, AD-12, AD-17, AD-20, AD-21, AD-23 | MVP. Blocks host-specific integration and the staging host choice. Contracts, UI, tokens, lifecycle proceed | A candidate that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around; next candidate; reopen AD-23 if none passes; CSP limitation presented for approval, no automatic `unsafe-inline` |
+| V1 host capabilities (2 candidate stacks, progressive elimination; ~12 h cap) | **Ran 2026-11-24 to 26; Cloudflare Pages selected by the Owner with an accepted deviation: removal by a new deployment failed** (`evidence/v1-host-capabilities.md`, epic-publishing-hosting-validation). The ticket's `gate_status` still says `pending`; setting it is the Owner's decision. Later: headers and option B's CSP on the real host (9.15), API host and database chosen (4.1), takedown passed (19.3). Scope: Atomic or non-partial production deploy; authenticated staging incl. per-deployment URLs; protected or removable historical/per-deployment URLs; the active version identifiable from deployment metadata; standard rollback; practical manual emergency access restriction or takedown; HSTS/CSP/noindex headers and the CSP delivery options (absorbs SP-F1); per-locale 404; managed PostgreSQL backup window; inactivity policies; acceptable cost. Output: the host decision record for Owner approval | AD-1, AD-10, AD-12, AD-17, AD-20, AD-21, AD-23 | MVP. Blocks host-specific integration and the staging host choice. Contracts, UI, tokens, lifecycle proceed | A candidate that cannot safely restrict old deployment URLs or remove sensitive content is rejected, not engineered around; next candidate; reopen AD-23 if none passes; CSP limitation presented for approval, no automatic `unsafe-inline` |
 | V2 publish→visible (closed early 2026-12-09, not passed) | Measured p50 136.4 s, p95 158.4 s on the old three-job design; scenarios not run | AD-10, AD-11, AD-12 | Closed | Owner selected the PRD-revision rung; NFR-PUB-1 revised; Simplification 2 |
 | V3 proxy trust + hash cost | Removed 2026-12-09: the CMS is same-origin and hashing uses the framework default; proxy trust is verified on staging in 4.1 and 7.4 | AD-14, AD-23 | — | — |
 | SP-A3 AU-1 go/no-go | **Passed 2026-12-07** on better-auth 1.7.29 (A3-1..A3-4, A3-20..A3-22). The remaining invariants are AD-14's auth integration tests in 7.1 and 7.4, required before any Better Auth version change merges | AD-14, AD-15 | Done | A failing invariant test reopens the corresponding AD-14 rule |
-| SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes. **LOCAL lab result 2026-11-28** (spike 6.8, `85844ac`): initial external JS 135,668 B estimated gzip-6, ≈ 99.5 % framework (approximate); NFR-PERF-1 medians within target on Homepage and Project page. Launch JS budget approved: ≤ 160,835 B offline gzip-6. Not host- or field-verified (AD-17 Results) | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
-| SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
-| Font verdict (6.11) | Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
+| SP-F2 JS baseline | Initial compressed JS and main-thread cost on representative routes. **LOCAL lab result 2026-11-28** (spike 6.8, `85844ac`): initial external JS 135,668 B estimated gzip-6, ≈ 99.5 % framework (approximate); NFR-PERF-1 medians within target on Homepage and Project page. Launch JS budget approved: ≤ 160,835 B offline gzip-6. **On production, 2026-12-28 and 29, with test content** (19.2): the budget is a gate of every release, and all six kinds of page meet NFR-PERF-1. No field data; repeated on the real content in 20.2 (AD-17 Results) | AD-17 | MVP measurement; budget gates at Launch | Set budget from data |
+| SP-F3 head scripts | Theme + locale scripts: ordering, no flash, CSP-compatible. **LOCAL result accepted 2026-11-27.** Themes checked on the real host, on staging, 2026-12-22 (17.1): no other ground in any sampled frame, no CSP violation. Locale script: see SP-7 | AD-17, AD-19 | MVP | Reopen AD-17 theme/locale delivery |
+| Font verdict (6.11) | **Accepted 2026-11-10.** Licences, Latin and Ukrainian Cyrillic glyph coverage, self-hosting format, `next/font/local` delivery shape (full-coverage file per weight or multi-call) and its byte cost, preload set; needs no CSP or hosting result | AD-17 | MVP, before 6.10 | Reopen the AD-17 font rule; keep the system font stack |
 | SP-F4a schema/editor subset | Paragraph/text subset converts bidirectionally with the candidate editor. **Accepted 2026-11-12** (Chromium only): no text loss on load, and stored-schema rules R1–R6 are adopted for 1.6 (AD-18) | AD-18 | MVP, before relying on the long-term schema | Adjust the schema before content accumulates |
 | SP-F4 editor PoC | Removed 2026-12-09; the Tiptap round-trip (every stored doc loads and reads back exactly) is tested in story 8.3 (`rich-text-extensions.test.ts`, `project-form.test.ts`, the editor browser specs) | AD-18 | — | — |
 | SP-5 Open Graph images | Removed as a spike 2026-12-09: build-time OG images with a static fallback in 18.1, Ukrainian glyphs checked there | AD-19 | Launch | Static per-locale OG image |
-| SP-6 Preview parity | A CI test in story 8.8 (DOM equality + one visual snapshot per page type) | AD-13, AD-24 | MVP | Reopen AD-13 / AD-24 |
-| SP-7 locale routing L1 | No flash, Back, no-JS, crawler view. **LOCAL result 2026-11-28** (story 6.6, `87a884d`): the permanent suite passes on 3 engines under local option-B emulation. Not host-verified, and no visual no-flash claim (AD-19 Results) | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
+| SP-6 Preview parity | A browser test since story 8.8 (DOM equality + one visual snapshot per page type), run locally and not in CI since 2026-12-22. **Published parity passed on staging 2026-12-19** (Owner-reported) | AD-13, AD-24 | MVP | Reopen AD-13 / AD-24 |
+| SP-7 locale routing L1 | No flash, Back, no-JS, crawler view. **LOCAL result 2026-11-28** (story 6.6, `87a884d`): the permanent suite passes on 3 engines under local option-B emulation. The routes are live on the real host, but the redirect of a stored preference has no record of its own there, and there is no visual no-flash claim (AD-19 Results) | AD-19 | MVP permanent test | Choose L2 (host cookie redirect); reopen AD-19 |
 | SP-M1 upload path | Removed as a spike 2026-12-09: size and streaming limits enforced and tested in 15.1 | AD-16 | Launch | Presigned `incoming/` fallback |
 | SP-M2 processing | Removed as a spike 2026-12-09: memory and quality checked in 15.1 at the upload limit | AD-16 | Launch | Lower limits; adjust widths/quality |
 | SP-M3 release size | Removed as a spike 2026-12-09: release size and upload limits checked in 15.2 | AD-16, AD-10 | Launch | Public media bucket with a separate exposure review |
-| NFR-REL-1 check | With the API stopped, the published site loads completely; framework caching never counted as evidence. Run at M1, M3 and before Launch (`docs/staging-checklist.md`) | AD-1, AD-12 | MVP and Launch | Reopen AD-1 / AD-12 |
+| NFR-REL-1 check | With the API stopped, the published site loads completely; framework caching never counted as evidence. Run at M1, M3 and before Launch (`docs/staging-checklist.md`). **Passed on staging 2026-12-19 and on production 2026-12-28** | AD-1, AD-12 | MVP and Launch | Reopen AD-1 / AD-12 |
 | MV-5 restore rehearsal | **Passed 2026-12-23 on staging (`docs/staging-checklist.md`).** A real backup restored into scratch PostgreSQL, integrity checked; the CLI `post-restore` step regenerates `db_epoch`, revokes sessions and raises `content_version`; elapsed time recorded against NFR-REL-3's 24 h target (story 11.7) | AD-21 | Before real content is entered | Fix backup/restore before real content |
-| Launch restore drill | Full DB + masters (from the backup) restore, integrity, variants regenerated, site rebuilt after Owner diff review and verified (NFR-REL-4); elapsed time within NFR-REL-3's 24 h target | AD-21, AD-16 | Before Launch | Launch blocked; reopen AD-21 |
-| Emergency takedown drill (19.3) | Timeboxed, on production: Access keeps anonymous visitors from a withdrawn item's pages and media at every public URL, old cached copies included. A normal removal is measured too; it is eventual (Owner, 2026-12-28) | AD-11, AD-12 | Before real NDA-sensitive content is published (an Owner rule, not enforced; AD-11) | Real NDA-sensitive content stays unpublished; removal safety not claimed |
-| Launch security gate | Provider-account inventory complete (MFA, offline recovery codes, registrar lock); NFR-SEC-5 OWASP ASVS 5.0 L1 verified | AD-22 | Before Launch | Launch blocked until fixed |
+| Launch restore drill | **Passed 2026-12-28 with a production backup and test content, about 12 minutes** (19.2). Full DB + masters (from the backup) restore, integrity, variants regenerated, site rebuilt after Owner diff review and verified (NFR-REL-4); elapsed time within NFR-REL-3's 24 h target | AD-21, AD-16 | Before Launch | Launch blocked; reopen AD-21 |
+| Emergency takedown drill (19.3) | **Takedown passed 2026-12-28; the normal removal measured beside it failed, accepted by the Owner as eventual.** Timeboxed, on production: Access keeps anonymous visitors from a withdrawn item's pages and media at every public URL, old cached copies included. A normal removal is measured too; it is eventual (Owner, 2026-12-28) | AD-11, AD-12 | Before real NDA-sensitive content is published (an Owner rule, not enforced; AD-11) | Real NDA-sensitive content stays unpublished; removal safety not claimed |
+| Launch security gate | **Criteria met: accounts 2026-12-27 (Owner-reported), ASVS self-assessment 2026-12-28 (`docs/security-asvs-l1.md`).** Provider-account inventory complete (MFA, offline recovery codes, registrar lock); NFR-SEC-5 OWASP ASVS 5.0 L1 verified | AD-22 | Before Launch | Launch blocked until fixed |
 
 Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); SP-4 (a story mitigation); SP-8; SP-9 (its checklist is in the `site-sync` workflow story, AD-22); SP-F1 (absorbed into V1); SP-A1/SP-A2 (now V3); the separate SP-H1 bake-off (the Owner-approved host decision record stays, V1); SP-M3's dependence on the lane (SP-M3 itself stays a Launch gate, above).
 
@@ -771,13 +770,13 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 
 | Item | Why it can wait | Revisit when |
 | --- | --- | --- |
-| Hosting providers (API host, DB, storage, dump storage, monitor) | Static host selected (V1); the rest chosen in story 4.1 from the shortlist | Story 4.1; production uses the same providers |
+| Hosting providers (API host, DB, storage, dump storage, monitor) | Closed: static host by V1, the rest by stories 4.1 and 11.7; production uses the same providers (AD-23) | — |
 | Host-enforced conditional promotion | Not needed: `deploy-site` runs are serialized and the deploy job refuses older versions (AD-10) | Never, unless runs stop being serialized |
 | NFR-PUB-1 final value (OQ-2) | Closed 2026-12-09: non-gating ~5-minute expectation (PRD) | — |
 | Version-skew mitigation (client navigation across a deployment switch) | Full reload on a chunk-load error | Story 9.15 |
 | Caching the Next.js build cache in CI | May contain content | Only if `deploy-site` duration becomes a problem and the cache is proven content-free |
 | JS budget number | Measurement-first. Set 2026-11-28 from SP-F2 LOCAL lab data: ≤ 160,835 B offline gzip-6 (AD-17 Results), a gate of every release since story 19.2 | Any Next.js or React upgrade (baseline review) |
-| CSP delivery mechanism | V1 compared options; option B is the local candidate | Story 9.15 on the real host |
+| CSP delivery mechanism | Closed: option B, on the real host since story 9.15 (AD-12, AD-17) | — |
 | Rich-text inline images | Closed by stories 15.1 and 15.2 (AD-16, AD-18, AD-24) | — |
 | TOTP replay mechanism | Decided: our (user, factor, keyed code digest) claim (AD-14, story 7.1) | A stable Better Auth release with verified native single-use |
 | Password hashing | Decided: Better Auth's default (AD-14) | — |
@@ -787,7 +786,7 @@ Removed 2026-11-07 (Simplification C): SP-1, SP-2, SP-3 (absorbed into V1/V2); S
 | i18n library | Requirements small | String volume or ICU message needs grow |
 | L2 host cookie redirect | L1 baseline | SP-7 fails or a meaningful benefit appears |
 | Locale/theme preference storage (cookie vs localStorage) | Must be decided together | Implementation of FE-3 / PB-12 scripts |
-| Repository visibility option (main repo public vs curated public repo) | Both open; history audit required | Before Launch (LR-2) |
+| Repository visibility option (main repo public vs curated public repo) | Closed: this repository is public and stays public (Owner, 2026-12-30). The history audit passed on 2026-12-28 (19.2) | — |
 | Node 24 / PostgreSQL 17 production fallback | Targets unchanged; PostgreSQL 17 left CI 2026-12-16 (AD-3) | Hosting constraints in V1; restore the PostgreSQL 17 CI job first |
 | TypeScript 7 | Tooling incompatible | typescript-eslint and Next.js support it |
 | AVIF variants | Encoding cost on small CPUs | SP-M2 shows it is affordable |

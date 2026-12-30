@@ -1,5 +1,6 @@
 import { ExternalLink } from "#components/external-link";
 import { ExternalMarker } from "#components/external-marker";
+import { newTabAttributes } from "#components/level-nav";
 import styles from "./EvidenceBoard.module.scss";
 
 export interface EvidenceBoardRow {
@@ -10,6 +11,11 @@ export interface EvidenceBoardRow {
   href: string;
   /** Where the link goes, e.g. "github.com". */
   destination: string;
+  /**
+   * Set when the evidence is a page of this site, so no external link: whether
+   * it opens in a new tab, as every link that leaves CMS Preview does.
+   */
+  ownPage?: { newTab: boolean };
 }
 
 export interface EvidenceBoardLabels {
@@ -35,7 +41,9 @@ export interface EvidenceBoardProps {
 
 /**
  * The Evidence board (DESIGN.md, V2 frame 04a, story 14.2): a table of the
- * Owner's evidence rows on a sunken plate, its header strip on `band`.
+ * Owner's evidence rows on a sunken plate, its header strip on `band`. A
+ * link to another website opens in a new tab with the External marker; one to
+ * a page of this site is an ordinary link.
  * Below bp-medium each row stacks. The layout changes the elements'
  * `display`, so every table role is stated and the semantics survive it.
  */
@@ -72,21 +80,36 @@ export function EvidenceBoard({
                 <span className={styles.type}>{row.type}</span>
               </td>
               <th role="rowheader" scope="row" className={styles.evidence}>
-                <ExternalLink
-                  href={row.href}
-                  newTab={labels.newTab}
-                  className={styles.link}
-                >
-                  <span lang={lang}>{row.label}</span>
-                  <span className="visually-hidden">
-                    {" "}
-                    {labels.externalSite}
-                  </span>
-                </ExternalLink>
+                {row.ownPage === undefined ? (
+                  <ExternalLink
+                    href={row.href}
+                    newTab={labels.newTab}
+                    className={styles.link}
+                  >
+                    <span lang={lang}>{row.label}</span>
+                    <span className="visually-hidden">
+                      {" "}
+                      {labels.externalSite}
+                    </span>
+                  </ExternalLink>
+                ) : (
+                  <a
+                    href={row.href}
+                    className={styles.link}
+                    {...newTabAttributes(row.ownPage.newTab)}
+                  >
+                    <span lang={lang}>{row.label}</span>
+                    {row.ownPage.newTab && (
+                      <span className="visually-hidden"> {labels.newTab}</span>
+                    )}
+                  </a>
+                )}
               </th>
               <td role="cell" className={styles.destination}>
                 <span className={styles.host}>{row.destination}</span>
-                <ExternalMarker text={labels.external} />
+                {row.ownPage === undefined && (
+                  <ExternalMarker text={labels.external} />
+                )}
               </td>
             </tr>
           ))}

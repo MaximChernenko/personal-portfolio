@@ -134,6 +134,17 @@ describe("credentials per job (AD-22)", () => {
     ]);
   });
 
+  it("scans a deployment with the denylist and names its environment, so an empty list is refused", () => {
+    const verify = build.steps.filter((step) =>
+      String(step.run ?? "").includes("site-release/verify.mjs"),
+    );
+    expect(verify).toHaveLength(1);
+    expect(verify[0].env).toEqual({
+      SITE_SCAN_DENYLIST: "${{ secrets.SITE_SCAN_DENYLIST }}",
+    });
+    expect(build.env.DEPLOY_ENVIRONMENT).toBe("${{ inputs.environment }}");
+  });
+
   it("gives the deploy job host credentials and the artifact key, never the export credential", () => {
     expect(deploy.environment).toBe("${{ inputs.environment }}-site-deploy");
     expect(secretsOf(deploy)).toEqual([

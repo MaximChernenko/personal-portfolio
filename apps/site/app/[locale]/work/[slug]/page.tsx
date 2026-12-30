@@ -74,6 +74,7 @@ export default async function Page({
       locale={locale}
       routeHref={siteRouteHref}
       mediaHref={siteMediaHref}
+      siteOrigin={siteSettings().origin}
     />
   );
 }

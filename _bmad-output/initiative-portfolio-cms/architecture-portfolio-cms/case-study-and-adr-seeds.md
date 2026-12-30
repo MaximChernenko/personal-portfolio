@@ -11,6 +11,8 @@ grounding: architecture-portfolio-cms.md (spine) and .memlog.md decisions only
 
 **How to use this file.** These are seeds for LR-2 (the Deep Case Study of this system, with 2–3 Public ADRs), to be authored in the CMS at Launch.
 
+**Status note (2026-12-30).** The tags below are those of 2026-11-06 and were not updated. For what has been verified since, use `docs/public-evidence.md`.
+
 **Honesty rule.** Every statement below is a **decision or a plan**, not a result. Nothing has been built, measured or verified yet. Results are added only from real evidence: the spike reports, test runs, measurements and the restore drill. Each claim is tagged:
 
 - **[Decided]** — an approved architecture decision (spine AD id).

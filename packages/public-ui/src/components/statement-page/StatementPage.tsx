@@ -9,12 +9,19 @@ import { MAIN_CONTENT_ID } from "#components/skip-link";
 import { TitleBand } from "#components/title-band";
 import styles from "./StatementPage.module.scss";
 
+/** One row of a section: a short key and what it says. */
+export interface StatementEntry {
+  term: string;
+  text: string;
+}
+
 export interface StatementSection {
   /** Its heading's id stem, unique on the page. */
   id: string;
   heading: string;
-  paragraphs?: readonly string[];
-  items?: readonly string[];
+  /** A sentence or two before its entries. */
+  intro?: string;
+  entries: readonly StatementEntry[];
 }
 
 export interface StatementPageProps {
@@ -42,8 +49,8 @@ const STATEMENT_LEVEL = 1;
 /**
  * A page of the site's own words (the accessibility statement, FR-43, story
  * 19.2), in the Profile page's language: level nav › slim title band ›
- * its date and introduction › numbered sections of text and lists ›
- * the Contact plate.
+ * its date and introduction › numbered sections, each a ledger of keys and
+ * text (a description list) › the Contact plate, in line with the text.
  */
 export function StatementPage({
   title,
@@ -71,8 +78,8 @@ export function StatementPage({
         </TitleBand>
         <div className={styles.column}>
           <p className={styles.updated}>{updated}</p>
-          <p className={styles.text}>{intro}</p>
-          {sections.map(({ id, heading, paragraphs, items }, index) => (
+          <p className={styles.lead}>{intro}</p>
+          {sections.map(({ id, heading, intro: before, entries }, index) => (
             <section
               key={id}
               className={styles.section}
@@ -83,30 +90,29 @@ export function StatementPage({
                 id={`${id}-heading`}
                 heading={heading}
               />
-              {paragraphs?.map((text) => (
-                <p key={text} className={styles.text}>
-                  {text}
-                </p>
-              ))}
-              {items !== undefined && (
-                <ul className={styles.list}>
-                  {items.map((text) => (
-                    <li key={text} className={styles.text}>
-                      {text}
-                    </li>
-                  ))}
-                </ul>
+              {before !== undefined && (
+                <p className={styles.before}>{before}</p>
               )}
+              <dl className={styles.ledger}>
+                {entries.map(({ term, text }) => (
+                  <div key={term} className={styles.entry}>
+                    <dt className={styles.term}>{term}</dt>
+                    <dd className={styles.text}>{text}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           ))}
           {contact !== undefined && contact.rows.length > 0 && (
-            <ContactPlate
-              heading={contact.heading}
-              headingId="statement-contact-heading"
-              rows={contact.rows}
-              newTab={newTab}
-              className={styles.contact}
-            />
+            <div className={styles.contactRow}>
+              <ContactPlate
+                heading={contact.heading}
+                headingId="statement-contact-heading"
+                rows={contact.rows}
+                newTab={newTab}
+                className={styles.contact}
+              />
+            </div>
           )}
         </div>
       </main>

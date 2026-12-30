@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { headersFile } from "./release.mjs";
 import {
   checkCv,
+  checkDenylist,
   checkLimits,
   checkLinks,
   checkMedia,
@@ -292,6 +294,72 @@ describe("scanFiles", () => {
     const lines = report("scan", findings, ["en/index.html"], false);
     expect(lines).toEqual(["scan: file #0: denylist entry #0"]);
     expect(lines.join()).not.toMatch(/acme|en\/index/i);
+  });
+});
+
+describe("a deployment needs a denylist", () => {
+  const blank = [
+    ["missing", undefined],
+    ["empty", ""],
+    ["blank lines only", " \n\t\r\n\n"],
+  ];
+
+  it.each(blank)("refuses one that is %s", (_, value) => {
+    const findings = checkDenylist(denylistFrom(value), "production");
+    expect(findings).toHaveLength(1);
+    expect(report("scan", findings, [], false)[0]).toMatch(
+      /^scan: \.: SITE_SCAN_DENYLIST has no entry/,
+    );
+  });
+
+  it.each(blank)("lets a local run or CI go without (%s)", (_, value) => {
+    expect(checkDenylist(denylistFrom(value), undefined)).toEqual([]);
+  });
+
+  it("accepts any number of entries", () => {
+    for (const value of ["one", "\n one \n\n two \n"]) {
+      expect(checkDenylist(denylistFrom(value), "production")).toEqual([]);
+    }
+  });
+
+  // The command itself, as deploy-site.yml runs it. The tiny release fails
+  // other gates too, so only the scan's lines are compared.
+  it.each([
+    ["production", undefined, true],
+    ["production", " \n ", true],
+    ["production", "Zyxwv Holdings", false],
+    [undefined, undefined, false],
+  ])("environment %s, denylist %j: refused %s", (environment, value, no) => {
+    const dir = release({
+      "index.html":
+        '<link rel="canonical" href="https://site.example/en/"/><a href="/">x</a><p>Zyxwv Holdings</p>',
+      "robots.txt": "User-Agent: *\nAllow: /\n",
+      "sitemap.xml": "<urlset></urlset>",
+      _headers: headersFile({ indexable: false }),
+    });
+    const env = { ...process.env };
+    delete env.SITE_SCAN_DENYLIST;
+    delete env.DEPLOY_ENVIRONMENT;
+    if (value !== undefined) env.SITE_SCAN_DENYLIST = value;
+    if (environment !== undefined) env.DEPLOY_ENVIRONMENT = environment;
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        new URL("./verify.mjs", import.meta.url).pathname,
+        "--dir",
+        dir,
+        "--static",
+      ],
+      { env, encoding: "utf8" },
+    );
+    expect(stdout).toMatch(/^scan: \d+ text files, /m);
+    expect(status).toBe(1);
+    expect(stderr.includes("SITE_SCAN_DENYLIST has no entry")).toBe(no);
+    // The log is public: an entry that was found stays a number.
+    expect(stderr.includes("denylist entry #0")).toBe(
+      value === "Zyxwv Holdings",
+    );
+    expect(stdout + stderr).not.toContain("Zyxwv");
   });
 });
 

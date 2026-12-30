@@ -1281,6 +1281,60 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **Owner**: changed. Approved all five, choosing fixed 12-hour sessions, and added safeguards: stale workflow re-runs must never overwrite a newer release; a failed dispatch is shown; Live is confirmed against the deployed version; NFR-REL-1 is checked, not assumed; the 3.1 recovery finding counts as resolved only when tested; NDA approval covers nested content and media, and the existing Publish and export protections stay until their replacement is verified; the removal drill runs on the production-relevant configuration before NDA-sensitive content; the Work index and the final Homepage visual refinement stay on the roadmap; 27 is a roadmap, not a quota.
 - **Notes**: decision record `_bmad-output/initiative-portfolio-cms/simplification-proposal-2026-12-09.md`. From here on this log records only significant AI-vs-Owner decisions, not per-story completion details.
 
+## Decisions of 10 to 24 December 2026
+
+Added on 2026-12-30 from the plans and records named in each entry: a selection of significant decisions, not a history of every story. Claude Code wrote these entries. The approvals are the ones those records hold; where a record does not say who proposed something, the entry says so.
+
+### 2026-12-10 and 2026-12-19: what a deployment may do and claim
+
+- **AI proposed**: the plans of 9.15 and 9.12. One serialized workflow builds and deploys the site, the API starts it once after a Publish, and the CMS derives its status from the version the site really serves.
+- **Owner**: approved both with decisions of their own:
+  - the repository is public, so the built site is encrypted between the build and the deploy job, and the deploy job's token can only edit Pages;
+  - a finished run that contradicts the served version shows "Status unavailable", never "Live";
+  - when the answer to a start is lost, the outcome is called unknown. It is never guessed and never retried blindly;
+  - no queues, background workers or other new infrastructure.
+- **Notes**: plans of stories 9.15 and 9.12; AD-10, AD-11.
+
+### 2026-12-15: a full text editor instead of a Markdown subset
+
+- **AI proposed**: editing in a Markdown subset (Simplification 2), then plain paragraphs for story 8.3. Checking the Owner's request below against the content security policy, it found that the preferred select component, Radix, adds styles that the policy blocks.
+- **Owner**: changed. Asked for a real editor in this story, chose Tiptap with the full set of nodes in AD-18 for every rich-text field, and chose Ariakit for the select instead of loosening the policy. Content already stored had to stay valid and unchanged.
+- **Notes**: plan of story 8.3, D13 and D17 to D19; AD-18.
+
+### 2026-12-16 and 2026-12-22: what belongs in CI
+
+- **Owner**: decided on 2026-12-16 that regular CI runs one browser and one PostgreSQL version. On 2026-12-22 the Owner replaced the browser part: no browser or automated accessibility tests in CI at all, because their cost and instability on hosted runners are out of proportion to this project. They run locally instead, and in full before Launch. A new CI job or gate needs the Owner's approval.
+- **AI** carried it out. The release dry run moved into the Checks job, so its link and public-safety checks stayed in CI.
+- **Accepted cost:** a green CI run is no evidence of browser behaviour or accessibility.
+- **Notes**: AD-20; CLAUDE.md "CI Philosophy". Confirmed on 2026-12-28 for story 19.2: the JavaScript budget is a gate, Lighthouse and the check of external links are run by hand.
+
+### 2026-12-23: backups
+
+- **AI proposed**: the plan of 11.7, a scheduled, encrypted backup outside the hosting providers that restores each dump before it counts as complete. Its review also found that CI's deploy account could run the backup job with settings of its own.
+- **Owner**: approved a run every 12 hours, 90 days of retention with 30 days of protection from deletion, and a separate account for the backups. Approved narrowing the deploy account's rights.
+- **Accepted limit:** the completion marker proves that a backup is complete and undamaged. It is not a signature, and no signing infrastructure was added.
+- **Notes**: plan of story 11.7; AD-21.
+
+### 2026-12-23: publishing content under an NDA
+
+- **AI proposed**: the plan of 16.1. The eight confirmations travel in the Publish request and are stored as the approval of exactly the revision it creates.
+- **Owner**: decided on one mark for a whole Project instead of marks on its sections. Real commercial content stays unpublished until the removal drill has passed. The Owner kept that as a rule for themselves that no code enforces, and the documents have to say so.
+- **Notes**: plan of story 16.1, D2 and D3; AD-9, AD-11.
+
+### 2026-12-24: waiting before old deployments are deleted
+
+- **AI** measured the errors that Cloudflare answered with after some deployments, found that they began when the old deployment was deleted, and added a wait of 180 seconds before the deletion as an experiment.
+- **Owner**: approved the test runs, and kept the wait after seven deployments without an error.
+- **Not claimed:** the cause. It is strongly supported but not proven, and Cloudflare guarantees no upper limit.
+- **Notes**: `_bmad-output/initiative-portfolio-cms/deferred-work.md`; AD-12.
+
+### 2026-12-24: checking a removal
+
+- **AI proposed**: the plan of 12.1. Its record does not separate the AI's proposals from the Owner's.
+- **Owner**: decided that the API checks from outside, and only while the CMS is open: no background worker, no scheduled check, no automatic e-mail. An address counts as gone only when it answers 404 both plainly and past the cache. A Project that was published can be deleted only after this check has passed.
+- **Accepted limit:** nothing is checked while the CMS is closed. The check also covers one place only, which the drill of 19.3 below confirmed.
+- **Notes**: plan of story 12.1, D1, D2 and D4; AD-11.
+
 ## Story 19.1: Production environment
 
 ### 2026-12-26: the plan and the code
@@ -1302,3 +1356,20 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 - **AI proposed** that both a normal removal and the emergency takedown have to pass, and ran the measurements. The normal removal failed: Cloudflare Pages kept serving the withdrawn pages after the purge.
 - **Owner**: approved the rule, then replaced it on that evidence. Eventual removal is enough for a personal portfolio; what has to work at once is the takedown. No other host and no new infrastructure. The failure stays recorded as a failure, and the CMS must not claim more than its check shows.
 - **Owner** also required that the site opens again with only the withdrawn addresses closed, and that these restrictions end on evidence, not on a date.
+
+## Story 20.3: Downloadable CV
+
+### 2026-12-29 and 2026-12-30: where the CV is stored, and how it is shown
+
+- **Owner**: asked for the CV before Launch. With the plan, approved keeping the file in PostgreSQL instead of beside the images, as the ticket had said; the record does not say who proposed the change. A CV that is not published must not be reachable by the public.
+- **Accepted limit:** a replaced or removed CV can still be served from caches for a while, and the CMS says so.
+- **AI proposed**, after the Owner had seen dark areas and flicker in the CMS preview on production: drawing the first page once with `pdfjs-dist` instead of keeping the browser's PDF viewer in the page.
+- **Owner**: approved the dependency for the CMS only, and amended the plan's rule against a PDF parser.
+- **Notes**: plan of story 20.3; AD-12, AD-16.
+
+## Story 20.1: Launch content
+
+### 2026-12-30: public evidence
+
+- **AI proposed**: one short document of evidence, `docs/public-evidence.md`, instead of links to the long internal records or to single CI runs.
+- **Owner**: approved it with changes: a more exact statement of what can reach the database, more significant examples of the Owner's decisions, and this selection of missing entries instead of a full history. Confirmed that the repository is public on purpose and stays public.

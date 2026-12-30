@@ -15,7 +15,7 @@ after = ["1.1"]
 hitl = true
 risk = "high"
 refine = true
-gate_status = "pending" # evidence status, separate from planning approval
+gate_status = "pending" # evidence status, separate from planning approval; V1 selected the host 2026-11-26 with an accepted deviation: removal by a new deployment failed, so the gate is not passed
 timebox_hours = 12
 
 [[entry]]

@@ -24,6 +24,39 @@ test("the footer's links, Admin included, sit at one even gap", async ({
   for (const gap of gaps) expect(Math.abs(gap - gaps[0]!)).toBeLessThan(1);
 });
 
+// The footer's own target size (Owner, 2026-12-31), above WCAG 2.5.8's 24px.
+for (const [path, width] of [
+  ["/en/", 390],
+  ["/uk/", 390],
+  ["/uk/", 320],
+] as const) {
+  test(`wrapped footer links on ${path} at ${width}px stand 32px apart, each its own target`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(path);
+    const links = await page.getByRole("contentinfo").getByRole("link").all();
+    const boxes = await Promise.all(
+      links.map(async (link) => (await link.boundingBox())!),
+    );
+    for (const [index, a] of boxes.entries()) {
+      expect(a.height).toBe(32);
+      expect(a.width).toBeGreaterThanOrEqual(24);
+      for (const b of boxes.slice(index + 1)) {
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y;
+        expect(apart).toBe(true);
+      }
+    }
+    const rows = [...new Set(boxes.map(({ y }) => Math.round(y)))];
+    expect(rows).toHaveLength(2);
+    expect(rows[1]! - rows[0]!).toBe(32);
+  });
+}
+
 test("the mobile header's second row has the first row's spacing", async ({
   page,
 }) => {
