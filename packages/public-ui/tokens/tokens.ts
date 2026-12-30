@@ -81,10 +81,10 @@ export const tokens = {
     "display-title": {
       "fontFamily": "Fira Sans Extra Condensed",
       "fontWeight": "800",
-      "fontSize": "56px",
-      "fluid": "clamp(3.5rem, min(2.456rem + 6.3vw, 17.5vw), 7.5rem)",
-      "lineHeight": "0.82",
-      "letterSpacing": "-0.01em",
+      "fontSize": "44px",
+      "fluid": "clamp(2.75rem, 1.556rem + 6.18vw, 6.5rem)",
+      "lineHeight": "1",
+      "letterSpacing": "0.01em",
     },
     "display-plate": {
       "fontFamily": "Fira Sans Extra Condensed",

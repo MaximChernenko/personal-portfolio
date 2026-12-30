@@ -24,6 +24,21 @@ test("the footer's links, Admin included, sit at one even gap", async ({
   for (const gap of gaps) expect(Math.abs(gap - gaps[0]!)).toBeLessThan(1);
 });
 
+test("wrapped footer links stand closer together and keep their 44px targets", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/");
+  const links = await page.getByRole("contentinfo").getByRole("link").all();
+  const boxes = await Promise.all(
+    links.map(async (link) => (await link.boundingBox())!),
+  );
+  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+  const rows = [...new Set(boxes.map(({ y }) => Math.round(y)))];
+  expect(rows).toHaveLength(2);
+  expect(rows[1]! - rows[0]!).toBe(36);
+});
+
 test("the mobile header's second row has the first row's spacing", async ({
   page,
 }) => {

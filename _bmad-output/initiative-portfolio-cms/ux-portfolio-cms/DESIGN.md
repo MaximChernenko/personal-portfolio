@@ -97,11 +97,11 @@ typography:
   display-title:
     fontFamily: Fira Sans Extra Condensed
     fontWeight: '800'
-    fontSize: 56px
-    fluid: 'clamp(3.5rem, min(2.456rem + 6.3vw, 17.5vw), 7.5rem)'
-    lineHeight: '0.82'
-    letterSpacing: -0.01em
-    note: 'uppercase; Case Study / page H1; 56–120px. Below 351px the 17.5vw limit takes it to its 56px floor, so a nine-letter Ukrainian word (ДВОМОВНИЙ, 4.93em) stays whole at 320 (story 17.2)'
+    fontSize: 44px
+    fluid: 'clamp(2.75rem, 1.556rem + 6.18vw, 6.5rem)'
+    lineHeight: '1'
+    letterSpacing: 0.01em
+    note: 'uppercase; Case Study / page H1; 44–104px, 49px at 390 (Owner, 2026-12-30: smaller, looser and more open than the 56–120px at 0.82 before, for long Project and ADR titles). The line height keeps the marks of Й and Ї clear of the line above; lines are balanced. A nine-letter Ukrainian word (ДВОМОВНИЙ, about 5em) stays whole at 320'
   display-plate:
     fontFamily: Fira Sans Extra Condensed
     fontWeight: '800'
@@ -916,7 +916,7 @@ Three families, four self-hosted files (one per face: Fira Sans Extra Condensed 
 | Role | Size | Use |
 |---|---|---|
 | `display-hero` | 62px floor; one line capped at 142px, stacked uncapped (EN 145px at 719); fit-to-width per locale | Homepage name only |
-| `display-title` | 56–120px | Case Study and page H1 |
+| `display-title` | 44–104px | Case Study and page H1 |
 | `display-plate` | 32–48px | Featured-project and Work row titles |
 | `display-numeral` | 48–72px | Decision numbers (decorative order) |
 | `heading-section` | 28–34px | Section headings, mobile menu items, CMS page H1 |
@@ -1026,7 +1026,7 @@ Visual specs. Behaviour is in [EXPERIENCE.md → Component Patterns](EXPERIENCE.
 | **ADR decision plate** (Launch) | `adr-decision-plate` | On a Public ADR, the Decision section is the one framed plate: `surface-raised`, `frame`, `lg` chamfer, `body-long` text. Context, Alternatives considered and Consequences are plain long-form sections. The record header shows the ADR id in mono (11px or more), the title and the date; there is no status field. |
 | **ADR sibling nav** (Launch) | `adr-sibling-nav` | End-of-record block under a 2px `frame` rule: back to the parent (title), then previous/next sibling ADRs by title in `data` (three fixed slots; a missing sibling is "—" in `ink-muted`, not a link), with the place in the list, "n of m", in `label-mono` (never "ADR n of m": the place is not the ADR's permanent number). |
 | **External marker** (Launch) | `external-marker` | "External ↗" in `label-mono` (11px, raised from the prototype's 9.5px), `ink-muted`, `line-strong` box, beside the link. |
-| **Footer** | `footer` | 56px (minimum) `surface-chrome` bar, `line-strong` top edge with a minor-tick row; contact links and footer links in `body-sm` 600 `data`, each a 44px target; the muted Accessibility and Admin links follow the contact links at the same `{spacing.5}` gap. |
+| **Footer** | `footer` | 56px (minimum) `surface-chrome` bar, `line-strong` top edge with a minor-tick row; contact links and footer links in `body-sm` 600 `data`, each a 44px target; the muted Accessibility and Admin links follow the contact links at the same `{spacing.5}` gap. Wrapped rows stand 36px apart, so the targets of two rows share 8px (2026-12-30). |
 | **Focus ring** | `focus-ring` | `focus` outline, 2px in Dark and 3px in Light, where it is bluer than `data` so that it never reads as one more frame (Owner, 2026-12-24), at 3px offset (1px inside the compact header; drawn inside a control that fills a bar, strip or sheet from edge to edge: header cells, breadcrumb links, Menu rows; 1px and above its neighbours in the date pickers' grids), on every interactive element in both themes and in the CMS. V2 frames: *07c focus dark*, *07d focus light*. |
 | **Tick scale** | `tick-scale` | Decorative measurement scale: minor `line` ticks every 8px, major `line-strong` ticks every 80px. Identity, never cut, never information. |
 | **Button** (primary / secondary / destructive) | `button-primary`, `button-secondary`, `button-destructive` | Primary: signal plate, `nav` uppercase, `md` chamfer, 56px public CTA / 44px in the CMS. The public CTA's arrow is drawn (`ActionArrow`, refinement 2026-12-22): square-cut, a stroke of 2/15em beside the 800 label, about 17% longer than the text face's "→" it replaced, centred on the capitals; Work index titles use the same arrow in `signal-text`. Secondary: transparent on the surface it sits on, `line-strong` hairline, `ink` text. Destructive: `error` outline and text, never filled, CMS dialog confirm buttons only. **States:** pressed/selected (`aria-pressed`) and expanded invert to `ink` fill with `surface` text; unavailable (`aria-disabled`, still focusable) uses `ink-muted` text and a `line` edge; focus = Focus ring; hover and press as in [Interactive states](#interactive-states-owner-approved-2026-12-24). |

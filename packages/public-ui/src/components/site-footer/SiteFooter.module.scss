@@ -4,6 +4,14 @@
 @use "../../styles/states";
 @use "../../styles/type";
 
+// Links that wrap stand in rows 36px apart. Each keeps its 44px target; the
+// targets of two rows share the 8px between them.
+$row-overlap: var(--space-1);
+
+@mixin link-row {
+  margin-block: calc(-1 * #{$row-overlap});
+}
+
 .footer {
   @include layout.content-inset(var(--space-gutter-mobile));
 
@@ -15,8 +23,10 @@
   // link in the row (muted), not a separate group.
   column-gap: var(--space-5);
   min-height: var(--space-footer);
-  padding-block: calc(var(--space-tick-h-compact) + var(--space-1))
-    var(--space-1);
+  padding-block: calc(
+      var(--space-tick-h-compact) + var(--space-1) + #{$row-overlap}
+    )
+    calc(var(--space-1) + #{$row-overlap});
   background-color: var(--color-surface-chrome);
   border-block-start: var(--border-width-hairline) solid
     var(--color-line-strong);
@@ -65,11 +75,16 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  > li {
+    display: flex;
+  }
 }
 
 // body-sm 600 data links; standalone, but they keep the underline.
 .link {
   @include type.data-link(body-sm);
+  @include link-row;
 }
 
 // The accessibility statement and the Admin link to the CMS: understated
@@ -78,6 +93,7 @@
 // footer link.
 .quiet {
   @include type.role(body-sm);
+  @include link-row;
 
   display: inline-flex;
   align-items: center;
