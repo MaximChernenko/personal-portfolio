@@ -244,8 +244,11 @@ function Menu({
 
   useEffect(() => {
     if (!open) return undefined;
-    // Focus moves into the menu on open (EXPERIENCE.md Header menu).
-    sheet.current?.querySelector<HTMLElement>("a, button")?.focus();
+    // Focus moves into the menu on open (EXPERIENCE.md Header menu). It is
+    // still sliding out from under the bar, so nothing may scroll to it.
+    sheet.current
+      ?.querySelector<HTMLElement>("a, button")
+      ?.focus({ preventScroll: true });
     const inGroup = (node: EventTarget | null) =>
       node instanceof Node &&
       (button.current?.contains(node) === true ||
@@ -299,18 +302,20 @@ function Menu({
         </svg>
         <span className="visually-hidden">{label}</span>
       </button>
-      <div
-        ref={sheet}
-        id={id}
-        className={clsx(
-          styles.links,
-          open && styles.open,
-          moves && styles.moves,
-        )}
-        inert={closed}
-        onBlur={onBlur}
-      >
-        {children}
+      <div className={styles.window}>
+        <div
+          ref={sheet}
+          id={id}
+          className={clsx(
+            styles.links,
+            open && styles.open,
+            moves && styles.moves,
+          )}
+          inert={closed}
+          onBlur={onBlur}
+        >
+          {children}
+        </div>
       </div>
     </>
   );

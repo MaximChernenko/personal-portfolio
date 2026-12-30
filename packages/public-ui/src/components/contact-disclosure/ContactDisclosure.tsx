@@ -181,45 +181,47 @@ export function ContactDisclosure({
       >
         {triggerContent}
       </button>
-      <div
-        ref={panel}
-        id={panelId}
-        className={clsx(styles.panel, moves && styles.moves)}
-        hidden={!open}
-        inert={!open}
-      >
-        <div className={styles.identity}>
-          <p className={styles.name} lang={lang}>
-            {name}
-          </p>
-          <p className={styles.title} lang={lang}>
-            {professionalTitle}
-          </p>
-        </div>
-        <dl className={styles.rows}>
-          {rows.map((row) => (
-            <div key={row.href} className={styles.row}>
-              <dt className={styles.key}>{row.key}</dt>
-              <dd className={styles.value}>
-                <ExternalLink
-                  className={styles.link}
-                  href={row.href}
-                  newTab={newTab}
-                >
-                  {breakBeforeAt(row.text)}
-                </ExternalLink>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.close}
-            onClick={() => close(true)}
-          >
-            {closeLabel}
-          </button>
+      <div className={styles.window}>
+        <div
+          ref={panel}
+          id={panelId}
+          className={clsx(styles.panel, moves && styles.moves)}
+          hidden={!open}
+          inert={!open}
+        >
+          <div className={styles.identity}>
+            <p className={styles.name} lang={lang}>
+              {name}
+            </p>
+            <p className={styles.title} lang={lang}>
+              {professionalTitle}
+            </p>
+          </div>
+          <dl className={styles.rows}>
+            {rows.map((row) => (
+              <div key={row.href} className={styles.row}>
+                <dt className={styles.key}>{row.key}</dt>
+                <dd className={styles.value}>
+                  <ExternalLink
+                    className={styles.link}
+                    href={row.href}
+                    newTab={newTab}
+                  >
+                    {breakBeforeAt(row.text)}
+                  </ExternalLink>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.close}
+              onClick={() => close(true)}
+            >
+              {closeLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>
