@@ -48,7 +48,8 @@ hitl = true
 risk = "medium"
 refine = false
 notes = [
-  "Owner, 2026-12-28 (19.2): the NVDA pass of NFR-A11Y-3 on Windows is still to be done and is a Launch criterion here: UJ-1 to UJ-5, then the accessibility statement is updated. The scripts for page speed and external links are tooling/lighthouse.mjs and tooling/check-links.mjs.",
+  "Polish backlog (Owner, 2026-12-30): once SITE_SCAN_DENYLIST is configured, a small guard that stops a production release when the list is empty, because verify.mjs passed with 0 entries and a missing or deleted secret went unnoticed. Approved by the Owner on 2026-12-31 and built in the pre-Launch polish PR (verify.mjs, checkDenylist); it prints a count only, never a term.",
+  "Owner, 2026-12-28 (19.2): the NVDA pass of NFR-A11Y-3 on Windows is still to be done and is a Launch criterion here: UJ-1 to UJ-5, then the accessibility statement is updated (its checks, dates and limitations). The scripts for page speed and external links are tooling/lighthouse.mjs and tooling/check-links.mjs.",
   "Owner, 2026-12-26: staging is gone by then (19.4), so Launch is signed off on the final setup.",
   "From 18.1 (Owner, 2026-12-24): search engines may list the site only from here on. The Owner sets SITE_INDEXABLE=true for production and rebuilds, and in deploy-site.yml the deploy job's exposure check is switched to expect no noindex on the domain, together with the build job's refusal of SITE_INDEXABLE (19.1): until that change is released, a run with the switch set stops before it builds; then the 'Search engines and link previews, production' row of docs/staging-checklist.md is checked, Search Console and a LinkedIn preview included.",
 ]

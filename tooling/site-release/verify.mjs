@@ -31,10 +31,12 @@
 // is chromium (default), firefox or webkit, for gate 5.
 //
 // The denylist comes from the environment variable SITE_SCAN_DENYLIST, one
-// entry per line (the build environment's secret; it may be absent until
-// anonymized names exist). CI logs are public (AD-22): findings name a file
-// by its number in the sorted file list and a term by its number, never a
-// path or a term; --show-paths is for a local run only.
+// entry per line (the build environment's secret). A deployment, which names
+// its environment in DEPLOY_ENVIRONMENT (deploy-site.yml), fails without an
+// entry; a local run or CI's dry run does not need the secret. CI logs are
+// public (AD-22): findings name a file by its number in the sorted file list
+// and a term by its number, never a path or a term; --show-paths is for a
+// local run only.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -362,6 +364,22 @@ export function denylistFrom(value) {
     .filter((line) => line.length > 0);
 }
 
+/**
+ * A deployment needs at least one effective entry: a missing, empty or blank
+ * secret would otherwise pass a scan that looked for no name at all.
+ */
+export function checkDenylist(denylist, deployEnvironment) {
+  return deployEnvironment && denylist.length === 0
+    ? [
+        {
+          file: ".",
+          detail:
+            'SITE_SCAN_DENYLIST has no entry (missing, empty or blank lines only); see docs/operations.md "NDA-sensitive content"',
+        },
+      ]
+    : [];
+}
+
 /** The URL and status the a11y gate requests for one HTML file. */
 export function pageRequest(file) {
   const unknown = "__release-verify-unknown/";
@@ -522,7 +540,17 @@ async function main() {
       "scan: the CV is not read (a PDF): its text and properties are the Owner's to check",
     );
   }
-  lines.push(...report("scan", scan.findings, files, show));
+  lines.push(
+    ...report(
+      "scan",
+      [
+        ...checkDenylist(denylist, process.env.DEPLOY_ENVIRONMENT),
+        ...scan.findings,
+      ],
+      files,
+      show,
+    ),
+  );
 
   if (values.static) {
     console.log("pages: not checked (--static)");
