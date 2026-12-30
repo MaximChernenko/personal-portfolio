@@ -11,8 +11,10 @@
 # a folder restore.sh refuses, and sends no ping. The next run starts a new
 # folder and reuses the images already stored. Two runs at once are harmless:
 # each has its own folder, and the bucket's lock lets nobody replace an object.
-# Images are copied after the dump without pausing the API, because an image
-# never changes and is never deleted (AD-16).
+# Images are copied after the dump without pausing the API: an image never
+# changes, and the Owner deletes only one that nothing uses (AD-16). One deleted
+# between the two is named by the dump and gone from the bucket, so that run
+# fails; the job's retry starts from a new dump, which does not name it.
 #
 # Environment:
 #   BACKUP_DB_HOST      the direct (non-pooled) database host

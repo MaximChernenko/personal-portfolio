@@ -71,7 +71,9 @@ cat >"$TMP/shim/rclone" <<'SH'
 #!/bin/bash
 if [ -n "${SHIM_MATCH:-}" ] && [[ "$*" =~ $SHIM_MATCH ]]; then
   [ "$SHIM_ACTION" != kill ] || kill -9 -- -1
-  exit 1
+  # The API's last step of deleting an image, whose objects are gone already.
+  [ "$SHIM_ACTION" = delete ] || exit 1
+  psql -h source -U postgres -d portfolio -X -q -c "DELETE FROM media_asset WHERE id = '$SHIM_IMAGE'"
 fi
 exec /usr/local/bin/rclone "$@"
 SH
@@ -110,7 +112,7 @@ serve_s3() { # serve_s3 <name>
     -v "$TMP/s3:/s3" --user "$(id -u)" "$IMAGE" rclone \
     --config "" serve s3 --addr :8080 --auth-key test-id,test-secret /s3 >/dev/null
 }
-for bucket in normal truncated everything killed missing damaged refused unmarked nohost nokey noping pair; do
+for bucket in normal truncated everything killed missing damaged refused unmarked nohost nokey noping pair deleted; do
   mkdir "$TMP/s3/$bucket"
 done
 serve_s3 s3
@@ -187,7 +189,16 @@ for n in 1 2; do
   for width in 320 640; do head -c 5000 /dev/urandom >"$TMP/media/variants/$id-$hash/$width.webp"; done
   assets+="('$id', '$hash', 'ready', '$CANARY.jpg', 640, 400, '{320,640}', now()),"
   [ "$n" != 1 ] || FIRST="$id-$hash"
+  SECOND="$id-$hash"
 done
+# A CV in the database (story 20.3), as large as one can be: it must come back
+# byte for byte.
+{
+  printf '%%PDF-1.4\n'
+  head -c $((5242880 - 9 - 6)) /dev/urandom
+  printf '%%%%EOF\n'
+} >"$TMP/cv.pdf"
+CV_HASH="$(shasum -a 256 "$TMP/cv.pdf" | cut -d' ' -f1)"
 psql_on source postgres portfolio >/dev/null <<SQL
 UPDATE site_state SET content_version = 45;
 INSERT INTO media_asset (id, content_hash, state, file_name, width, height, variant_widths, ready_at)
@@ -215,6 +226,13 @@ INSERT INTO "verification" (id, identifier, value, "expiresAt") VALUES ('v', '2f
 INSERT INTO "rateLimit" (id, key, count, "lastRequest") VALUES ('r', '203.0.113.7|/', 1, 1);
 INSERT INTO totp_claim (user_id, two_factor_id, code_mac) VALUES ('owner', 'factor', decode(repeat('00', 32), 'hex'));
 SQL
+
+{
+  printf "INSERT INTO cv_document (content_hash, content, file_name) VALUES ('%s', decode('" "$CV_HASH"
+  base64 <"$TMP/cv.pdf" | tr -d '\n'
+  printf "', 'base64'), '%s.pdf');\n" "$CANARY"
+  printf "INSERT INTO cv_reference (source_item_id, slot, content_hash) SELECT id, 'live', '%s' FROM content_item WHERE type = 'profile';\n" "$CV_HASH"
+} | psql_on source postgres portfolio -f - >/dev/null
 
 # --- Commands under test -----------------------------------------------------
 # A run takes seconds; one that hangs fails its check instead of the evening.
@@ -288,7 +306,7 @@ check "it logs the marker's SHA-256" test "$(logged normal marker_sha256)" = \
   "$(shasum -a 256 "$(marker_of normal "$FULL")" | cut -d' ' -f1)"
 check "it logs the marker's run id" test "$(logged normal run_id)" = "$(jq -r .run_id "$(marker_of normal "$FULL")")"
 check "the marker holds the restored values and only ready images" jq -e \
-  '.content_version == 45 and (.last_migration | startswith("0016_")) and .images.count == 6' "$(marker_of normal "$FULL")"
+  '.content_version == 45 and (.last_migration | startswith("0017_")) and .images.count == 6' "$(marker_of normal "$FULL")"
 for name in truncated everything; do
   check "$name dump: the run fails" exited "$name" 1
   check "$name dump: nothing is uploaded" no_dump "$name"
@@ -334,7 +352,12 @@ variant() { cp -R "$TMP/s3/normal" "$TMP/s3/$1"; }
 for name in cut-dump bad-dump bad-marker false-marker no-image short-image bad-image empty-marker; do variant "$name"; done
 D="db/$FULL"
 truncate_by_one() { head -c $(($(wc -c <"$1") - 1)) "$1" >"$TMP/cut" && cat "$TMP/cut" >"$1"; }
-flip_last_byte() { truncate_by_one "$1" && printf '\001' >>"$1"; }
+# To another value, also when the byte was a 1 already.
+flip_last_byte() {
+  local other='\001'
+  [ "$(tail -c 1 "$1" | od -An -tu1 | tr -d ' ')" != 1 ] || other='\002'
+  truncate_by_one "$1" && printf "$other" >>"$1"
+}
 truncate_by_one "$TMP/s3/cut-dump/$D/portfolio.dump.age"
 flip_last_byte "$TMP/s3/bad-dump/$D/portfolio.dump.age"
 edit_marker() { jq "$2" "$(marker_of normal "$FULL")" >"$(marker_of "$1" "$FULL")"; }
@@ -417,7 +440,8 @@ content() {
   psql_on "$1" postgres portfolio -c "SELECT * FROM content_item ORDER BY id" \
     -c "SELECT * FROM published_revision ORDER BY id" \
     -c "SELECT * FROM nda_confirmation ORDER BY revision_id" -c "SELECT * FROM media_asset ORDER BY id" \
-    -c 'SELECT * FROM "user"' -c "SELECT * FROM site_state" \
+    -c "SELECT content_hash, md5(content), file_name, uploaded_at FROM cv_document" \
+    -c "SELECT * FROM cv_reference" -c 'SELECT * FROM "user"' -c "SELECT * FROM site_state" \
     -c "SELECT * FROM portfolio_migrations.applied ORDER BY name"
 }
 for server in source target rehearsal; do
@@ -433,6 +457,11 @@ done
 check "an NDA approval comes back with its revision" test 1 = "$(psql_on target postgres portfolio -c \
   "SELECT count(*) FROM nda_confirmation n JOIN published_revision r ON r.id = n.revision_id
     WHERE r.nda_effective_sensitive AND n.checklist_version = 1")"
+psql_on target postgres portfolio -c "SELECT encode(content, 'base64') FROM cv_document" |
+  tr -d '\n' | base64 -d >"$TMP/cv-restored.pdf"
+check "the CV comes back with its SHA-256" test "$CV_HASH" = "$(shasum -a 256 "$TMP/cv-restored.pdf" | cut -d' ' -f1)"
+check "it is the one its Profile names" test "$CV_HASH" = "$(psql_on target postgres portfolio -c \
+  "SELECT content_hash FROM cv_reference JOIN content_item ON id = source_item_id WHERE type = 'profile'")"
 check "a column setting of our own is restored" has "$TMP/out/schema-target" "n_distinct=10"
 check "four roles were compared" test "$(grep -c '^portfolio_' "$TMP/out/roles-of-source")" -ge 4
 psql_on target neondb_owner postgres -f - <"$ROOT/tooling/staging/neon-roles.sql" >"$TMP/out/roles-after"
@@ -472,6 +501,18 @@ refused again "the database on 127.0.0.1 already holds tables"
 check "media alone can be recovered, and repeated" exited media-again 0
 refute "no output holds row content, a password or a key" \
   grep -rqE "$CANARY|test-secret|neon-password|AGE-SECRET-KEY" "$TMP/out"
+
+echo "== An image deleted during a backup"
+cp -R "$TMP/media" "$TMP/media-deleted"
+rm -r "$TMP/media-deleted/masters/$SECOND.webp" "$TMP/media-deleted/variants/$SECOND"
+export MEDIA="$TMP/media-deleted"
+backup deleted -e SHIM_MATCH='copy --files-from-raw' -e SHIM_ACTION=delete \
+  -e SHIM_IMAGE="${SECOND%-*}"
+check "that run fails: its dump names the image" has "$TMP/out/deleted" image_missing_or_damaged
+check "it leaves no marker" no_marker deleted
+backup deleted.retry -e CLOUD_RUN_TASK_ATTEMPT=1
+check "the job's retry completes, without that image" jq -e \
+  '.images.count == 3' "$(marker_of deleted "$(logged deleted.retry backup)")"
 
 if [ -s "$FAILED" ]; then
   echo "== $(wc -l <"$FAILED") checks failed"
