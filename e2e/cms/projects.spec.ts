@@ -2,7 +2,7 @@
 // server with the shared session (auth.setup.ts): the four Content States,
 // the state explainer (with the publication statuses, story 9.12, and the removal ones, 12.1), `/` → `/projects/`, a reload, the stacked rows below
 // 720px, axe and no CSP violation.
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
   OWNER_STATE,
@@ -244,3 +244,69 @@ test("New project shares the heading's row from bp-medium, right-aligned and cen
   }
   await watch.expectClean();
 });
+
+for (const width of [1440, 360]) {
+  test(`at ${width}px a row opens its editor from anywhere in it, with one tab stop (story 20.3)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const place of [0.02, 0.5, 0.98]) {
+      await page.goto("/projects/");
+      const row = page.locator("tbody tr").first();
+      await expect(row.getByRole("link")).toHaveCount(1);
+      const href = (await row.getByRole("link").getAttribute("href"))!;
+      const box = (await row.boundingBox())!;
+      await page.mouse.click(
+        box.x + box.width * place,
+        box.y + box.height * 0.8,
+      );
+      await expect(page).toHaveURL(href);
+    }
+    await page.goto("/projects/");
+    const link = page.locator("tbody tr").first().getByRole("link");
+    await page.getByRole("button", { name: "What the states mean" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    // The focus rails are the row's own separators, exactly as wide.
+    const [rails, row] = await Promise.all([
+      link.evaluate((element) => {
+        const style = getComputedStyle(element, "::after");
+        return {
+          above: `${style.borderTopStyle} ${style.borderTopWidth}`,
+          below: `${style.borderBottomStyle} ${style.borderBottomWidth}`,
+          width: Math.round(parseFloat(style.width)),
+        };
+      }),
+      page.locator("tbody tr").first().boundingBox(),
+    ]);
+    expect(rails).toEqual({
+      above: "solid 2px",
+      below: "solid 2px",
+      width: Math.round(row!.width),
+    });
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    // The content keeps the row's inset, under its heading in the table.
+    const start = (await link.boundingBox())!.x - row!.x;
+    expect(start).toBeCloseTo(16, 0);
+    if (width === 1440) {
+      const headings = page.locator("thead th");
+      const cells = page.locator("tbody tr").first().locator("th, td");
+      const textStart = (cell: Locator) =>
+        cell.evaluate(
+          (element) =>
+            element.getBoundingClientRect().left +
+            parseFloat(getComputedStyle(element).paddingLeft),
+        );
+      for (let column = 0; column < 4; column += 1) {
+        expect(await textStart(headings.nth(column))).toBeCloseTo(
+          await textStart(cells.nth(column)),
+          1,
+        );
+      }
+    }
+    await page.keyboard.press("Tab");
+    await expect(
+      page.locator("tbody tr").nth(1).getByRole("link"),
+    ).toBeFocused();
+  });
+}

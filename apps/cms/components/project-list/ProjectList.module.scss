@@ -33,7 +33,9 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 .table {
   display: block;
   width: 100%;
-  border-collapse: collapse;
+  // Each cell's own line, over the row's fill (states.linked-row).
+  border-collapse: separate;
+  border-spacing: 0;
 
   @container projects (min-width: #{$table-min}) {
     display: table;
@@ -73,17 +75,31 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
     color: var(--color-ink-muted);
     @include cms.label-mono;
     text-align: start;
+
+    // As the cells under it: the row's inset at both ends.
+    &:first-child {
+      padding-inline-start: states.$row-inset;
+    }
+
+    &:last-child {
+      padding-inline-end: states.$row-inset;
+    }
   }
 }
 
+// The title's link covers its row (story 20.3): a press anywhere in it opens
+// the editor.
 .row {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-block-end: var(--border-width-hairline) solid var(--color-line);
+  padding: var(--space-4) states.$row-inset;
+  border-block-end: var(--border-width-hairline) solid states.$linked-row-line;
+  @include states.linked-row(".titleLink", var(--color-surface));
 
   @container projects (min-width: #{$table-min}) {
+    // The cells draw the line, inside the row.
+    --linked-row-line: 0px;
     display: table-row;
     padding: 0;
   }
@@ -92,6 +108,8 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 .title,
 .cell {
   display: block;
+  // The browser's own pixel around a cell: stacked, the row alone has an inset.
+  padding: 0;
   text-align: start;
   vertical-align: middle;
 
@@ -99,7 +117,15 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
     display: table-cell;
     height: var(--space-14);
     padding: var(--space-2) var(--space-4) var(--space-2) 0;
-    border-block-end: var(--border-width-hairline) solid var(--color-line);
+    border-block-end: var(--border-width-hairline) solid states.$linked-row-line;
+
+    &:first-child {
+      padding-inline-start: states.$row-inset;
+    }
+
+    &:last-child {
+      padding-inline-end: states.$row-inset;
+    }
   }
 }
 
@@ -144,17 +170,17 @@ $table-min: 56.25rem; // 900px, in rem: enlarged text stacks the rows sooner
 }
 
 // The title is the row's link to its editor: `data`, a standalone table
-// title cell (DESIGN.md: no underline needed), underlined on hover and press.
+// title cell (DESIGN.md: no underline needed). The row shows its states, so it
+// is not underlined in any of them (Owner, 2026-12-30).
 .titleLink {
   display: inline-flex;
   align-items: center;
   min-height: var(--space-target);
   @include states.hoverable;
-  @include cms.label-line(states.$data-lit);
   color: states.eased(var(--color-data), states.$data-lit);
+  text-decoration: none;
 
   @include states.pressed {
-    @include states.underlined-pressed(states.$data-lit);
     color: states.$data-lit;
   }
 }

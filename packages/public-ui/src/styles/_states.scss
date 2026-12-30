@@ -276,3 +276,84 @@ $data-lit: light-dark(
     --engaged: 1;
   }
 }
+
+// A row that its one link covers (story 20.3): a press anywhere in it follows
+// the link, which stays a native link with one tab stop. The host is the row;
+// `$link` is a link in it with hover states of its own that is not positioned
+// itself, nor in anything that is. What else can be pressed in the row goes
+// above the cover, on `$above-linked-row`. The states are the row's, and end
+// where its separators do: a quiet fill and a stronger line under it, a
+// stronger fill for a press, and for keyboard focus the row's two separators as `focus` rails over the quiet fill, so nothing stands out past
+// them. The row's content keeps `$row-inset` from both ends in every state, so
+// nothing moves; the host pads itself or, in a table, its outer cells. The line
+// belongs to the caller (`$linked-row-line`). Known cost: text under the cover
+// cannot be selected with the mouse.
+//
+// Both layers are the link's pseudo-elements: one of a table row would be a
+// cell of its own, positioned or not.
+//
+// $on: the surface. `--linked-row-line`: the width of a line under the row that
+// is outside its box; `0px` where the line is in it, as a table's is.
+$above-linked-row: 2;
+$row-inset: var(--space-4);
+$linked-row-line: eased(var(--color-line), $hover-edge);
+
+// A row is wide, so in Light the quiet fill of a control is loud on it, the more
+// so where the page's sheen is lighter than $on: Light's is a tint over the
+// ground as it is there.
+@function row-hover-fill($on) {
+  @return light-dark(
+    color-mix(in srgb, var(--color-line) 14%, transparent),
+    color-mix(in srgb, var(--color-line) 80%, #{$on})
+  );
+}
+
+@function row-press-fill($on) {
+  @return light-dark(
+    color-mix(in srgb, var(--color-line) 40%, transparent),
+    color-mix(in srgb, var(--color-line-strong) 40%, #{$on})
+  );
+}
+
+@mixin linked-row($link, $on) {
+  @include hoverable-within($link);
+
+  position: relative;
+  z-index: 0;
+
+  #{$link}::before,
+  #{$link}::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  #{$link}::before {
+    z-index: -1;
+    background-color: eased(transparent, row-hover-fill($on));
+  }
+
+  #{$link}::after {
+    z-index: 1;
+  }
+
+  // Not after a pointer's press (the CMS's `focusFor`).
+  #{$link}:focus-visible:not([data-focus-quiet]) {
+    outline: none;
+
+    &:not(:active)::before {
+      background-color: row-hover-fill($on);
+    }
+
+    // Over the separators themselves: the one above and the row's own.
+    &::after {
+      inset-block: calc(-1 * var(--border-width-hairline))
+        calc(-1 * var(--linked-row-line, var(--border-width-hairline)));
+      border-block: var(--border-width-focus) solid var(--color-focus);
+    }
+  }
+
+  #{$link}:active::before {
+    background-color: row-press-fill($on);
+  }
+}

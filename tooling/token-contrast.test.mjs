@@ -278,6 +278,34 @@ describe.each(THEMES)("%s interactive states", (theme) => {
     }
   });
 
+  // `row-hover-fill` and `row-press-fill` (story 20.3, Owner 2026-12-30): a
+  // row's is far quieter in Light than a control's, and the row's line, its
+  // focus rails and the press say the rest.
+  it("a linked row's hover and press", () => {
+    const [hover, press] =
+      theme === "light"
+        ? [
+            ["line", 0.14],
+            ["line", 0.4],
+          ]
+        : [
+            ["line", 0.8],
+            ["line-strong", 0.4],
+          ];
+    const base = own("surface");
+    const hovered = mix(own(hover[0]), base, hover[1]);
+    const pressed = mix(own(press[0]), base, press[1]);
+    expect(ratio(hovered, base)).toBeGreaterThan(1.05);
+    if (theme === "light") expect(ratio(hovered, base)).toBeLessThan(1.12);
+    expect(ratio(pressed, hovered)).toBeGreaterThanOrEqual(1.1);
+    for (const fill of [hovered, pressed]) {
+      for (const text of ["ink", "ink-muted", "data", "signal-text"]) {
+        expect(ratio(own(text), fill), text).toBeGreaterThanOrEqual(TEXT);
+      }
+      expect(ratio(own("focus"), fill)).toBeGreaterThanOrEqual(EDGE);
+    }
+  });
+
   it("an inverted plate's and a chosen fill's: still inverted", () => {
     const tone = (share) => mix(own("ink"), own("surface"), share);
     expect(ratio(tone(0.88), own("ink"))).toBeGreaterThanOrEqual(1.15);
