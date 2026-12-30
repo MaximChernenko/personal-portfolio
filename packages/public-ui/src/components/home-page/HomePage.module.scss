@@ -103,8 +103,8 @@ $contact-column: 392px;
   @include layout.content-column;
 }
 
-// The featured Projects (story 14.3), then "View work": each in the content
-// column, a section's space after what comes before it.
+// The featured Projects (story 14.3), then "View work" and the CV: each in the
+// content column, a section's space after what comes before it.
 .featured,
 .actions {
   @include layout.content-column;
@@ -114,4 +114,10 @@ $contact-column: 392px;
   @media (min-width: breakpoints.$bp-medium) {
     margin-block-start: var(--space-12);
   }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }

@@ -103,6 +103,24 @@ describe("checkSeo (story 18.1, D9)", () => {
     });
   });
 
+  it.each([true, false])(
+    "wants the CV's own noindex, exactly while there is one (story 20.3, indexable: %s)",
+    (indexable) => {
+      const headers = headersFile({ indexable, cvName: "A-CV.pdf" });
+      const findings = (over) =>
+        check({ ...files(indexable), ...over }).findings;
+      const wrong = [
+        {
+          file: "_headers",
+          detail: "a CV without its own noindex, or that rule without a CV",
+        },
+      ];
+      expect(findings({ "cv.pdf": "x", _headers: headers })).toEqual([]);
+      expect(findings({ "cv.pdf": "x" })).toEqual(wrong);
+      expect(findings({ _headers: headers })).toEqual(wrong);
+    },
+  );
+
   const EN = `${SITE}/en/og.png`;
   const PROJECT = "en/work/p/index.html";
   it.each([

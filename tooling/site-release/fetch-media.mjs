@@ -1,24 +1,28 @@
-// Downloads the images of one export for deploy-site (story 15.2; AD-16,
-// AD-24): exactly the WebP variants its pages place (`exportMediaFiles`), each
-// from the API's `GET /api/export/media/:id/:width` with the export
-// credential, into an empty folder laid out as the site serves them:
-// `<sha256>/<width>.webp`.
+// Downloads the images and the CV of one export for deploy-site (stories 15.2
+// and 20.3; AD-16, AD-24): exactly the WebP variants its pages place
+// (`exportMediaFiles`), each from the API's `GET /api/export/media/:id/:width`,
+// and the Profile's CV, if it has one, from `GET /api/export/cv/:sha256`, with
+// the export credential, into an empty folder: `<sha256>/<width>.webp`, as the
+// site serves them, and `cv.pdf`.
 //
 //   SITE_EXPORT_CREDENTIAL=… node tooling/site-release/fetch-media.mjs \
 //     --export <export.json> --url https://<api origin>/api/export --dest <dir>
 //
 // The API decides again at each download whether the live set still places the
-// image. Every failure ends the build: a refusal (401, 404, any other answer
-// that is not a 5xx) at once, a network error, a 5xx or a damaged file after
-// three tries. An image is never skipped, and a failed run leaves no folder.
+// image or names the CV. Every failure ends the build: a refusal (401, 404, any
+// other answer that is not a 5xx) at once, a network error, a 5xx or a damaged
+// file after three tries. For the CV, damaged is any byte that its hash in the
+// export does not cover. No file is ever skipped, and a failed run leaves no
+// folder.
 //
 // CI logs are public (AD-22): it prints counts, sizes and closed messages,
 // never an asset id, a hash, a path or an upstream text.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { exportMediaFiles, exportSchema } from "@portfolio/contracts";
+import { CV_PATH, exportMediaFiles, exportSchema } from "@portfolio/contracts";
 
 /** Downloads at once. */
 export const PARALLEL = 4;
@@ -49,6 +53,15 @@ export function isWholeWebp(bytes) {
   );
 }
 
+/** What a downloaded file is: its name in a message, its type and its check. */
+const IMAGE = { what: "an image", type: "image/webp", isWhole: isWholeWebp };
+const cvKind = (sha256) => ({
+  what: "the CV",
+  type: "application/pdf",
+  isWhole: (bytes) =>
+    createHash("sha256").update(bytes).digest("hex") === sha256,
+});
+
 /** The export route's URL: https, or http on a loopback host (tests). */
 function checkedUrl(value) {
   const url = URL.canParse(value) ? new URL(value) : undefined;
@@ -65,14 +78,14 @@ function checkedUrl(value) {
   return url.href;
 }
 
-async function readBody(response, maxBytes) {
+async function readBody(response, maxBytes, what) {
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body ?? []) {
     size += chunk.length;
     if (size > maxBytes) {
       throw new FetchMediaError(
-        `an image is larger than ${maxBytes} bytes, the host's limit per file`,
+        `${what} is larger than ${maxBytes} bytes, the host's limit per file`,
       );
     }
     chunks.push(chunk);
@@ -81,7 +94,12 @@ async function readBody(response, maxBytes) {
 }
 
 /** One try. Throws `FetchMediaError`, or the caller's abort. */
-async function download(url, credential, { signal, timeoutMs, maxBytes }) {
+async function download(
+  url,
+  credential,
+  { what, type, isWhole },
+  { signal, timeoutMs, maxBytes },
+) {
   let response;
   let bytes;
   try {
@@ -95,22 +113,22 @@ async function download(url, credential, { signal, timeoutMs, maxBytes }) {
       await response.body?.cancel().catch(() => undefined);
       throw new FetchMediaError(
         response.status === 404
-          ? "an image answered 404: it is no longer in the published content"
-          : `an image answered ${response.status}`,
+          ? `${what} answered 404: it is no longer in the published content`
+          : `${what} answered ${response.status}`,
         { retry: response.status >= 500 },
       );
     }
-    bytes = await readBody(response, maxBytes);
+    bytes = await readBody(response, maxBytes, what);
   } catch (error) {
     if (error instanceof FetchMediaError || signal.aborted) throw error;
     // Network errors, a cut-off body and the timeout, without their text.
-    throw new FetchMediaError("an image could not be downloaded", {
+    throw new FetchMediaError(`${what} could not be downloaded`, {
       retry: true,
     });
   }
-  const type = response.headers.get("content-type")?.split(";")[0].trim();
-  if (type !== "image/webp" || !isWholeWebp(bytes)) {
-    throw new FetchMediaError("an image arrived damaged", { retry: true });
+  const received = response.headers.get("content-type")?.split(";")[0].trim();
+  if (received !== type || !isWhole(bytes)) {
+    throw new FetchMediaError(`${what} arrived damaged`, { retry: true });
   }
   return bytes;
 }
@@ -130,12 +148,14 @@ const pause = (ms, signal) =>
   });
 
 /**
- * Downloads `files` (`exportMediaFiles`) into `dest`, which must be empty or
- * not exist. Resolves to their count and bytes; the first failure stops the
- * other downloads, removes `dest` and rejects.
+ * Downloads `files` (`exportMediaFiles`), and the CV with the hash `cv`, into
+ * `dest`, which must be empty or not exist. Resolves to the images' count and
+ * bytes and the CV's bytes, 0 without one; the first failure stops the other
+ * downloads, removes `dest` and rejects.
  */
 export async function fetchMedia({
   files,
+  cv,
   url,
   credential,
   dest,
@@ -156,22 +176,33 @@ export async function fetchMedia({
   fs.mkdirSync(dest, { recursive: true });
 
   const stop = new AbortController();
-  const queue = [...files];
+  const images = files.map(({ assetId, width, path: publicPath }) => ({
+    kind: IMAGE,
+    address: `${base}/media/${encodeURIComponent(assetId)}/${width}`,
+    target: path.posix.relative("/media", publicPath),
+  }));
+  const document = cv && {
+    kind: cvKind(cv),
+    address: `${base}/cv/${cv}`,
+    target: path.posix.relative("/", CV_PATH),
+  };
+  const queue = document ? [...images, document] : images.slice();
   let bytes = 0;
+  let cvBytes = 0;
 
-  async function fetchFile({ assetId, width, path: publicPath }) {
-    const address = `${base}/media/${encodeURIComponent(assetId)}/${width}`;
+  async function fetchFile({ kind, address, target }) {
     for (let attempt = 1; ; attempt += 1) {
       try {
-        const body = await download(address, credential, {
+        const body = await download(address, credential, kind, {
           signal: stop.signal,
           timeoutMs,
           maxBytes,
         });
-        const file = path.join(dest, path.posix.relative("/media", publicPath));
+        const file = path.join(dest, target);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, body);
-        bytes += body.length;
+        if (kind === IMAGE) bytes += body.length;
+        else cvBytes = body.length;
         return;
       } catch (error) {
         if (stop.signal.aborted || !error.retry || attempt >= tries) {
@@ -203,7 +234,7 @@ export async function fetchMedia({
     fs.rmSync(dest, { recursive: true, force: true });
     throw failure;
   }
-  return { count: files.length, bytes };
+  return { count: files.length, bytes, cvBytes };
 }
 
 async function main() {
@@ -228,14 +259,20 @@ async function main() {
   if (!parsed.success) {
     throw new FetchMediaError("the export does not match its schema");
   }
-  const { count, bytes } = await fetchMedia({
+  const { count, bytes, cvBytes } = await fetchMedia({
     files: exportMediaFiles(parsed.data),
+    cv: parsed.data.profile.cv?.sha256,
     url: values.url,
     credential: process.env.SITE_EXPORT_CREDENTIAL,
     dest: path.resolve(values.dest),
   });
   console.log(
     `images: ${count} files, ${(bytes / 1_048_576).toFixed(2)} MiB downloaded`,
+  );
+  console.log(
+    cvBytes === 0
+      ? "CV: none published"
+      : `CV: ${(cvBytes / 1_024).toFixed(0)} KiB downloaded`,
   );
 }
 

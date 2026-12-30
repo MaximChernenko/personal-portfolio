@@ -3,8 +3,9 @@
 // in every HTML file (./csp.mjs), the Pages `_headers` file and `version.json`
 // (the export's `contentVersion` and the commit the site was built from). The
 // export directory itself is left unchanged. It refuses an export directory
-// whose `media/` is not exactly the images the export lists (story 15.2): the
-// last gate that still has the export.
+// whose `media/` is not exactly the images the export lists (story 15.2), or
+// whose `cv.pdf` is not the CV it names (story 20.3): the last gate that still
+// has the export.
 //
 // Whether search engines may list the site is the build's (story 18.1, D1),
 // read back from the files it wrote (./seo.mjs), so the `noindex` header and
@@ -17,11 +18,17 @@
 //
 // It prints the content version, the commit and the numbers of files,
 // never a path or any content: CI logs are public (AD-22).
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { exportMediaFiles, exportSchema } from "@portfolio/contracts";
+import {
+  CV_PATH,
+  cvFileName,
+  exportMediaFiles,
+  exportSchema,
+} from "@portfolio/contracts";
 import { applyOptionB, HEADER_ONLY_POLICY } from "./csp.mjs";
 import { builtSettings, isPagesDev, NOINDEX, PAGES_DEV_RULES } from "./seo.mjs";
 
@@ -48,13 +55,19 @@ const HOST_CONTROLLED = [
  * can be withdrawn, the sitemap and robots.txt) keeps the Pages default
  * `public, max-age=0, must-revalidate` (observed in V2), so it is revalidated
  * on every request. Rules never set the same header twice on one path: Pages
- * joins duplicates with a comma (V1 C9).
+ * joins duplicates with a comma (V1 C9). The one exception is the CV's own
+ * X-Robots-Tag, where the joined value says the same thing twice.
  *
  * Search engines (story 18.1): a site that is not indexable says `noindex`
  * everywhere; an indexable one only on its pages.dev addresses, which serve
  * the same pages. `noindex` is not access control (Access is).
+ *
+ * The CV (story 20.3), with `cvName` its saved name: an attachment that is
+ * revalidated on every request, so a replacement at the same address is seen,
+ * and that never enters search results, on an indexable site either. Without a
+ * CV there is no rule.
  */
-export function headersFile({ indexable }) {
+export function headersFile({ indexable, cvName }) {
   const site = [
     "Strict-Transport-Security: max-age=31536000",
     "X-Content-Type-Options: nosniff",
@@ -68,6 +81,18 @@ export function headersFile({ indexable }) {
     ["/*", site],
     ["/_next/static/*", ["Cache-Control: public, max-age=31536000, immutable"]],
     ["/version.json", ["Cache-Control: no-store"]],
+    ...(cvName === undefined
+      ? []
+      : [
+          [
+            CV_PATH,
+            [
+              `Content-Disposition: attachment; filename="${cvName}"`,
+              "Cache-Control: public, max-age=0, must-revalidate",
+              NOINDEX,
+            ],
+          ],
+        ]),
     ...(indexable ? PAGES_DEV_RULES.map((route) => [route, [NOINDEX]]) : []),
   ];
   return [
@@ -139,9 +164,25 @@ export function checkMediaFiles(out, paths) {
 }
 
 /**
+ * Refuses an export directory whose `cv.pdf` is not the file with this hash,
+ * or that has one although the export names none.
+ */
+export function checkCvFile(out, sha256) {
+  const file = path.join(out, CV_PATH);
+  if (!fs.existsSync(file)) {
+    if (sha256 === undefined) return;
+    throw new Error("the CV is missing");
+  }
+  if (sha256 === undefined) throw new Error("the export names no CV");
+  const hash = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  if (hash !== sha256) throw new Error("the CV is not the export's");
+}
+
+/**
  * Copies `out` to `dest` (which must not exist yet) and adds the CSP,
  * `_headers` and `version.json`. `media` lists the public paths of the
- * export's images. Returns the number of HTML files.
+ * export's images; `cv` is its CV's hash and saved name, if it has one.
+ * Returns the number of HTML files.
  */
 export function prepareRelease({
   out,
@@ -150,6 +191,7 @@ export function prepareRelease({
   commit,
   environment,
   media,
+  cv,
 }) {
   if (!fs.existsSync(path.join(out, "index.html"))) {
     throw new Error("the export has no index.html");
@@ -160,8 +202,12 @@ export function prepareRelease({
     }
   }
   checkMediaFiles(out, media);
+  checkCvFile(out, cv?.sha256);
   if (fs.existsSync(dest)) throw new Error("the release directory exists");
-  const headers = headersFile(releaseSettings(out, environment));
+  const headers = headersFile({
+    ...releaseSettings(out, environment),
+    cvName: cv?.name,
+  });
   const version = versionFile(contentVersion, commit);
   fs.cpSync(out, dest, { recursive: true });
   const files = applyOptionB(dest);
@@ -196,6 +242,7 @@ function main() {
   const parsed = exportSchema.safeParse(data);
   if (!parsed.success) throw new Error("the export does not match its schema");
   const media = exportMediaFiles(parsed.data).map((file) => file.path);
+  const { cv, locales } = parsed.data.profile;
   const pages = prepareRelease({
     out: path.resolve(values.out),
     dest: path.resolve(values.dest),
@@ -203,9 +250,10 @@ function main() {
     commit: values.commit,
     environment: values.environment,
     media,
+    cv: cv && { sha256: cv.sha256, name: cvFileName(locales.en.name) },
   });
   console.log(
-    `release: contentVersion ${parsed.data.contentVersion}, commit ${values.commit.slice(0, 12)}, ${pages} HTML files, ${media.length} image files`,
+    `release: contentVersion ${parsed.data.contentVersion}, commit ${values.commit.slice(0, 12)}, ${pages} HTML files, ${media.length} image files, ${cv ? "a CV" : "no CV"}`,
   );
 }
 

@@ -4,6 +4,7 @@
 // Work level, the Work index, the Profile page and the readout bay, with
 // their English Fallback and empty states.
 import {
+  type Locale,
   routePath,
   type MediaRef,
   type ProfileExperience,
@@ -18,6 +19,7 @@ import {
   adrPageProps,
   currentMonth,
   homePageProps,
+  pdfSize,
   profilePageProps,
   projectPageProps,
   readoutProps,
@@ -670,6 +672,66 @@ describe("readoutProps (D3: no Role cell)", () => {
         newTab: "(відкривається в новій вкладці)",
       },
     });
+  });
+});
+
+describe("the CV (story 20.3)", () => {
+  const cv = { sha256: "c".repeat(64), bytes: 245_760 };
+  const both = (profile: ProfileRenderModel, locale: Locale) => [
+    homePageProps(profile, [], locale, path, NOW).cv,
+    profilePageProps(profile, locale, path, mediaHref).cv,
+  ];
+
+  it("is the same control on the Homepage and the Profile page, or on neither", () => {
+    const english = {
+      href: "/cv.pdf",
+      label: "Download CV",
+      detail: "PDF, 240\u00a0KB",
+      fileName: "Synthetic-Owner-CV.pdf",
+      linkTag: undefined,
+    };
+    const with_ = { ...profileModel(), cv };
+    expect(both(with_, "en")).toEqual([english, english]);
+    expect(both(profileModel(), "en")).toEqual([undefined, undefined]);
+  });
+
+  it("says in Ukrainian that the file is in English, whatever the Profile's Locales", () => {
+    const ukrainian = {
+      href: "/cv.pdf",
+      label: "Завантажити CV",
+      detail: "PDF, 240\u00a0КБ",
+      fileName: "Synthetic-Owner-CV.pdf",
+      linkTag: "англійською",
+    };
+    for (const fallback of [false, true]) {
+      expect(both({ ...profileModel({}, fallback), cv }, "uk")).toEqual([
+        ukrainian,
+        ukrainian,
+      ]);
+    }
+  });
+
+  it("asks the caller for the address, by the file's hash (Preview)", () => {
+    const props = homePageProps(
+      { ...profileModel(), cv },
+      [],
+      "en",
+      path,
+      NOW,
+      undefined,
+      (sha256) => `/owner/${sha256}`,
+    );
+    expect(props.cv?.href).toBe(`/owner/${cv.sha256}`);
+  });
+
+  it.each([
+    [1, "PDF, 1\u00a0KB", "PDF, 1\u00a0КБ"],
+    [1_023 * 1_024, "PDF, 1023\u00a0KB", "PDF, 1023\u00a0КБ"],
+    [1_024 * 1_024 - 1, "PDF, 1.0\u00a0MB", "PDF, 1,0\u00a0МБ"],
+    [1.25 * 1_024 * 1_024, "PDF, 1.3\u00a0MB", "PDF, 1,3\u00a0МБ"],
+    [5 * 1_024 * 1_024, "PDF, 5.0\u00a0MB", "PDF, 5,0\u00a0МБ"],
+  ])("shows %i bytes as %s", (bytes, en, uk) => {
+    expect([pdfSize(bytes, "en"), pdfSize(bytes, "uk")]).toEqual([en, uk]);
   });
 });
 

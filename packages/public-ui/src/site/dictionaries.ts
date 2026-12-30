@@ -130,6 +130,16 @@ export interface Dictionary {
     viewProject: string;
   };
   /**
+   * The downloadable CV (story 20.3; Owner, 2026-12-29): the button's label,
+   * and the units and decimal mark of its size ("PDF, 240 KB").
+   */
+  cv: {
+    download: string;
+    kilobytes: string;
+    megabytes: string;
+    decimalMark: string;
+  };
+  /**
    * The Homepage readout bay (story 13.2, D3): the bay's name (its tab),
    * its keys and the link to the Profile page (the bay adds its "→",
    * hidden from assistive tech, as "View work" does).
@@ -299,6 +309,12 @@ export const DICTIONARIES = {
       readCaseStudy: "Read case study",
       viewProject: "View project",
     },
+    cv: {
+      download: "Download CV",
+      kilobytes: "KB",
+      megabytes: "MB",
+      decimalMark: ".",
+    },
     readout: {
       label: "Profile readout",
       primaryExpertise: "Primary expertise",
@@ -445,6 +461,12 @@ export const DICTIONARIES = {
       featured: "Обрані проєкти",
       readCaseStudy: "Читати кейс",
       viewProject: "Переглянути проєкт",
+    },
+    cv: {
+      download: "Завантажити CV",
+      kilobytes: "КБ",
+      megabytes: "МБ",
+      decimalMark: ",",
     },
     readout: {
       label: "Показники профілю",

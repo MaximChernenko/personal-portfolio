@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -85,6 +86,7 @@ it("downloads exactly the listed files, with the credential, a few at a time", a
   expect(await run(files)).toEqual({
     count: 10,
     bytes: 10 * webp().length,
+    cvBytes: 0,
   });
   expect(most).toBe(PARALLEL);
   expect(requests.map(({ url }) => url).sort()).toEqual(
@@ -103,9 +105,48 @@ it("downloads exactly the listed files, with the credential, a few at a time", a
 });
 
 it("an export without images leaves an empty folder and asks for nothing", async () => {
-  expect(await run([])).toEqual({ count: 0, bytes: 0 });
+  expect(await run([])).toEqual({ count: 0, bytes: 0, cvBytes: 0 });
   expect(fs.readdirSync(dest)).toEqual([]);
   expect(requests).toEqual([]);
+});
+
+describe("the CV (story 20.3)", () => {
+  const pdf = Buffer.from("%PDF-1.4 synthetic %%EOF");
+  const cv = createHash("sha256").update(pdf).digest("hex");
+  const serve = (body, type = "application/pdf") => {
+    answer = (req, res) =>
+      req.url.startsWith("/api/export/cv/")
+        ? send(res, body, type)
+        : send(res, webp());
+  };
+
+  it("is downloaded by its hash, beside the images", async () => {
+    serve(pdf);
+    expect(await run([file(1)], { cv })).toEqual({
+      count: 1,
+      bytes: webp().length,
+      cvBytes: pdf.length,
+    });
+    expect(requests.map(({ url }) => url)).toContain(`/api/export/cv/${cv}`);
+    expect(fs.readFileSync(path.join(dest, "cv.pdf")).equals(pdf)).toBe(true);
+  });
+
+  it("without the published bytes ends the build", async () => {
+    serve(Buffer.from("%PDF-1.4 another %%EOF"));
+    await expectFailure(run([], { cv }), "the CV arrived damaged", 3);
+    requests = [];
+    serve(pdf, "text/html");
+    await expectFailure(run([], { cv }), "the CV arrived damaged", 3);
+  });
+
+  it("that a newer Publish replaced ends the build at once", async () => {
+    answer = (_req, res) => res.writeHead(404).end();
+    await expectFailure(
+      run([], { cv }),
+      "the CV answered 404: it is no longer in the published content",
+      1,
+    );
+  });
 });
 
 describe("a refusal ends the build at once", () => {
@@ -174,7 +215,11 @@ describe("a passing failure is tried three times", () => {
 
     requests = [];
     answer = (req, res, n) => (n < 3 ? bad(req, res) : send(res, webp()));
-    expect(await run([file(1)])).toEqual({ count: 1, bytes: webp().length });
+    expect(await run([file(1)])).toEqual({
+      count: 1,
+      bytes: webp().length,
+      cvBytes: 0,
+    });
   });
 
   it("an answer that never comes", async () => {

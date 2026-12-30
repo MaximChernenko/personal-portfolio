@@ -3,6 +3,10 @@
 // size. The height follows the drawing.
 $unit: calc(1em / 15);
 
+// How far it has gone, 0 to 1: the host's eased hover, or its press and focus
+// (states.scss `arrow-host`). Drawn past its own box, so nothing moves.
+$gone: max(var(--hover), var(--engaged, 0));
+
 .arrow {
   flex: none;
   width: calc(17 * #{$unit});
@@ -10,10 +14,6 @@ $unit: calc(1em / 15);
   margin-inline-start: calc(-2 * #{$unit});
   overflow: visible;
 }
-
-// How far it has gone, 0 to 1: the host's eased hover, or its press and focus
-// (states.scss `arrow-host`). Drawn past its own box, so nothing moves.
-$gone: max(var(--hover), var(--engaged, 0));
 
 // In the drawing's units, 15 to the em.
 .mark {
@@ -23,4 +23,15 @@ $gone: max(var(--hover), var(--engaged, 0));
 .trail {
   stroke-width: 1.25;
   opacity: $gone;
+}
+
+// The same drawing turned down.
+.down {
+  width: calc(10 * #{$unit});
+  height: calc(17 * #{$unit});
+  margin-inline-start: 0;
+
+  .mark {
+    transform: translateY(calc(#{$gone} * 5px));
+  }
 }

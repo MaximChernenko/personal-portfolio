@@ -3,6 +3,7 @@
 // `_headers` follow (./release.mjs) and Verify's SEO gate (./verify.mjs).
 import fs from "node:fs";
 import path from "node:path";
+import { CV_PATH } from "@portfolio/contracts";
 import { htmlFiles } from "./csp.mjs";
 
 /** The header that keeps a response out of search results. */
@@ -117,7 +118,9 @@ function headerRules(text) {
  * alternates reciprocal, and only between pages that are their own canonical
  * (G2); not-found bodies with `noindex` and nothing else (D5); every preview
  * address a file and every `og.png` a page's own; and the sitemap,
- * `robots.txt` and the `noindex` header saying one thing. Returns
+ * `robots.txt` and the `noindex` header saying one thing. The CV has its own
+ * `noindex` rule, exactly when there is one, in both states (story 20.3).
+ * Returns
  * { pages, listed, indexable, findings }; no detail names a path.
  */
 export function checkSeo(dir) {
@@ -238,9 +241,13 @@ export function checkSeo(dir) {
     .filter(([, lines]) => lines.some((line) => /^x-robots-tag:/i.test(line)))
     .map(([route]) => route);
   const expected = indexable ? PAGES_DEV_RULES : ["/*"];
+  const saysNoindex = (route) => rules.get(route)?.includes(NOINDEX) === true;
   if (
-    noindexRoutes.sort().join() !== [...expected].sort().join() ||
-    !expected.every((route) => rules.get(route).includes(NOINDEX))
+    noindexRoutes
+      .filter((route) => route !== CV_PATH)
+      .sort()
+      .join() !== [...expected].sort().join() ||
+    !expected.every(saysNoindex)
   ) {
     add(
       "_headers",
@@ -248,6 +255,9 @@ export function checkSeo(dir) {
         ? "noindex on the domain of an indexable site, or missing on pages.dev"
         : "no noindex on a site that is not indexable",
     );
+  }
+  if (saysNoindex(CV_PATH) !== fs.existsSync(path.join(dir, CV_PATH))) {
+    add("_headers", "a CV without its own noindex, or that rule without a CV");
   }
   return {
     pages: pages.size,

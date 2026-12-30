@@ -10,7 +10,9 @@
 // host does so for this build is verified in 4.4, 9.17 and 9.13.
 // Then it copies the images (story 15.2, AD-16): exactly the files the export
 // lists (`exportMediaFiles`), from SITE_MEDIA_DIR (`<sha256>/<width>.webp`) to
-// out/media/. Anything else in that folder stays out. An export without images
+// out/media/, and the Profile's CV (story 20.3), if the export names one, from
+// `cv.pdf` there to out/cv.pdf, when its bytes have the export's hash. Anything
+// else in that folder stays out. An export without images and without a CV
 // needs no SITE_MEDIA_DIR.
 // Any failure (a missing file, a failed rename or copy) deletes the whole
 // out/ and exits non-zero, so a failed `build:export` never leaves a
@@ -18,9 +20,15 @@
 //
 //   SITE_EXPORT_FILE=<export.json> SITE_MEDIA_DIR=<dir> \
 //     node scripts/finalize-export.mjs [out dir]   (default: ./out)
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { exportMediaFiles, exportSchema, LOCALES } from "@portfolio/contracts";
+import {
+  CV_PATH,
+  exportMediaFiles,
+  exportSchema,
+  LOCALES,
+} from "@portfolio/contracts";
 
 const out = path.resolve(process.argv[2] ?? "out");
 // NO_PROJECTS_PARAM in app/site-export.ts (this script runs as plain Node and
@@ -36,24 +44,29 @@ function must(file) {
   return file;
 }
 
-/** Copies the export's images into the finished export; returns their number. */
+/** Copies the export's images and CV into the finished export. */
 function copyMedia() {
   const exportFile = process.env.SITE_EXPORT_FILE;
   if (!exportFile)
     throw new Error("finalize-export: SITE_EXPORT_FILE is not set");
   // The file `next build` has just validated.
-  const files = exportMediaFiles(
-    exportSchema.parse(JSON.parse(fs.readFileSync(exportFile, "utf8"))),
+  const data = exportSchema.parse(
+    JSON.parse(fs.readFileSync(exportFile, "utf8")),
   );
+  const files = exportMediaFiles(data);
+  const { cv } = data.profile;
   const target = path.join(out, "media");
   if (fs.existsSync(target)) {
     throw new Error("finalize-export: out/media exists before the copy");
   }
-  if (files.length === 0) return 0;
+  if (fs.existsSync(path.join(out, CV_PATH))) {
+    throw new Error("finalize-export: out/cv.pdf exists before the copy");
+  }
+  if (files.length === 0 && cv === undefined) return { images: 0, cv: false };
   const source = process.env.SITE_MEDIA_DIR;
   if (!source) {
     throw new Error(
-      "finalize-export: SITE_MEDIA_DIR is not set, and the export has images",
+      "finalize-export: SITE_MEDIA_DIR is not set, and the export has files",
     );
   }
   for (const file of files) {
@@ -64,10 +77,18 @@ function copyMedia() {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.copyFileSync(from, to);
   }
-  return files.length;
+  if (cv !== undefined) {
+    const from = must(path.join(source, CV_PATH));
+    const hash = createHash("sha256").update(fs.readFileSync(from));
+    if (hash.digest("hex") !== cv.sha256) {
+      throw new Error("finalize-export: cv.pdf is not the export's file");
+    }
+    fs.copyFileSync(from, path.join(out, CV_PATH));
+  }
+  return { images: files.length, cv: cv !== undefined };
 }
 
-let images;
+let copied;
 try {
   for (const locale of LOCALES) {
     const routeDir = path.join(out, locale, "404");
@@ -99,7 +120,7 @@ try {
       fs.rmSync(work, { recursive: true });
     }
   }
-  images = copyMedia();
+  copied = copyMedia();
 } catch (error) {
   fs.rmSync(out, { recursive: true, force: true });
   console.error(error instanceof Error ? error.message : String(error));
@@ -107,5 +128,5 @@ try {
   process.exit(1);
 }
 console.log(
-  `finalize-export: 404.html, en/404.html, uk/404.html and ${images} image files in place`,
+  `finalize-export: 404.html, en/404.html, uk/404.html, ${copied.images} image files and ${copied.cv ? "the CV" : "no CV"} in place`,
 );

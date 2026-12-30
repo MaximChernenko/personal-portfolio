@@ -6,15 +6,18 @@
 //    or srcset of every HTML file resolves to a file of the release (AD-8
 //    trailing-slash routes to <dir>/index.html). With it, the images the other
 //    way round (story 15.2): every file under the release's top-level media/
-//    is a WebP variant by its name and some page shows it; and Cloudflare
-//    Pages' limits on files;
+//    is a WebP variant by its name and some page shows it; the CV (story
+//    20.3): a PDF that a page links and that has its own response headers, or
+//    none of the three; and Cloudflare Pages' limits on files;
 // 2. SEO (story 18.1, ./seo.mjs): canonical and alternate links, link preview
 //    images, and the sitemap, robots.txt and the noindex header in agreement;
 // 3. JavaScript budget (story 19.2; AD-17, NFR-PERF-4): the scripts a page
 //    loads from the start, gzip level 6, against the approved limit. Page
 //    speed itself needs a browser: tooling/lighthouse.mjs, by hand;
 // 4. public-safety scan: no Owner-only field marker (a serialized key such as
-//    "ndaSensitive":) and no anonymized-name denylist entry, in any text file;
+//    "ndaSensitive":) and no anonymized-name denylist entry, in any text file.
+//    It cannot read a PDF: what the CV says is the Owner's to check, and the
+//    output says so whenever there is one;
 // 5. accessibility baseline: axe (the product's tags, serious and critical
 //    block, e2e/support/axe.ts) on every page, each 404 body requested at an
 //    unknown path of its locale, served with V1's host rules, on a dark
@@ -38,6 +41,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import {
+  CV_PATH,
   PROFILE_OWNER_ONLY_KEYS,
   PROJECT_FIELDS,
   projectRenderModelSchema,
@@ -146,6 +150,55 @@ export function checkMedia(dir) {
     }
   }
   return { files: files.length, bytes, findings };
+}
+
+/** The CV's `_headers` rule (./release.mjs), up to its next rule. */
+const CV_RULE = new RegExp(
+  `^${CV_PATH.replace(".", "\\.")}\n((?: +.*\n)+)`,
+  "m",
+);
+
+/**
+ * The CV (story 20.3): the file, a link to it and its rule in `_headers`,
+ * together or not at all. Returns { bytes, findings }; `bytes` is 0 without.
+ */
+export function checkCv(dir) {
+  const file = CV_PATH.slice(1);
+  const findings = [];
+  const linking = htmlFiles(dir).filter((page) =>
+    values(fs.readFileSync(path.join(dir, page), "utf8"), HREF).includes(
+      CV_PATH,
+    ),
+  );
+  const headers = path.join(dir, "_headers");
+  const rule = fs.existsSync(headers)
+    ? CV_RULE.exec(fs.readFileSync(headers, "utf8"))?.[1]
+    : undefined;
+  if (!fs.existsSync(path.join(dir, file))) {
+    // A link without the file is gate 1's.
+    if (rule !== undefined) {
+      findings.push({
+        file: "_headers",
+        detail: "a rule for a CV that is not",
+      });
+    }
+    return { bytes: 0, findings };
+  }
+  const content = fs.readFileSync(path.join(dir, file));
+  if (content.toString("latin1", 0, 5) !== "%PDF-") {
+    findings.push({ file, detail: "not a PDF" });
+  }
+  if (linking.length === 0) {
+    findings.push({ file, detail: "a CV no page links to" });
+  }
+  if (
+    rule === undefined ||
+    !/Content-Disposition: attachment; filename="[\w-]+\.pdf"\n/.test(rule) ||
+    !/Cache-Control: public, max-age=0, must-revalidate\n/.test(rule)
+  ) {
+    findings.push({ file, detail: "a CV without its own response headers" });
+  }
+  return { bytes: content.length, findings };
 }
 
 /** Cloudflare Pages' limits on the Free plan (read 2026-12-23). */
@@ -436,6 +489,12 @@ async function main() {
   );
   lines.push(...report("images", media.findings, files, show));
 
+  const cv = checkCv(dir);
+  console.log(
+    cv.bytes === 0 ? "CV: none" : `CV: ${(cv.bytes / 1_024).toFixed(0)} KiB`,
+  );
+  lines.push(...report("CV", cv.findings, files, show));
+
   const limits = checkLimits(dir);
   console.log(`limits: ${limits.files} files in the release`);
   lines.push(...report("limits", limits.findings, files, show));
@@ -458,6 +517,11 @@ async function main() {
   console.log(
     `scan: ${scan.scanned} text files, ${markers.length} Owner-only markers, ${denylist.length} denylist entries`,
   );
+  if (cv.bytes > 0) {
+    console.log(
+      "scan: the CV is not read (a PDF): its text and properties are the Owner's to check",
+    );
+  }
   lines.push(...report("scan", scan.findings, files, show));
 
   if (values.static) {
@@ -475,7 +539,7 @@ async function main() {
     throw new Error(`${lines.length} finding(s): the release is not uploaded`);
   }
   console.log(
-    `verify: ${values.static ? "links, images, limits, SEO, script budget and public-safety gates" : "all gates"} passed`,
+    `verify: ${values.static ? "links, images, CV, limits, SEO, script budget and public-safety gates" : "all gates"} passed`,
   );
 }
 

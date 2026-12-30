@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import type { RichText as RichTextDoc } from "@portfolio/contracts";
+import { DownloadLink, type DownloadLinkProps } from "#components/action-link";
 import { ContactPlate, type ContactPlateRow } from "#components/contact-plate";
 import { LanguageAvailabilityIndicator } from "#components/language-availability-indicator";
 import {
@@ -53,6 +54,8 @@ export interface ProfilePageProps {
   /** The lead pairs: the professional title, then primary expertise. */
   professionalTitle: KeyValue;
   primaryExpertise?: KeyValue;
+  /** The CV (story 20.3), under the lead; absent when none is published. */
+  cv?: DownloadLinkProps;
   /** Each section is given only when it has entries (LR-3, FR-7). */
   experience?: {
     heading: string;
@@ -91,7 +94,8 @@ const ENTRY_LEVEL = 3;
  * Engineered Megastructure V2 language of the Project page, with no cards:
  * level nav (Home › Profile) › slim title band with the name as H1 › the
  * English Fallback notice (only on a fallback page) › the lead pairs
- * (professional title, primary expertise) under a frame rule › §NN
+ * (professional title, primary expertise) under a frame rule › the CV, a
+ * secondary button (story 20.3) › §NN
  * Experience (reverse-chronological), Skills (groups of chips in the
  * Owner's order) and Education, each only when it has entries, as ruled
  * ledger rows with the period in a key column from bp-medium › the
@@ -102,6 +106,7 @@ export function ProfilePage({
   name,
   professionalTitle,
   primaryExpertise,
+  cv,
   experience,
   skills,
   education,
@@ -228,6 +233,11 @@ export function ProfilePage({
                 ),
             )}
           </dl>
+          {cv !== undefined && (
+            <p className={styles.cv}>
+              <DownloadLink {...cv} />
+            </p>
+          )}
           {sections.map(({ id, heading, content }, index) => (
             <section
               key={id}

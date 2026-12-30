@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -110,6 +111,28 @@ describe("headersFile", () => {
       ":project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow",
       ":version.:project.pages.dev/*\n  X-Robots-Tag: noindex, nofollow\n",
     ]);
+  });
+});
+
+describe("the CV's headers (story 20.3)", () => {
+  const cvName = "Maksym-Chernenko-CV.pdf";
+  const rule = [
+    "/cv.pdf",
+    `  Content-Disposition: attachment; filename="${cvName}"`,
+    "  Cache-Control: public, max-age=0, must-revalidate",
+    "  X-Robots-Tag: noindex, nofollow",
+    "",
+  ].join("\n");
+
+  it.each([true, false])(
+    "make it an attachment that is revalidated and never listed (indexable: %s)",
+    (indexable) => {
+      expect(headersFile({ indexable, cvName })).toContain(`\n${rule}`);
+    },
+  );
+
+  it("are not there without one", () => {
+    expect(headersFile({ indexable: true })).not.toMatch(/cv|attachment/);
   });
 });
 
@@ -230,6 +253,46 @@ describe("prepareRelease", () => {
     expect(fs.readFileSync(path.join(dest(), "_headers"), "utf8")).toBe(
       headersFile({ indexable: true }),
     );
+  });
+
+  // Story 20.3.
+  describe("the CV is exactly the export's", () => {
+    const PDF = "%PDF-1.4 synthetic %%EOF";
+    const cv = {
+      sha256: createHash("sha256").update(PDF).digest("hex"),
+      name: "A-CV.pdf",
+    };
+    const run = (files, named) => {
+      const out = exportDir({ ...built(DOMAIN, true), ...files });
+      const dest = path.join(tmp, "release");
+      prepareRelease({
+        out,
+        dest,
+        contentVersion: 1,
+        commit: COMMIT,
+        environment: "production",
+        media: [],
+        cv: named,
+      });
+      return dest;
+    };
+
+    it("ships it, byte for byte, with its headers", () => {
+      const dest = run({ "cv.pdf": PDF }, cv);
+      expect(fs.readFileSync(path.join(dest, "cv.pdf"), "utf8")).toBe(PDF);
+      expect(fs.readFileSync(path.join(dest, "_headers"), "utf8")).toBe(
+        headersFile({ indexable: true, cvName: cv.name }),
+      );
+    });
+
+    it.each([
+      ["it is missing", {}, cv, "the CV is missing"],
+      ["it is another file", { "cv.pdf": "%PDF-old" }, cv, "not the export's"],
+      ["the export names none", { "cv.pdf": PDF }, undefined, "names no CV"],
+    ])("refuses the release when %s", (_case, files, named, message) => {
+      expect(() => run(files, named)).toThrow(message);
+      expect(fs.existsSync(path.join(tmp, "release"))).toBe(false);
+    });
   });
 
   // Story 15.2: the last gate that still has the export.

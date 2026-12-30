@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
+import { headersFile } from "./release.mjs";
 import {
+  checkCv,
   checkLimits,
   checkLinks,
   checkMedia,
@@ -102,6 +104,53 @@ describe("the images (story 15.2)", () => {
       },
       { file: "media/photo.png", detail: "not an image variant's name" },
     ]);
+  });
+});
+
+describe("the CV (story 20.3)", () => {
+  const link = '<a href="/cv.pdf" download="A-CV.pdf">CV</a>';
+  const PDF = "%PDF-1.4 %%EOF";
+  const _headers = headersFile({ indexable: true, cvName: "A-CV.pdf" });
+  const none = headersFile({ indexable: true });
+
+  it("is a linked PDF with its headers, or nothing at all", () => {
+    expect(
+      checkCv(release({ "en/index.html": link, "cv.pdf": PDF, _headers })),
+    ).toEqual({ bytes: PDF.length, findings: [] });
+    fs.rmSync(tmp, { recursive: true });
+    expect(
+      checkCv(release({ "en/index.html": "<p>x</p>", _headers: none })),
+    ).toEqual({ bytes: 0, findings: [] });
+  });
+
+  it.each([
+    [
+      "no page links it",
+      { "cv.pdf": PDF, _headers, "en/index.html": "" },
+      "no page links",
+    ],
+    [
+      "it has no headers",
+      { "cv.pdf": PDF, _headers: none, "en/index.html": link },
+      "own response headers",
+    ],
+    [
+      "it is no PDF",
+      { "cv.pdf": "x", _headers, "en/index.html": link },
+      "not a PDF",
+    ],
+    ["only its headers are left", { _headers, "en/index.html": "" }, "a rule"],
+  ])("fails when %s", (_case, files, detail) => {
+    expect(checkCv(release(files)).findings).toEqual([
+      expect.objectContaining({ detail: expect.stringContaining(detail) }),
+    ]);
+  });
+
+  it("is not read by the text scan", () => {
+    const dir = release({ "cv.pdf": "%PDF-1.4 Quillfeather %%EOF" });
+    expect(scanFiles(dir, { markers: [], denylist: ["quillfeather"] })).toEqual(
+      { scanned: 0, findings: [] },
+    );
   });
 });
 

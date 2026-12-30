@@ -70,6 +70,11 @@ $contact-max: 36rem;
   @include type.reading-body;
 }
 
+// The CV, directly under the lead pairs (story 20.3).
+.cv {
+  margin-block-start: var(--space-4);
+}
+
 .section {
   margin-block-start: var(--space-12);
 

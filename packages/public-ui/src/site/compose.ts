@@ -11,6 +11,8 @@
 // Moved from apps/site (site-header.tsx, route-locale.ts and the Project
 // page route) with its behaviour unchanged.
 import {
+  CV_PATH,
+  cvFileName,
   LOCALES,
   type Locale,
   type ProfileRenderModel,
@@ -20,6 +22,7 @@ import {
   type ProjectRenderModel,
   type RouteRef,
 } from "@portfolio/contracts";
+import type { DownloadLinkProps } from "#components/action-link";
 import type { AdrPageProps } from "#components/adr-page";
 import type { AdrLink } from "#components/adr-port";
 import type { AdrSiblingLink } from "#components/adr-sibling-nav";
@@ -764,12 +767,53 @@ function featuredProps(
   };
 }
 
+/** Where a CV is downloaded from, by its hash (story 20.3). */
+export type CvHref = (sha256: string) => string;
+
+/** The published CV's address, the same whatever file it is. */
+const publicCvHref: CvHref = () => CV_PATH;
+
+const KILOBYTE = 1_024;
+
+/** "PDF, 240 KB" or "PDF, 1.2 MB": a file's type and size in words. */
+export function pdfSize(bytes: number, locale: Locale): string {
+  const { kilobytes, megabytes, decimalMark } = dictionary(locale).cv;
+  const whole = Math.max(1, Math.round(bytes / KILOBYTE));
+  const size =
+    whole < KILOBYTE
+      ? `${whole}\u00a0${kilobytes}`
+      : `${(bytes / KILOBYTE ** 2).toFixed(1).replace(".", decimalMark)}\u00a0${megabytes}`;
+  return `PDF, ${size}`;
+}
+
+/**
+ * The CV of the Homepage and the Profile page, or `undefined` without one.
+ * There is one file, in English (Owner, 2026-12-29), so every other Locale's
+ * link has the language tag, whatever the Profile's own Locales. It is saved
+ * under the Owner's English name.
+ */
+function cvProps(
+  profile: ProfileRenderModel,
+  locale: Locale,
+  cvHref: CvHref,
+): DownloadLinkProps | undefined {
+  const { cv } = profile;
+  if (cv === undefined) return undefined;
+  return {
+    href: cvHref(cv.sha256),
+    label: dictionary(locale).cv.download,
+    detail: pdfSize(cv.bytes, locale),
+    fileName: cvFileName(profile.locales.en.name),
+    linkTag: englishTag(locale, "en", "The CV"),
+  };
+}
+
 /**
  * The Homepage of one Locale (story 6.4; the Profile, story 13.1; the
  * Launch composition, story 13.2), as `HomePage` props: the Profile's
  * pre-resolved page for the Locale, its readout bay and contacts, the
- * `featured` Projects in the Owner's order (story 14.3) and "View work". On
- * an English Fallback the identity carries `lang="en"`
+ * `featured` Projects in the Owner's order (story 14.3), "View work" and the
+ * CV (story 20.3). On an English Fallback the identity carries `lang="en"`
  * under the notice.
  */
 export function homePageProps(
@@ -779,6 +823,7 @@ export function homePageProps(
   routeHref: RouteHref,
   now: { year: number; month: number },
   opensInNewTab?: RouteOpensInNewTab,
+  cvHref: CvHref = publicCvHref,
 ): HomePageProps {
   const dict = dictionary(locale);
   const page = profile.locales[locale];
@@ -798,6 +843,7 @@ export function homePageProps(
       label: dict.home.viewWork,
       newTab: newTabNote(workRef, dict, opensInNewTab),
     },
+    cv: cvProps(profile, locale, cvHref),
   };
 }
 
@@ -887,6 +933,7 @@ export function profilePageProps(
   routeHref: RouteHref,
   mediaHref: MediaHref,
   opensInNewTab?: RouteOpensInNewTab,
+  cvHref: CvHref = publicCvHref,
 ): ProfilePageProps {
   const dict = dictionary(locale);
   const page = profile.locales[locale];
@@ -903,6 +950,7 @@ export function profilePageProps(
       page.primaryExpertise === undefined
         ? undefined
         : { key: labels.primaryExpertise, value: page.primaryExpertise },
+    cv: cvProps(profile, locale, cvHref),
     experience:
       page.experience.length === 0
         ? undefined
