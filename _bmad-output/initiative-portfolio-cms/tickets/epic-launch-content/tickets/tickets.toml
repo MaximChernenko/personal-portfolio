@@ -11,6 +11,9 @@ after = ["16.1", "19.1", "19.3"]
 hitl = true
 risk = "medium"
 refine = false
+notes = [
+  "From 20.3 (2026-12-30): after the test CV was removed, Cloudflare went on serving its last copy at /cv.pdf, for up to about two weeks. When the real CV is published, compare what /cv.pdf serves with the uploaded file by SHA-256, from two networks, before the address is given to anyone.",
+]
 
 [[entry]]
 id = 3
@@ -24,6 +27,7 @@ hitl = true
 risk = "medium"
 refine = false
 notes = [
+  "Done, 2026-12-30 (merge 676fa3d). The closure is in the story's plan.",
   "Owner, 2026-12-29 (plan approved, story-downloadable-cv-plan.md): the CV is stored in PostgreSQL, not beside the media masters; the download is on the Homepage and the Profile page; the CV is in English. The same delivery holds four refinements: link hit areas, clickable project rows, manual deletion of unused images, and the background of the Contact panel and the Menu.",
   "Owner, 2026-12-28: wanted before Launch, kept out of 19.2; it comes right after 19.4 and before the sign-off (20.2). One shared document unless the Owner decides otherwise.",
   "Decide first, in the plan: the PRD requirement it adds, where the control stands (Homepage, Profile page or both), its label (file type and size included) and the size limit.",

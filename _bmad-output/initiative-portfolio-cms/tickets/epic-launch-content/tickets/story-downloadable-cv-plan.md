@@ -3,7 +3,7 @@ title: 'Downloadable CV and pre-Launch refinements'
 type: 'feature'
 ticket: '3'
 created: '2026-12-29'
-status: 'built'
+status: 'done'
 baseline_revision: '08743fd12e49d583757115802301afa575a51c17'
 route: 'full'
 route_source: 'auto'
@@ -44,7 +44,7 @@ Merge, production release and the production checks keep their own approvals.
 - Links stay native links with one tab stop each and targets of at least 44px. No interactive element inside another. Preview shows what the site shows.
 
 **Never:**
-- No generated CV, second CV or CV history. No PDF parser.
+- No generated CV, second CV or CV history. No PDF parser, except in the CMS, in the Owner's browser, to draw the first page (*amended by the Owner, 2026-12-30*).
 - No media page, scheduled clean-up, background job or bulk deletion.
 - No new CI job, no unrelated refactoring, no change to the Homepage's featured platforms.
 - Search indexing stays off. The 19.3 follow-up and the checks left for 20.2 stay open.
@@ -210,8 +210,30 @@ Implemented 2026-12-29 on `story/20-3-downloadable-cv`, uncommitted. Choices mad
 - A file under 1 MB shows no progress. If its upload takes more than two seconds, the progress and [Cancel upload] do appear, so a slow connection is not silent.
 - **Verification on the final tree:** static checks pass; 3703 unit tests; browser tests with axe, 676 on Chromium, 141 on Firefox and 141 on WebKit. The API did not change after its 817 integration tests.
 
+## Closure
+
+**Closed 2026-12-30**, `done` under definition-of-done item 8, with the Owner's approval of the merge and the release:
+
+- **PR #95**, merged as `676fa3d` (pinned to `c994ca3`), `main` run 52648957338: every job passed. Backup `2026-12-30T00-48-34Z` came before the approval, because of migration `0017`. API revision `portfolio-api-production-00011-d9v`.
+- **On production**, with invented PDFs: saved, published, replaced and removed, and one unused image deleted. The evidence is in `docs/staging-checklist.md`, both rows.
+- **Restore rehearsal** by the Owner with their keys, backup `2026-12-30T01-16-20Z`: the CV came back byte for byte.
+- **Known and accepted:** after the removal Cloudflare still served its own last copy at `/cv.pdf`, on both networks. A look after it has expired, not before 2027-01-13, is left; it blocks nothing.
+- `noindex` stays on. The real CV belongs to 20.1.
+
+### After the release: the CV's preview
+
+Seen by the Owner on production, 2026-12-30: browser zoom and fast scrolling brought black areas, flicker and scrollbars into the CV card.
+
+- **Cause:** the live viewer in the frame. Chrome's viewer fits the page only when it loads, so after a zoom to 50% it left 78% of the frame dark, and zoomed in it cut the page and scrolled. It also runs in a process of its own whose picture Chrome drops off screen, so it came back dark. No CSS on the frame changed either.
+- **Fix, approved by the Owner with the dependency:** `pdfjs-dist` 6.5.438 (Apache-2.0, no dependency of its own; its native canvas for Node.js is left out) draws the first page once into a canvas of at most 740 × 1047 pixels (`apps/cms/lib/cv-page.ts`). It loads with the first CV that has to be shown, about 425 KB compressed; the public site is denied it (`check:bundle`). The compatibility build, because the other one needs newer browsers than we support.
+- **Security:** the `…/preview` route and its framing exception are gone, and the security headers are what they were before the story. The CSP did not change: no WebAssembly, so an image in JPEG 2000 or JBIG2 may be missing from the picture. The PDF's scripts, forms and annotations are off. `.mjs` joined the file types that the API serves for the CMS, for the worker.
+- **Fallback:** a file that cannot be drawn within 15 s keeps the document icon, its name and its actions.
+- **Verified:** real browser zoom from 50 to 200% and fast scrolling in Chromium, with no dark area and no scrollbar (before: up to 78%, and 6 of 155 frames). A CV with embedded fonts, Cyrillic, a gradient and a photo looks the same in Chromium, Firefox and WebKit, at one and three pixels per point. WebKit is Safari's engine; Safari itself is the Owner's to look at.
+- **Gate on the final tree:** static checks and `audit:deps`, builds and `check:bundle` pass; 3711 unit, 817 integration and 16 build tests; browser tests with axe, 677 on Chromium, then one test added and the Profile's spec rerun (40). The public site did not change, so Firefox and WebKit were not run again for it.
+
 ## Plan Change Log
 
+- 2026-12-30, the Owner approved `pdfjs-dist` for the CMS and amended "No PDF parser" (Boundaries, Never; "After the release" in Closure).
 - 2026-12-30, the Owner's last three points: the first row's line, no progress for a small CV, no screen between two CVs (Implementation Notes).
 - 2026-12-30, the Owner's third review: four refinements (Implementation Notes).
 
