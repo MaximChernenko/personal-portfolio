@@ -476,6 +476,8 @@ const SITE_FIXTURE_PROFILE = {
   },
   // Its Experience's image goes with it (story 15.2).
   media: undefined,
+  // The seed has no CV (story 20.3).
+  cv: undefined,
 };
 
 function builderModel(row: Awaited<ReturnType<typeof liveRevisions>>[number]) {
@@ -777,7 +779,7 @@ describe("the live set (criteria 5, 6 and 8)", () => {
     await draftItem(env, ready(unique()));
     const body = expectExport(await exportRequest(env.app));
     expect(body).toEqual({
-      exportSchemaVersion: 6,
+      exportSchemaVersion: 7,
       contentVersion: await contentVersion(env),
       commit: TEST_API_COMMIT,
       profile: SITE_FIXTURE_PROFILE,
@@ -792,7 +794,7 @@ describe("the live set (criteria 5, 6 and 8)", () => {
   it("carries the 0010 seed's Profile: exactly the identity the site showed before (story 13.1)", async () => {
     const env = await fresh();
     const body = expectExport(await exportRequest(env.app));
-    expect(body.exportSchemaVersion).toBe(6);
+    expect(body.exportSchemaVersion).toBe(7);
     expect(body.contentVersion).toBe(1);
     expect(body.projects).toEqual([]);
     expect(body.profile).toEqual(SITE_FIXTURE_PROFILE);

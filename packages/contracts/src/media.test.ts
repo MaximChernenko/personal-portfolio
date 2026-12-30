@@ -504,7 +504,7 @@ describe("render models and the export", () => {
     featured: [],
   });
 
-  it("export v6 carries images, each with its asset (story 15.2)", () => {
+  it("the export carries images, each with its asset (story 15.2)", () => {
     const parse = (project: unknown, profile: unknown) =>
       exportSchema.safeParse(envelope(project, profile));
     const none = projectModel(text("a"));

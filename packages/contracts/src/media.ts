@@ -53,8 +53,12 @@ export const MEDIA_DAMAGED_MESSAGE =
  */
 export const MEDIA_FILE_NAME_HEADER = "x-file-name";
 
-/** A Save's refusal of an image whose asset does not exist or is not ready. */
-export const MEDIA_UNKNOWN_MESSAGE = "An image here is not available.";
+/**
+ * A Save's or Publish's refusal of an image whose asset does not exist: it was
+ * deleted, perhaps from another tab (story 20.3), or never finished.
+ */
+export const MEDIA_UNKNOWN_MESSAGE =
+  "An image here is no longer available. Remove it or replace it.";
 
 /**
  * One ready asset, for the Owner only: what a page needs to show it, and the
@@ -70,12 +74,27 @@ export const mediaAssetSchema = z.strictObject({
 
 export type MediaAsset = z.infer<typeof mediaAssetSchema>;
 
+/**
+ * An asset in the library (story 20.3): `inUse` while a draft, a live version
+ * or an unpublished Project's last public version places it. Such an image
+ * cannot be deleted; the API decides again when one is.
+ */
+export const libraryAssetSchema = z.strictObject({
+  ...mediaAssetSchema.shape,
+  inUse: z.boolean(),
+});
+
+export type LibraryAsset = z.infer<typeof libraryAssetSchema>;
+
 /** `GET /api/media`: every ready asset, newest first. */
 export const mediaListSchema = z.strictObject({
-  items: z.array(mediaAssetSchema),
+  items: z.array(libraryAssetSchema),
 });
 
 export type MediaList = z.infer<typeof mediaListSchema>;
+
+/** `DELETE` removes an unused asset (story 20.3): 204, 404 or 409. */
+export const ownerMediaAssetPath = (assetId: string) => `/api/media/${assetId}`;
 
 /** The Owner-only address of one variant: the CMS and Preview use it. */
 export const ownerMediaPath = (assetId: string, width: number) =>

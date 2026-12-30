@@ -119,7 +119,7 @@ function validProfile(): ProfileRenderModel {
 
 function validExport(): Export {
   return {
-    exportSchemaVersion: 6,
+    exportSchemaVersion: 7,
     contentVersion: 42,
     commit: "bc3ce28f7269cf67559f74f4b48cb92cc6b8affb",
     profile: validProfile(),
@@ -551,8 +551,8 @@ describe("I/O matrix: export", () => {
     ).toBe(true);
   });
 
-  it("has export schema version 6 (story 15.2: images)", () => {
-    expect(EXPORT_SCHEMA_VERSION).toBe(6);
+  it("has export schema version 7 (story 20.3: the CV)", () => {
+    expect(EXPORT_SCHEMA_VERSION).toBe(7);
   });
 
   it("keeps the featured order, which is not the Projects' order", () => {
@@ -609,8 +609,13 @@ describe("I/O matrix: export", () => {
       "exportSchemaVersion",
     ],
     [
+      "export schema version 6",
+      [["exportSchemaVersion"], 6],
+      "exportSchemaVersion",
+    ],
+    [
       "a string export schema version",
-      [["exportSchemaVersion"], "6"],
+      [["exportSchemaVersion"], "7"],
       "exportSchemaVersion",
     ],
     [

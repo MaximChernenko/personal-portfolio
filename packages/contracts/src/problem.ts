@@ -27,6 +27,7 @@ export const PROBLEM_CODE_VALUES = [
   "nda_publish_blocked",
   "item_referenced",
   "removal_unverified",
+  "media_in_use",
 ] as const;
 
 export type ProblemCode = (typeof PROBLEM_CODE_VALUES)[number];
@@ -136,6 +137,11 @@ export const PROBLEM_CODES = {
     status: 409,
     description:
       "Delete is refused: the item was published and its removal from the public site is not verified (FR-32; AD-4, AD-11).",
+  },
+  media_in_use: {
+    status: 409,
+    description:
+      "Delete is refused: a draft, a live version or an unpublished Project's last public version places the image (FR-33; AD-16).",
   },
 } as const satisfies Record<ProblemCode, ProblemCodeInfo>;
 

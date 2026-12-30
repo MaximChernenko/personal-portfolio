@@ -112,6 +112,8 @@ const SEED_MODEL = {
   },
   // Its Experience's image goes with it (story 15.2).
   media: undefined,
+  // The seed has no CV (story 20.3).
+  cv: undefined,
 };
 
 let db: TestDatabase;

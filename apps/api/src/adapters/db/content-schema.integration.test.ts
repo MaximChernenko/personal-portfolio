@@ -89,6 +89,9 @@ describe("portfolio_api privileges", () => {
     content_reference: ["SELECT", "DELETE"],
     media_asset: ["SELECT", "DELETE"],
     media_reference: ["SELECT", "DELETE"],
+    // Story 20.3.
+    cv_document: ["SELECT", "DELETE"],
+    cv_reference: ["SELECT", "DELETE"],
     item_removal: ["SELECT", "DELETE"],
   };
 

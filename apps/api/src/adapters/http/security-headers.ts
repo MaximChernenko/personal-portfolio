@@ -11,6 +11,11 @@
 // (`scriptHashes`, set by cms-static.ts at load time). No handler chooses a
 // header: the root `onSend` hook overwrites whatever a handler set, and
 // every other response gets the policy with no hash. No `'unsafe-inline'`.
+//
+// Story 20.3: one route's PDF may be framed, by the CMS itself only, so the
+// Owner sees the CV's first page (`framedPdf`, also declared in the route's
+// config). That answer may load nothing. Any other answer of the route, its
+// problems included, keeps the headers above.
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 declare module "fastify" {
@@ -20,6 +25,8 @@ declare module "fastify" {
      * route serves (story 8.1); absent on every other route.
      */
     scriptHashes?: readonly string[];
+    /** The route's PDF may be framed by this origin (story 20.3). */
+    framedPdf?: true;
   }
 }
 
@@ -63,6 +70,12 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy": contentSecurityPolicy(),
 };
 
+/** In place of the same two headers, on a `framedPdf` route's PDF. */
+export const FRAMED_PDF_HEADERS: Readonly<Record<string, string>> = {
+  "x-frame-options": "SAMEORIGIN",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'self'",
+};
+
 /** The script hashes the matched route declares, or none. */
 function routeScriptHashes(request: FastifyRequest): readonly string[] {
   return request.routeOptions.config?.scriptHashes ?? [];
@@ -79,6 +92,12 @@ export function installSecurityHeaders(app: FastifyInstance): void {
     const hashes = routeScriptHashes(request);
     if (hashes.length > 0) {
       reply.header("content-security-policy", contentSecurityPolicy(hashes));
+    }
+    if (
+      request.routeOptions.config?.framedPdf === true &&
+      reply.getHeader("content-type") === "application/pdf"
+    ) {
+      reply.headers(FRAMED_PDF_HEADERS);
     }
     return payload;
   });

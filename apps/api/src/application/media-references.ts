@@ -8,26 +8,32 @@ import {
   placedAssetIds,
   type LocatedRichText,
 } from "@portfolio/contracts";
-import type { Kysely, Transaction } from "kysely";
+import type { Transaction } from "kysely";
 import type { DB } from "#api/adapters/db/database.js";
 import type { ReadinessIssue } from "#api/domain/publish-readiness.js";
 
 /**
  * One issue per rich-text value that places an asset which does not exist or
- * is not `ready`. An asset never leaves `ready`, so an answer without issues
- * stays true.
+ * is not `ready`. The rows are locked, in ascending id order and FOR KEY
+ * SHARE, the lock the foreign key takes anyway: the Owner can delete an unused
+ * asset (./media.ts `deleteAsset`, story 20.3), so without it an answer could
+ * be out of date before the references are written. A deletion under way is
+ * waited for, and its committed result is what is read here. Call it before
+ * the item's references change.
  */
 export async function unknownAssetIssues(
-  db: Kysely<DB>,
+  trx: Transaction<DB>,
   values: readonly LocatedRichText[],
 ): Promise<ReadinessIssue[]> {
   const ids = placedAssetIds(values);
   if (ids.length === 0) return [];
-  const rows = await db
+  const rows = await trx
     .selectFrom("media_asset")
     .select("id")
     .where("id", "in", ids)
     .where("state", "=", "ready")
+    .orderBy("id")
+    .forKeyShare()
     .execute();
   const known = new Set(rows.map(({ id }) => id));
   return values

@@ -84,6 +84,15 @@ const PRODUCTION_READS = [
   // Story 15.2: one SELECT, and one read of the private bucket.
   "GET /api/export/media/:id/:width",
   "HEAD /api/export/media/:id/:width",
+  // Story 20.3: one SELECT each.
+  "GET /api/export/cv/:sha256",
+  "HEAD /api/export/cv/:sha256",
+  "GET /api/profile/cv/:sha256",
+  "HEAD /api/profile/cv/:sha256",
+  "GET /api/profile/cv/:sha256/file",
+  "HEAD /api/profile/cv/:sha256/file",
+  "GET /api/profile/cv/:sha256/preview",
+  "HEAD /api/profile/cv/:sha256/preview",
   "GET /api/site/publication",
   "HEAD /api/site/publication",
   // Story 15.1: one SELECT, and one read of the private bucket.
@@ -194,12 +203,12 @@ async function assertRoutePolicies(
         };
         delete responseHeaders.date;
         // Export refusals are uncacheable too (story 9.6, criterion 3), and
-        // so is every media answer (story 15.1); otherwise every refusal is
-        // the same.
+        // so is every answer about media (story 15.1) and the CV (story 20.3);
+        // otherwise every refusal is the same.
         expect(responseHeaders["cache-control"], where).toBe(
           route.policy === "export"
             ? "no-store"
-            : route.url.startsWith("/api/media")
+            : /^\/api\/(?:media|profile\/cv)/.test(route.url)
               ? "private, no-store"
               : undefined,
         );
@@ -254,6 +263,8 @@ describe("route enumeration (AC6)", () => {
     ).toEqual([
       "GET /api/export export",
       "HEAD /api/export export",
+      "GET /api/export/cv/:sha256 export",
+      "HEAD /api/export/cv/:sha256 export",
       "GET /api/export/media/:id/:width export",
       "HEAD /api/export/media/:id/:width export",
       "GET /api/projects owner",
@@ -353,10 +364,12 @@ describe("route enumeration (AC6)", () => {
     // twin included), the production export route with its HEAD twin, the
     // three site publication routes (story 9.12), the seven production
     // Profile routes (story 13.1: read and Preview with their HEAD twins,
-    // Save, Discard, Publish) and the five media routes (story 15.1).
+    // Save, Discard, Publish), the six media routes (story 15.1; Delete, story
+    // 20.3) and the nine of the CV (story 20.3: upload, details, file, preview and
+    // the build's, the last four with their HEAD twins).
     expect(
       routePolicyTable(app).filter((route) => route.policy !== "public"),
-    ).toHaveLength(37);
+    ).toHaveLength(47);
     await app.close();
   });
 });

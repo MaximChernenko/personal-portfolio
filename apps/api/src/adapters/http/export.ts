@@ -1,12 +1,15 @@
-// The export routes (story 9.6; AD-15, AD-24, R6, R8, R9): `GET /export` and
-// `GET /export/media/:id/:width` (and their `HEAD` twins), registered under
+// The export routes (story 9.6; AD-15, AD-24, R6, R8, R9): `GET /export`,
+// `GET /export/media/:id/:width` and `GET /export/cv/:sha256` (and their
+// `HEAD` twins), registered under
 // the `export` policy in every composition root, so the route guard serves
 // them only to the holder of the export credential, before any lookup.
 //
 // The media route (story 15.2; AD-16) gives the site build one WebP variant of
 // an image the live set places now: decided again at each request, not when
 // the export was read. Anything else, a draft's image included, is a 404
-// without bytes.
+// without bytes. The CV's route (story 20.3) does the same: only the file that
+// the live Profile names now, by its hash, so a build whose export is out of
+// date gets a 404 and stops.
 //
 // Every response it gives carries `cache-control: no-store`: 200, the
 // guard's 401, the generic 500 of a failed export and the 503 of a lock
@@ -18,8 +21,10 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Database } from "#api/adapters/db/client.js";
 import type { MediaStorage } from "#api/adapters/media-storage.js";
+import { findLiveCv } from "#api/application/cv.js";
 import { readProjectExport } from "#api/application/export.js";
 import { findLiveVariant } from "#api/application/media.js";
+import { cvAddress, PDF_TYPE } from "./cv.js";
 import { sendVariant, variantAddress } from "./media-variant.js";
 import { sendProblem } from "./problem.js";
 
@@ -65,6 +70,20 @@ export function exportRoutes({
         const key = await findLiveVariant(database.db, id, width);
         if (key === undefined) return sendProblem(reply, "not_found");
         return sendVariant(request, reply, storage, id, key);
+      },
+    );
+    app.get(
+      "/export/cv/:sha256",
+      { config: { policy: "export" } },
+      async (request, reply) => {
+        const hash = cvAddress(request);
+        const content =
+          hash === undefined ? undefined : await findLiveCv(database.db, hash);
+        if (content === undefined) return sendProblem(reply, "not_found");
+        return reply
+          .type(PDF_TYPE)
+          .header("content-disposition", "attachment")
+          .send(content);
       },
     );
   };

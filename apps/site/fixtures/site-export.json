@@ -1,5 +1,5 @@
 {
-  "exportSchemaVersion": 6,
+  "exportSchemaVersion": 7,
   "contentVersion": 1,
   "commit": "0000000000000000000000000000000000000001",
   "profile": {
@@ -18,6 +18,10 @@
         "href": "https://www.linkedin.com/in/maksym-chernenko/",
         "text": "linkedin.com/in/maksym-chernenko"
       }
+    },
+    "cv": {
+      "sha256": "d094b8b0bc04c4605268e9544e3ce099da66e61e7437ea0e02f0ca4fbd4dddda",
+      "bytes": 604
     },
     "locales": {
       "en": {

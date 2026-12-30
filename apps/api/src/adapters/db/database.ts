@@ -63,6 +63,19 @@ export interface ContentReference {
   target_item_id: Int8;
 }
 
+export interface CvDocument {
+  content: Buffer;
+  content_hash: string;
+  file_name: string;
+  uploaded_at: Generated<Timestamp>;
+}
+
+export interface CvReference {
+  content_hash: string;
+  slot: string;
+  source_item_id: Int8;
+}
+
 export interface ItemRemoval {
   check_cause: string | null;
   check_result: string | null;
@@ -207,6 +220,8 @@ export interface DB {
   account: Account;
   content_item: ContentItem;
   content_reference: ContentReference;
+  cv_document: CvDocument;
+  cv_reference: CvReference;
   item_removal: ItemRemoval;
   media_asset: MediaAsset;
   media_reference: MediaReference;
