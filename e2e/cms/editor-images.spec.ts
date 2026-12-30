@@ -3,6 +3,8 @@
 // Publish, on the real API with its bucket in memory. Serial, and the only
 // file that uploads: the server takes one upload at a time. Interception only
 // stands in for what the test server cannot do: a slow or failing upload.
+// Story 20.3: deleting an unused image, by keyboard, "In use" for this editor's
+// own unsaved text, and another tab that still holds a deleted one.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectNoBlockingViolations } from "@e2e/support/axe";
 import {
@@ -18,6 +20,7 @@ import { field, showLocale } from "@e2e/support/editor";
 import { pngFile } from "@e2e/support/images";
 import { previewUrl, previewView } from "@e2e/support/preview";
 import { reflowProblems } from "@e2e/support/reflow";
+import { holdUploads, sendProgress } from "@e2e/support/uploads";
 
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: EDITOR_STATE });
@@ -496,6 +499,7 @@ test("an upload's progress, cancel, failure and retry", async ({
   request,
 }) => {
   const project = await seedProject(request, content("failure"));
+  await holdUploads(page);
   await openEditor(page, project.id);
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -535,9 +539,27 @@ test("an upload's progress, cancel, failure and retry", async ({
   await expect(dialog(page).getByRole("status")).toHaveText(
     "Uploading Second photo.png.",
   );
+  const bar = dialog(page).getByRole("progressbar", {
+    name: /Second photo\.png/,
+  });
+  await expect(bar).toHaveAttribute("value", "0");
+  // Whatever the upload does, the images below it stay where they are.
+  const library = dialog(page).getByRole("heading", {
+    name: "Choose an uploaded image",
+  });
+  const place = async () => (await library.boundingBox())!.y;
+  const below = await place();
+  await sendProgress(page, 0.42);
+  await expect(bar).toHaveAttribute("value", "42");
+  await expect(dialog(page).getByText("42%")).toBeVisible();
+  // Sent: the server works on it, and no number says how far it is.
+  await sendProgress(page, 1);
   await expect(
-    dialog(page).getByRole("progressbar", { name: /Second photo\.png/ }),
+    dialog(page).getByText("Processing Second photo.png…"),
   ).toBeVisible();
+  await expect(bar).toHaveAttribute("aria-valuetext", "Uploaded, processing");
+  await expect(dialog(page).getByText(/\d%/)).toHaveCount(0);
+  expect(await place()).toBe(below);
   // The button that started it is gone: the focus is on the way out.
   await expect(cancelUpload).toBeFocused();
   await expectNoBlockingViolations(page);
@@ -545,6 +567,7 @@ test("an upload's progress, cancel, failure and retry", async ({
   await expect(dialog(page).getByRole("status")).toHaveText(
     "Upload cancelled.",
   );
+  expect(await place()).toBe(below);
   release();
 
   const chooser = page.waitForEvent("filechooser");
@@ -557,6 +580,7 @@ test("an upload's progress, cancel, failure and retry", async ({
   await expect(
     dialog(page).getByRole("button", { name: "Choose another file" }),
   ).toBeVisible();
+  expect(await place()).toBe(below);
   await expectNoBlockingViolations(page);
   await dialog(page).getByRole("button", { name: "Try again" }).click();
   await expect(cancelUpload).toBeFocused();
@@ -1413,4 +1437,269 @@ test("cut and paste moves an image; a pasted picture from elsewhere is dropped",
   await expect(role).toContainText("Pasted");
   await expect(images(role)).toHaveCount(1);
   await watch.expectClean();
+});
+
+// -------------------------------------------------- deletion (story 20.3)
+
+const deletion = (page: Page) =>
+  page.getByRole("dialog", { name: "Delete image" });
+const unusedPhoto = (name: string, tone: number) => ({
+  name,
+  mimeType: "image/png",
+  buffer: pngFile(300, 200, tone),
+});
+/** The library's item of this file: its tile, and the trash or the lock. */
+const item = (page: Page, name: string) =>
+  dialog(page).getByRole("listitem").filter({ hasText: name });
+
+test("an unused image is deleted from the dialog by keyboard, after a confirmation; uploaded again it is new", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  const file = unusedPhoto("Unused photo.png", 91);
+  const project = await seedProject(request, content("deletion"));
+  await openEditor(page, project.id);
+  await pickFile(page, "Summary EN", file);
+  await expect(altOf(page)).toBeVisible();
+  await dialog(page)
+    .getByRole("button", { name: "Choose another image" })
+    .click();
+  const remove = dialog(page).getByRole("button", {
+    name: "Delete Unused photo.png",
+  });
+  // Its own button after the tile's, which it is not in.
+  await item(page, file.name).getByRole("button").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(remove).toBeFocused();
+  // In the card's top right corner, a target for a finger, with a tooltip.
+  await expect(dialog(page).getByRole("tooltip")).toBeVisible();
+  const [card, corner] = await Promise.all([
+    item(page, file.name).boundingBox(),
+    remove.boundingBox(),
+  ]);
+  expect(corner).toMatchObject({ y: card!.y, width: 44, height: 44 });
+  expect(corner!.x + corner!.width).toBeCloseTo(card!.x + card!.width, 1);
+  await page.keyboard.press("Enter");
+  const step = deletion(page);
+  const cancel = step.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await expect(
+    step.getByText("Unused photo.png, 300 × 200 pixels"),
+  ).toBeVisible();
+  await expect(
+    step.getByText(/^This image will be removed from your media library\./),
+  ).toBeVisible();
+  await expectNoBlockingViolations(page);
+
+  // Cancel deletes nothing and gives the focus back.
+  await page.keyboard.press("Enter");
+  await expect(remove).toBeFocused();
+  // Escape closes the whole dialog, and deletes nothing either.
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await tool(page, "Summary EN").click();
+  await expect(item(page, file.name)).toHaveCount(1);
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    step.getByRole("button", { name: "Delete image" }),
+  ).toBeFocused();
+  const [deleted] = await Promise.all([
+    page.waitForResponse((each) => each.request().method() === "DELETE"),
+    page.keyboard.press("Enter"),
+  ]);
+  expect(deleted.status()).toBe(204);
+  await expect(dialog(page).getByRole("status")).toHaveText(
+    "Unused photo.png is deleted.",
+  );
+  await expect(
+    dialog(page).getByRole("heading", { name: "Add an image" }),
+  ).toBeFocused();
+  await expect(item(page, file.name)).toHaveCount(0);
+
+  const chooser = page.waitForEvent("filechooser");
+  await dialog(page).getByRole("button", { name: "Choose a file" }).click();
+  await (await chooser).setFiles(file);
+  await altOf(page).fill("Uploaded again");
+  await dialog(page).getByRole("button", { name: "Add image" }).click();
+  await save(page);
+  await page.reload();
+  await expectImage(field(page, "Summary EN"), "Image: Uploaded again");
+  await expect
+    .poll(() =>
+      picture(field(page, "Summary EN")).evaluate(
+        (img: HTMLImageElement) => img.naturalWidth,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await watch.expectClean();
+});
+
+test("an image in the text is in use, saved or not, in either language; the server's refusal is shown too", async ({
+  page,
+  request,
+}) => {
+  const file = unusedPhoto("Placed photo.png", 92);
+  const project = await seedProject(request, content("in use"));
+  await openEditor(page, project.id);
+  // Placed in Ukrainian and not saved: only this page knows.
+  await showLocale(page, "Role", "УКР");
+  await pickFile(page, "Role УКР", file);
+  await altOf(page).fill("Розміщено");
+  await dialog(page).getByRole("button", { name: "Add image" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await field(page, "Summary EN").click();
+  await tool(page, "Summary EN").click();
+  await expect(item(page, file.name).getByText("In use")).toBeVisible();
+  // The lock is no control: part of the one button, which still chooses.
+  const tile = item(page, file.name).getByRole("button");
+  await expect(tile).toHaveCount(1);
+  await expect(tile).toHaveAccessibleName(/Placed photo\.png .*In use$/);
+  await expect(tile.locator("[tabindex]")).toHaveCount(0);
+  const cardBox = (await item(page, file.name).boundingBox())!;
+  await page.mouse.move(cardBox.x + cardBox.width - 22, cardBox.y + 22);
+  await expect(dialog(page).getByRole("tooltip")).toContainText(
+    "In use: it cannot be deleted",
+  );
+  await expectNoBlockingViolations(page);
+  await dialog(page).getByRole("button", { name: "Cancel" }).last().click();
+  await save(page);
+
+  // Another editor, whose library still says it is unused.
+  const other = await seedProject(request, content("in use elsewhere"));
+  await openEditor(page, other.id);
+  await page.route("**/api/media", async (route) => {
+    const response = await route.fetch();
+    const list = (await response.json()) as { items: { inUse: boolean }[] };
+    await route.fulfill({
+      response,
+      json: { items: list.items.map((each) => ({ ...each, inUse: false })) },
+    });
+  });
+  await field(page, "Summary EN").click();
+  await tool(page, "Summary EN").click();
+  await dialog(page)
+    .getByRole("button", { name: "Delete Placed photo.png" })
+    .click();
+  await page.unroute("**/api/media");
+  await deletion(page).getByRole("button", { name: "Delete image" }).click();
+  await expect(
+    deletion(page).getByText(/was not deleted: a saved or published text/),
+  ).toBeFocused();
+  await expectNoBlockingViolations(page);
+  await deletion(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(item(page, file.name).getByText("In use")).toBeVisible();
+  // Its [Delete] is gone, so the focus is on the title.
+  await expect(
+    dialog(page).getByRole("heading", { name: "Add an image" }),
+  ).toBeFocused();
+});
+
+test("while the deletion's request runs nothing closes the dialog; after a failure everything does, and an expired session closes it", async ({
+  page,
+  request,
+}) => {
+  const file = unusedPhoto("Slow photo.png", 94);
+  const project = await seedProject(request, content("slow deletion"));
+  await openEditor(page, project.id);
+  await pickFile(page, "Summary EN", file);
+  await dialog(page)
+    .getByRole("button", { name: "Choose another image" })
+    .click();
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let expired = false;
+  await page.route("**/api/media/*", async (route) => {
+    if (route.request().method() !== "DELETE") return route.continue();
+    if (expired) {
+      return route.fulfill({
+        status: 401,
+        contentType: "application/problem+json",
+        json: { title: "Unauthorized", status: 401, code: "unauthenticated" },
+      });
+    }
+    await held;
+    return route.abort();
+  });
+  const remove = dialog(page).getByRole("button", {
+    name: "Delete Slow photo.png",
+  });
+  await remove.click();
+  const step = deletion(page);
+  const cancel = step.getByRole("button", { name: "Cancel" });
+  await step.getByRole("button", { name: "Delete image" }).click();
+  await expect(step.getByRole("button", { name: "Deleting…" })).toBeVisible();
+  await expect(cancel).toHaveAttribute("aria-disabled", "true");
+  await cancel.click({ force: true });
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await expect(step.getByRole("button", { name: "Deleting…" })).toBeVisible();
+
+  release();
+  await expect(step.getByText(/^Could not delete the image/)).toBeFocused();
+  await expect(cancel).not.toHaveAttribute("aria-disabled", /./);
+  await cancel.click();
+  await expect(remove).toBeFocused();
+
+  expired = true;
+  await remove.click();
+  await step.getByRole("button", { name: "Delete image" }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.getByText(/session has expired/i).first()).toBeVisible();
+});
+
+test("deleted while another tab has it in unsaved text: that Save is refused on the field, nothing is lost, and removing the image lets it through", async ({
+  page,
+  context,
+  request,
+}) => {
+  const file = unusedPhoto("Contested photo.png", 93);
+  const project = await seedProject(request, content("two tabs"));
+  await openEditor(page, project.id);
+  await pickFile(page, "Summary EN", file);
+  await altOf(page).fill("Contested");
+  await dialog(page).getByRole("button", { name: "Add image" }).click();
+  await field(page, "Title EN").fill("Typed and not saved");
+
+  const second = await context.newPage();
+  await openEditor(second, (await seedProject(request, content("second"))).id);
+  await field(second, "Summary EN").click();
+  await tool(second, "Summary EN").click();
+  await dialog(second)
+    .getByRole("button", { name: "Delete Contested photo.png" })
+    .click();
+  await deletion(second).getByRole("button", { name: "Delete image" }).click();
+  await expect(item(second, file.name)).toHaveCount(0);
+  await second.close();
+
+  const actionBar = page.getByRole("region", { name: "Editor actions" });
+  await actionBar.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText(
+      "An image here is no longer available. Remove it, or choose another.",
+    ),
+  ).toBeVisible();
+  const summary = field(page, "Summary EN");
+  await expect(
+    images(summary).getByText("This image is not available."),
+  ).toBeVisible();
+  // Everything entered is there: the text, the image's settings, the title.
+  await expect(summary).toContainText("Synthetic.");
+  await expectImage(summary, "Image: Contested");
+  await expect(field(page, "Title EN")).toHaveValue("Typed and not saved");
+  await expectNoBlockingViolations(page);
+
+  await images(summary).getByText("This image is not available.").click();
+  await dialog(page).getByRole("button", { name: "Remove image" }).click();
+  await save(page);
+  const stored = await readProject(request, project.id);
+  expect(stored.body.title).toMatchObject({ en: "Typed and not saved" });
+  expect(
+    storedImages((stored.body.summary as { en: unknown }).en),
+  ).toHaveLength(0);
 });

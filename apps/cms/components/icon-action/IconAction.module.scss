@@ -1,0 +1,57 @@
+@use "@portfolio/public-ui/states.scss";
+@use "../../styles/cms";
+
+.action {
+  --lit: var(--color-ink);
+
+  display: grid;
+  place-items: center;
+  width: var(--space-target);
+  height: var(--space-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  @include states.hoverable;
+
+  .plate {
+    @include cms.corner-plate;
+    border-color: states.eased(var(--color-line-strong), var(--lit));
+    background-color: states.eased(
+      var(--color-surface-raised),
+      states.hover-fill(var(--color-surface-raised))
+    );
+    color: states.eased(var(--color-ink), var(--lit));
+  }
+
+  @include states.pressed {
+    .plate {
+      border-color: var(--lit);
+      background-color: states.press-fill(var(--color-surface-raised));
+      color: var(--lit);
+    }
+  }
+
+  // The ring stands around the plate, whole inside the picture's frame.
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--border-width-focus));
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+
+    .plate {
+      border-color: var(--color-line);
+      color: var(--color-line-strong);
+    }
+  }
+}
+
+.destructive {
+  --lit: var(--color-error);
+}
+
+.tooltip {
+  @include cms.tooltip;
+}

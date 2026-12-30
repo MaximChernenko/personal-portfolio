@@ -1,0 +1,113 @@
+@use "../../styles/cms";
+
+// The CV field (story 20.3; DESIGN.md "CV field"): what to check, then one
+// document card, as large as the page it shows. Empty, uploading, uploaded,
+// failed: the card keeps its size, so nothing under it moves. What an upload
+// says stands over the page's foot, never beside or below the card.
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  @include cms.field-hint;
+}
+
+$width: 20rem;
+$inset: var(--space-3);
+$gap: var(--space-2);
+$meta: 3.75rem; // two lines of the name and the size
+
+.document {
+  container: cv-document / inline-size;
+  width: min(#{$width}, 100%);
+}
+
+// The card and, over it until a first file is drawn, the area.
+.frame {
+  display: grid;
+  // The page is A4 across the card, its insets aside.
+  // Whole pixels: a page with a fraction of one in it shifts by more when
+  // the browser keeps the reading place (hiding the navigation).
+  min-height: round(
+    up,
+    (100cqi - 2 * #{$inset}) * 297 / 210 + 2 * #{$inset} + #{$gap} + #{$meta},
+    1px
+  );
+}
+
+.card {
+  --button-surface: var(--color-surface-raised);
+  @include cms.chamfer-frame(
+    var(--chamfer-md),
+    var(--color-line-strong),
+    var(--color-surface-raised)
+  );
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
+  min-width: 0;
+  padding: $inset;
+}
+
+.area {
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: flex;
+}
+
+.stage {
+  position: relative;
+}
+
+// Over the page's top right corner, a target's margin apart.
+.corner {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+}
+
+// Over the page's foot, solid, as wide as the page.
+.work {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-line-strong);
+  background-color: var(--color-surface-raised);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > button {
+    padding-inline: var(--space-3);
+  }
+}
+
+.meta {
+  height: $meta;
+}
+
+// Two lines of a long name; the rest is in the text for assistive tech, and in
+// the file.
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  @include cms.role(body-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.size {
+  @include cms.role(code-mono);
+  font-stretch: 87.5%;
+  color: var(--color-ink-muted);
+}

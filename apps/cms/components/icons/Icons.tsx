@@ -186,6 +186,46 @@ export const RedoIcon = () => (
   </Icon>
 );
 
+/** An arrow up from a tray. */
+export const UploadIcon = () => (
+  <Icon>
+    <path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" />
+  </Icon>
+);
+
+/** An arrow down to a tray. */
+export const DownloadIcon = () => (
+  <Icon>
+    <path d="M12 4v12M7 11l5 5 5-5M4 15v5h16v-5" />
+  </Icon>
+);
+
+/** Two arrows around: one thing for another. */
+export const ReplaceIcon = () => (
+  <Icon>
+    <path d="M4 11V8a2 2 0 012-2h13M16 3l3 3-3 3M20 13v3a2 2 0 01-2 2H5M8 21l-3-3 3-3" />
+  </Icon>
+);
+
+/** A sheet with a folded corner and lines of text. */
+export const DocumentIcon = () => (
+  <Icon>
+    <path d="M14 3H5v18h14V8zM14 3v5h5M8.5 13h7M8.5 17h7" />
+  </Icon>
+);
+
+export const TrashIcon = () => (
+  <Icon>
+    <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10.5v6M14 10.5v6" />
+  </Icon>
+);
+
+export const LockIcon = () => (
+  <Icon>
+    <path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v2" />
+  </Icon>
+);
+
 /** Show password (story 8.1 maintenance, 2026-12-16). */
 export const EyeIcon = () => (
   <Icon>

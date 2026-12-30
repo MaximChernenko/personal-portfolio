@@ -13,11 +13,13 @@
 //
 // The Profile's own pages (the Language Switch, the header's identity and
 // Profile cell, "Full profile →") stay on this protected route; every other
-// link goes to the live public site. A model that cannot be built shows
+// link goes to the live public site, and the CV to the Owner-only file (story
+// 20.3). A model that cannot be built shows
 // only the failure message, never a partial page; focus moves to its
 // heading.
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ownerCvPath } from "@portfolio/contracts";
 import {
   HomePage,
   MAIN_CONTENT_ID,
@@ -145,6 +147,7 @@ function ProfilePreview({
                 routeHref,
                 currentMonth(),
                 profilePreviewOpensInNewTab,
+                ownerCvPath,
               )}
             />
           ) : (
@@ -155,6 +158,7 @@ function ProfilePreview({
                 routeHref,
                 previewMediaHref,
                 profilePreviewOpensInNewTab,
+                ownerCvPath,
               )}
             />
           )}

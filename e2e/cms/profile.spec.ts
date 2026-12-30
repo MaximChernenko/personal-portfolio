@@ -33,6 +33,11 @@
 // drag, removed, saved, previewed and published; the refusals for a Project
 // that is not published; the Project list failing beside a working Save; the
 // Preview's Homepage equal to the published one with its three platforms.
+// Story 20.3: the CV uploaded, saved, previewed, published with what Publish
+// Review says of it, replaced, removed and refused; the parity tests above
+// render it on both sides.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   expect,
   test,
@@ -60,10 +65,14 @@ import {
   showLocale,
 } from "@e2e/support/editor";
 import { pngFile } from "@e2e/support/images";
+import { holdUploads, sendProgress } from "@e2e/support/uploads";
 import {
   compositionTree,
   FAILED_STATUS,
+  FIXTURE_CV,
+  FIXTURE_CV_FILE,
   liveFeaturedIds,
+  seedFixtureCv,
   seedFixtureMedia,
   previewBar,
   previewView,
@@ -123,6 +132,7 @@ function fixtureWorkingCopy(featuredProjects?: readonly string[]) {
     body: {
       ...SEEDED_BODY,
       ...(featuredProjects === undefined ? {} : { featuredProjects }),
+      cv: { sha256: FIXTURE_CV.sha256 },
       primaryExpertise: { en: en.primaryExpertise!, uk: uk.primaryExpertise! },
       experience: en.experience.map((entry, index) => {
         const other = uk.experience[index]!;
@@ -232,6 +242,7 @@ async function save(page: Page) {
 // The fixture's Experience places an image, which a Save must find (15.2).
 test.beforeAll(async ({ request }) => {
   await seedFixtureMedia(request);
+  await seedFixtureCv(request);
 });
 
 test.beforeEach(async ({ page, request }, testInfo) => {
@@ -481,6 +492,442 @@ test("Publish goes through Publish Review and leaves the Profile Published", asy
     body: { professionalTitle: { en: string } };
   };
   expect(live.body.professionalTitle.en).toBe("Synthetic Published Title");
+});
+
+const cvField = (page: Page) => page.getByRole("region", { name: "CV" });
+/** The panel's name of the fixture's file; its size stands under it. */
+const cvNamed = (cv: Locator) =>
+  cv.getByText(FIXTURE_CV_FILE.name, { exact: true });
+const CV_LINE = /^Synthetic CV\.pdf \(PDF, 1\sKB\)$/;
+
+/** Chooses a file with this button of the CV field. */
+async function chooseCv(
+  page: Page,
+  button: string,
+  file: { name: string; mimeType: string; buffer: Buffer },
+) {
+  const chooser = page.waitForEvent("filechooser");
+  await cvField(page).getByRole("button", { name: button }).click();
+  await (await chooser).setFiles(file);
+}
+
+const cvOf = async (request: APIRequestContext) =>
+  (
+    (await (await request.get(PROFILE_API)).json()) as {
+      body: { cv?: unknown };
+    }
+  ).body.cv;
+
+test("the CV: uploaded, saved, previewed and published, with what Publish Review says; then removed", async ({
+  page,
+  request,
+}) => {
+  const watch = await watchPage(page);
+  await openEditor(page);
+  const cv = cvField(page);
+  await expect(cv.getByText("No CV.")).toBeVisible();
+  // What to check is there before anything is chosen.
+  await expect(cv).toContainText("your phone number, your home address");
+  await expect(cv).toContainText(
+    "The CMS does not check the PDF for personal or confidential information.",
+  );
+  await expect(cv).toContainText(
+    "Old copies may remain accessible in caches for some time after replacement or removal.",
+  );
+  await chooseCv(page, "Choose a PDF", FIXTURE_CV_FILE);
+  await expect(cvNamed(cv)).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
+  await expect(cv.getByRole("status")).toHaveText(
+    "Synthetic CV.pdf is uploaded. Save to keep it.",
+  );
+  // An unsaved change, and nothing more: the stored Profile has none.
+  await expect(page).toHaveTitle("• Portfolio CMS");
+  expect(await cvOf(request)).toBeUndefined();
+  await expectNoBlockingViolations(page);
+  await save(page);
+  expect(await cvOf(request)).toEqual({ sha256: FIXTURE_CV.sha256 });
+
+  await page.reload();
+  await expect(cvNamed(cv)).toBeVisible();
+  const [kept] = await Promise.all([
+    page.waitForEvent("download"),
+    cv.getByRole("link", { name: "Download CV" }).click(),
+  ]);
+  expect(kept.suggestedFilename()).toBe("Synthetic CV.pdf");
+  expect(readFileSync(await kept.path()).equals(FIXTURE_CV_FILE.buffer)).toBe(
+    true,
+  );
+
+  // Preview offers the Owner-only file where the site offers the public one.
+  for (const view of ["", "&view=profile"]) {
+    await page.goto(`/profile/preview/?locale=uk${view}`);
+    const link = previewView(page)
+      .getByRole("main")
+      .getByRole("link", { name: "Завантажити CV PDF, 1 КБ англійською" });
+    await expect(link).toHaveAttribute(
+      "href",
+      `/api/profile/cv/${FIXTURE_CV.sha256}/file`,
+    );
+    const [shown] = await Promise.all([
+      page.waitForEvent("download"),
+      link.click(),
+    ]);
+    expect(
+      readFileSync(await shown.path()).equals(FIXTURE_CV_FILE.buffer),
+    ).toBe(true);
+  }
+
+  await openEditor(page);
+  const publish = actions(page).getByRole("button", {
+    name: /^Publish( changes)?$/,
+  });
+  await publish.click();
+  const review = page.getByRole("dialog", { name: /^Publish changes: / });
+  await expect(
+    review.getByRole("heading", { name: "This version has a CV" }),
+  ).toBeVisible();
+  await expect(review.getByText(CV_LINE)).toBeVisible();
+  await expect(review).toHaveAccessibleDescription(/phone number/);
+  await expectNoBlockingViolations(page);
+  await review.getByRole("button", { name: "Publish changes" }).click();
+  await expect(review).toBeHidden();
+  await expect(stateBlock(page)).not.toContainText("Pending Changes");
+  expect(await cvOf(request)).toEqual({ sha256: FIXTURE_CV.sha256 });
+
+  // Without it: a change like any other, and its review says nothing of one.
+  await cv.getByRole("button", { name: "Remove CV" }).click();
+  await expect(cv.getByText("No CV.")).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Choose a PDF" })).toBeFocused();
+  await save(page);
+  await publish.click();
+  await expect(review).toBeVisible();
+  await expect(review.getByText("This version has a CV")).toHaveCount(0);
+  await review.getByRole("button", { name: "Publish changes" }).click();
+  await expect(review).toBeHidden();
+  expect(await cvOf(request)).toBeUndefined();
+  await watch.expectClean();
+});
+
+/** A file over 1 MB, whose upload shows its progress at once. */
+const LARGE_CV_FILE = {
+  ...FIXTURE_CV_FILE,
+  name: "Large CV.pdf",
+  buffer: Buffer.concat([
+    FIXTURE_CV_FILE.buffer,
+    Buffer.alloc(1024 * 1024, "%"),
+    Buffer.from("\n%%EOF\n"),
+  ]),
+};
+const sha256 = ({ buffer }: { buffer: Buffer }) =>
+  createHash("sha256").update(buffer).digest("hex");
+
+/** Stands in for the PDF viewer, which the test engine does not have. */
+const framePages = (page: Page) =>
+  page.route("**/api/profile/cv/*/preview", (route) =>
+    route.fulfill({ contentType: "text/html", body: "A page" }),
+  );
+
+for (const width of [1440, 360]) {
+  test(`the CV at ${width}px: one compact card as large in every state; progress, then processing; the file stays until its replacement is stored`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await holdUploads(page);
+    // The test engine has no PDF viewer: the frame is there for one that has.
+    await page.addInitScript(() =>
+      Object.defineProperty(Navigator.prototype, "pdfViewerEnabled", {
+        get: () => true,
+      }),
+    );
+    await framePages(page);
+    await openEditor(page);
+    const cv = cvField(page);
+    const area = cv.getByRole("button", { name: "Choose a PDF" });
+    const card = (await area.boundingBox())!;
+    const note = cv.getByText(/^Old copies may remain/);
+    const total = async () => (await cv.boundingBox())!.height;
+    const field = await total();
+    await expect(note).toBeVisible();
+
+    let release = () => undefined as void;
+    const hold = () =>
+      page.route("**/api/profile/cv", async (route) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        await route.continue().catch(() => undefined);
+      });
+    await hold();
+    await chooseCv(page, "Choose a PDF", LARGE_CV_FILE);
+    const bar = cv.getByRole("progressbar");
+    await expect(bar).toHaveAttribute("value", "0");
+    expect(await total()).toBe(field);
+    await sendProgress(page, 0.456);
+    await expect(bar).toHaveAttribute("value", "45");
+    await expect(cv.getByText("45%")).toBeVisible();
+    await expect(
+      cv.getByText("Uploading Large CV.pdf", { exact: true }),
+    ).toBeVisible();
+    // All of it is sent: the server works, and no number says how far it is.
+    await sendProgress(page, 1);
+    await expect(cv.getByText("Processing Large CV.pdf…")).toBeVisible();
+    await expect(cv.getByText("Uploaded", { exact: true })).toBeVisible();
+    await expect(cv.getByText(/%/)).toHaveCount(0);
+    await expect(bar).toHaveAttribute("aria-valuetext", "Uploaded, processing");
+    expect(await total()).toBe(field);
+    await expectNoBlockingViolations(page);
+    release();
+    const large = cv.getByText(LARGE_CV_FILE.name, { exact: true });
+    await expect(large).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    expect(await total()).toBe(field);
+    // Portrait and no wider than its page needs.
+    expect(card.width).toBeLessThanOrEqual(320);
+    expect(card.height / card.width).toBeGreaterThan(1.4);
+    // The actions stand in the page's top right corner, each a finger's target.
+    const sheet = (await cv
+      .locator("iframe")
+      .locator("xpath=..")
+      .boundingBox())!;
+    const [download, replace, remove] = await Promise.all(
+      [
+        cv.getByRole("link", { name: "Download CV" }),
+        cv.getByRole("button", { name: "Replace CV" }),
+        cv.getByRole("button", { name: "Remove CV" }),
+      ].map(async (each) => (await each.boundingBox())!),
+    );
+    for (const each of [download!, replace!, remove!]) {
+      expect(each).toMatchObject({ width: 44, height: 44 });
+      expect(each.y).toBeCloseTo(sheet.y, 0);
+    }
+    expect(remove!.x + 44).toBeCloseTo(sheet.x + sheet.width, 0);
+    expect(replace!.x).toBeCloseTo(remove!.x - 44, 1);
+    expect(download!.x).toBeCloseTo(remove!.x - 88, 1);
+    await cv.getByRole("button", { name: "Remove CV" }).hover();
+    await expect(cv.getByRole("tooltip")).toHaveText("Remove");
+    await page.mouse.move(1, 1);
+
+    // The frame shows the stored file, and is no stop of the Tab key.
+    const frame = cv.locator("iframe");
+    const shown = new RegExp(
+      `^/api/profile/cv/${sha256(LARGE_CV_FILE)}/preview#`,
+    );
+    await expect(frame).toHaveAttribute("src", shown);
+    await expect(frame.locator("xpath=..")).toHaveAttribute("inert", "");
+
+    // A replacement, cancelled, then refused: what was chosen stays.
+    // Other bytes: the same ones again would rename the stored file.
+    const next = {
+      ...FIXTURE_CV_FILE,
+      name: "Next.pdf",
+      buffer: Buffer.concat([LARGE_CV_FILE.buffer, Buffer.from("%next\n")]),
+    };
+    await chooseCv(page, "Replace CV", next);
+    await expect(
+      cv.getByText("Uploading Next.pdf", { exact: true }),
+    ).toBeVisible();
+    await expect(large).toBeVisible();
+    await expect(frame).toHaveAttribute("src", shown);
+    expect(await total()).toBe(field);
+    await cv.getByRole("button", { name: "Cancel upload" }).click();
+    release();
+    await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
+    expect(await total()).toBe(field);
+    await page.unroute("**/api/profile/cv");
+    await chooseCv(page, "Replace CV", {
+      ...next,
+      buffer: Buffer.from("not a PDF"),
+    });
+    await expect(cv.getByText(/^Upload failed: it is not a PDF/)).toBeFocused();
+    await expect(large).toBeVisible();
+    await expect(frame).toHaveAttribute("src", shown);
+    expect(await total()).toBe(field);
+    // A long name ends in the card, on its two lines.
+    const long = `${"A_very_long_file_name_".repeat(8)}.pdf`;
+    await chooseCv(page, "Choose another file", { ...next, name: long });
+    const name = cv.getByText(long, { exact: true });
+    await expect(name).toBeVisible();
+    const box = (await name.boundingBox())!;
+    expect(box.x + box.width).toBeLessThan(card.x + card.width);
+    expect(await total()).toBe(field);
+    await cv.getByRole("button", { name: "Remove CV" }).click();
+    await expect(area).toBeFocused();
+    expect(await total()).toBe(field);
+  });
+}
+
+test("the CV: nothing blinks between two files; a small upload shows no progress unless it is slow", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, "pdfViewerEnabled", {
+      get: () => true,
+    }),
+  );
+  await framePages(page);
+  await openEditor(page);
+  const cv = cvField(page);
+  // Every screen the card has been, from now on.
+  await cv.evaluate((region) => {
+    const seen = ((window as unknown as { __seen: string[] }).__seen = []);
+    const look = () => {
+      const area = [...region.querySelectorAll("button")].some((button) =>
+        button.textContent!.startsWith("Choose a PDF"),
+      );
+      const shown = [...region.querySelectorAll("iframe")].filter(
+        (frame) => getComputedStyle(frame).zIndex === "2",
+      );
+      const screen = region.querySelector("progress")
+        ? "progress"
+        : area
+          ? "area"
+          : shown.length === 1
+            ? "page"
+            : "between";
+      if ((seen as string[]).at(-1) !== screen) (seen as string[]).push(screen);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = () =>
+    page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
+
+  // A first file, then another: straight from one to the next.
+  await chooseCv(page, "Choose a PDF", FIXTURE_CV_FILE);
+  await expect(cvNamed(cv)).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
+  const other = {
+    ...FIXTURE_CV_FILE,
+    name: "Other.pdf",
+    buffer: Buffer.concat([FIXTURE_CV_FILE.buffer, Buffer.from("%other\n")]),
+  };
+  await chooseCv(page, "Replace CV", other);
+  await expect(cv.getByText("Other.pdf", { exact: true })).toBeVisible();
+  await expect(cvNamed(cv)).toHaveCount(0);
+  await expect(cv.locator("iframe")).toHaveCount(1);
+  expect(await seen()).toEqual(["area", "page"]);
+
+  // A slow connection: after a while it says what it does, and can be stopped.
+  let release = () => undefined as void;
+  await page.route("**/api/profile/cv", async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.continue().catch(() => undefined);
+  });
+  await chooseCv(page, "Replace CV", FIXTURE_CV_FILE);
+  await page.waitForTimeout(500);
+  await expect(cv.getByRole("progressbar")).toHaveCount(0);
+  await expect(cv.getByRole("progressbar")).toBeVisible();
+  const cancel = cv.getByRole("button", { name: "Cancel upload" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  release();
+  await expect(cv.getByText("Other.pdf", { exact: true })).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
+  await expect.poll(seen).toEqual(["area", "page", "progress", "page"]);
+});
+
+test("the CV: its download stays when the file's name cannot be read", async ({
+  page,
+  request,
+}) => {
+  const saved = await request.put(PROFILE_API, {
+    headers: { "if-match": await profileEtag(request) },
+    data: {
+      body: { ...SEEDED_BODY, cv: { sha256: FIXTURE_CV.sha256 } },
+      governance: {},
+    },
+  });
+  expect(saved.ok()).toBe(true);
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/api/profile/cv/${FIXTURE_CV.sha256}`, async (route) => {
+    await held;
+    await route.abort();
+  });
+  await openEditor(page);
+  const cv = cvField(page);
+  const link = cv.getByRole("link", { name: "Download CV" });
+  await expect(cv.getByText("Reading the file’s name…")).toBeVisible();
+  await expect(link).toHaveCount(0);
+  release();
+  await expect(cv.getByText(/^Could not read the file’s name/)).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    link.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(FIXTURE_CV_FILE.name);
+  expect(
+    readFileSync(await download.path()).equals(FIXTURE_CV_FILE.buffer),
+  ).toBe(true);
+});
+
+test("the CV: a refused file changes nothing and says why; a file the server no longer has is an error on the field", async ({
+  page,
+}) => {
+  await openEditor(page);
+  const cv = cvField(page);
+  await chooseCv(page, "Choose a PDF", FIXTURE_CV_FILE);
+  await expect(cvNamed(cv)).toBeVisible();
+  let requests = 0;
+  page.on("request", (each) => {
+    if (each.method() === "POST" && each.url().endsWith("/api/profile/cv")) {
+      requests += 1;
+    }
+  });
+  const pdf = (name: string, buffer: Buffer) => ({
+    name,
+    mimeType: "application/pdf",
+    buffer,
+  });
+  for (const [button, file, reason, sent] of [
+    ["Replace CV", pdf("Image.pdf", pngFile(20, 20, 1)), "it is not a PDF", 1],
+    [
+      "Choose another file",
+      pdf("Cut.pdf", FIXTURE_CV_FILE.buffer.subarray(0, 300)),
+      "the PDF is cut off",
+      2,
+    ],
+    [
+      "Choose another file",
+      pdf("Large.pdf", Buffer.alloc(5 * 1024 * 1024 + 1, "%PDF-")),
+      "it is larger than 5 MB",
+      2,
+    ],
+  ] as const) {
+    await chooseCv(page, button, file);
+    const failure = cv.getByText(
+      `Upload failed: ${reason}. The CV did not change.`,
+    );
+    await expect(failure).toBeFocused();
+    await expect(cvNamed(cv)).toBeVisible();
+    expect(requests).toBe(sent);
+  }
+  await expectNoBlockingViolations(page);
+
+  // Another tab saved meanwhile, and the day-old upload was cleaned up.
+  const gone = "e".repeat(64);
+  await page.route("**/api/profile/cv", (route) =>
+    route.fulfill({
+      json: {
+        sha256: gone,
+        bytes: 2048,
+        fileName: "Gone.pdf",
+        uploadedAt: "2026-12-28T10:00:00.000Z",
+      },
+    }),
+  );
+  await chooseCv(page, "Choose another file", FIXTURE_CV_FILE);
+  await expect(cv.getByText(/^Gone\.pdf/)).toBeVisible();
+  await field(page, "Email").fill("kept@example.org");
+  await actions(page).getByRole("button", { name: "Save" }).click();
+  await expect(
+    cv.getByText(
+      "This file is no longer stored. Choose it again or remove it.",
+    ),
+  ).toBeVisible();
+  await expect(cv.getByRole("button", { name: "Replace CV" })).toBeFocused();
+  await expect(field(page, "Email")).toHaveValue("kept@example.org");
+  await page.unroute("**/api/profile/cv");
+  await cv.getByRole("button", { name: "Remove CV" }).click();
+  await save(page);
 });
 
 test("without a Ukrainian introduction, the Ukrainian Homepage is a whole-item English Fallback with the notice", async ({

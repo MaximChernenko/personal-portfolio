@@ -74,7 +74,10 @@ import {
   reloadFailedMessage,
   type DiscardOutcomeOf,
 } from "@/lib/conflict-flow";
+import { knownCvName } from "@/lib/cv";
 import { focusFor } from "@/lib/focus";
+import { refreshAfterRefusal } from "@/lib/media";
+import { placedInForm, usePlacedImages } from "@/lib/placed-images";
 import {
   describedVersion,
   gapFields,
@@ -89,6 +92,7 @@ import {
   profileSaveFlow,
 } from "@/lib/profile";
 import {
+  CV,
   EMPTY_PROFILE,
   FEATURED,
   groupProfileIssues,
@@ -140,6 +144,7 @@ import { useSession } from "@/lib/session";
 import { useSessionExpired } from "@/lib/session-expired";
 import { useLeaveGuard, useUnsavedChanges } from "@/lib/unsaved-guard";
 import { usePublication } from "@/lib/use-publication";
+import { CvField } from "./CvField";
 import { EducationFields } from "./EducationFields";
 import type { SectionProps } from "./EntryActions";
 import { ExperienceFields } from "./ExperienceFields";
@@ -317,6 +322,8 @@ export function ProfileEditor() {
   useLayoutEffect(() => {
     formRef.current = form;
   });
+  // The images of the text as it is now: the image dialog asks.
+  usePlacedImages(useCallback(() => placedInForm(formRef.current), []));
   // The Projects the Homepage may feature (story 14.3): read beside the
   // Profile, so a failure leaves the rest of the editor as it is.
   const [projects, setProjects] = useState<FeaturedProjects>({
@@ -495,6 +502,8 @@ export function ProfileEditor() {
     setForm((current) => ({ ...current, [key]: value }));
   }, []);
 
+  const changeCv = useCallback((hash: string) => update(CV, hash), [update]);
+
   /** An add, remove or move: the new form, then focus on `element`. */
   const edit = useCallback(
     (change: (form: ProfileForm) => ProfileForm, element: string | null) => {
@@ -599,6 +608,7 @@ export function ProfileEditor() {
         return;
       case "invalid": {
         const grouped = failed("save", outcome.issues);
+        refreshAfterRefusal(outcome.issues);
         setUnknown(outcome.unknown);
         if (alert?.kind !== "discard_unknown") setAlert(null);
         const [first] = grouped.byField.keys();
@@ -960,6 +970,7 @@ export function ProfileEditor() {
       case "invalid":
         setDialog(null);
         showPublishErrors(outcome.issues);
+        refreshAfterRefusal(outcome.issues);
         void readProjects(true);
         return;
       case "stale":
@@ -1020,8 +1031,11 @@ export function ProfileEditor() {
     const copied = form;
     try {
       await navigator.clipboard.writeText(
-        profileChangedText(copied, conflict?.base ?? confirmed.form, (id) =>
-          copiedProjectName(projects, id),
+        profileChangedText(
+          copied,
+          conflict?.base ?? confirmed.form,
+          (id) => copiedProjectName(projects, id),
+          knownCvName,
         ),
       );
     } catch {
@@ -1573,6 +1587,13 @@ export function ProfileEditor() {
           {contact("githubUrl", "GitHub", "url")}
           {contact("linkedinUrl", "LinkedIn", "url")}
         </EditorSection>
+        <EditorSection id="section-cv" name="CV" className={styles.fieldGroup}>
+          <CvField
+            form={form}
+            error={fieldErrors.get(CV)}
+            onChange={changeCv}
+          />
+        </EditorSection>
         <FeaturedFields
           form={form}
           errors={fieldErrors}
@@ -1649,6 +1670,7 @@ export function ProfileEditor() {
         contentState={confirmed.contentState}
         nda={confirmed.nda.review}
         gaps={savedGaps}
+        cv={confirmed.content.body.cv?.sha256}
         etag={confirmed.etag}
         publishing={busy === "publish"}
         refusal={refusal}

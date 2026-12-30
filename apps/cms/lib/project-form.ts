@@ -1009,10 +1009,14 @@ export const LINK_MESSAGE =
 const blocksMessage = (count: string) =>
   `Use at most ${count} paragraphs, subheadings, code blocks and images.`;
 
+/** Draft copy: a Save refused for an image that was deleted (story 20.3). */
+export const IMAGE_GONE_MESSAGE =
+  "An image here is no longer available. Remove it, or choose another.";
+
 /** Draft copy: why a value cannot be saved, from the message alone. */
 export function messageFromText(text: string): string | undefined {
   if (text === MEDIA_UNKNOWN_MESSAGE) {
-    return "An image here is no longer available. Remove it, or choose another.";
+    return IMAGE_GONE_MESSAGE;
   }
   // The publish tier's own words (story 15.1), the same for every field.
   if (text === IMAGE_ALT_MESSAGE || text === IMAGE_TEXT_MESSAGE) return text;

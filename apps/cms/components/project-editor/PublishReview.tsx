@@ -12,7 +12,8 @@
 // Story 18.2: a version without all its Tier-1 Ukrainian gets a warning above
 // the checklist, naming every gap, and its confirm button reads "Publish with
 // English fallback". It never blocks a Publish; the API does not ask for it
-// (Owner D1, D2).
+// (Owner D1, D2). Story 20.3: a Profile version with a CV names the file and
+// says what to check in it, after that warning; it blocks nothing either.
 //
 // The ticks live here and nowhere else: for one saved version (its ETag), in
 // one opening of the dialog. A refusal that says nothing about them keeps
@@ -39,6 +40,7 @@ import {
 } from "@/lib/publish-flow";
 import { FALLBACK_COPY, type TranslationGap } from "@/lib/translation-status";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { CvReview } from "./CvReview";
 import { FallbackWarning } from "./FallbackWarning";
 import { itemInputId, NdaChecklist, progressId } from "./NdaChecklist";
 
@@ -53,6 +55,8 @@ export interface PublishReviewProps {
   readonly nda: NdaReview;
   /** What the saved version under review lacks in Ukrainian. */
   readonly gaps: readonly TranslationGap[];
+  /** The CV of the saved version under review (story 20.3), if it has one. */
+  readonly cv?: string;
   /** The saved version under review. */
   readonly etag: string | null;
   readonly publishing: boolean;
@@ -74,6 +78,7 @@ export function PublishReview({
   contentState,
   nda,
   gaps,
+  cv,
   etag,
   publishing,
   refusal,
@@ -101,6 +106,8 @@ export function PublishReview({
   // An item nothing can publish shows only why (as before story 18.2).
   const fallback = gaps.length > 0 && !unverifiable;
   const fallbackId = `${idPrefix}-fallback`;
+  const cvId = `${idPrefix}-cv`;
+  const showsCv = cv !== undefined && !unverifiable;
   const needsChecklist = nda === "content" || nda === "previous_version";
 
   const confirm = () => {
@@ -156,13 +163,17 @@ export function PublishReview({
           : undefined
       }
       notice={refusal}
-      describedBy={fallback ? fallbackId : undefined}
+      describedBy={
+        [fallback && fallbackId, showsCv && cvId].filter(Boolean).join(" ") ||
+        undefined
+      }
       onCancel={onCancel}
       onConfirm={confirm}
     >
       {fallback && (
         <FallbackWarning noun={noun} gaps={gaps} textId={fallbackId} />
       )}
+      {showsCv && <CvReview hash={cv} textId={cvId} />}
       {needsChecklist && (
         <NdaChecklist
           idPrefix={idPrefix}

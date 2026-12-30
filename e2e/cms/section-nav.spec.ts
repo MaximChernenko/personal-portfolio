@@ -32,6 +32,7 @@ const EDITORS = {
     sections: [
       "Overview",
       "Contact",
+      "CV",
       "Featured projects",
       "Experience",
       "Skills",
