@@ -164,7 +164,7 @@ function PreviewPage({ id, view, adr }: PreviewPageProps) {
           {typeof adr === "number" ? (
             <AdrView {...composition} number={adr} />
           ) : (
-            <ProjectView {...composition} />
+            <ProjectView {...composition} siteOrigin={preview.publicOrigin} />
           )}
           {/* The environment's CMS is this origin: the footer's Admin link. */}
           <SiteFooter

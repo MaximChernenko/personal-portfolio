@@ -900,6 +900,35 @@ describe("case study and ADRs (story 14.2)", () => {
     ]);
   });
 
+  it("tells evidence on the site itself from an external link", () => {
+    const rows = [
+      "https://site.example/en/accessibility/",
+      "https://site.example.org/",
+      "https://docs.site.example/",
+    ].map((url) => ({ ...detail.evidence[0]!, url }));
+    const evidence = (leavesPreview?: () => boolean, origin?: string) => {
+      const project = caseStudy({}, {});
+      project.locales.en.caseStudy!.detail = { ...detail, evidence: rows };
+      return projectPageProps(
+        project,
+        "en",
+        path,
+        mediaHref,
+        leavesPreview,
+        origin,
+      ).caseStudy?.detail?.evidence.map(({ ownPage }) => ownPage);
+    };
+    const own = "https://site.example";
+    expect(evidence(undefined, own)).toEqual([
+      { newTab: false },
+      undefined,
+      undefined,
+    ]);
+    // From CMS Preview the page is on the live site: a new tab.
+    expect(evidence(() => true, own)?.[0]).toEqual({ newTab: true });
+    expect(evidence()).toEqual([undefined, undefined, undefined]);
+  });
+
   it("shows no boundary in English, nor for a Ukrainian detail", () => {
     const en = projectPageProps(caseStudy(), "en", path, mediaHref);
     expect(en.caseStudy?.detail?.boundary).toBeUndefined();
