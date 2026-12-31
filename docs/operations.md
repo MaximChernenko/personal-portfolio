@@ -2,7 +2,7 @@
 
 How to run production: what only a person can do, and what to do when something goes wrong. The scripts and workflows document themselves; this file holds the rest. What has been verified on real infrastructure is in [staging-checklist.md](staging-checklist.md).
 
-Production is the only environment. It has been live since 2026-12-27, with `noindex` until Launch. Staging was removed on 2026-12-29 (Story 19.4).
+Production is the only environment. It has been live since 2026-12-27 and open to search engines since Launch on 2026-12-31. Staging was removed on 2026-12-29 (Story 19.4).
 
 Every resource is named after its environment, `<env>` below. The commands read it from the shell, together with the Google Cloud project. Set both first. `gcloud` has no default project, so a command that names none stops:
 
@@ -113,7 +113,12 @@ The image job pushes each image once, to the registry that the repository's `GCP
 
 A push to `main` builds the API image once and runs it on a throwaway database: its migrations with the real roles, its start, the smoke checks. Only an image that passes is pushed. Production then waits for [your approval](#approving-a-production-release).
 
-`deploy-site` also runs after a Publish, from [Rebuild site] in the CMS, and by hand from the Actions tab, for `production`. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
+`deploy-site` also runs after a Publish, and when you rebuild the site. Nothing retries by itself: GitHub sends an e-mail about a failed run, and running it again is safe.
+
+**To rebuild the site without publishing**, there are two ways:
+
+- **[Rebuild site] in the CMS**, beside the status of a Project or the Profile. It is there only when something is wrong: "Not yet deployed", "Deployment failed", or a removal that is not confirmed. While the status is Live, the CMS does not show it.
+- **The Actions tab in GitHub**, always: `deploy-site` > "Run workflow", branch `main`, environment `production`, the drill box left empty. Use it after a change of settings, when the CMS still says Live.
 
 - **The site is built from the commit its API runs**, whatever `main` holds by then. So a Publish on production changes only the content and never brings merged code that you have not approved. The workflow itself still comes from `main` and has to keep working with the commit production runs.
 - **An older release never replaces a newer one:** `deploy-site` refuses a lower content version, or a commit that does not descend from the deployed one.
@@ -246,13 +251,13 @@ The site is public but `noindex`; its per-deployment addresses and `/version.jso
 
 Two variables decide what a site tells search engines.
 
-| Variable         | Where                                                                         | Meaning                                                                                                 |
-| ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `SITE_ORIGIN`    | The environment of the site's build job                                       | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
-| `SITE_INDEXABLE` | Nowhere yet; from Launch sign-off, in the environment `production-site-build` | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
+| Variable         | Where                                                     | Meaning                                                                                                 |
+| ---------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `SITE_ORIGIN`    | The environment of the site's build job                   | The site's own address, `https://…` without a trailing slash. Used in every canonical link and preview. |
+| `SITE_INDEXABLE` | The environment `production-site-build`, since 2026-12-31 | `true` lets search engines list the site. Absent, every page says `noindex` and the sitemap is empty.   |
 
-- **Production starts as `noindex`** and can be filled and checked like that. `noindex` keeps nobody out: publish nothing confidential on the strength of it. Only you turn indexing on, at Launch sign-off (20.2).
-- **To turn it on:** in GitHub, Settings > Environments > `production-site-build`, add the variable `SITE_INDEXABLE` with the value `true`, then press [Rebuild site] in the CMS. **To turn it off,** delete the variable and rebuild. Search engines can take weeks to drop a page they have listed.
+- **Search engines may list the site** since you turned the switch on at Launch, 2026-12-31. The CV, not-found pages and every `pages.dev` address stay `noindex`. `noindex` keeps nobody out: publish nothing confidential on the strength of it.
+- **To turn it off:** in GitHub, Settings > Environments > `production-site-build`, delete the variable `SITE_INDEXABLE`, then run `deploy-site` from the Actions tab ([Deployments](#deployments)): the CMS says Live and shows no [Rebuild site]. **To turn it on again,** add the variable with the value `true` and run it once more. Search engines can take weeks to drop a page they have listed.
 - **`deploy-site` checks the served Homepage against the switch** and fails if the two disagree: `noindex` missing without the switch, or still there with it. The check comes after the upload, so the new site is already serving when it fails.
 - **A wrong value stops the deployment**, and the site keeps serving. The log says which setting is wrong, or only that the build failed: then check both variables.
 - **Link previews** (`og.png` beside each page) are drawn during the build. Emoji are left out of the card and an arrow like → becomes ›; the page itself keeps the title as you wrote it. A title in a script other than Latin and Cyrillic gets a neutral card with the word "Portfolio".
@@ -315,7 +320,7 @@ Copies in browsers, search engines, messengers and archives are out of reach: as
 
 - **Real Commercial content must not be published before Story 19.3's drill shows that the emergency takedown works** (result: [staging-checklist.md](staging-checklist.md), "Removal drill"). Publish it only if you accept that a normal Unpublish takes effect everywhere only after up to about two weeks, and that closing it at once means the takedown above. This is an Owner operational rule, not an enforced technical restriction: no code checks it, and there is no environment switch. Until then, publish invented Commercial content only.
 - Confidential source material (code, internal documents, restricted screenshots, names or metrics without permission) is never published. The checklist does not make it publishable.
-- **Every deployment needs the names the site must never show**: the secret `SITE_SCAN_DENYLIST` of `production-site-build`, one entry per line, matched anywhere in a text file whatever the case. "Verify gates" prints how many entries it used. If the secret is missing, empty or blank, it says "SITE_SCAN_DENYLIST has no entry" and nothing is deployed: store the full list again and press [Rebuild site]. GitHub never shows a stored value, so keep the list elsewhere, and never in the repository or a log. The scan reads no image and no PDF, and misses a name that is split by markup or spelled differently.
+- **Every deployment needs the names the site must never show**: the secret `SITE_SCAN_DENYLIST` of `production-site-build`, one entry per line, matched anywhere in a text file whatever the case. "Verify gates" prints how many entries it used. If the secret is missing, empty or blank, it says "SITE_SCAN_DENYLIST has no entry" and nothing is deployed: store the full list again and [rebuild the site](#deployments). GitHub never shows a stored value, so keep the list elsewhere, and never in the repository or a log. The scan reads no image and no PDF, and misses a name that is split by markup or spelled differently.
 
 **"The CMS cannot verify the NDA status of this item."** Publish is refused, and the checklist cannot help. If the unverifiable version is live, the export also fails with `nda_snapshot_sensitive`, `nda_effective_sensitive`, `invalid_source` or `unsupported_schema_version` in the API's log, with the item and revision ids. Nothing deploys and the old site keeps serving. The application never writes such a version, so something else changed the database, or the API is older than its data.
 
