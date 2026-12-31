@@ -1496,6 +1496,18 @@
                 "type": "doc",
                 "content": [
                   {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic limits"
+                      }
+                    ]
+                  },
+                  {
                     "type": "bulletList",
                     "content": [
                       {
@@ -1700,6 +1712,18 @@
                 "type": "doc",
                 "content": [
                   {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Rejected option"
+                      }
+                    ]
+                  },
+                  {
                     "type": "bulletList",
                     "content": [
                       {
@@ -1810,6 +1834,18 @@
               "alternatives": {
                 "type": "doc",
                 "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Rejected option"
+                      }
+                    ]
+                  },
                   {
                     "type": "paragraph",
                     "content": [
@@ -2075,6 +2111,18 @@
                 "type": "doc",
                 "content": [
                   {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Synthetic limits"
+                      }
+                    ]
+                  },
+                  {
                     "type": "bulletList",
                     "content": [
                       {
@@ -2254,6 +2302,18 @@
                 "type": "doc",
                 "content": [
                   {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Відхилений варіант"
+                      }
+                    ]
+                  },
+                  {
                     "type": "bulletList",
                     "content": [
                       {
@@ -2364,6 +2424,18 @@
               "alternatives": {
                 "type": "doc",
                 "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 3
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Rejected option"
+                      }
+                    ]
+                  },
                   {
                     "type": "paragraph",
                     "content": [
