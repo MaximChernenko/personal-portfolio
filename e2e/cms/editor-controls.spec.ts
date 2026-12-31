@@ -816,6 +816,26 @@ test("the period picker: keyboard, the year grid, Escape and Clear; Ongoing keep
   await watch.expectClean();
 });
 
+test("a field's label focuses its control from its text, not from the empty space beside it", async ({
+  page,
+  request,
+}) => {
+  await seedAndOpen(page, request, "label");
+  await page.getByRole("button", { name: "Add evidence" }).click();
+  const link = page.getByRole("textbox", { name: "Link", exact: true });
+  const label = page.locator("label", { hasText: /^Link$/ });
+  await label.scrollIntoViewIfNeeded();
+  const [text, input] = await Promise.all([
+    label.boundingBox(),
+    link.boundingBox(),
+  ]);
+  if (text === null || input === null) throw new Error("No Link field");
+  await page.mouse.click(input.x + input.width / 2, text.y + text.height / 2);
+  await expect(link).not.toBeFocused();
+  await label.click();
+  await expect(link).toBeFocused();
+});
+
 test("Back to projects: direct when clean, guarded while unsaved, on mobile too", async ({
   page,
   request,
