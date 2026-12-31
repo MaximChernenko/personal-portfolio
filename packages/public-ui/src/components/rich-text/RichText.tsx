@@ -52,7 +52,8 @@ export interface RichTextProps {
    * subheadings are levels 2 and 3 of a document titled by an h1, so they
    * render one and two levels below it: under an `<h2>`, as `<h3>` and
    * `<h4>` (EXPERIENCE.md Field: "the level directly below the section
-   * heading").
+   * heading"). A level 3 with no level 2 before it renders one level below
+   * too, so no level is skipped; its style stays that of a level 3.
    */
   readonly headingLevel: HeadingLevel;
   /**
@@ -145,6 +146,8 @@ interface BlockContext {
   readonly media: RichTextMedia | null;
   /** The one image that does not wait, if any. */
   readonly urgent: RichTextBlock | undefined;
+  /** Whether a level-2 subheading renders before this block. */
+  readonly nested: boolean;
 }
 
 /** The content column's widest: `page-max` less the desktop gutters. */
@@ -244,7 +247,8 @@ function block(
       ) : null;
     case "heading": {
       if (!node.content) return null;
-      const Tag = headingTag(headingLevel + node.attrs.level - 1);
+      const depth = node.attrs.level === 3 && context.nested ? 2 : 1;
+      const Tag = headingTag(headingLevel + depth);
       return (
         <Tag
           key={key}
@@ -296,10 +300,21 @@ export function RichText({
   const urgent = first
     ? doc.content.find(({ type }) => type === "image")
     : undefined;
+  // An empty subheading renders nothing, so nothing can nest under it.
+  const opening = doc.content.findIndex(
+    (node) => node.type === "heading" && node.attrs.level === 2 && node.content,
+  );
   return (
     <div className={clsx(styles.flow, className)}>
       {doc.content.map((node, index) =>
-        block(node, index, { lang, headingLevel, newTab, media, urgent }),
+        block(node, index, {
+          lang,
+          headingLevel,
+          newTab,
+          media,
+          urgent,
+          nested: opening !== -1 && index > opening,
+        }),
       )}
     </div>
   );

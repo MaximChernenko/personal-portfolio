@@ -4,7 +4,8 @@
 @use "../../styles/type";
 
 // Rich text on public pages (AD-18, story 8.3 D17): body-long at the
-// reading width, subheadings one and two levels below their section,
+// reading width, subheadings below their section (styled by their stored
+// level, whatever tag the outline gives them),
 // lists with visible markers, inline code and code blocks in code-mono.
 // Every value is a token, except the reading rhythm below; no radii, no
 // effects, no motion.

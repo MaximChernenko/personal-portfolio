@@ -47,6 +47,22 @@ async function analyze(builder: AxeBuilder): Promise<string[]> {
 }
 
 /**
+ * No skipped heading level. axe rates `heading-order` moderate, which the
+ * gate above does not report, so pages with authored subheadings check it by
+ * name.
+ */
+export async function expectHeadingOrder(page: Page): Promise<void> {
+  const { violations, passes } = await new AxeBuilder({ page })
+    .withRules(["heading-order"])
+    .analyze();
+  expect(
+    violations.flatMap(({ nodes }) => nodes.map(({ html }) => html)),
+    "headings that skip a level",
+  ).toEqual([]);
+  expect(passes, "heading-order ran").toHaveLength(1);
+}
+
+/**
  * Shows the other theme by the attribute alone, on the page and on a page
  * CMS Preview shows inside it; the Preview bar is always Dark. The theme
  * store does not see it, and a second call restores the first theme. False

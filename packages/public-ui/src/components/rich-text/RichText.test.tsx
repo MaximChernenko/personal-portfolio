@@ -78,6 +78,75 @@ describe("RichText", () => {
     },
   );
 
+  /** The tag and style of every heading, in order: "h3 minorHeading". */
+  const headings = (html: string) =>
+    [...html.matchAll(/<(h[1-6]) class="[^"]*?(subheading|minorHeading)/g)].map(
+      ([, tag, style]) => `${tag} ${style}`,
+    );
+  const h = (level: 2 | 3, text = "Part") => ({
+    type: "heading",
+    attrs: { level },
+    ...(text === "" ? {} : { content: [t(text)] }),
+  });
+
+  // The style follows the stored level; the tag follows the outline.
+  it.each<[string, HeadingLevel, unknown[], string[]]>([
+    ["only level 3, under h2", 2, [h(3), h(3)], ["h3 minor", "h3 minor"]],
+    ["only level 3, under h3", 3, [p(t("a")), h(3)], ["h4 minor"]],
+    ["only level 2", 2, [h(2), h(2)], ["h3 sub", "h3 sub"]],
+    [
+      "level 3 below level 2",
+      2,
+      [h(2), h(3), h(3), h(2), h(3)],
+      ["h3 sub", "h4 minor", "h4 minor", "h3 sub", "h4 minor"],
+    ],
+    [
+      "level 3 before the first level 2",
+      3,
+      [h(3), h(2), h(3)],
+      ["h4 minor", "h4 sub", "h5 minor"],
+    ],
+    [
+      "an empty level 2 opens nothing",
+      2,
+      [h(2, ""), h(3), h(2), h(3)],
+      ["h3 minor", "h3 sub", "h4 minor"],
+    ],
+  ])("keeps the outline and the styles: %s", (_, level, blocks, expected) => {
+    expect(headings(render(valid(doc(...blocks)), level))).toEqual(
+      expected.map((heading) =>
+        heading.replace("minor", "minorHeading").replace("sub", "subheading"),
+      ),
+    );
+  });
+
+  // The rule of axe's `heading-order`, for every sequence of up to five
+  // subheadings below every section level: CI runs no browser.
+  it.each<HeadingLevel>([1, 2, 3, 4])(
+    "never skips a heading level under an h%s",
+    (level) => {
+      let sequences: (2 | 3)[][] = [[]];
+      for (let length = 1; length <= 5; length += 1) {
+        sequences = sequences.flatMap((sequence) => [
+          [...sequence, 2 as const],
+          [...sequence, 3 as const],
+        ]);
+        for (const sequence of sequences) {
+          const levels = headings(
+            render(valid(doc(...sequence.map((each) => h(each)))), level),
+          ).map((heading) => Number(heading[1]));
+          expect(levels).toHaveLength(length);
+          let previous: number = level;
+          for (const current of levels) {
+            expect(current, sequence.join()).toBeGreaterThan(level);
+            expect(current, sequence.join()).toBeLessThanOrEqual(previous + 1);
+            previous = current;
+          }
+        }
+      }
+    },
+  );
+
   it("renders marks in their canonical nesting: link, strong, em; code alone", () => {
     const html = structure(
       render(

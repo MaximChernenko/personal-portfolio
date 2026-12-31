@@ -230,8 +230,11 @@ $metadata-two-columns: 55rem;
   min-width: 0;
 }
 
+// Only as wide as its text: stretched across the field, a `<label for>` would
+// focus the control from the empty space beside it.
 .label {
   @include cms.field-label;
+  width: fit-content;
 }
 
 .visuallyHidden {
