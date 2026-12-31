@@ -128,7 +128,7 @@ Targets to watch, not gates: about 60 s for the integration tests, 150 s for the
 
 ## Environments
 
-Production is the only environment. It is live on its domain with `noindex` until Launch.
+Production is the only environment. It is live on its domain and open to search engines since 31 December 2026.
 
 | Part          | Where                                                                       |
 | ------------- | --------------------------------------------------------------------------- |
@@ -136,7 +136,7 @@ Production is the only environment. It is live on its domain with `noindex` unti
 | Database      | Neon PostgreSQL 18, Frankfurt                                               |
 | Images        | A private Cloud Storage bucket                                              |
 | Backups       | Encrypted, in a Cloudflare R2 bucket of a separate account                  |
-| Public site   | Cloudflare Pages, public but `noindex` until Launch                         |
+| Public site   | Cloudflare Pages, public                                                    |
 | Configuration | GitHub environments and Secret Manager; nothing secret is in the repository |
 
 A page removed from the site can stay readable in Cloudflare's caches for up to two weeks ([withdrawn content](docs/operations.md#withdrawn-content)). Backups run every 12 hours, and a restore has been rehearsed ([checklist](docs/staging-checklist.md)).

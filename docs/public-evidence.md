@@ -6,7 +6,7 @@ What has been built, what has been checked, and what is still open in Personal P
 - **Verified** means that the check was run and its result recorded, on the date given.
 - **Open** means that it has not been done yet.
 
-The site is live with its real content, but closed to search engines until Launch. The automated accessibility, performance and link checks were repeated on that content on 31 December 2026. Where a check was done only on test content, the text says so.
+The site launched on 31 December 2026, with its real content, and is open to search engines. The automated accessibility, performance and link checks were repeated on that content on 31 December 2026. Where a check was done only on test content, the text says so.
 
 ## Repository and architecture
 
@@ -70,7 +70,7 @@ Such tools find only part of the possible problems. A score of 100 is not proof 
 
 **Open**
 
-- The manual check with NVDA on Windows. It has not been done; I plan it for after Launch.
+- The manual check with NVDA on Windows. It has not been done yet.
 - The CV is a PDF without accessibility tags.
 
 More: [accessibility statement](https://maksymchernenko.com/en/accessibility/).
@@ -122,5 +122,4 @@ The log covers each story in detail until 9 December 2026. After that it records
 
 ## Still open
 
-- The Launch sign-off, then opening the site to search engines.
-- After Launch: the NVDA check on Windows.
+- The NVDA check on Windows.

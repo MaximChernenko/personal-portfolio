@@ -6,6 +6,7 @@ covers: [R46, R60, R67, R69, R70, R71, R72, R73]
 after: []
 refined: true
 risk: high
+status: done
 ---
 
 # Real Launch content is published on production and Launch is signed off
@@ -36,3 +37,4 @@ Real Launch content is live on production and the Launch is signed off against i
 - Waits on epic-nda-publishing because: the NDA gate for any commercial content.
 - Waits on epic-production-launch because: the production environment and Launch gates, for the publishing and sign-off stories only; content preparation does not wait.
 - Decision: 2026-12-09, Owner (Simplification 2, `../../simplification-proposal-2026-12-09.md`). Sliced into the stories in `tickets/tickets.toml`, each with explicit criteria; no separate refinement. Older Notes below are history.
+- Closed 2026-12-31. 20.1 and 20.2 (`86fe263`) and 20.3 (`676fa3d`, `4f049ca`) are done, and the Owner signed off the Launch. The evidence is in `docs/staging-checklist.md`; the NVDA pass follows after Launch.
