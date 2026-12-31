@@ -5,6 +5,7 @@
 // Refinement 2026-12-20: the Contact plate's keys follow the plate's own
 // width, and the English Fallback notice keeps one presentation.
 import { expect, test, type Page } from "@playwright/test";
+import { reflowProblems } from "@e2e/support/reflow";
 import { LANGUAGE_GROUP } from "./pages";
 
 test("the footer's links, Admin included, sit at one even gap", async ({
@@ -267,3 +268,43 @@ test("the primary action's arrow is drawn, level with the label's capitals", asy
     ).toBeLessThan(1);
   }
 });
+
+// A ledger's key column and gap take 25 to 30% of the row on a tablet (they
+// were a fixed 288px, 44% at 768px) and the same 288px on a wide screen.
+for (const path of ["/en/profile/", "/uk/profile/", "/uk/accessibility/"]) {
+  test(`the ledgers on ${path} leave a tablet's width to their content`, async ({
+    page,
+  }) => {
+    for (const [width, least, most] of [
+      [768, 0.25, 0.3],
+      [820, 0.25, 0.3],
+      [1024, 0.25, 0.3],
+      [1440, 288 / 1344, 288 / 1344],
+    ] as const) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      // The Contact plate's rows have a key column of their own.
+      const contents = page.locator(
+        'main section:not([aria-labelledby$="contact-heading"]) :is(li > h3 + p, li > h3 + div, dl > div > dd)',
+      );
+      const shares = await contents.evaluateAll((elements) =>
+        elements.map((element) => {
+          const row = element.parentElement!.getBoundingClientRect();
+          return (element.getBoundingClientRect().x - row.x) / row.width;
+        }),
+      );
+      expect(shares.length).toBeGreaterThan(3);
+      for (const share of shares) {
+        expect(share).toBeGreaterThanOrEqual(least - 0.001);
+        expect(share).toBeLessThanOrEqual(most + 0.001);
+      }
+      expect(await reflowProblems(page)).toEqual([]);
+      if (path.endsWith("/accessibility/")) {
+        // The Contact plate stands in line with the text above it.
+        const plate = page.locator("main").getByRole("region").last();
+        const text = (await contents.last().boundingBox())!;
+        expect((await plate.boundingBox())!.x).toBeCloseTo(text.x, 0);
+      }
+    }
+  });
+}

@@ -31,6 +31,19 @@
   }
 }
 
+// A ledger row's columns from bp-medium: a key (a period, a group's name, a
+// term) beside its content. The key and the gap are shares of the row, 26 to
+// 30% of it together on a tablet, up to the wide layout's 15rem and 48px,
+// reached before bp-max. The key's floor is in rem, so it follows the
+// reader's font size.
+$ledger-key: clamp(10rem, 22%, 15rem);
+$ledger-gap: clamp(var(--space-6), 4.5%, var(--space-12));
+
+@mixin ledger-columns {
+  grid-template-columns: $ledger-key minmax(0, 1fr);
+  column-gap: $ledger-gap;
+}
+
 // The persistent header in one row (SiteHeader and the parts it holds): from
 // the width that keeps the Owner's name on one line beside every control,
 // measured in the brand faces (story 17.2). In rem and against the header's
