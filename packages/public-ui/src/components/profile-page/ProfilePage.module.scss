@@ -3,10 +3,6 @@
 @use "../../styles/layout";
 @use "../../styles/type";
 
-// The ledger's key column from bp-medium: the period of an Experience or
-// Education entry, a Skills group's name (component-intrinsic, in rem so it
-// follows the reader's font size).
-$key-column: minmax(10rem, 15rem);
 // The Contact plate's width at the end of the page: keys beside values.
 $contact-max: 36rem;
 
@@ -104,13 +100,13 @@ $contact-max: 36rem;
 
 @media (min-width: breakpoints.$bp-medium) {
   .entry {
-    grid-template-columns: $key-column minmax(0, 1fr);
+    @include layout.ledger-columns;
+
     grid-template-areas:
       "aside title"
       "aside employer"
       "aside body";
     grid-template-rows: auto auto 1fr;
-    column-gap: var(--space-12);
   }
 
   // An Education entry has no body: no empty third track, so no extra gap.
@@ -139,8 +135,8 @@ $contact-max: 36rem;
   }
 
   .group {
-    grid-template-columns: $key-column minmax(0, 1fr);
-    column-gap: var(--space-12);
+    @include layout.ledger-columns;
+
     align-items: start;
   }
 }

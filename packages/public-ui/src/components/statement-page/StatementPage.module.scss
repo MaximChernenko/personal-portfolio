@@ -3,17 +3,15 @@
 @use "../../styles/layout";
 @use "../../styles/type";
 
-// The ledger's key column from bp-medium, as on the Profile page.
-$key-column: minmax(10rem, 15rem);
 // The Contact plate's width at the end of the page, as on the Profile page.
 $contact-max: 36rem;
 
 // Keys beside text at the reading measure; stacked below bp-medium.
 @mixin keyed-row {
   @media (min-width: breakpoints.$bp-medium) {
+    @include layout.ledger-columns;
+
     display: grid;
-    grid-template-columns: $key-column minmax(0, 1fr);
-    column-gap: var(--space-12);
   }
 }
 
