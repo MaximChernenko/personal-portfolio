@@ -91,7 +91,7 @@ Each line carries its milestone and MoSCoW from the PRD. "VALIDATE" marks a targ
 - R57 (NFR-COMPAT-1): MVP Must: current and previous major Chrome, Edge, Firefox and Safari, incl. iOS Safari and Android Chrome, are supported
 - R58 (NFR-A11Y-1): MVP baseline, Launch full, Must: the Public Site meets WCAG 2.2 AA in both Themes and Locales and the CMS in the Themes and languages it offers; MVP baseline is semantic HTML, keyboard operation, visible focus, accessible forms and error feedback
 - R59 (NFR-A11Y-2): MVP Must: automated accessibility checks run locally for every change that can affect a served page, and in full before Launch; serious and critical violations block the merge and Launch (Owner Decision 2026-12-22; before it, every CI build ran them)
-- R60 (NFR-A11Y-3): Launch: UJ-1..UJ-5 are verified manually with keyboard only, VoiceOver and NVDA across relevant Themes and Locales; findings resolved or recorded as known issues
+- R60 (NFR-A11Y-3): Launch: UJ-1..UJ-5 are verified manually with keyboard only and VoiceOver across relevant Themes and Locales; findings resolved or recorded as known issues. NVDA follows after Launch (Owner, 2026-12-31)
 - R61 (NFR-SEC-1): MVP Must: every environment is HTTPS-only with HSTS and appropriate security headers
 - R62 (NFR-SEC-2): MVP Must: every input and rendering path (rich text, metadata, structured data, media attributes) is protected against XSS; sanitization is one protection, not the only one
 - R63 (NFR-SEC-3): MVP Must: no secret is stored in the repository or delivered to the client

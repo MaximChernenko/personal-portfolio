@@ -80,15 +80,15 @@ export const ACCESSIBILITY_STATEMENT: Readonly<
         id: "checks",
         heading: "What was checked",
         intro:
-          "These results come from pages with test content. The checks will be repeated on the final content before the site is officially launched.",
+          "The automated checks ran on the published site with its real content. The keyboard and screen reader checks were done earlier, on pages with test content.",
         entries: [
           {
             term: "Automated",
-            text: "31 December 2026: the axe tool found no serious or critical problem on any kind of public page, in either theme. Such tools find only some of the possible problems.",
+            text: "31 December 2026: the axe tool found no serious or critical problem on any public page, in either theme. Such tools find only some of the possible problems.",
           },
           {
             term: "Zoom and spacing",
-            text: "31 December 2026: automated browser tests found no lost content at a width of 320 pixels, with text at 200 percent, or with wider text spacing on the main kinds of page.",
+            text: "31 December 2026: automated browser tests found no lost content on any public page at a width of 320 pixels, with text at 200 percent, or with wider text spacing.",
           },
           {
             term: "Keyboard",
@@ -106,15 +106,19 @@ export const ACCESSIBILITY_STATEMENT: Readonly<
         entries: [
           {
             term: "NVDA",
-            text: "The site has not been tested with the NVDA screen reader on Windows yet. This check is still to be done before the launch.",
+            text: "The site has not been tested with the NVDA screen reader on Windows yet. I plan to do this check after the launch.",
           },
           {
             term: "Repeat checks",
-            text: "The interface has changed since the keyboard and VoiceOver checks, and they have not been repeated since.",
+            text: "The interface and the content have changed since the keyboard and VoiceOver checks, and they have not been repeated since.",
           },
           {
             term: "Diagrams",
             text: "Some diagrams are images, so the text inside them does not follow the theme or your text settings.",
+          },
+          {
+            term: "CV",
+            text: "The CV is a PDF without accessibility tags, so a screen reader may miss its headings and lists. The Profile and Work pages hold most of the same information.",
           },
           {
             term: "Translation",
@@ -201,15 +205,15 @@ export const ACCESSIBILITY_STATEMENT: Readonly<
         id: "checks",
         heading: "Що перевірено",
         intro:
-          "Ці результати отримано на сторінках із тестовим вмістом. Перед офіційним запуском сайту перевірки буде повторено на остаточному вмісті.",
+          "Автоматичні перевірки виконано на опублікованому сайті з його справжнім вмістом. Перевірки з клавіатурою та програмою екранного читання проведено раніше, на сторінках із тестовим вмістом.",
         entries: [
           {
             term: "Автоматично",
-            text: "31 грудня 2026: інструмент axe не виявив серйозних чи критичних проблем на жодному типі публічних сторінок у жодній із тем. Такі інструменти знаходять лише частину можливих проблем.",
+            text: "31 грудня 2026: інструмент axe не виявив серйозних чи критичних проблем на жодній публічній сторінці в жодній із тем. Такі інструменти знаходять лише частину можливих проблем.",
           },
           {
             term: "Масштаб і відступи",
-            text: "31 грудня 2026: автоматичні браузерні тести не виявили втрати вмісту за ширини 320 пікселів, із текстом, збільшеним до 200 відсотків, а на основних типах сторінок і зі збільшеними відступами в тексті.",
+            text: "31 грудня 2026: автоматичні браузерні тести не виявили втрати вмісту на жодній публічній сторінці за ширини 320 пікселів, із текстом, збільшеним до 200 відсотків, чи зі збільшеними відступами в тексті.",
           },
           {
             term: "Клавіатура",
@@ -227,15 +231,19 @@ export const ACCESSIBILITY_STATEMENT: Readonly<
         entries: [
           {
             term: "NVDA",
-            text: "Сайт ще не перевірено з програмою екранного читання NVDA у Windows. Цю перевірку ще потрібно виконати до запуску.",
+            text: "Сайт ще не перевірено з програмою екранного читання NVDA у Windows. Я планую виконати цю перевірку після запуску.",
           },
           {
             term: "Повторні перевірки",
-            text: "Після перевірок із клавіатурою та VoiceOver інтерфейс змінився, і відтоді їх не повторювали.",
+            text: "Після перевірок із клавіатурою та VoiceOver інтерфейс і вміст змінилися, і відтоді їх не повторювали.",
           },
           {
             term: "Схеми",
             text: "Деякі схеми є зображеннями, тому текст у них не змінюється разом із темою чи вашими налаштуваннями тексту.",
+          },
+          {
+            term: "CV",
+            text: "CV — це PDF без розмітки доступності, тому програма екранного читання може не розпізнати його заголовки та списки. Більшість цих відомостей є на сторінках «Профіль» і «Роботи».",
           },
           {
             term: "Переклад",

@@ -61,7 +61,7 @@ Production is provisioned and every Launch gate is ready to run.
   - *R49:* 160,835 B of JavaScript per page, a gate of every release (19.2).
   - *R55:* the restore drill of the database and the images, with a rebuilt site, took about 12 minutes (19.2).
   - *R56:* the uptime check e-mails the Owner; proved on 2026-12-27 and again on 2026-12-29 without staging.
-  - *R58:* automated checks on three engines, the keyboard and VoiceOver (19.2). **Open:** NVDA, in 20.2.
+  - *R58:* automated checks on three engines, the keyboard and VoiceOver (19.2). **Open:** NVDA, after Launch (Owner, 2026-12-31).
   - *R65:* `docs/security-asvs-l1.md`, no gap open (19.2).
   - *R67:* internal links and the JavaScript budget are gates; external links and page speed are checked by hand (Owner, 2026-12-28).
   - *R68:* `docs/privacy.md`: no cookie, no other host, no analytics (19.2).

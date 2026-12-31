@@ -93,13 +93,13 @@ Entries marked _pending review_ were written by the AI during implementation. Th
 
 - **Owner decided**: replace the owner-written can-explain-it note with an AI-written Owner Learning Summary after every implementation story, never blocking `done`; make effort tracking optional; define `done` by acceptance criteria, review, applicable gates, no material blocker and Owner authorization; delete merged feature branches automatically after `main` CI passes.
 - **AI proposed**: apply the change in `definition-of-done.md` and `CLAUDE.md` with one supersession clause covering every teach-back requirement in the initiative, epic, story and spike tickets, instead of editing about 40 ticket files; the PRD, architecture and UX documents stay unchanged.
-- **Owner**: pending review.
+- **Owner**: accepted on 2026-12-31.
 
 ### 2026-11-09: Pre-commit secret scan with Lefthook
 
 - **Owner decided**: revisit the deferred pre-commit scan; use Lefthook and the existing gitleaks scanner, installed automatically on local setup, failing closed, with no other checks on commit.
 - **AI proposed**: enable Lefthook's own install script in `allowBuilds` instead of a root `prepare` script, because it already skips installation when `CI` is set and never fails `pnpm install`; a small wrapper script that reuses CI's flags (`--redact`, default rules), reads the expected gitleaks version from `ci.yml` and only warns on a mismatch; no `.gitleaks.toml`.
-- **Owner**: pending review.
+- **Owner**: accepted on 2026-12-31.
 
 ## Story 6.2: Design token pipeline
 
@@ -1373,3 +1373,10 @@ Added on 2026-12-30 from the plans and records named in each entry: a selection 
 
 - **AI proposed**: one short document of evidence, `docs/public-evidence.md`, instead of links to the long internal records or to single CI runs.
 - **Owner**: approved it with changes: a more exact statement of what can reach the database, more significant examples of the Owner's decisions, and this selection of missing entries instead of a full history. Confirmed that the repository is public on purpose and stays public.
+
+## Story 20.2: Launch sign-off
+
+### 2026-12-31: accessibility checks before Launch
+
+- **Owner**: accepted the keyboard and VoiceOver passes of 28 December, done on test content, for Launch without a repeat, and moved the NVDA check until after Launch, because no Windows computer is at hand. Both gaps stay public in the accessibility statement and in `docs/public-evidence.md`, and conformance is not claimed.
+- **AI** repeated the automated checks on the real content and found that the CV is a PDF without accessibility tags; the statement now says so.

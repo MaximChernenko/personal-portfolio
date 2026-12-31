@@ -86,6 +86,7 @@ jobs:
       contents: read
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
+      indexable: ${{ steps.configuration.outputs.indexable }}
     env:
       DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
       SITE_EXPORT_URL: ${{ vars.SITE_EXPORT_URL }}
@@ -96,15 +97,19 @@ jobs:
       SITE_INDEXABLE: ${{ inputs.environment == 'production' && vars.SITE_INDEXABLE || '' }}
     steps:
       - name: Check the configuration
+        id: configuration
         run: |
-          # Until Launch sign-off the deploy job requires `noindex` ("Check the
-          # stable origin's exposure"), which it can only see after the upload.
-          # So a switch set too early stops here, before anything is built or
-          # deployed. Story 20.2 changes the two together.
-          [ -z "$SITE_INDEXABLE" ] || {
-            echo "::error::SITE_INDEXABLE is set, but production must be noindex until Launch sign-off (story 20.2). Remove the variable. Nothing is deployed; the site keeps serving."
-            exit 1
-          }
+          # The deploy job checks the served site against this answer ("Check
+          # the stable origin's exposure"), which it can only do after the
+          # upload. So a mistyped switch stops here, before anything is built.
+          case "$SITE_INDEXABLE" in
+            "") indexable=false ;;
+            true) indexable=true ;;
+            *)
+              echo "::error::SITE_INDEXABLE must be \"true\" or absent (docs/operations.md \"Search engines and link previews\"). Nothing is deployed; the site keeps serving."
+              exit 1
+              ;;
+          esac
           [ "$DEPLOY_ENVIRONMENT" = "production" ] || {
             echo "::error::The environment must be production."
             exit 1
@@ -117,6 +122,7 @@ jobs:
             echo "::error::SITE_EXPORT_URL must be https://<api origin>/api/export (docs/operations.md \"Provisioning\")."
             exit 1
           }
+          echo "indexable=$indexable" >>"$GITHUB_OUTPUT"
 
       # The credential reaches curl on stdin, never on a command line. Any
       # failure answers a generic problem with no content (9.6); the body is
@@ -565,14 +571,16 @@ jobs:
           echo "::error::The site does not serve the release's version.json (last answer: $status)."
           exit 1
 
-      # The stable origin, read anonymously: public with noindex (FR-42), or
-      # behind Access while the Owner restricts it during an emergency
-      # takedown (AD-11), when a rebuild must still deploy. Anything else, a
-      # public page without noindex included, fails the run.
-      # Production is `noindex` too until Launch sign-off, when 20.2 changes
-      # this check together with the build job's refusal of SITE_INDEXABLE.
+      # The stable origin, read anonymously: public and saying what the build
+      # was told (FR-42, story 20.2), which is `noindex` unless the Owner set
+      # SITE_INDEXABLE; or behind Access while the Owner restricts it during
+      # an emergency takedown (AD-11), when a rebuild must still deploy.
+      # Anything else fails the run: a public page without noindex that nobody
+      # asked for, and an indexable site that still sends it.
       # tooling/deploy-site-wiring.test.mjs runs this exact script.
       - name: Check the stable origin's exposure
+        env:
+          INDEXABLE: ${{ needs.build.outputs.indexable }}
         run: |
           headers="$RUNNER_TEMP/root-headers.txt"
           read -r status location < <(curl --silent --proto '=https' --max-time 30 --output /dev/null \
@@ -581,12 +589,26 @@ jobs:
             "$SITE_ORIGIN/?deploy-site=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || echo "error -")
           if [ "$status" = "403" ] || { [ "$status" = "302" ] && [[ "$location" =~ ^https://[a-z0-9-]+\.cloudflareaccess\.com/ ]]; }; then
             echo "::notice title=Restricted::Access refuses an unauthenticated request to the site root ($status): the stable origin is restricted."
-          elif [ "$status" = "200" ] && grep -Eiq '^x-robots-tag:[[:space:]]*noindex' "$headers"; then
-            echo "The site root is public and sends noindex."
-          else
-            echo "::error::The site root answered $status to an unauthenticated request, neither public with noindex nor refused by Access."
-            exit 1
+            exit 0
           fi
+          [ "$status" = "200" ] || {
+            echo "::error::The site root answered $status to an unauthenticated request, neither public nor refused by Access."
+            exit 1
+          }
+          noindex=false
+          if grep -Eiq '^x-robots-tag:.*noindex' "$headers"; then noindex=true; fi
+          case "$INDEXABLE/$noindex" in
+            true/false) echo "The site root is public and search engines may list it." ;;
+            true/true)
+              echo "::error::SITE_INDEXABLE is set, but the site root still sends noindex."
+              exit 1
+              ;;
+            */true) echo "The site root is public and sends noindex." ;;
+            *)
+              echo "::error::The site root is public without noindex, and SITE_INDEXABLE is not set."
+              exit 1
+              ;;
+          esac
 
       # Parts of Cloudflare's edge keep serving the old deployment for a while
       # after the switch. Deleting it within seconds is the strongly supported

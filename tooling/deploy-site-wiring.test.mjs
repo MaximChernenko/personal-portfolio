@@ -261,6 +261,7 @@ describe("the build job", () => {
     expect(build.steps[0].name).toBe("Check the configuration");
     const check = (job, DEPLOY_ENVIRONMENT, SITE_ORIGIN, extra = {}) =>
       runStep(job, "Check the configuration", {
+        GITHUB_OUTPUT: "/dev/null",
         SITE_EXPORT_URL: "https://api.example.test/api/export",
         SITE_INDEXABLE: "",
         CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
@@ -332,21 +333,40 @@ describe("the build job", () => {
     );
   });
 
-  it("refuses the switch before anything is built, as long as the deployment requires noindex (story 19.1)", () => {
+  it("tells the deploy job whether the Owner's switch is set, and refuses any other value before anything is built (story 20.2)", () => {
     expect(build.steps[0].name).toBe("Check the configuration");
-    const check = (SITE_INDEXABLE) =>
-      runStep(build, "Check the configuration", {
+    const check = (SITE_INDEXABLE) => {
+      const output = join(
+        mkdtempSync(join(tmpdir(), "deploy-site-output-")),
+        "output",
+      );
+      writeFileSync(output, "");
+      const { status, stdout } = runStep(build, "Check the configuration", {
+        GITHUB_OUTPUT: output,
         DEPLOY_ENVIRONMENT: "production",
         SITE_ORIGIN: "https://example.test",
         SITE_EXPORT_URL: "https://api.example.test/api/export",
         SITE_INDEXABLE,
       });
-    expect(check("").status).toBe(0);
-    for (const value of ["true", "false", " "]) {
-      const { status, stdout } = check(value);
+      return { status, stdout, output: readFileSync(output, "utf8") };
+    };
+    expect(check("")).toMatchObject({ status: 0, output: "indexable=false\n" });
+    expect(check("true")).toMatchObject({
+      status: 0,
+      output: "indexable=true\n",
+    });
+    for (const value of ["false", "True", "1", " "]) {
+      const { status, stdout, output } = check(value);
       expect(status, value).toBe(1);
-      expect(stdout).toContain("SITE_INDEXABLE is set");
+      expect(stdout).toContain('SITE_INDEXABLE must be "true" or absent');
+      expect(output).toBe("");
     }
+    expect(build.outputs.indexable).toBe(
+      "${{ steps.configuration.outputs.indexable }}",
+    );
+    expect(
+      deploy.steps[stepIndex(deploy, "Check the stable origin's exposure")].env,
+    ).toEqual({ INDEXABLE: "${{ needs.build.outputs.indexable }}" });
   });
 
   it("prepares a production release of the fixture only to verify it, in a job that can deploy nothing (story 18.1, Owner 2026-12-24)", () => {
@@ -633,6 +653,7 @@ describe("the commit a site is built from (AD-10, story 19.1)", () => {
     ]);
     expect(build.outputs).toEqual({
       commit: "${{ steps.commit.outputs.commit }}",
+      indexable: "${{ steps.configuration.outputs.indexable }}",
     });
     const release = build.steps[stepIndex(build, "Prepare the release")];
     expect(release.env).toEqual({
@@ -680,6 +701,7 @@ describe("the access checks (FR-42)", () => {
           GITHUB_RUN_ID: "1",
           GITHUB_RUN_ATTEMPT: "1",
           STUB_HEADERS: "",
+          INDEXABLE: "false",
           ...env,
         },
         encoding: "utf8",
@@ -687,6 +709,7 @@ describe("the access checks (FR-42)", () => {
     );
   const login = "https://team.cloudflareaccess.com/cdn-cgi/access/login/x";
   const noindex = "HTTP/2 200\r\nx-robots-tag: noindex, nofollow\r\n\r\n";
+  const plain = "HTTP/2 200\r\n\r\n";
 
   it.each([
     ["public with noindex", { STUB_STATUS: "200", STUB_HEADERS: noindex }],
@@ -695,15 +718,32 @@ describe("the access checks (FR-42)", () => {
       { STUB_STATUS: "302", STUB_LOCATION: login },
     ],
     ["restricted by Access (403)", { STUB_STATUS: "403" }],
+    [
+      "public without noindex when the switch is set",
+      { STUB_STATUS: "200", STUB_HEADERS: plain, INDEXABLE: "true" },
+    ],
+    [
+      "restricted by Access when the switch is set",
+      { STUB_STATUS: "403", INDEXABLE: "true" },
+    ],
   ])("accepts a stable origin that is %s", (_case, env) => {
     const result = run("Check the stable origin's exposure", env);
     expect(result.status, result.stdout + result.stderr).toBe(0);
   });
 
   it.each([
+    ["public without noindex", { STUB_STATUS: "200", STUB_HEADERS: plain }],
     [
-      "public without noindex",
-      { STUB_STATUS: "200", STUB_HEADERS: "HTTP/2 200\r\n\r\n" },
+      "public without noindex when the build did not say",
+      { STUB_STATUS: "200", STUB_HEADERS: plain, INDEXABLE: "" },
+    ],
+    [
+      "public with noindex when the switch is set",
+      { STUB_STATUS: "200", STUB_HEADERS: noindex, INDEXABLE: "true" },
+    ],
+    [
+      "missing when the switch is set",
+      { STUB_STATUS: "404", STUB_HEADERS: plain, INDEXABLE: "true" },
     ],
     [
       "redirected elsewhere",
