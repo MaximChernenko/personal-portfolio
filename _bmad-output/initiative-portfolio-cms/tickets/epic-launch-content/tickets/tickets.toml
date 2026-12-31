@@ -12,6 +12,8 @@ hitl = true
 risk = "medium"
 refine = false
 notes = [
+  "Criteria met on 2026-12-31, on production at 57f7ac8 with content version 19; `done` with the Owner's merge approval of the 20.2 PR. LR-1: every page exists in both languages with the same structure, no English Fallback. LR-2: the Case Study with three Public ADRs, nine evidence links and the contribution account. LR-3: Homepage, Profile and Experience published, no broken link, no placeholder. LR-4: the Owner confirmed the NDA prerequisites and the checklist; the release scan passed with nine entries. LinkedIn (profile, Featured links, previews in Post Inspector) is Owner-verified.",
+  "The real CV, 2026-12-31: /cv.pdf serves 73b71260…, cached and uncached, the same bytes as the Owner's downloaded copies, as an attachment with `noindex`; the release step compared it with the hash in the export. Read by a script from one network only; the Owner checked it by hand.",
   "From 20.3 (2026-12-30): after the test CV was removed, Cloudflare went on serving its last copy at /cv.pdf, for up to about two weeks. When the real CV is published, compare what /cv.pdf serves with the uploaded file by SHA-256, from two networks, before the address is given to anyone.",
 ]
 
@@ -40,7 +42,7 @@ notes = [
 id = 2
 type = "story"
 title = "Launch sign-off"
-description = "Re-runs the performance, link and manual accessibility gates on the real content and checks LR-1 to LR-5; the Owner signs off."
+description = "Re-runs the performance, link and automated accessibility checks on the real content and checks LR-1 to LR-5; the Owner signs off."
 verify = "The gate results on real content and the Owner's dated sign-off."
 covers = []
 after = [1, "19.2", "19.4", 3]
@@ -48,7 +50,10 @@ hitl = true
 risk = "medium"
 refine = false
 notes = [
+  "2026-12-31: everything but the sign-off is checked; results in docs/staging-checklist.md, \"Launch checks on the real content\". Left: the Owner's dated sign-off, then SITE_INDEXABLE=true and a rebuild, then the \"Search engines and link previews, production\" row. Built here: deploy-site now accepts the switch and checks the served site against it (docs/operations.md, \"Search engines and link previews\").",
   "Polish backlog (Owner, 2026-12-30): once SITE_SCAN_DENYLIST is configured, a small guard that stops a production release when the list is empty, because verify.mjs passed with 0 entries and a missing or deleted secret went unnoticed. Approved by the Owner on 2026-12-31 and built in the pre-Launch polish PR (verify.mjs, checkDenylist); it prints a count only, never a term.",
+  "Owner, 2026-12-31: the keyboard and VoiceOver passes of 2026-12-28 are enough for Launch and are not repeated. They ran on production with test content; the defects found were fixed, and the Owner has since looked through the published site on real devices. Records keep that date and scope, apart from the automated checks on the real content.",
+  "Owner, 2026-12-31: the NVDA pass on Windows no longer blocks Launch. There is no convenient Windows computer, and the Owner accepts the gap. It is a follow-up after Launch (UJ-1 to UJ-5, then the accessibility statement); until then the statement and docs/public-evidence.md say that NVDA is untested. This replaces the criterion in the next note.",
   "Owner, 2026-12-28 (19.2): the NVDA pass of NFR-A11Y-3 on Windows is still to be done and is a Launch criterion here: UJ-1 to UJ-5, then the accessibility statement is updated (its checks, dates and limitations). The scripts for page speed and external links are tooling/lighthouse.mjs and tooling/check-links.mjs.",
   "Owner, 2026-12-26: staging is gone by then (19.4), so Launch is signed off on the final setup.",
   "From 18.1 (Owner, 2026-12-24): search engines may list the site only from here on. The Owner sets SITE_INDEXABLE=true for production and rebuilds, and in deploy-site.yml the deploy job's exposure check is switched to expect no noindex on the domain, together with the build job's refusal of SITE_INDEXABLE (19.1): until that change is released, a run with the switch set stops before it builds; then the 'Search engines and link previews, production' row of docs/staging-checklist.md is checked, Search Console and a LinkedIn preview included.",

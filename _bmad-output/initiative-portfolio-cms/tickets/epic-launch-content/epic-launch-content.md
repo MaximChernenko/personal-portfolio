@@ -20,7 +20,7 @@ Real Launch content is live on production and the Launch is signed off against i
 
 ## Done when
 
-- Content preparation complete in EN and UK (no English Fallback); content published on production; the sign-off re-runs NFR-PERF-1, manual NFR-A11Y-3 and link validation on the real content, and LR-1..LR-5 pass. Checks run only on placeholder content never count.
+- Content preparation complete in EN and UK (no English Fallback); content published on production; the sign-off re-runs NFR-PERF-1, the automated accessibility checks and link validation on the real content, and LR-1..LR-5 pass. Checks run only on placeholder content do not count, except the manual keyboard and VoiceOver passes of 2026-12-28, which the Owner accepted for Launch on 2026-12-31; NVDA follows after Launch.
 
 ## Boundaries
 

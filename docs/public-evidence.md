@@ -1,12 +1,12 @@
 # Public evidence
 
-What has been built, what has been checked, and what is still open in Personal Portfolio & CMS. Last updated: 30 December 2026.
+What has been built, what has been checked, and what is still open in Personal Portfolio & CMS. Last updated: 31 December 2026.
 
 - **Implemented** means that it is in the code and released.
 - **Verified** means that the check was run and its result recorded, on the date given.
-- **Open** means that it must still be done before Launch.
+- **Open** means that it has not been done yet.
 
-The site is live but closed to search engines until Launch. The production checks below used test content. They are preliminary results, not the final Launch verification, which will be done on the real content.
+The site is live with its real content, but closed to search engines until Launch. The automated accessibility, performance and link checks were repeated on that content on 31 December 2026. Where a check was done only on test content, the text says so.
 
 ## Repository and architecture
 
@@ -35,6 +35,8 @@ More: [README](../README.md), [architecture decisions](../_bmad-output/initiativ
 
 **Verified**
 
+- 31 December 2026, on the live site: none of the 20 public addresses and 7 addresses on other websites is broken. LinkedIn refuses automated requests, so I checked it by hand.
+
 - 27 December 2026: GitHub refused to merge a test pull request with a failing check.
 - 30 December 2026, CI on `main`: 3,711 unit, 817 integration and 16 build tests passed.
 - 30 December 2026, run locally: 677 browser tests passed in Chromium. In Firefox and WebKit, 141 selected tests each passed on the last version that changed the public site.
@@ -52,35 +54,42 @@ The target is WCAG 2.2, level AA. **I do not claim conformance:** the manual che
 - Dark and light themes, in English and Ukrainian.
 - A public accessibility statement in both languages, with the known issues.
 
-**Verified on test content**
+**Automated checks on the live site with its real content, 31 December 2026**
 
-- 30 December 2026, run locally: automated axe checks on every kind of public page, in both themes, found no serious or critical problem. Such tools find only part of the possible problems.
-- 28 December 2026: I went through the main user journeys on production with the keyboard alone and with VoiceOver on macOS. The accessibility defects found were fixed. The interface has changed since then, and this pass has not been repeated.
+- axe found no serious or critical problem on any public page, in either theme.
+- No page lost content at a width of 320 pixels, with text at 200 percent or with wider text spacing, in Chromium, Firefox and WebKit.
+- A script reached every visible link and control with the Tab key, each with a visible focus indicator, at a phone's and a desktop's width in Chromium.
+- Lighthouse gave each of the 18 pages an Accessibility score of 100.
+
+Such tools find only part of the possible problems. A score of 100 is not proof of conformance.
+
+**Manual checks on test content, 28 December 2026**
+
+- I went through the main user journeys on production with the keyboard alone and with VoiceOver on macOS. The accessibility defects found were fixed.
+- The interface and the content have changed since then. I accepted this pass for Launch and did not repeat it. I have looked through the published site on a phone and a tablet since, without assistive technology.
 
 **Open**
 
-- The manual check with NVDA on Windows.
-- A repeat of the manual checks on the real content.
+- The manual check with NVDA on Windows. It has not been done; I plan it for after Launch.
+- The CV is a PDF without accessibility tags.
 
 More: [accessibility statement](https://maksymchernenko.com/en/accessibility/).
 
 ## Performance
 
-**These are preliminary results on test content, not final Launch results.** They are medians of five Lighthouse 13.6.0 runs per page, language and theme, with the simulated mobile profile, on the production site.
+Medians of five Lighthouse 13.6.0 runs per page, language and theme, with the simulated mobile profile, on the live site with its real content, 31 December 2026.
 
-| Pages                                        | Measured         | LCP (limit 2,500 ms) | CLS (limit 0.1) | TBT (limit 200 ms) |
-| -------------------------------------------- | ---------------- | -------------------- | --------------- | ------------------ |
-| Home, Work, Profile, accessibility statement | 28 December 2026 | 909–930 ms           | 0               | 12 ms at most      |
-| Case study                                   | 29 December 2026 | 910–918 ms           | 0               | 12 ms at most      |
-| Architecture decision record                 | 29 December 2026 | 1,258–1,517 ms       | 0               | 12 ms at most      |
+| Pages                                        | LCP (limit 2,500 ms) | CLS (limit 0.1) | TBT (limit 200 ms) |
+| -------------------------------------------- | -------------------- | --------------- | ------------------ |
+| Home, Work, Profile, accessibility statement | 907–916 ms           | 0.010 at most   | 11 ms at most      |
+| Case studies                                 | 916–926 ms           | 0.019 at most   | 34 ms at most      |
+| Architecture decision record                 | 910–914 ms           | 0               | 12 ms at most      |
 
-The decision record page first missed the LCP limit, at about 2,560 ms, because its first image loaded too late. The table shows the result after the fix.
+One decision record of three was measured, in each language. In an earlier test, on 28 December, this kind of page missed the LCP limit, at about 2,560 ms, because its first image loaded too late. That was fixed the next day.
 
-Every release also has a JavaScript limit of 160,835 bytes per page, compressed. In the release of 30 December 2026 the largest page used 141,790 bytes.
+Every release also has a JavaScript limit of 160,835 bytes per page, compressed. In the release of 31 December 2026 the largest page used 141,790 bytes.
 
-These are lab measurements; there is no data from real visitors. The public site has changed since they were taken.
-
-**Open:** the same measurement on the final site with the real content.
+These are lab measurements; there is no data from real visitors.
 
 More: [measurement script](../tooling/lighthouse.mjs).
 
@@ -111,9 +120,7 @@ The log covers each story in detail until 9 December 2026. After that it records
 
 **Verified:** a [security self-assessment](security-asvs-l1.md) against OWASP ASVS 5.0, Level 1, on 28 December 2026. Of 70 requirements, 56 are met, 13 do not apply and 1 is met in another way. It is not an independent audit.
 
-## Open Launch checks
+## Still open
 
-- Publish the real content in English and Ukrainian.
-- Complete the NVDA check, and repeat the keyboard and VoiceOver checks on the real content.
-- Repeat the performance and link checks on the real content.
-- Complete the Launch sign-off, then open the site to search engines.
+- The Launch sign-off, then opening the site to search engines.
+- After Launch: the NVDA check on Windows.

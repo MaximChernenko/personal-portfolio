@@ -1373,3 +1373,10 @@ Added on 2026-12-30 from the plans and records named in each entry: a selection 
 
 - **AI proposed**: one short document of evidence, `docs/public-evidence.md`, instead of links to the long internal records or to single CI runs.
 - **Owner**: approved it with changes: a more exact statement of what can reach the database, more significant examples of the Owner's decisions, and this selection of missing entries instead of a full history. Confirmed that the repository is public on purpose and stays public.
+
+## Story 20.2: Launch sign-off
+
+### 2026-12-31: accessibility checks before Launch
+
+- **Owner**: accepted the keyboard and VoiceOver passes of 28 December, done on test content, for Launch without a repeat, and moved the NVDA check until after Launch, because no Windows computer is at hand. Both gaps stay public in the accessibility statement and in `docs/public-evidence.md`, and conformance is not claimed.
+- **AI** repeated the automated checks on the real content and found that the CV is a PDF without accessibility tags; the statement now says so.

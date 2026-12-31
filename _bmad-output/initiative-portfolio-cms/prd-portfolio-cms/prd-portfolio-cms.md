@@ -26,6 +26,9 @@ This PRD turns the final Product Brief (`../brief-portfolio-cms/`) into testable
 
 ### 0.1 Change log
 
+- **2026-12-31 — Story 20.2, Owner decision.** The PRD stays final.
+  - NFR-A11Y-3: the keyboard and VoiceOver passes of 2026-12-28, done on production with test content, are enough for Launch and are not repeated on the real content. The automated checks are.
+  - NFR-A11Y-3: the NVDA pass on Windows follows after Launch and does not block it. This replaces "a Launch criterion" (2026-12-28). It stays untested, publicly too, until it is done.
 - **2026-12-28 — Story 19.2, Owner-approved.** The PRD stays final.
   - NFR-CI-2: CI checks internal links and the JavaScript budget; external links and page speed are checked by hand before Launch and before a release that can change them, because CI runs no browser and another website must not stop a Publish.
   - NFR-A11Y-3: the NVDA pass is done at the Launch sign-off (20.2), a Launch criterion. OQ-3 is resolved: the budget and the lab profile are in AD-17.
@@ -739,7 +742,7 @@ These NFRs apply system-wide. A target marked **[VALIDATE]** depends on implemen
 ### 5.5 Accessibility
 - **NFR-A11Y-1:** The Public Site conforms to WCAG 2.2 AA in both Themes and both Locales. The CMS conforms to WCAG 2.2 AA in whatever Themes and interface languages it offers. Those are a UX decision (OQ-9); this PRD does not require the CMS to offer two Themes or two Locales. This includes keyboard operation, visible focus that is not obscured, focus management, accessible forms, error identification and feedback, target sizes, and correct screen-reader semantics. *Baseline in MVP (semantic HTML, keyboard operation, visible focus, accessible forms, error feedback) · Full at Launch · Must.*
 - **NFR-A11Y-2:** Automated accessibility checks run locally for every change that can affect a served page, during Build and Review, and on the whole product before Launch (Owner Decision 2026-12-22; until then every CI build ran them). Serious and critical violations block the merge and Launch. Automated checks do not by themselves establish WCAG conformance.
-- **NFR-A11Y-3:** Before Professional Launch, UJ-1 to UJ-5 are verified manually using only the keyboard, using VoiceOver, and using NVDA, across the relevant Themes and Locales. Findings are resolved or recorded as known issues. Known issues are published in the accessibility statement (FR-43) when it exists, and otherwise kept in the project record.
+- **NFR-A11Y-3:** Before Professional Launch, UJ-1 to UJ-5 are verified manually using only the keyboard and using VoiceOver, across the relevant Themes and Locales. The same check with NVDA on Windows follows after Launch and does not block it (Owner, 2026-12-31); until it is done, the accessibility statement says that NVDA is untested. Findings are resolved or recorded as known issues. Known issues are published in the accessibility statement (FR-43) when it exists, and otherwise kept in the project record.
 
 ### 5.6 Security
 - **NFR-SEC-1:** All environments are served over HTTPS only, with HSTS and appropriate security headers. *MVP · Must.*
