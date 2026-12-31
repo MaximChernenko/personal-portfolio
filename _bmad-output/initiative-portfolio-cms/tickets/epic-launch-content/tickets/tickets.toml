@@ -13,7 +13,7 @@ risk = "medium"
 refine = false
 notes = [
   "Criteria met on 2026-12-31, on production at 57f7ac8 with content version 19; `done` with the Owner's merge approval of the 20.2 PR. LR-1: every page exists in both languages with the same structure, no English Fallback. LR-2: the Case Study with three Public ADRs, nine evidence links and the contribution account. LR-3: Homepage, Profile and Experience published, no broken link, no placeholder. LR-4: the Owner confirmed the NDA prerequisites and the checklist; the release scan passed with nine entries. LinkedIn (profile, Featured links, previews in Post Inspector) is Owner-verified.",
-  "The real CV, 2026-12-31: /cv.pdf serves 73b71260…, cached and uncached, the same bytes as the Owner's downloaded copies, as an attachment with `noindex`; the release step compared it with the hash in the export. Read by a script from one network only; the Owner checked it by hand.",
+  "The real CV, 2026-12-31: /cv.pdf serves 73b71260…, cached and uncached, as an attachment with `noindex`, and the same from a second network (Owner-reported). The build compared the file with the hash stored at upload. The uploaded original was not on this computer, so it was not compared directly.",
   "From 20.3 (2026-12-30): after the test CV was removed, Cloudflare went on serving its last copy at /cv.pdf, for up to about two weeks. When the real CV is published, compare what /cv.pdf serves with the uploaded file by SHA-256, from two networks, before the address is given to anyone.",
 ]
 
